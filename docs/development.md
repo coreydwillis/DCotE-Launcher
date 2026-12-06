@@ -107,6 +107,12 @@ Game files are **not** part of the repository. `reference/` and `out/` are in `.
 The file names `CoCHD.asi`, `CoCHD_Setup.exe`, `_HDPatch` and the Apps entry `CoCDCotEHDPatch` come from the original
 HD Patch. They stay the same so existing installs update and uninstall cleanly.
 
+## macOS and Linux
+
+The macOS and Linux previews are in `platforms/`. See [platforms/README.md](../platforms/README.md) to build, test and
+install them. The [macOS and Linux workflow](../.github/workflows/platforms.yml) builds and tests both on every pull
+request that changes them.
+
 ## Related
 
 - [Contributing](../CONTRIBUTING.md)

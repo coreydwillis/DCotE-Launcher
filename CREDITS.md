@@ -1,10 +1,10 @@
 # Credits
 
-The people and projects the Complete Launcher is built on, and the licenses that apply to their work.
+The people and projects the launcher is built on, and the licenses that apply to their work.
 
 ## BockwurstWilly
 
-The Complete Launcher is based on the [CoC DCotE HD Patch](https://github.com/BockwurstWilly/CoC-DCotE-HD-Patch) by [BockwurstWilly](https://github.com/BockwurstWilly). BockwurstWilly created the original patch, launcher, and setup, including the fixes for resolution, fullscreen, frame rate, brightness, film grain, mouse look, and controllers.
+The launcher is based on the [CoC DCotE HD Patch](https://github.com/BockwurstWilly/CoC-DCotE-HD-Patch) by [BockwurstWilly](https://github.com/BockwurstWilly). BockwurstWilly created the original patch, launcher, and setup, including the fixes for resolution, fullscreen, frame rate, brightness, film grain, mouse look, and controllers.
 
 The original is licensed under the PolyForm Noncommercial License 1.0.0. Its required notice is at the top of [LICENSE](LICENSE):
 

@@ -76,7 +76,7 @@ namespace CoCHD
     class GameOptions
     {
         const int Magic = unchecked((int)0x87654321);
-        const int InvertAt = 0x35, RecordsAt = 0x16A, RecordSize = 17;
+        const int InvertAt = 0x35, RecordSize = 17;
 
         // the 18 lines of the in-game key configuration menu; names exactly as the game's own texts
         public static readonly GameAction[] Actions =
@@ -142,9 +142,13 @@ namespace CoCHD
             try
             {
                 var b = File.ReadAllBytes(FilePath);
-                if (b.Length >= RecordsAt + RecordSize && BitConverter.ToInt32(b, 0) == b.Length && BitConverter.ToInt32(b, 4) == Magic &&
-                    (b.Length - RecordsAt) % RecordSize == 0)
+                if (b.Length > 8 && BitConverter.ToInt32(b, 0) == b.Length && BitConverter.ToInt32(b, 4) == Magic)
+                {
                     o.data = b;
+                    o.records = FindRecords(b);
+                    if (o.records.Count == 0)
+                        o.data = null;
+                }
             }
             catch (Exception)
             {
@@ -158,10 +162,35 @@ namespace CoCHD
             set { if (data != null) BitConverter.GetBytes(value ? 1 : 0).CopyTo(data, InvertAt); }
         }
 
-        IEnumerable<int> Records()
+        List<int> records = new List<int>();
+
+        IEnumerable<int> Records() { return records; }
+
+        /// <summary>A record: index (int), device (byte), key code (int), 4 bytes, text id (int).</summary>
+        static bool IsRecord(byte[] b, int at)
         {
-            for (int at = RecordsAt; at + RecordSize <= data.Length; at += RecordSize)
-                yield return at;
+            if (at < 8 || at + RecordSize > b.Length || b[at + 4] > 2)
+                return false;
+            int id = BitConverter.ToInt32(b, at + 13), index = BitConverter.ToInt32(b, at);
+            return id >= 100 && id < 2000 && index >= 0 && index < 256;
+        }
+
+        /// <summary>The key table: where it starts depends on the game version and on what else is saved before it,
+        /// so it's found by the text ids of the actions instead of a fixed offset.</summary>
+        static List<int> FindRecords(byte[] b)
+        {
+            var known = new HashSet<int>(Actions.SelectMany(a => a.TextIds));
+            for (int start = 8; start + RecordSize <= b.Length; start++)
+            {
+                if (!known.Contains(BitConverter.ToInt32(b, start + 13)) || !IsRecord(b, start))
+                    continue;
+                var list = new List<int>();
+                for (int at = start; IsRecord(b, at); at += RecordSize)
+                    list.Add(at);
+                if (list.Count(at => known.Contains(BitConverter.ToInt32(b, at + 13))) >= Actions.Length / 2)
+                    return list;
+            }
+            return new List<int>();
         }
 
         /// <summary>The key of an action, or null if the file has no entry for it.</summary>

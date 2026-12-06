@@ -16,7 +16,6 @@ namespace CoCHD
         readonly string dir;
         readonly PatchSettings s;
         readonly GameCheck check;
-        Bitmap banner;
 
         readonly DoubleBufferedPanel hero = new DoubleBufferedPanel();
         readonly Surface nav = new Surface();
@@ -38,8 +37,8 @@ namespace CoCHD
         // graphics
         FluentCombo cbResolution, cbMode, cbMsaa, cbAniso;
         TextField tbResolution;
+        CheckBox chkCustomRes;
         InkLabel lblResolution;
-        const string CustomRes = "custom";
         CheckBox chkVSync, chkStretch, chkGrain;
         // sound
         CheckBox chkSubtitles;
@@ -55,7 +54,7 @@ namespace CoCHD
         InkLabel lblPadLook, lblPadStatus;
         // game
         FluentCombo cbLanguage;
-        CheckBox chkSkipIntro, chkSaveTime;
+        CheckBox chkSkipIntro, chkSaveTime, chkLaa;
 
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
@@ -64,7 +63,6 @@ namespace CoCHD
             this.dir = dir;
             check = Game.Check(dir);
             s = PatchSettings.Load(dir);
-            banner = Banner.Load(dir);
 
             Text = Product.Name;
             FormBorderStyle = FormBorderStyle.Sizable;
@@ -76,7 +74,7 @@ namespace CoCHD
             ClientSize = new Size(W, H);
             DoubleBuffered = true;
             KeyPreview = true;
-            try { Icon = Icon.ExtractAssociatedIcon(Path.Combine(dir, Game.Exe)); } catch (Exception) { }
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
 
             BuildLayout();
             LoadValues();
@@ -152,7 +150,7 @@ namespace CoCHD
         {
             hero.Bounds = new Rectangle(Gap, Gap, W - 2 * Gap, HeroH);
             hero.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            hero.Paint += (o, e) => Banner.Paint(e.Graphics, hero.ClientRectangle, Theme.Window, banner, T.Get("hero_launcher", Version.Text));
+            hero.Paint += (o, e) => Banner.Paint(e.Graphics, hero.ClientRectangle, Theme.Window, T.Get("hero_launcher", Version.Text));
             Controls.Add(hero);
 
             int mainY = Gap + HeroH + Gap, mainH = H - mainY - BottomH;
@@ -169,11 +167,29 @@ namespace CoCHD
                 nav.Controls.Add(b);
                 navItems.Add(b);
             }
+            // a line from the game (see Quotes), or the motto until there is one; the screenshots keep the motto
             var motto = Theme.Label(T.Get("motto"), Theme.Caption, Ink.Tertiary);
             motto.MaximumSize = new Size(NavW - 40, 0);
             motto.Location = new Point(18, mainH - 44);
             motto.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            motto.SizeChanged += (o, e) => motto.Top = nav.ClientSize.Height - motto.Height - Theme.S(14);
             nav.Controls.Add(motto);
+            if (Game.DemoDir == null)
+            {
+                var quote = Quotes.Pick();
+                if (quote != null)
+                    motto.Text = "“" + quote + "”";
+                var tool = ModTool();
+                if (!Quotes.Cached && tool != null)
+                    System.Threading.ThreadPool.QueueUserWorkItem(_ =>
+                    {
+                        if (!Quotes.Build(tool, dir))
+                            return;
+                        var q = Quotes.Pick();
+                        if (q != null && IsHandleCreated)
+                            BeginInvoke(new Action(() => motto.Text = "“" + q + "”"));
+                    });
+            }
 
             content.Bounds = new Rectangle(NavW + Gap + 4, mainY, W - NavW - Gap - 4 - 4, mainH);
             content.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
@@ -573,18 +589,23 @@ namespace CoCHD
             cbResolution = Options("auto", T.Get("gfx_res_auto", auto.Width, auto.Height));
             foreach (var m in Display.Modes())
                 cbResolution.Items.Add(new Choice(m.Width + "x" + m.Height, m.ToString()));
-            cbResolution.Items.Add(new Choice(CustomRes, T.Get("gfx_res_custom")));
             ComboRow(p, ref y, Theme.GlyphResize, T.Get("gfx_res"), cbResolution, T.Get("gfx_res_hint", cur.Width, cur.Height));
+            // the check box shows the field and takes over from the list
+            chkCustomRes = new FluentCheck();
             tbResolution = new TextField { Width = 160 };
-            Card(p, ref y, Theme.GlyphEdit, T.Get("gfx_res_custom_row"), T.Get("gfx_res_custom_bad"), tbResolution, out lblResolution);
-            // typing a resolution selects "custom"
-            tbResolution.Box.TextChanged += (o, e) =>
+            var pair = new Panel { BackColor = Color.Transparent, Size = new Size(tbResolution.Width + 12 + Theme.Unscaled(chkCustomRes.Width), 32) };
+            tbResolution.Location = new Point(0, (pair.Height - tbResolution.Height) / 2);
+            chkCustomRes.Location = new Point(tbResolution.Width + 12, (pair.Height - Theme.Unscaled(chkCustomRes.Height)) / 2);
+            pair.Controls.Add(tbResolution);
+            pair.Controls.Add(chkCustomRes);
+            Card(p, ref y, Theme.GlyphEdit, T.Get("gfx_res_custom_row"), T.Get("gfx_res_custom_off"), pair, out lblResolution);
+            tbResolution.Box.TextChanged += (o, e) => UpdateResolutionUi();
+            chkCustomRes.CheckedChanged += (o, e) =>
             {
-                if (tbResolution.Box.Focused && cbResolution.SelectedItem != null && Value(cbResolution) != CustomRes)
-                    Select(cbResolution, CustomRes);
                 UpdateResolutionUi();
+                if (chkCustomRes.Checked && chkCustomRes.Focused)
+                    tbResolution.Box.Focus();
             };
-            cbResolution.SelectedIndexChanged += (o, e) => UpdateResolutionUi();
             cbMode = ComboRow(p, ref y, Theme.GlyphDisplay, T.Get("gfx_mode"), Options("fullscreen", T.Get("gfx_mode_fs"), "borderless", T.Get("gfx_mode_bl"), "windowed", T.Get("gfx_mode_win")));
             cbMsaa = ComboRow(p, ref y, "", T.Get("gfx_aa"), Options("0", T.Get("gfx_off"), "2", "2x MSAA", "4", "4x MSAA", "8", "8x MSAA"));
             cbAniso = ComboRow(p, ref y, Theme.GlyphFilter, T.Get("gfx_af"), Options("0", T.Get("gfx_af_off"), "4", T.Get("gfx_af_x", 4), "8", T.Get("gfx_af_x", 8), "16", T.Get("gfx_af_x", 16)));
@@ -598,9 +619,10 @@ namespace CoCHD
         {
             DisplayMode m;
             bool ok = PatchSettings.TryParseCustom(tbResolution.Text, out m);
-            var sel = cbResolution.SelectedItem as Choice;
-            bool custom = sel != null && sel.Value == CustomRes;
-            lblResolution.Text = ok ? T.Get("gfx_res_custom_ok", m.Width, m.Height) : T.Get("gfx_res_custom_bad");
+            bool custom = chkCustomRes.Checked;
+            tbResolution.Visible = custom;
+            cbResolution.Enabled = !custom;
+            lblResolution.Text = !custom ? T.Get("gfx_res_custom_off") : ok ? T.Get("gfx_res_custom_ok", m.Width, m.Height) : T.Get("gfx_res_custom_bad");
             lblResolution.Ink = custom && !ok ? Ink.Warn : ok && m.Width > Display.HudMaxWidth ? Ink.Warn : Ink.Secondary;
         }
 
@@ -701,6 +723,7 @@ namespace CoCHD
             cbLanguage = ComboRow(p, ref y, Theme.GlyphLanguage, T.Get("ga_lang"), Options("English", "English", "Deutsch", "Deutsch", "Francais", "Français"));
             chkSkipIntro = Toggle(p, ref y, Theme.GlyphSkip, T.Get("ga_intro"), T.Get("ga_intro_desc"));
             chkSaveTime = Toggle(p, ref y, Theme.GlyphClock, T.Get("ga_savetime"), T.Get("ga_savetime_note"));
+            chkLaa = Toggle(p, ref y, Theme.GlyphMemory, T.Get("ga_laa"), T.Get("ga_laa_desc"));
             var savesDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), @"Bethesda\Call of Cthulhu");
             var saves = Theme.Button(T.Get("ga_saves_open"), false, Theme.GlyphFolder).Fit(120);
             saves.Click += (o, e) =>
@@ -708,7 +731,7 @@ namespace CoCHD
                 if (Directory.Exists(savesDir))
                     Process.Start("explorer.exe", "\"" + savesDir + "\"");
             };
-            Card(p, ref y, "", T.Get("ga_saves"), savesDir, saves);
+            Card(p, ref y, "", T.Get("ga_saves"), Game.DemoDir != null ? @"C:\Users\Player\Documents\Bethesda\Call of Cthulhu" : savesDir, saves);
             return p;
         }
 
@@ -842,10 +865,14 @@ namespace CoCHD
             if (!listed && PatchSettings.TryParseCustom(s.Resolution, out res))
             {
                 tbResolution.Text = res.Width + "x" + res.Height;
-                Select(cbResolution, CustomRes);
+                chkCustomRes.Checked = true;
+                Select(cbResolution, "auto");
             }
             else
+            {
+                chkCustomRes.Checked = false;
                 Select(cbResolution, s.Resolution);
+            }
             UpdateResolutionUi();
             Select(cbMode, s.Mode);
             Select(cbMsaa, s.Msaa.ToString(Inv));
@@ -868,6 +895,7 @@ namespace CoCHD
             Select(cbLanguage, s.Language);
             chkSkipIntro.Checked = s.SkipIntro;
             chkSaveTime.Checked = s.SaveTime24h;
+            chkLaa.Checked = s.LargeAddressAware;
             UpdateMouseUi();
             UpdatePadUi();
         }
@@ -875,7 +903,7 @@ namespace CoCHD
         void TakeValues()
         {
             s.Resolution = Value(cbResolution);
-            if (s.Resolution == CustomRes)
+            if (chkCustomRes.Checked)
             {
                 DisplayMode res;
                 // an unreadable custom value falls back to auto rather than writing garbage into the ini
@@ -901,6 +929,7 @@ namespace CoCHD
             s.Language = Value(cbLanguage);
             s.SkipIntro = chkSkipIntro.Checked;
             s.SaveTime24h = chkSaveTime.Checked;
+            s.LargeAddressAware = chkLaa.Checked;
         }
 
         void UpdateMouseUi()
@@ -1267,8 +1296,6 @@ namespace CoCHD
             Theme.Changed -= OnThemeChanged;
             padTimer.Stop();
             pads.Dispose();
-            if (banner != null)
-                banner.Dispose();
             base.OnFormClosed(e);
         }
     }

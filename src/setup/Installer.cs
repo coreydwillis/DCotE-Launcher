@@ -24,11 +24,12 @@ namespace CoCHD
         public const string SetupCopy = "CoCHD_Setup.exe";
         const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\CoCDCotEHDPatch";
         public const string ShortcutName = Product.Name + ".lnk";
-        // the shortcut's name up to version 1.3.4 (the HD Patch): removed on update and uninstall
-        const string OldShortcutName = "Call of Cthulhu - HD Launcher.lnk";
+        // the shortcut's earlier names (HD Patch 1.3.4 and earlier, Complete Launcher 1.4.0): removed on update and uninstall
+        static readonly string[] OldShortcutNames = { "Call of Cthulhu - HD Launcher.lnk", "Dark Corners of the Earth Complete Launcher.lnk" };
         // start menu entries that run the uninstaller (both languages, old and new names, so any of them is removed again)
         static readonly string[] UninstallShortcuts =
         {
+            "Dark Corners of the Earth Launcher entfernen.lnk", "Uninstall Dark Corners of the Earth Launcher.lnk",
             "Dark Corners of the Earth Complete Launcher entfernen.lnk", "Uninstall Dark Corners of the Earth Complete Launcher.lnk",
             "Call of Cthulhu – HD Patch entfernen.lnk", "Call of Cthulhu - Remove HD Patch.lnk",
         };
@@ -41,7 +42,8 @@ namespace CoCHD
         {
             @"Engine\dinput8.dll", @"Engine\scripts\CoCHD.asi", @"Engine\scripts\CoCHD.ini", @"Engine\scripts\CoCHD.log",
             @"Engine\scripts\CallOfCthulhu.WidescreenFix.asi", @"Engine\scripts\CallOfCthulhu.WidescreenFix.ini",
-            @"Engine\scripts\CallOfCthulhu.WidescreenFix.log", ShortcutName, OldShortcutName,
+            @"Engine\scripts\CallOfCthulhu.WidescreenFix.log", ShortcutName,
+            "Call of Cthulhu - HD Launcher.lnk", "Dark Corners of the Earth Complete Launcher.lnk",
         };
         // settings files a reinstall/update must not reset
         static readonly string[] UserSettings = { PatchSettings.CocHdIni, PatchSettings.WfpIni };
@@ -156,12 +158,15 @@ namespace CoCHD
             if (!string.Equals(Path.GetFullPath(self), Path.GetFullPath(copy), StringComparison.OrdinalIgnoreCase))
                 File.Copy(self, copy, true);
             var launcher = Path.Combine(dir, Game.LauncherExe);
-            var icon = Path.Combine(dir, Game.Exe);
+            var icon = launcher;      // the launcher's own icon, not the game's
             var engine = Path.Combine(dir, Game.EngineDir);
-            // shortcuts under the old names (HD Patch 1.3.4 and earlier) give way to the new ones
-            DeleteShortcut(Path.Combine(dir, OldShortcutName), dir);
-            DeleteShortcut(Path.Combine(StartMenuDir(), OldShortcutName), dir);
-            DeleteShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), OldShortcutName), dir);
+            // shortcuts under the old names give way to the new ones
+            foreach (var old in OldShortcutNames)
+            {
+                DeleteShortcut(Path.Combine(dir, old), dir);
+                DeleteShortcut(Path.Combine(StartMenuDir(), old), dir);
+                DeleteShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), old), dir);
+            }
             foreach (var name in UninstallShortcuts)
                 DeleteShortcut(Path.Combine(StartMenuDir(), name), dir);
             Shortcut.Create(Path.Combine(dir, ShortcutName), launcher, engine, icon);
@@ -200,7 +205,7 @@ namespace CoCHD
                 k.SetValue("DisplayVersion", Version.Text);
                 k.SetValue("Publisher", "Corey Willis");
                 k.SetValue("InstallLocation", dir);
-                k.SetValue("DisplayIcon", Path.Combine(dir, Game.Exe));
+                k.SetValue("DisplayIcon", Path.Combine(dir, Game.LauncherExe));
                 k.SetValue("UninstallString", "\"" + Path.Combine(dir, PatchDir, SetupCopy) + "\" /uninstall");
                 k.SetValue("NoModify", 1, RegistryValueKind.DWord);
                 k.SetValue("NoRepair", 1, RegistryValueKind.DWord);
@@ -265,7 +270,7 @@ namespace CoCHD
             if (Directory.Exists(scripts) && !Directory.EnumerateFileSystemEntries(scripts).Any())
                 Directory.Delete(scripts);
             // shortcuts and the Apps & Features entry are shared by name: only remove them when they belong to this folder
-            foreach (var lnk in new[] { ShortcutName, OldShortcutName })
+            foreach (var lnk in new[] { ShortcutName }.Concat(OldShortcutNames))
             {
                 DeleteShortcut(Path.Combine(StartMenuDir(), lnk), dir);
                 DeleteShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), lnk), dir);

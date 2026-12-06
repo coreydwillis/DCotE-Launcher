@@ -1,39 +1,15 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
-using System.IO;
 using System.Windows.Forms;
 
 namespace CoCHD
 {
-    /// <summary>The header of the launcher and the setup: a dark hero image with the game's name. The photo is one
-    /// of the main menu's screens, taken from the installed game at run time and never shipped.</summary>
+    /// <summary>The header of the launcher and the setup: an accent gradient with the game's name. No game artwork.</summary>
     static class Banner
     {
-        /// <summary>One of the main menu's "engaging screens" (from the installed game), toned down; null if none.</summary>
-        public static Bitmap Load(string dir)
-        {
-            try
-            {
-                if (string.IsNullOrEmpty(dir))
-                    return null;
-                var screens = Directory.GetFiles(Path.Combine(dir, @"MainMenu\ENGAGINGSCREENS"), "*.dds");
-                if (screens.Length == 0)
-                    return null;
-                Array.Sort(screens, StringComparer.OrdinalIgnoreCase);
-                var bmp = Dds.Load(screens[new Random().Next(screens.Length)]);
-                if (bmp != null)
-                    Dds.Tone(bmp);
-                return bmp;
-            }
-            catch (Exception)
-            {
-                return null;
-            }
-        }
-
         /// <summary>The hero: always dark, so its text is white in light and dark mode alike.</summary>
-        public static void Paint(Graphics g, Rectangle r, Color behind, Bitmap photo, string subtitle)
+        public static void Paint(Graphics g, Rectangle r, Color behind, string subtitle)
         {
             g.Clear(behind);
             g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -46,14 +22,6 @@ namespace CoCHD
                 var deep = Theme.HighContrast ? Color.Black : Theme.Blend(Theme.Accent, Color.Black, 0.22);
                 using (var b = new LinearGradientBrush(r, deep, Theme.Hex(0x101010), LinearGradientMode.Horizontal))
                     g.FillRectangle(b, r);
-                if (photo != null && !Theme.HighContrast)
-                {
-                    // the photograph fills the right part; its left side is transparent (Dds.Tone), so it fades in
-                    int w = Math.Min(r.Width, r.Height * 3);
-                    var dst = new Rectangle(r.Right - w, r.Top, w, r.Height);
-                    float srcH = photo.Width * r.Height / (float)w;
-                    g.DrawImage(photo, dst, new RectangleF(0, (photo.Height - srcH) / 2f, photo.Width, srcH), GraphicsUnit.Pixel);
-                }
                 g.Restore(state);
                 if (Theme.HighContrast)
                     using (var p = new Pen(Theme.Text))

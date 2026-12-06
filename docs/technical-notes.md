@@ -87,8 +87,8 @@ FMOD Ex mixes all sound in software (`FMOD_SOFTWARE`, output through DirectSound
 
 ## Game options
 
-`Documents\Bethesda\Call of Cthulhu\Options\Configuration.Data` holds the key bindings from offset `0x16A`, 17 bytes
-each: a `u32` index, a `u8` device (0 mouse, 1 keyboard), a `u32` DirectInput code, `u32` trigger flags and a `u32`
+`Documents\Bethesda\Call of Cthulhu\Options\Configuration.Data` holds the key bindings in a table of 17-byte
+records. The table usually starts at `0x16A` or `0x17A`, so the launcher finds it by the actions' text ids. Each record has a `u32` index, a `u8` device (0 mouse, 1 keyboard), a `u32` DirectInput code, `u32` trigger flags and a `u32`
 text id. Invert mouse is the `u32` at `0x35`. The launcher changes only the device, the code and the invert flag.
 
 ## Registry

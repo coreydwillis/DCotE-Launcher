@@ -2,8 +2,8 @@
 #
 #   tools\screenshots.ps1 [-Game <game folder>] [-Out docs\images]
 #
-# The clean copy (out\demo-game) holds only what the windows read: the game's exe and fmodex.dll, the main menu
-# pictures, the launcher's default settings files from payload\, the five built-in mod packs, and an empty
+# The clean copy (out\demo-game) holds only what the windows read: the game's exe and fmodex.dll,
+# the launcher's default settings files from payload\, the five built-in mod packs, and an empty
 # placeholder for dcotemod.exe. The launcher and
 # setup open it with /demo=, which shows it as C:\GOG Games\Call of Cthulhu - DCotE. Nothing is saved: /snapshot
 # closes each window after its pictures are taken.
@@ -33,9 +33,8 @@ if (-not $Game) {
 
 $demo = Join-Path $root 'out\demo-game'
 if (Test-Path $demo) { Remove-Item $demo -Recurse -Force }
-New-Item -ItemType Directory -Force "$demo\Engine", "$demo\MainMenu", "$demo\mods" | Out-Null
+New-Item -ItemType Directory -Force "$demo\Engine", "$demo\mods" | Out-Null
 Copy-Item "$Game\Engine\CoCMainWin32.exe", "$Game\Engine\fmodex.dll" "$demo\Engine\"
-Copy-Item "$Game\MainMenu\ENGAGINGSCREENS" "$demo\MainMenu\" -Recurse
 Copy-Item "$root\payload\Engine\*" "$demo\Engine\" -Recurse
 Copy-Item "$root\payload\ModPacks" "$demo\mods\ModPacks" -Recurse
 # the Mods page only checks that dcotemod.exe is there; it never runs while the pictures are taken

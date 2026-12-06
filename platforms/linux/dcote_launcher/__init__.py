@@ -1,1 +1,1 @@
-"""Dark Corners of the Earth Complete Launcher for Linux (preview)."""
+"""Dark Corners of the Earth Launcher for Linux (preview)."""

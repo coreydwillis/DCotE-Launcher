@@ -1,4 +1,4 @@
-Dark Corners of the Earth Complete Launcher 1.4.0
+Dark Corners of the Earth Launcher 1.5.0
 ==================================================
 
 A launcher and fix pack for Call of Cthulhu: Dark Corners of the Earth (GOG release) on
@@ -10,7 +10,7 @@ Online guide: https://github.com/coreydwillis/DCotE-Launcher/tree/main/docs
 Install
 -------
   Run CoCHD_Setup.exe. It finds the game through GOG, checks the game files and installs.
-  Then start the game from "Dark Corners of the Earth Complete Launcher" (desktop or Start
+  Then start the game from "Dark Corners of the Earth Launcher" (desktop or Start
   menu), or from GOG Galaxy as usual. The fixes are active either way.
   The launcher replaces the original launcher (CoCDCoTELauncher.exe, which is backed up), so
   GOG Galaxy's "Settings" entry opens it too.
@@ -18,7 +18,7 @@ Install
   Update: run the new version's setup and select Update. Your settings are kept.
 
   Uninstall: Windows Settings > Apps, the Start menu entry "Uninstall Dark Corners of the
-  Earth Complete Launcher", About > Uninstall in the launcher, or the setup. Every original
+  Earth Launcher", About > Uninstall in the launcher, or the setup. Every original
   file is restored. Saved games and settings are kept.
 
 Using the launcher with a controller
@@ -110,6 +110,12 @@ Notes
 
 Versions
 --------
+  1.5.0  Renamed to Dark Corners of the Earth Launcher, with a new icon. No game artwork in the
+         header. Large Address Aware moved from the setup to the Game page. Custom resolution
+         has its own check box. Key bindings show again when the game saved them at a
+         different place in its options file. The navigation shows a line from the game.
+  1.4.1  Mods: script bundles larger than the game's own load whole. Crash reports list the
+         registers and the game's return addresses.
   1.4.0  Renamed to Dark Corners of the Earth Complete Launcher. New look for the launcher
          and setup that follows Windows light and dark mode, high contrast and the accent
          color, with Windows 11 and Windows 10 styles. English-only guide and new online

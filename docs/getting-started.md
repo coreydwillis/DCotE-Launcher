@@ -11,7 +11,7 @@
 
 ## Install
 
-1. Download `DCoTE_Complete_Launcher_<version>.zip` from
+1. Download `DCoTE_Launcher_<version>.zip` from
    [Releases](https://github.com/coreydwillis/DCotE-Launcher/releases) and unzip it.
 2. Run `CoCHD_Setup.exe`. It finds the game through GOG's registry entry. If it does not, select **Browse** and pick
    the game folder, the one that contains `Engine`.
@@ -20,12 +20,13 @@
 
    | Option | What it does |
    |---|---|
-   | **Desktop shortcut** | Adds **Dark Corners of the Earth Complete Launcher** to the desktop |
+   | **Desktop shortcut** | Adds **Dark Corners of the Earth Launcher** to the desktop |
    | **Start menu entries** | Adds the launcher and its uninstaller to the Start menu |
-   | **Large Address Aware** | Lets the 32-bit game use 4 GB of memory instead of 2 GB, which helps HD texture mods |
-   | **Skip intros** | Moves the logo videos aside. Story videos still play |
 
 5. Select **Install**.
+
+A new install turns on **Large Address Aware** and **Skip intros**. You can change both on the launcher's
+[Game page](launcher.md#game).
 
 ![The setup window](images/setup-light.png)
 
@@ -45,7 +46,7 @@ the launcher back.
 Use any of these:
 
 - **Settings > Apps > Installed apps** in Windows (**Apps & Features** on Windows 10);
-- **Uninstall Dark Corners of the Earth Complete Launcher** in the Start menu;
+- **Uninstall Dark Corners of the Earth Launcher** in the Start menu;
 - **About > Uninstall** in the launcher;
 - **Uninstall** in the setup window.
 
@@ -58,8 +59,8 @@ Every original file comes back from the backup. Your saved games and settings ar
 | `Engine\dinput8.dll` | ThirteenAG's Ultimate ASI Loader, which loads the fixes |
 | `Engine\scripts\` | The Widescreen Fix and `CoCHD.asi`, with their settings files |
 | `Engine\CoCDCoTELauncher.exe` | The launcher. The original is backed up |
-| `Engine\CoCMainWin32.exe` | Only the Large Address Aware bit, if you chose it. The original is backed up |
-| `Development\pcvideo\` | The logo videos move to the backup, if you chose **Skip intros** |
+| `Engine\CoCMainWin32.exe` | Only the Large Address Aware bit, while it's on. The original is backed up |
+| `Development\pcvideo\` | The logo videos move to the backup, while **Skip intros** is on |
 | `_HDPatch\` | The setup (for uninstalling), this guide, licenses and `dcotemod.exe` |
 | `_HDPatch_Backup\` | The original files |
 | `mods\ModPacks\` | The five built-in mod packs |

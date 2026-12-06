@@ -1,6 +1,6 @@
-# Dark Corners of the Earth Complete Launcher documentation
+# Dark Corners of the Earth Launcher documentation
 
-> Guides and reference for installing, using and building the Dark Corners of the Earth Complete Launcher.
+> Guides and reference for installing, using and building the Dark Corners of the Earth Launcher.
 
 New here? Start with [Getting started](getting-started.md). To make mods rather than play them, see
 [DCoTE Mod Studio](https://github.com/coreydwillis/DCoTE-mods).

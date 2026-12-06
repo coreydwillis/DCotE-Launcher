@@ -2164,6 +2164,22 @@ static DWORD WINAPI Hook_GetFileAttributesA(LPCSTR name)
     return real_GetFileAttributesA(mod_path(name, mod, sizeof(mod)) ? mod : name);
 }
 
+/* The script store (CoCScriptStore.cpp) sizes its buffer for a level's .bat from FindFirstFileA's nFileSizeLow,
+ * then reads the file it opens: without this, a mods bundle larger than the game's was cut to the game's size, and
+ * the scripts at its end (the general ones) were read from past the buffer, so adding anything to a level crashed
+ * it. A single file (no wildcards) is looked up in mods like CreateFileA; a listing is left alone. */
+typedef HANDLE (WINAPI *FindFirstFileA_t)(LPCSTR, LPWIN32_FIND_DATAA);
+static FindFirstFileA_t real_FindFirstFileA;
+
+static HANDLE WINAPI Hook_FindFirstFileA(LPCSTR name, LPWIN32_FIND_DATAA fd)
+{
+    char mod[MAX_PATH];
+
+    if (name && !strpbrk(name, "*?") && mod_path(name, mod, sizeof(mod)))
+        return real_FindFirstFileA(mod, fd);
+    return real_FindFirstFileA(name, fd);
+}
+
 /* Menu pictures (MainMenu\*.tga, *.dds) are loaded with D3DXCreateTextureFromFile(Ex)A, which opens the file
  * inside d3dx9_28.dll: the CreateFileA hook above (the exe's own imports) never sees it, so map the path here. */
 typedef long (WINAPI *D3DXFromFileA_t)(void *, LPCSTR, void **);
@@ -2357,6 +2373,9 @@ static void init_mods(void)
     real_CreateFileA = (CreateFileA_t)patch_iat("KERNEL32.dll", "CreateFileA", Hook_CreateFileA);
     if (!real_CreateFileA)
         logm("mods: CreateFileA not hooked, mod files are not used");
+    real_FindFirstFileA = (FindFirstFileA_t)patch_iat("KERNEL32.dll", "FindFirstFileA", Hook_FindFirstFileA);
+    if (!real_FindFirstFileA)
+        logm("mods: FindFirstFileA not hooked, a mods script bundle larger than the game's is cut short");
     real_D3DXFromFileA = (D3DXFromFileA_t)patch_iat("d3dx9_28.dll", "D3DXCreateTextureFromFileA", Hook_D3DXFromFileA);
     real_D3DXFromFileExA = (D3DXFromFileExA_t)patch_iat("d3dx9_28.dll", "D3DXCreateTextureFromFileExA", Hook_D3DXFromFileExA);
     if (!real_D3DXFromFileA || !real_D3DXFromFileExA)

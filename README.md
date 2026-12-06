@@ -1,6 +1,19 @@
-# Dark Corners of the Earth Launcher
+<p align="center">
+  <img src="assets/icon.svg" alt="Dark Corners of the Earth Launcher logo" width="128" height="128">
+</p>
 
-A launcher and fix pack for Call of Cthulhu: Dark Corners of the Earth on Windows 10 and 11.
+<h1 align="center">Dark Corners of the Earth Launcher</h1>
+
+<p align="center">
+  A launcher and fix pack for Call of Cthulhu: Dark Corners of the Earth on Windows 10 and 11.
+</p>
+
+<p align="center">
+  <a href="https://github.com/coreydwillis/DCotE-Launcher/releases/latest"><img src="https://img.shields.io/github/v/release/coreydwillis/DCotE-Launcher?label=release" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue" alt="License: PolyForm Noncommercial 1.0.0"></a>
+  <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d4" alt="Platform: Windows 10 and 11">
+  <img src="https://img.shields.io/badge/.NET%20Framework-4-512bd4" alt=".NET Framework 4">
+</p>
 
 ![The launcher's Graphics page](docs/images/launcher-graphics-dark.png)
 

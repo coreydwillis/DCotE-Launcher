@@ -2396,6 +2396,38 @@ static void WINAPI Hook_OutputDebugStringA(LPCSTR s)
         real_OutputDebugStringA(s);
 }
 
+/* The registers, and the values on the stack that point into the game's code: return addresses, oldest last.
+   They name the functions that led to the crash (the crash address alone is often a shared helper, such as the
+   C library's string compare). Some are leftovers rather than calls: read them as candidates. */
+static void crash_stack(const CONTEXT *c)
+{
+    char *base = (char *)GetModuleHandleA(NULL);
+    IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(base + ((IMAGE_DOS_HEADER *)base)->e_lfanew);
+    char *lo = base + 0x1000, *hi = base + nt->OptionalHeader.SizeOfImage;
+    const DWORD *sp = (const DWORD *)(ULONG_PTR)c->Esp;
+    char line[256];
+    int n = 0, len = 0, i;
+    logm("CRASH: eax %08lX ebx %08lX ecx %08lX edx %08lX esi %08lX edi %08lX ebp %08lX esp %08lX",
+         c->Eax, c->Ebx, c->Ecx, c->Edx, c->Esi, c->Edi, c->Ebp, c->Esp);
+    line[0] = 0;
+    __try {
+        for (i = 0; i < 512 && n < 24; i++) {
+            char *v = (char *)(ULONG_PTR)sp[i];
+            if (v >= lo && v < hi) {
+                len += _snprintf(line + len, sizeof(line) - len, " +%lX", (unsigned long)(v - base));
+                if (++n % 8 == 0) {
+                    logm("CRASH: stack%s", line);
+                    len = 0;
+                    line[0] = 0;
+                }
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+    if (len)
+        logm("CRASH: stack%s", line);
+}
+
 static LONG WINAPI crash_filter(EXCEPTION_POINTERS *ep)
 {
     static volatile LONG once;
@@ -2412,6 +2444,8 @@ static LONG WINAPI crash_filter(EXCEPTION_POINTERS *ep)
              strrchr(mod, '\\') ? strrchr(mod, '\\') + 1 : mod, m ? (unsigned long)((char *)r->ExceptionAddress - (char *)m) : 0UL);
         if (r->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && r->NumberParameters >= 2)
             logm("CRASH: %s address %p", r->ExceptionInformation[0] ? "writing" : "reading", (void *)r->ExceptionInformation[1]);
+        if (ep->ContextRecord)
+            crash_stack(ep->ContextRecord);
         logm("CRASH: last debug lines, oldest first:");
         first = trace_next > TRACE_LINES ? trace_next - TRACE_LINES : 0;
         for (i = first; i < trace_next; i++)

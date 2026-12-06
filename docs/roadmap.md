@@ -30,6 +30,20 @@
 | 🔭 | More launcher languages |
 | 🔭 | Mod pack updates and conflicts shown on the **Mods** page, shared with DCoTE Mod Studio's pack format |
 
+## Accessibility
+
+An **Accessibility** page in the launcher, for the game's strongest visual effects. For each effect, you'll be able to
+turn it off, lower its intensity, or show it in a different way, such as a colored edge or an on-screen icon instead
+of a full-screen distortion.
+
+| Status | Effect |
+|---|---|
+| 🔭 | Screen shake |
+| 🔭 | Insanity effects: blurring, warping, and other distortions as sanity drops |
+| 🔭 | Health effects: how the screen changes when you are hurt or bleeding |
+| 🔭 | Flashes and other sudden bright screens |
+| 🔭 | More effects as they're found in the game's shaders and scripts |
+
 ## macOS and Linux
 
 We would like the launcher to support macOS and Linux, if possible.

@@ -302,7 +302,7 @@ namespace CoCHD
             GlyphCompleted = "", GlyphWarning = "", GlyphError = "", GlyphSpeaker = "", GlyphCaptions = "",
             GlyphSpeed = "", GlyphSwap = "", GlyphFilm = "", GlyphPhoto = "", GlyphResize = "",
             GlyphSync = "", GlyphFilter = "", GlyphClock = "", GlyphSkip = "", GlyphLink = "",
-            GlyphCode = "", GlyphHelp = "";
+            GlyphCode = "", GlyphHelp = "", GlyphMemory = "";
 
         // ---- shapes and sizes -----------------------------------------------------------------------------
 
@@ -418,8 +418,20 @@ namespace CoCHD
             {
                 var fill = !enabled ? AccentDisabled : hover ? AccentHover : Accent;
                 Surface(g, box, rad, fill, null);
-                using (var f = Icons(box.Height * 0.55f / Scale * 0.75f))
-                    Glyph(g, GlyphCheck, f, box, enabled ? OnAccent : OnAccentDisabled);
+                // a drawn stroke, heavier than the font glyph, so it reads on light accent colors too
+                var ink = enabled ? OnAccent : OnAccentDisabled;
+                float w = box.Width, h = box.Height;
+                var pts = new[]
+                {
+                    new PointF(box.X + w * 0.24f, box.Y + h * 0.52f),
+                    new PointF(box.X + w * 0.43f, box.Y + h * 0.70f),
+                    new PointF(box.X + w * 0.77f, box.Y + h * 0.32f),
+                };
+                var mode = g.SmoothingMode;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var pen = new Pen(ink, Math.Max(2f, w * 0.12f)) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+                    g.DrawLines(pen, pts);
+                g.SmoothingMode = mode;
             }
             else
                 Surface(g, box, rad, hover && enabled ? CardLit : SwitchOff, enabled ? StrongStroke : TextDisabled);

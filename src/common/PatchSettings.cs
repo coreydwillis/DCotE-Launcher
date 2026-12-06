@@ -45,6 +45,7 @@ namespace CoCHD
         public bool Subtitles = true;
         public string Language = "English";     // English | Deutsch | Francais
         public bool SkipIntro;
+        public bool LargeAddressAware;          // a header bit of the game's exe (the original is in the backup)
         public bool SaveTime24h = true;         // [Game] SaveTime24h: save names with a 24-hour time
 
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
@@ -79,6 +80,8 @@ namespace CoCHD
                 }
             }
             s.SkipIntro = IntrosHidden(dir);
+            try { s.LargeAddressAware = Game.IsLargeAddressAware(File.ReadAllBytes(Path.Combine(dir, Game.Exe))); }
+            catch (Exception) { }
             return s;
         }
 
@@ -106,6 +109,16 @@ namespace CoCHD
 
             WriteRegistry(Resolution, Msaa, Subtitles, Language);
             SetIntrosHidden(Dir, SkipIntro);
+            SetLargeAddressAware(Dir, LargeAddressAware);
+        }
+
+        /// <summary>Turns the exe's Large Address Aware bit on or off; nothing is written when it's already right.</summary>
+        public static void SetLargeAddressAware(string dir, bool on)
+        {
+            var exe = Path.Combine(dir, Game.Exe);
+            var bytes = File.ReadAllBytes(exe);
+            if (Game.IsLargeAddressAware(bytes) != on && Game.SetLargeAddressAware(bytes, on))
+                FileUtil.WriteAtomic(exe, bytes);
         }
 
         /// <summary>

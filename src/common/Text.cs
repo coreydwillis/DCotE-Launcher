@@ -5,13 +5,13 @@ namespace CoCHD
 {
     static class Version
     {
-        public const string Text = "1.4.1";
+        public const string Text = "1.5.0";
     }
 
     /// <summary>The product's name and its web pages.</summary>
     static class Product
     {
-        public const string Name = "Dark Corners of the Earth Complete Launcher";
+        public const string Name = "Dark Corners of the Earth Launcher";
         public const string Repo = "https://github.com/coreydwillis/DCotE-Launcher";
         public const string ModStudio = "https://github.com/coreydwillis/DCoTE-mods";
         /// <summary>The HD Patch by BockwurstWilly that this launcher is based on.</summary>
@@ -87,10 +87,10 @@ namespace CoCHD
             // graphics
             { "gfx_res", new[] { "Auflösung", "Resolution" } },
             { "gfx_res_auto", new[] { "Automatisch ({0} × {1})", "Automatic ({0} × {1})" } },
-            { "gfx_res_custom", new[] { "Eigene Auflösung", "Custom resolution" } },
             { "gfx_res_custom_row", new[] { "Eigene Auflösung", "Custom resolution" } },
             { "gfx_res_custom_ok", new[] { "= {0} × {1} (nur die Breite ergibt 16:9)", "= {0} × {1} (a width alone gives 16:9)" } },
-            { "gfx_res_custom_bad", new[] { "Zum Beispiel 2816 oder 2816x1584.", "For example 2816 or 2816x1584." } },
+            { "gfx_res_custom_bad", new[] { "Zum Beispiel 2560x1440 (1440p) oder nur die Breite, 2560.", "For example 2560x1440 (1440p), or just the width, 2560." } },
+            { "gfx_res_custom_off", new[] { "Eine Größe eingeben, die nicht in der Liste steht.", "Enter a size that isn't in the list." } },
             { "gfx_res_hint", new[] { "Monitor: {0} × {1}. Automatisch wählt die beste Auflösung, die das Spiel darstellen kann.", "Monitor: {0} × {1}. Automatic picks the best resolution the game can show." } },
             { "gfx_mode", new[] { "Anzeigemodus", "Display mode" } },
             { "gfx_mode_fs", new[] { "Vollbild (60 Hz)", "Fullscreen (60 Hz)" } },
@@ -179,6 +179,8 @@ namespace CoCHD
             { "ga_intro_desc", new[] { "Überspringt die Logo-Videos beim Start. Die Story-Videos bleiben.", "Skips the logo videos at startup. Story videos still play." } },
             { "ga_savetime", new[] { "Spielstände mit 24-Stunden-Zeit", "24-hour time in save names" } },
             { "ga_savetime_note", new[] { "Mit dem 12-Stunden-Format (AM/PM) überschreibt das Spiel volle Speicherplätze nicht. Gilt nur für das Spiel.", "With a 12-hour (AM/PM) Windows time format, the game doesn't overwrite full save slots. Applies to the game only." } },
+            { "ga_laa", new[] { "Large Address Aware", "Large Address Aware" } },
+            { "ga_laa_desc", new[] { "Das 32-Bit-Spiel nutzt 4 GB Speicher statt 2 GB.", "Lets the 32-bit game use 4 GB of memory instead of 2 GB." } },
             { "ga_saves", new[] { "Spielstände", "Saved games" } },
             { "ga_saves_open", new[] { "Öffnen", "Open" } },
 
@@ -205,7 +207,7 @@ namespace CoCHD
 
             // status / errors
             { "st_saved", new[] { "Einstellungen gespeichert.", "Settings saved." } },
-            { "hero_launcher", new[] { "Complete Launcher  ·  Version {0}", "Complete Launcher  ·  Version {0}" } },
+            { "hero_launcher", new[] { "Launcher  ·  Version {0}", "Launcher  ·  Version {0}" } },
             { "mods_note", new[] { "Mod-Pakete aus dem Ordner mods\\ModPacks des Spiels. Angehakte Pakete werden beim Spielen angewandt. Ändern zwei Pakete dasselbe, gewinnt das untere.", "Mod packs from the game's mods\\ModPacks folder. Ticked packs are applied when you select Play. Where two packs change the same thing, the lower one wins." } },
             { "mods_none", new[] { "Keine Mod-Pakete gefunden. Mit DCoTE Mod Studio exportierte Pakete erscheinen hier.", "No mod packs found. Packs exported from DCoTE Mod Studio show up here." } },
             { "mods_up", new[] { "Nach oben", "Move up" } },
@@ -254,7 +256,7 @@ namespace CoCHD
             { "err_nogame", new[] { "Call of Cthulhu: Dark Corners of the Earth (GOG) wurde nicht gefunden.", "Call of Cthulhu: Dark Corners of the Earth (GOG) was not found." } },
 
             // setup
-            { "su_title", new[] { "Dark Corners of the Earth Complete Launcher: Setup", "Dark Corners of the Earth Complete Launcher Setup" } },
+            { "su_title", new[] { "Dark Corners of the Earth Launcher: Setup", "Dark Corners of the Earth Launcher Setup" } },
             { "su_options", new[] { "Optionen", "Options" } },
             { "su_hero", new[] { "Setup  ·  Version {0}", "Setup  ·  Version {0}" } },
             { "su_folder", new[] { "Spielordner (GOG-Version)", "Game folder (GOG release)" } },
@@ -269,13 +271,11 @@ namespace CoCHD
             { "su_launch", new[] { "Launcher starten", "Start launcher" } },
             { "su_desktop", new[] { "Verknüpfung auf dem Desktop", "Desktop shortcut" } },
             { "su_startmenu", new[] { "Einträge im Startmenü", "Start menu entries" } },
-            { "su_laa", new[] { "Large Address Aware (4 GB Speicher für das 32-Bit-Spiel)", "Large Address Aware (4 GB memory for the 32-bit game)" } },
-            { "su_intro", new[] { "Intros überspringen (Story-Videos bleiben)", "Skip intros (story videos stay)" } },
-            { "su_success", new[] { "Installiert.\n\nStarte das Spiel über „Dark Corners of the Earth Complete Launcher“ oder wie gewohnt über GOG Galaxy.", "Installed.\n\nStart the game from \"Dark Corners of the Earth Complete Launcher\" or from GOG Galaxy as usual." } },
+            { "su_success", new[] { "Installiert.\n\nStarte das Spiel über „Dark Corners of the Earth Launcher“ oder wie gewohnt über GOG Galaxy.", "Installed.\n\nStart the game from \"Dark Corners of the Earth Launcher\" or from GOG Galaxy as usual." } },
             { "su_removed", new[] { "Entfernt. Die Originaldateien sind wiederhergestellt, Spielstände bleiben.", "Removed. The original files are restored and your saved games are kept." } },
             { "su_uninstall_confirm", new[] { "Den Launcher wirklich deinstallieren?\nAlle Originaldateien werden wiederhergestellt.", "Uninstall the launcher?\nAll original files will be restored." } },
             { "su_note", new[] { "Nach „Dateien prüfen“ in GOG Galaxy das Setup erneut ausführen.", "After \"Verify / Repair\" in GOG Galaxy, run the setup again." } },
-            { "lnk_uninstall", new[] { "Dark Corners of the Earth Complete Launcher entfernen", "Uninstall Dark Corners of the Earth Complete Launcher" } },
+            { "lnk_uninstall", new[] { "Dark Corners of the Earth Launcher entfernen", "Uninstall Dark Corners of the Earth Launcher" } },
             { "err_check", new[] { "Die Spieldateien passen nicht:", "The game files don't match:" } },
             { "err_nobackup", new[] { "Keine Sicherung gefunden. Der Launcher scheint nicht installiert zu sein.", "No backup found. The launcher doesn't seem to be installed." } },
             { "err_nowrite", new[] { "Keine Schreibrechte für {0}.", "No write access to {0}." } },

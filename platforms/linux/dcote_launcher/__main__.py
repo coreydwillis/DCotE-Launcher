@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(prog="dcote-launcher", description="Dark Corners of the Earth Complete Launcher (preview)")
+    parser = argparse.ArgumentParser(prog="dcote-launcher", description="Dark Corners of the Earth Launcher (preview)")
     parser.add_argument("--theme", choices=("light", "dark"), help="use light or dark style, whatever the system uses")
     parser.add_argument("--demo", metavar="FOLDER", help="screenshots: use this copy of the game and show it under a neutral path")
     parser.add_argument("--snapshot", metavar="FOLDER", help="save a picture of every page as linux-<page>-<light|dark>.png, then quit")

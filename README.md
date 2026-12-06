@@ -1,12 +1,12 @@
-# Dark Corners of the Earth Complete Launcher
+# Dark Corners of the Earth Launcher
 
 A launcher and fix pack for Call of Cthulhu: Dark Corners of the Earth on Windows 10 and 11.
 
-![The Complete Launcher's Graphics page](docs/images/launcher-graphics-dark.png)
+![The launcher's Graphics page](docs/images/launcher-graphics-dark.png)
 
-## What Is the Complete Launcher?
+## What Is the Launcher?
 
-The Complete Launcher replaces the game's original launcher. It fixes the problems the PC version is known for, runs the game at your monitor's resolution, and adds controller and mod pack support. Uninstalling it puts the game folder back exactly as it was.
+The launcher replaces the game's original launcher. It fixes the problems the PC version is known for, runs the game at your monitor's resolution, and adds controller and mod pack support. Uninstalling it puts the game folder back exactly as it was.
 
 The launcher includes:
 
@@ -26,11 +26,11 @@ The launcher matches your Windows settings, including light or dark mode and you
 
 ## Install
 
-1. Download the latest `DCoTE_Complete_Launcher_<version>.zip` from [Releases](../../releases).
+1. Download the latest `DCoTE_Launcher_<version>.zip` from [Releases](../../releases).
 2. Unzip it and run `CoCHD_Setup.exe`.
 3. Select **Install**.
 
-Start the game from the **Dark Corners of the Earth Complete Launcher** shortcut, or from GOG Galaxy. To update, run the new version's setup. To uninstall, use **Settings > Apps** in Windows.
+Start the game from the **Dark Corners of the Earth Launcher** shortcut, or from GOG Galaxy. To update, run the new version's setup. To uninstall, use **Settings > Apps** in Windows.
 
 ## Documentation
 
@@ -51,7 +51,7 @@ Bug reports and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md
 
 ## Credits
 
-The Complete Launcher is based on the [CoC DCotE HD Patch](https://github.com/BockwurstWilly/CoC-DCotE-HD-Patch) by [BockwurstWilly](https://github.com/BockwurstWilly). It also uses work by ThirteenAG, sucklead, and the PCGamingWiki community. See [CREDITS.md](CREDITS.md) for details.
+The launcher is based on the [CoC DCotE HD Patch](https://github.com/BockwurstWilly/CoC-DCotE-HD-Patch) by [BockwurstWilly](https://github.com/BockwurstWilly). It also uses work by ThirteenAG, sucklead, and the PCGamingWiki community. See [CREDITS.md](CREDITS.md) for details.
 
 ## License
 

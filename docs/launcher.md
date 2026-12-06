@@ -8,6 +8,10 @@ saves without starting the game, and **Close** leaves without saving.
 The launcher follows your Windows settings: light or dark mode, the accent color, high contrast, and the Windows 11
 or Windows 10 style. It changes with them while it is open.
 
+The line at the bottom left is something a character says in the game. The launcher reads the spoken lines from your
+copy of the game with `dcotemod` and keeps a hundred of them in `%LOCALAPPDATA%\DCoTE Launcher\quotes.txt`. Delete
+that file to pick new ones. No game text comes with the launcher.
+
 | Light | Dark |
 |---|---|
 | ![Graphics, light](images/launcher-graphics-light.png) | ![Graphics, dark](images/launcher-graphics-dark.png) |
@@ -17,7 +21,7 @@ or Windows 10 style. It changes with them while it is open.
 | Setting | What it does |
 |---|---|
 | **Resolution** | **Automatic** reads your monitor on every start. The game's interface can't go wider than about 3276 pixels, so wider monitors render at 3264 pixels wide with the monitor's aspect ratio (4K: 3264 x 1836) and are scaled up |
-| **Custom resolution** | A width, such as `2816`, gives 16:9. A width and height, such as `2816x1584`, sets both |
+| **Custom resolution** | Select the check box to enter a size that isn't in the list. The list is turned off while it's on. A width and height, such as `2560x1440` (1440p), sets both. A width alone, such as `2560`, gives 16:9 |
 | **Display mode** | **Fullscreen (60 Hz)**, **Borderless window** or **Window**. All three survive Alt+Tab |
 | **Anti-aliasing** | MSAA, as offered by your graphics card |
 | **Texture filtering** | Trilinear, or up to 16x anisotropic |
@@ -80,6 +84,7 @@ See [Controllers](controller.md) for the full layout.
 |---|---|
 | **Game language** | The language the game starts in |
 | **Skip intros** | Skips the logo videos at startup. Story videos still play |
+| **Large Address Aware** | Lets the 32-bit game use 4 GB of memory instead of 2 GB, which helps with large textures and mods. Changes one bit in the game's exe. The original is backed up |
 | **24-hour time in save names** | With a 12-hour (AM/PM) Windows time format, the game can't overwrite full save slots. This fixes it for the game only |
 | **Saved games** | **Open** shows the folder with your saves |
 

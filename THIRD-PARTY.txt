@@ -1,4 +1,4 @@
-﻿Dark Corners of the Earth Complete Launcher 1.4.0: third-party components
+﻿Dark Corners of the Earth Launcher 1.5.0: third-party components
 ==========================================================================
 
 Ultimate ASI Loader 7.7.0  (Engine\dinput8.dll)
@@ -11,7 +11,7 @@ Call of Cthulhu Widescreen Fix  (Engine\scripts\CallOfCthulhu.WidescreenFix.asi 
   unmodified binary of the release from 2024-09-11
   https://github.com/ThirteenAG/WidescreenFixesPack/releases/tag/callofcthulhu
 
-Dark Corners of the Earth Complete Launcher  (Engine\scripts\CoCHD.asi, Engine\CoCDCoTELauncher.exe,
+Dark Corners of the Earth Launcher  (Engine\scripts\CoCHD.asi, Engine\CoCDCoTELauncher.exe,
 CoCHD_Setup.exe)
   based on the CoC DCotE HD Patch by BockwurstWilly
   https://github.com/BockwurstWilly/CoC-DCotE-HD-Patch

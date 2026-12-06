@@ -21,7 +21,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 | Output | What it is |
 |---|---|
 | `out\CoCHD_Setup.exe` | One setup with everything embedded: launcher, fixes, guide and licenses |
-| `out\release\DCoTE_Complete_Launcher_<version>.zip` | The release package |
+| `out\release\DCoTE_Launcher_<version>.zip` | The release package |
 
 The version is in `src\common\Text.cs` (`Version.Text`), both `AssemblyInfo.cs` files and `src\asi\cochd.rc`.
 
@@ -32,7 +32,7 @@ them here, so the launcher and `dcotemod.exe` read mod packs the same way.
 
 ```powershell
 # install, update (settings kept), uninstall, then a byte comparison with the starting state
-powershell -ExecutionPolicy Bypass -File tests\e2e.ps1 -GameCopy "<copy: original Engine, Development\pcvideo, MainMenu\ENGAGINGSCREENS>"
+powershell -ExecutionPolicy Bypass -File tests\e2e.ps1 -GameCopy "<copy: original Engine, Development\pcvideo>"
 # PlayStation report parser, offline
 powershell -ExecutionPolicy Bypass -File tests\sony_parse_test.ps1
 ```

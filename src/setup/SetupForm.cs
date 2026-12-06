@@ -12,8 +12,6 @@ namespace CoCHD
         readonly InfoBar checkBar = new InfoBar();
         readonly CheckBox chkDesktop = Theme.Check(T.Get("su_desktop"));
         readonly CheckBox chkStart = Theme.Check(T.Get("su_startmenu"));
-        readonly CheckBox chkLaa = Theme.Check(T.Get("su_laa"));
-        readonly CheckBox chkIntro = Theme.Check(T.Get("su_intro"));
         readonly TextField logBox = new TextField(true);
         readonly FluentButton btnInstall = Theme.Button(T.Get("su_install"), true);
         readonly FluentButton btnUninstall = Theme.Button(T.Get("su_uninstall"), false, Theme.GlyphDelete);
@@ -23,8 +21,6 @@ namespace CoCHD
         readonly Surface bottom = new Surface();
         InkLabel optionsHead, note;
         bool scaled;
-        Bitmap banner;
-        string bannerDir;
 
         const int W = 720, H = 640, M = 20;
 
@@ -43,7 +39,7 @@ namespace CoCHD
             DoubleBuffered = true;
 
             var head = new DoubleBufferedPanel { Bounds = new Rectangle(M - 4, M - 4, W - 2 * M + 8, 96) };
-            head.Paint += (o, e) => Banner.Paint(e.Graphics, head.ClientRectangle, Theme.Window, banner, T.Get("su_hero", Version.Text));
+            head.Paint += (o, e) => Banner.Paint(e.Graphics, head.ClientRectangle, Theme.Window, T.Get("su_hero", Version.Text));
             Controls.Add(head);
 
             int y = 132;
@@ -68,10 +64,10 @@ namespace CoCHD
             var ol = optionsHead = Theme.Label(T.Get("su_options"), Theme.BodyStrong);
             ol.Location = new Point(M, y);
             Controls.Add(ol);
-            options.Bounds = new Rectangle(M, y + 26, W - 2 * M, 136);
-            chkDesktop.Checked = chkStart.Checked = chkLaa.Checked = chkIntro.Checked = true;
+            options.Bounds = new Rectangle(M, y + 26, W - 2 * M, 80);
+            chkDesktop.Checked = chkStart.Checked = true;
             int oy = 12;
-            foreach (var c in new[] { chkDesktop, chkStart, chkLaa, chkIntro })
+            foreach (var c in new[] { chkDesktop, chkStart })
             {
                 c.Location = new Point(14, oy);
                 options.Controls.Add(c);
@@ -159,14 +155,6 @@ namespace CoCHD
         void Revalidate()
         {
             var c = Game.Check(Dir);
-            if (c.Ok && bannerDir != Dir)
-            {
-                if (banner != null)
-                    banner.Dispose();
-                banner = Banner.Load(Dir);
-                bannerDir = Dir;
-                Invalidate(true);
-            }
             if (!c.Ok)
             {
                 checkBar.Severity = Severity.Error;
@@ -179,11 +167,6 @@ namespace CoCHD
             }
             Relayout();
             bool installed = Installer.IsInstalled(Dir);
-            if (installed)
-            {
-                chkIntro.Checked = PatchSettings.IntrosHidden(Dir);
-                chkLaa.Checked = c.LargeAddressAware;
-            }
             btnInstall.Enabled = c.Ok;
             btnInstall.Text = installed ? T.Get("su_update") : T.Get("su_install");
             btnUninstall.Visible = installed;
@@ -213,8 +196,9 @@ namespace CoCHD
             {
                 DesktopShortcut = chkDesktop.Checked,
                 StartMenuShortcut = chkStart.Checked,
-                LargeAddressAware = chkLaa.Checked,
-                SkipIntro = chkIntro.Checked,
+                // a new install turns both on; an update keeps what's set in the launcher's Game page
+                LargeAddressAware = !Installer.IsInstalled(Dir) || Game.Check(Dir).LargeAddressAware,
+                SkipIntro = !Installer.IsInstalled(Dir) || PatchSettings.IntrosHidden(Dir),
             };
         }
 
@@ -291,8 +275,6 @@ namespace CoCHD
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
             Theme.Changed -= OnThemeChanged;
-            if (banner != null)
-                banner.Dispose();
             base.OnFormClosed(e);
         }
     }

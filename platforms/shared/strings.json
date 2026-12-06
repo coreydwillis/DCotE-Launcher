@@ -1,7 +1,7 @@
 {
   "_about": "Texts for the macOS and Linux launchers, English only for now. Keys shared with the Windows launcher mirror src/common/Text.cs.",
   "en": {
-    "app_title": "Dark Corners of the Earth Complete Launcher",
+    "app_title": "Dark Corners of the Earth Launcher",
     "au_note": "The game mixes its own sound (FMOD Ex, without EAX). Set the volume levels in the game.",
     "au_subtitles": "Subtitles",
     "btn_apply": "Apply",
@@ -34,7 +34,7 @@
     "gfx_stretch": "Full-screen menu images",
     "gfx_vsync": "VSync",
     "hero_kicker": "CALL OF CTHULHU",
-    "hero_launcher": "Complete Launcher  ·  Version {0}",
+    "hero_launcher": "Launcher  ·  Version {0}",
     "hero_title": "Dark Corners of the Earth",
     "info_components": "Based on the CoC DCotE HD Patch by BockwurstWilly, under the PolyForm Noncommercial License 1.0.0: free to use, share and change, not for commercial use. Includes ThirteenAG's Widescreen Fix and Ultimate ASI Loader (MIT), and dcotemod from DCoTE Mod Studio (MIT), which uses sucklead's script tools.",
     "info_credits": "Credits",

@@ -1,6 +1,6 @@
 # Contributing
 
-How to report a bug, suggest a feature, or submit a change to the Complete Launcher.
+How to report a bug, suggest a feature, or submit a change to the launcher.
 
 ## Report a Bug or Request a Feature
 

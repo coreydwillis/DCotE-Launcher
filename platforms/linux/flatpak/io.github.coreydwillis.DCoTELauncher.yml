@@ -1,0 +1,47 @@
+# Flatpak build of the Linux launcher (preview).
+#   flatpak-builder --user --install --force-clean build-dir platforms/linux/flatpak/io.github.coreydwillis.DCoTELauncher.yml
+# The launcher only reads: your home folder for Wine prefixes and game folders, and the folders of Flatpak
+# versions of Heroic, Bottles, Lutris and Steam.
+app-id: io.github.coreydwillis.DCoTELauncher
+runtime: org.gnome.Platform
+runtime-version: '47'
+sdk: org.gnome.Sdk
+command: dcote-launcher
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --filesystem=home:ro
+  - --filesystem=~/.var/app/com.heroicgameslauncher.hgl:ro
+  - --filesystem=~/.var/app/com.usebottles.bottles:ro
+  - --filesystem=~/.var/app/net.lutris.Lutris:ro
+  - --filesystem=~/.var/app/com.valvesoftware.Steam:ro
+modules:
+  - name: dcote-launcher
+    buildsystem: simple
+    build-commands:
+      - mkdir -p /app/share/dcote-launcher/dcote_launcher/data
+      - cp -R dcote_launcher/. /app/share/dcote-launcher/dcote_launcher/
+      - cp -R shared /app/share/dcote-launcher/dcote_launcher/data/shared
+      - install -Dm755 dcote-launcher.sh /app/bin/dcote-launcher
+      - install -Dm644 io.github.coreydwillis.DCoTELauncher.desktop -t /app/share/applications
+      - install -Dm644 io.github.coreydwillis.DCoTELauncher.metainfo.xml -t /app/share/metainfo
+      - install -Dm644 icon.svg /app/share/icons/hicolor/scalable/apps/io.github.coreydwillis.DCoTELauncher.svg
+    sources:
+      - type: dir
+        path: ../dcote_launcher
+        dest: dcote_launcher
+      - type: dir
+        path: ../../shared
+        dest: shared
+      - type: file
+        path: ../data/io.github.coreydwillis.DCoTELauncher.desktop
+      - type: file
+        path: ../data/io.github.coreydwillis.DCoTELauncher.metainfo.xml
+      - type: file
+        path: ../../../assets/icon.svg
+      - type: script
+        dest-filename: dcote-launcher.sh
+        commands:
+          - PYTHONPATH=/app/share/dcote-launcher exec python3 -m dcote_launcher "$@"

@@ -25,3 +25,6 @@ __pycache__/
 # Python
 __pycache__/
 *.pyc
+
+# Swift Package Manager
+.build/

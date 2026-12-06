@@ -12,6 +12,7 @@
   <a href="https://github.com/coreydwillis/DCotE-Launcher/releases/latest"><img src="https://img.shields.io/github/v/release/coreydwillis/DCotE-Launcher?label=release" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue" alt="License: PolyForm Noncommercial 1.0.0"></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d4" alt="Platform: Windows 10 and 11">
+  <img src="https://img.shields.io/badge/.NET%20Framework-4-512bd4" alt=".NET Framework 4">
 </p>
 
 ![The launcher's Graphics page](docs/images/launcher-graphics-dark.png)

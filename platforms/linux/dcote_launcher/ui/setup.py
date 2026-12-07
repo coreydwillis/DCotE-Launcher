@@ -13,14 +13,18 @@ from ..core.i18n import t  # noqa: E402
 from .widgets import PLATFORM, action, button, hero  # noqa: E402
 
 
-class SetupView(Adw.ToolbarView):
+class SetupView(Adw.Bin):
+    """A header bar over the search results. Adw.ToolbarView is final, so the view holds one instead of being one."""
+
     def __init__(self, win):
         super().__init__()
         self.win = win
+        view = Adw.ToolbarView()
+        self.set_child(view)
         self.rows = []
         header = Adw.HeaderBar()
         header.set_title_widget(Adw.WindowTitle(title=t("app_title"), subtitle=t("preview_badge", PLATFORM)))
-        self.add_top_bar(header)
+        view.add_top_bar(header)
 
         self.search_button = button(t("setup_search"), self.start_search, "view-refresh-symbolic")
         tools = Gtk.Box(spacing=6)
@@ -37,7 +41,7 @@ class SetupView(Adw.ToolbarView):
         body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         body.append(hero(t("su_hero_plain", data.product()["version"])))
         body.append(page)
-        self.set_content(body)
+        view.set_content(body)
 
     # ---- results ----------------------------------------------------------------------------------------------
 

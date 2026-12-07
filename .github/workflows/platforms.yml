@@ -48,7 +48,7 @@ jobs:
           path: ${{ runner.temp }}/shots
 
   macos:
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests

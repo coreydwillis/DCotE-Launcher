@@ -5,7 +5,7 @@ namespace CoCHD
 {
     static class Version
     {
-        public const string Text = "0.3.10";
+        public const string Text = "0.3.11";
     }
 
     /// <summary>The product's name and its web pages.</summary>
@@ -217,6 +217,12 @@ namespace CoCHD
             { "info_manual", new[] { "Handbuch", "Game manual" } },
             { "manual_pick", new[] { "Wo ist das Handbuch (PDF)? GOG bietet es Besitzern des Spiels als Extra zum Download an.", "Where is the game manual (PDF)? GOG offers it to owners of the game as an extra download." } },
             { "info_uninstall", new[] { "Entfernen", "Uninstall" } },
+            { "info_updates", new[] { "Beim Start nach Updates suchen", "Check for updates on start" } },
+            { "info_updates_desc", new[] { "Fragt höchstens einmal am Tag bei GitHub nach einer neueren Version. Es wird nichts heruntergeladen.", "Asks GitHub for a newer version at most once a day. Nothing is downloaded." } },
+            { "info_check_now", new[] { "Jetzt suchen", "Check now" } },
+            { "upd_available", new[] { "Version {0} ist verfügbar (installiert ist {1}). Die Seite der Version öffnen?", "Version {0} is available (you have {1}). Open the release page?" } },
+            { "upd_current", new[] { "Version {0} ist die neueste.", "Version {0} is the latest." } },
+            { "upd_failed", new[] { "GitHub war nicht erreichbar. Später noch einmal versuchen.", "Could not reach GitHub. Try again later." } },
 
             // status / errors
             { "st_saved", new[] { "Einstellungen gespeichert.", "Settings saved." } },

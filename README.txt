@@ -1,4 +1,4 @@
-Dark Corners of the Earth Launcher 0.3.10
+Dark Corners of the Earth Launcher 0.3.11
 ==================================================
 
 A launcher and fix pack for Call of Cthulhu: Dark Corners of the Earth (GOG release) on
@@ -110,6 +110,9 @@ Notes
 
 Versions
 --------
+  0.3.11 About page: optional update check. On start the launcher asks GitHub for a newer
+         release at most once a day and offers to open its page; Check now asks at once.
+         Nothing is downloaded. Turn it off with Check for updates on start.
   0.3.10 Intro videos on the Game page: Play all, Skip recommended, Skip all, or Custom to
          pick each video. New installs skip the copyright notice and the Bethesda logo, and
          keep the Headfirst logo, the warning and the Call of Cthulhu intro.

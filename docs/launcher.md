@@ -104,6 +104,9 @@ open this guide (**Readme**), the game's manual, DCoTE Mod Studio's page, the ga
 
 The launcher is in English or German. **Automatic** follows the Windows language.
 
+**Check for updates on start** asks GitHub for a newer launcher at most once a day and offers to open the release
+page. **Check now** asks right away. Nothing is downloaded or installed. Turn the switch off to stop the check.
+
 ## Use the launcher with a controller
 
 | Button | Action |

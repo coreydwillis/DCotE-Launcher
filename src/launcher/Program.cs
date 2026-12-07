@@ -44,6 +44,11 @@ namespace CoCHD
                 }
             }
             var form = new LauncherForm(dir);
+            // a newer release on GitHub (optional, at most once a day); /update-check forces it (tests)
+            foreach (var a in args)
+                if (a.Equals("/update-check", StringComparison.OrdinalIgnoreCase))
+                    UpdateCheck.Forced = true;
+            form.Shown += (o, e) => UpdateCheck.OnStart(form, dir);
             // /snapshot=<folder>: show every page for a moment and save it as a PNG (documentation, tests)
             foreach (var a in args)
             {

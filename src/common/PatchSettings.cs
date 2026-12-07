@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -20,6 +21,11 @@ namespace CoCHD
             "beth_logo.wmv", "hf_logo.wmv", "cocdcote_logo.wmv", "cocdcote_logo_french.wmv", "cocdcote_logo_german.wmv",
             "legal.wmv", "legal_french.wmv", "legal_german.wmv", "warning.wmv", "warning_french.wmv", "warning_german.wmv",
         };
+        /// <summary>The five intro videos, each with its language versions: legal_french.wmv belongs to "legal".</summary>
+        public static readonly string[] Intros = { "legal", "beth_logo", "hf_logo", "warning", "cocdcote_logo" };
+        /// <summary>Skip recommended: the copyright notice and the publisher's logo. The studio's logo, the warning
+        /// and the Call of Cthulhu logo still play.</summary>
+        public static readonly string[] RecommendedSkips = { "legal", "beth_logo" };
 
         public string Dir;
 
@@ -44,7 +50,7 @@ namespace CoCHD
         // game
         public bool Subtitles = true;
         public string Language = "English";     // English | Deutsch | Francais
-        public bool SkipIntro;
+        public HashSet<string> SkippedIntros = new HashSet<string>();   // ids from Intros
         public bool LargeAddressAware;          // a header bit of the game's exe (the original is in the backup)
         public bool SaveTime24h = true;         // [Game] SaveTime24h: save names with a 24-hour time
 
@@ -79,7 +85,7 @@ namespace CoCHD
                     s.Language = k.GetValue("Language") as string ?? s.Language;
                 }
             }
-            s.SkipIntro = IntrosHidden(dir);
+            s.SkippedIntros = HiddenIntros(dir);
             try { s.LargeAddressAware = Game.IsLargeAddressAware(File.ReadAllBytes(Path.Combine(dir, Game.Exe))); }
             catch (Exception) { }
             return s;
@@ -108,7 +114,7 @@ namespace CoCHD
             wfp.Save();
 
             WriteRegistry(Resolution, Msaa, Subtitles, Language);
-            SetIntrosHidden(Dir, SkipIntro);
+            SetHiddenIntros(Dir, SkippedIntros);
             SetLargeAddressAware(Dir, LargeAddressAware);
         }
 
@@ -180,11 +186,36 @@ namespace CoCHD
             return IntroVideos.Any(v => File.Exists(Path.Combine(HiddenVideoDir(dir), v)));
         }
 
+        static IEnumerable<string> FilesOf(string intro)
+        {
+            return IntroVideos.Where(v => v.Equals(intro + ".wmv", StringComparison.OrdinalIgnoreCase) ||
+                                          v.StartsWith(intro + "_", StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>The intros whose videos are moved aside.</summary>
+        public static HashSet<string> HiddenIntros(string dir)
+        {
+            return new HashSet<string>(Intros.Where(i => FilesOf(i).Any(v => File.Exists(Path.Combine(HiddenVideoDir(dir), v)))));
+        }
+
+        /// <summary>Moves the videos of the given intros aside and brings all others back.</summary>
+        public static void SetHiddenIntros(string dir, IEnumerable<string> skip)
+        {
+            var set = new HashSet<string>(skip ?? new string[0]);
+            foreach (var i in Intros)
+                MoveVideos(dir, FilesOf(i), set.Contains(i));
+        }
+
         public static void SetIntrosHidden(string dir, bool hide)
+        {
+            MoveVideos(dir, IntroVideos, hide);
+        }
+
+        static void MoveVideos(string dir, IEnumerable<string> files, bool hide)
         {
             var videos = Path.Combine(dir, Game.VideoDir);
             var hidden = HiddenVideoDir(dir);
-            foreach (var v in IntroVideos)
+            foreach (var v in files)
             {
                 string from = Path.Combine(hide ? videos : hidden, v), to = Path.Combine(hide ? hidden : videos, v);
                 if (!File.Exists(from) || File.Exists(to))

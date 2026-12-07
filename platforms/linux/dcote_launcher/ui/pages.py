@@ -79,7 +79,8 @@ def game(win) -> Adw.PreferencesPage:
     saves.set_sensitive(False)
     return _page(_preview_group(
         combo(t("ga_lang"), ["English", "Deutsch"], icon="preferences-desktop-locale-symbolic"),
-        switch(t("ga_intro"), True, t("ga_intro_desc"), icon="media-skip-forward-symbolic"),
+        combo(t("ga_intro"), [t("ga_intro_none"), t("ga_intro_rec"), t("ga_intro_all"), t("ga_intro_custom")], 1,
+              t("ga_intro_desc_recommended"), icon="media-skip-forward-symbolic"),
         switch(t("ga_savetime"), True, t("ga_savetime_note"), icon="document-save-symbolic"),
         switch(t("ga_laa"), win.game_check.large_address_aware, t("ga_laa_desc"), icon="drive-harddisk-solidstate-symbolic"),
         saves,

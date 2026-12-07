@@ -54,7 +54,11 @@ namespace CoCHD
         InkLabel lblPadLook, lblPadStatus;
         // game
         FluentCombo cbLanguage;
-        CheckBox chkSkipIntro, chkSaveTime, chkLaa;
+        CheckBox chkSaveTime, chkLaa;
+        FluentCombo cbIntro;
+        InkLabel lblIntro;
+        readonly Dictionary<string, CheckBox> introChecks = new Dictionary<string, CheckBox>();
+        bool introFilling;
 
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
@@ -726,7 +730,7 @@ namespace CoCHD
             int y;
             var p = NewPage(T.Get("nav_game"), out y);
             cbLanguage = ComboRow(p, ref y, Theme.GlyphLanguage, T.Get("ga_lang"), Options("English", "English", "Deutsch", "Deutsch", "Francais", "Français"));
-            chkSkipIntro = Toggle(p, ref y, Theme.GlyphSkip, T.Get("ga_intro"), T.Get("ga_intro_desc"));
+            BuildIntroCards(p, ref y);
             chkSaveTime = Toggle(p, ref y, Theme.GlyphClock, T.Get("ga_savetime"), T.Get("ga_savetime_note"));
             chkLaa = Toggle(p, ref y, Theme.GlyphMemory, T.Get("ga_laa"), T.Get("ga_laa_desc"));
             var savesDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), @"Bethesda\Call of Cthulhu");
@@ -738,6 +742,77 @@ namespace CoCHD
             };
             Card(p, ref y, "", T.Get("ga_saves"), Game.DemoDir != null ? @"C:\Users\Player\Documents\Bethesda\Call of Cthulhu" : savesDir, saves);
             return p;
+        }
+
+        /// <summary>Intro videos: a preset (play all, skip recommended, skip all) or a custom pick. The check boxes always
+        /// show what will be skipped; they can be changed with Custom.</summary>
+        void BuildIntroCards(Panel p, ref int y)
+        {
+            cbIntro = Options("none", T.Get("ga_intro_none"), "recommended", T.Get("ga_intro_rec"),
+                              "all", T.Get("ga_intro_all"), "custom", T.Get("ga_intro_custom"));
+            Card(p, ref y, Theme.GlyphSkip, T.Get("ga_intro"), T.Get("ga_intro_desc_recommended"), cbIntro, out lblIntro);
+
+            const int Top = 44, Row = 34, Col = 300;
+            int rows = (PatchSettings.Intros.Length + 1) / 2;
+            var list = Stretch(new Surface { IsCard = true, Bounds = new Rectangle(0, y, PageW, Top + rows * Row + 10) });
+            var head = Theme.Label(T.Get("ga_intro_list"), Theme.Caption, Ink.Secondary);
+            head.Location = new Point(56, 14);
+            list.Controls.Add(head);
+            for (int i = 0; i < PatchSettings.Intros.Length; i++)
+            {
+                var id = PatchSettings.Intros[i];
+                var c = Theme.Check(T.Get("intro_" + id));
+                c.Location = new Point(56 + (i / rows) * Col, Top + (i % rows) * Row);
+                list.Controls.Add(c);
+                introChecks[id] = c;
+            }
+            p.Controls.Add(list);
+            y += list.Height + CardGap;
+
+            cbIntro.SelectedIndexChanged += (o, e) =>
+            {
+                if (introFilling)
+                    return;
+                var preset = IntroPreset(Value(cbIntro));
+                if (preset != null)
+                    ShowIntros(preset);
+                UpdateIntroUi();
+            };
+        }
+
+        static IEnumerable<string> IntroPreset(string mode)
+        {
+            switch (mode)
+            {
+                case "none": return new string[0];
+                case "recommended": return PatchSettings.RecommendedSkips;
+                case "all": return PatchSettings.Intros;
+                default: return null;      // custom: the check boxes decide
+            }
+        }
+
+        static string IntroMode(ICollection<string> skipped)
+        {
+            var set = new HashSet<string>(skipped);
+            if (set.Count == 0) return "none";
+            if (set.SetEquals(PatchSettings.RecommendedSkips)) return "recommended";
+            if (set.SetEquals(PatchSettings.Intros)) return "all";
+            return "custom";
+        }
+
+        void ShowIntros(IEnumerable<string> skipped)
+        {
+            var set = new HashSet<string>(skipped);
+            foreach (var kv in introChecks)
+                kv.Value.Checked = set.Contains(kv.Key);
+        }
+
+        void UpdateIntroUi()
+        {
+            var mode = Value(cbIntro);
+            foreach (var c in introChecks.Values)
+                c.Enabled = mode == "custom";
+            lblIntro.Text = T.Get("ga_intro_desc_" + mode);
         }
 
         Control BuildInfoPage()
@@ -898,7 +973,11 @@ namespace CoCHD
             chkPadInvert.Checked = s.PadInvert;
 
             Select(cbLanguage, s.Language);
-            chkSkipIntro.Checked = s.SkipIntro;
+            introFilling = true;
+            Select(cbIntro, IntroMode(s.SkippedIntros));
+            ShowIntros(s.SkippedIntros);
+            introFilling = false;
+            UpdateIntroUi();
             chkSaveTime.Checked = s.SaveTime24h;
             chkLaa.Checked = s.LargeAddressAware;
             UpdateMouseUi();
@@ -932,7 +1011,7 @@ namespace CoCHD
             s.PadInvert = chkPadInvert.Checked;
 
             s.Language = Value(cbLanguage);
-            s.SkipIntro = chkSkipIntro.Checked;
+            s.SkippedIntros = new HashSet<string>(introChecks.Where(kv => kv.Value.Checked).Select(kv => kv.Key));
             s.SaveTime24h = chkSaveTime.Checked;
             s.LargeAddressAware = chkLaa.Checked;
         }

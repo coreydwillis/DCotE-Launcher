@@ -1,0 +1,78 @@
+# Builds and tests the macOS and Linux launchers (previews) and takes their screenshots.
+name: macOS and Linux
+
+on:
+  push:
+    branches: [main]
+    paths: [platforms/**, assets/**, payload/ModPacks/**, .github/workflows/platforms.yml]
+  pull_request:
+    paths: [platforms/**, assets/**, payload/ModPacks/**, .github/workflows/platforms.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install GTK 4 and libadwaita
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 xvfb adwaita-icon-theme fonts-cantarell
+      - name: Unit tests
+        run: python3 -m unittest discover -v platforms/linux/tests
+      - name: Install script
+        run: |
+          platforms/linux/install.sh --prefix "$RUNNER_TEMP/prefix"
+          test -x "$RUNNER_TEMP/prefix/bin/dcote-launcher"
+          platforms/linux/install.sh --prefix "$RUNNER_TEMP/prefix" --uninstall
+          test ! -e "$RUNNER_TEMP/prefix/bin/dcote-launcher"
+      - name: Screenshots
+        env:
+          GSK_RENDERER: cairo
+          GDK_BACKEND: x11
+          NO_AT_BRIDGE: '1'
+        run: |
+          python3 platforms/tools/make_demo_game.py "$RUNNER_TEMP/demo-game"
+          cd platforms/linux
+          for theme in light dark; do
+            timeout 120 xvfb-run -a -s "-screen 0 1280x900x24" \
+              python3 -m dcote_launcher --theme $theme --demo "$RUNNER_TEMP/demo-game" --snapshot "$RUNNER_TEMP/shots"
+          done
+          ls -l "$RUNNER_TEMP/shots"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-screenshots
+          path: ${{ runner.temp }}/shots
+
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit tests
+        working-directory: platforms/macos
+        run: swift test
+      - name: Build the app
+        working-directory: platforms/macos
+        run: ./build.sh --dmg
+      - name: Screenshots
+        run: |
+          python3 platforms/tools/make_demo_game.py "$RUNNER_TEMP/demo-game"
+          app="platforms/macos/out/Dark Corners of the Earth Launcher.app/Contents/MacOS/DCoTELauncher"
+          for theme in light dark; do
+            "$app" --theme $theme --demo "$RUNNER_TEMP/demo-game" --snapshot "$RUNNER_TEMP/shots" &
+            pid=$!
+            for i in $(seq 1 90); do kill -0 $pid 2>/dev/null || break; sleep 1; done
+            kill $pid 2>/dev/null || true
+          done
+          ls -l "$RUNNER_TEMP/shots"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-app
+          path: platforms/macos/out/*.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-screenshots
+          path: ${{ runner.temp }}/shots

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.coreydwillis.DCoTELauncher</id>
+  <name>Dark Corners of the Earth Launcher</name>
+  <summary>Settings and mod packs for Call of Cthulhu: Dark Corners of the Earth</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary=https://polyformproject.org/licenses/noncommercial/1.0.0</project_license>
+  <developer id="io.github.coreydwillis">
+    <name>Corey Willis</name>
+  </developer>
+  <description>
+    <p>A preview of the Dark Corners of the Earth Launcher for Linux. It finds the GOG release of the game in Wine
+    prefixes, Heroic, Lutris, Bottles and Steam, checks its version, and shows the launcher's pages and the game's
+    mod packs.</p>
+    <p>Installing the fixes, changing settings and starting the game come later, once the decompilation and
+    recompilation work for the game has been evaluated.</p>
+  </description>
+  <launchable type="desktop-id">io.github.coreydwillis.DCoTELauncher.desktop</launchable>
+  <url type="homepage">https://github.com/coreydwillis/DCotE-Launcher</url>
+  <url type="bugtracker">https://github.com/coreydwillis/DCotE-Launcher/issues</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.3.9" date="2026-12-06"/>
+  </releases>
+</component>

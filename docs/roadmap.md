@@ -58,7 +58,8 @@ console games to macOS and Linux:
 | Status | Step |
 |---|---|
 | 🔭 | **Proton and Wine.** Test the game, the fixes and the launcher under Proton on Linux and the Steam Deck, and under Wine on macOS, and document what works |
-| 🔭 | **A cross-platform launcher.** Move the launcher's settings, mod pack and install code to a shared library, with a user interface that runs natively on Windows, macOS and Linux |
+| 🧪 | **Native launchers.** Previews for macOS (SwiftUI) and Linux (GTK 4 and libadwaita) find the game, check its version and show the pages and mod packs. See [platforms](../platforms/README.md) |
+| 🔭 | **Settings and playing.** Changing settings, installing the fixes and starting the game from the macOS and Linux launchers. This comes once the decompilation and recompilation work has been evaluated |
 | 🔭 | **Native graphics and input.** Learn from projects that translate or recompile old Direct3D games, and from their layers that map DirectX to Vulkan and Metal, to see what a native build of the fixes would need |
 | 🔭 | **Mods everywhere.** Apply mod packs on every system with `dcotemod`, which DCoTE Mod Studio builds on .NET and can target macOS and Linux |
 

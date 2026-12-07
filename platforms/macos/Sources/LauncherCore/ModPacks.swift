@@ -1,0 +1,130 @@
+import Foundation
+
+/// A mod pack in the game's mods/ModPacks folder. Read only: turning packs on and applying them comes later.
+/// The format is described in DCoTE Mod Studio's docs/mod-packs.md; src/common/ModPacks.cs reads it on Windows.
+public struct ModPack: Identifiable {
+    public var id: String
+    public var name: String
+    public var version = ""
+    public var author = ""
+    public var description = ""
+    public var attribution = ""
+    public var newGame = false
+    public var aiArt = ""
+    public var aiNote = ""
+    public var tags: [String] = []
+    public var changes: [String] = []
+    public var enabled = false
+    public var counts: [String: Int] = [:]
+    public var broken = ""
+
+    public init(id: String, name: String) {
+        self.id = id
+        self.name = name
+    }
+
+    /// What the pack changes, as the Windows list shows it: "2 scripts, 1 setting".
+    public func summary() -> String {
+        if !broken.isEmpty { return t("mods_broken") }
+        let kinds = [("scripts", "mods_script", "mods_scripts"), ("settings", "mods_setting", "mods_settings"),
+                     ("levels", "mods_level", "mods_levels"), ("text", "mods_textline", "mods_textlines"),
+                     ("files", "mods_file", "mods_files")]
+        return kinds.compactMap { key, one, many -> String? in
+            let n = counts[key] ?? 0
+            return n == 0 ? nil : n == 1 ? t(one) : t(many, n)
+        }.joined(separator: ", ")
+    }
+
+    public func details() -> String {
+        var head = name + (version.isEmpty ? "" : " " + version)
+        if !author.isEmpty { head += "  ·  " + t("mods_by", author) }
+        var lines = [head]
+        if !broken.isEmpty { return (lines + [broken]).joined(separator: "\n") }
+        if !description.isEmpty { lines.append(description) }
+        if newGame { lines.append(t("mods_newgame")) }
+        lines.append("")
+        lines.append(t(aiArt == "yes" ? "mods_ai_yes" : aiArt == "no" ? "mods_ai_no" : "mods_ai_unknown"))
+        if !aiNote.isEmpty { lines.append(t("mods_ai_note", aiNote)) }
+        if !tags.isEmpty { lines.append(t("mods_tags", tags.joined(separator: ", "))) }
+        if !attribution.isEmpty { lines += ["", t("mods_credits"), attribution] }
+        if !changes.isEmpty { lines += ["", t("mods_changes")] + changes.map { "  " + $0 } }
+        return lines.joined(separator: "\n")
+    }
+}
+
+public enum ModPackReader {
+    static func normalizeAI(_ value: Any?) -> String {
+        let v = "\(value ?? "")".trimmingCharacters(in: .whitespaces).lowercased()
+        if ["yes", "y", "true", "1"].contains(v) { return "yes" }
+        if ["no", "n", "false", "0"].contains(v) { return "no" }
+        return ""
+    }
+
+    static func fileCount(_ folder: URL) -> Int {
+        guard let e = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isRegularFileKey]) else { return 0 }
+        var n = 0
+        for case let url as URL in e where (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true {
+            n += 1
+        }
+        return n
+    }
+
+    public static func read(_ folder: URL) -> ModPack {
+        var pack = ModPack(id: folder.lastPathComponent, name: folder.lastPathComponent)
+        guard let data = try? Data(contentsOf: folder.appendingPathComponent("modpack.json")),
+              let doc = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            pack.broken = "modpack.json can't be read."
+            return pack
+        }
+        func text(_ key: String) -> String { doc[key].map { "\($0)" } ?? "" }
+        pack.id = doc["id"] as? String ?? pack.id
+        pack.name = doc["name"] as? String ?? pack.name
+        pack.version = text("version")
+        pack.author = text("author")
+        pack.description = text("description")
+        pack.attribution = text("attribution")
+        pack.newGame = doc["new_game"] as? Bool ?? false
+        pack.aiArt = normalizeAI(doc["ai_art"])
+        pack.aiNote = text("ai_note")
+        pack.tags = (doc["tags"] as? [Any] ?? []).map { "\($0)" }
+        pack.changes = (doc["changes"] as? [Any] ?? []).map { "\($0)" }
+        let settings = doc["settings"] as? [[String: Any]] ?? []
+        pack.counts = [
+            "scripts": (doc["scripts"] as? [Any])?.count ?? 0,
+            "settings": settings.reduce(0) { $0 + max(1, ($1["values"] as? [String: Any])?.count ?? 0) },
+            "levels": (doc["levels"] as? [String: Any])?.count ?? 0,
+            "text": (doc["text"] as? [String: Any])?.count ?? 0,
+            "files": fileCount(folder.appendingPathComponent("files")),
+        ]
+        return pack
+    }
+
+    /// The game's mod packs: first in the saved order, then the rest by name.
+    public static func list(_ game: URL?) -> [ModPack] {
+        guard let game = game else { return [] }
+        let info = Shared.json("game.json")
+        guard let dir = GameFinder.findFile(game, info["modPacks"] as? String ?? "mods/ModPacks"),
+              let items = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) else {
+            return []
+        }
+        var packs = items
+            .filter { FileManager.default.fileExists(atPath: $0.appendingPathComponent("modpack.json").path) }
+            .sorted { $0.lastPathComponent.lowercased() < $1.lastPathComponent.lowercased() }
+            .map(read)
+        var enabled = Set<String>()
+        var order: [String] = []
+        if let state = GameFinder.findFile(game, info["modState"] as? String ?? "mods/ModPacks/modpacks.json"),
+           let data = try? Data(contentsOf: state),
+           let doc = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            enabled = Set((doc["enabled"] as? [Any] ?? []).map { "\($0)" })
+            order = (doc["order"] as? [Any] ?? []).map { "\($0)" }
+        }
+        for i in packs.indices { packs[i].enabled = enabled.contains(packs[i].id) }
+        let rank = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+        packs.sort { a, b in
+            let ra = rank[a.id] ?? rank.count, rb = rank[b.id] ?? rank.count
+            return ra != rb ? ra < rb : a.name.lowercased() < b.name.lowercased()
+        }
+        return packs
+    }
+}

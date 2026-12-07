@@ -28,6 +28,7 @@ def _preview_group(*rows) -> Adw.PreferencesGroup:
 def graphics(win) -> Adw.PreferencesPage:
     return _page(_preview_group(
         combo(t("gfx_res"), [t("gfx_res_auto_plain")], icon="view-fullscreen-symbolic"),
+        switch(t("gfx_res_custom_row"), False, t("gfx_res_custom_off"), icon="document-edit-symbolic"),
         combo(t("gfx_mode"), [t("gfx_mode_fs"), t("gfx_mode_bl"), t("gfx_mode_win")], icon="video-display-symbolic"),
         combo(t("gfx_aa"), [t("gfx_off"), "2x MSAA", "4x MSAA", "8x MSAA"], 3, icon="applications-graphics-symbolic"),
         combo(t("gfx_af"), [t("gfx_af_off")] + [t("gfx_af_x", n) for n in (2, 4, 8, 16)], 4, icon="image-x-generic-symbolic"),
@@ -80,6 +81,7 @@ def game(win) -> Adw.PreferencesPage:
         combo(t("ga_lang"), ["English", "Deutsch"], icon="preferences-desktop-locale-symbolic"),
         switch(t("ga_intro"), True, t("ga_intro_desc"), icon="media-skip-forward-symbolic"),
         switch(t("ga_savetime"), True, t("ga_savetime_note"), icon="document-save-symbolic"),
+        switch(t("ga_laa"), win.game_check.large_address_aware, t("ga_laa_desc"), icon="drive-harddisk-solidstate-symbolic"),
         saves,
     ))
 

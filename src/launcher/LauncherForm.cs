@@ -849,7 +849,14 @@ namespace CoCHD
                 Application.Restart();
             };
 
+            // updates: optional, saved at once (not with the game settings)
+            var chkUpdates = Toggle(p, ref y, Theme.GlyphRefresh, T.Get("info_updates"), T.Get("info_updates_desc"));
+            chkUpdates.Checked = UpdateCheck.Enabled(dir);
+            chkUpdates.CheckedChanged += (o, e) => UpdateCheck.SetEnabled(dir, chkUpdates.Checked);
+
             y += 8;
+            var checkNow = Theme.Button(T.Get("info_check_now"), false, Theme.GlyphSync);
+            checkNow.Click += (o, e) => UpdateCheck.Now(this, dir);
             var readme = Theme.Button(T.Get("info_readme"), false, Theme.GlyphDocument);
             readme.Click += (o, e) =>
             {
@@ -870,7 +877,7 @@ namespace CoCHD
                 Process.Start(new ProcessStartInfo(u, "/uninstall") { WorkingDirectory = dir });
                 Close();
             };
-            ButtonRow(p, y, readme, manual, studio, remove);
+            ButtonRow(p, y, checkNow, readme, manual, studio, remove);
             y += 32;
 
             SubHead(p, ref y, T.Get("info_credits"), null);

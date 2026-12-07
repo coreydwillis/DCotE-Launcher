@@ -59,6 +59,7 @@ powershell -ExecutionPolicy Bypass -File tests\sony_parse_test.ps1
 | Launcher, setup | `/demo=<folder>` | Opens a clean copy of the game and shows it under a neutral path (screenshots) |
 | Launcher, setup | `/theme=light\|dark` | Uses light or dark mode, whatever Windows is set to |
 | Launcher | `/lang=en\|de` | Sets the launcher's language |
+| Launcher | `/update-check` | Checks GitHub for a newer release on start, even if it was checked today |
 | Launcher | `/keys=modern\|original` | Applies a key layout to the game's options without opening the window |
 | Setup | `/install /silent /dir="<game folder>"` | Installs without a window. Add `/nodesktop`, `/nostartmenu`, `/nolaa` or `/intros` to change the options. An update keeps the Large Address Aware and intro video settings from the launcher unless you pass `/nolaa` or `/intros` |
 | Setup | `/uninstall /silent` | Uninstalls without a window |

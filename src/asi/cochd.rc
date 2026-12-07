@@ -12,12 +12,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "Corey Willis"
             VALUE "FileDescription", "Dark Corners of the Earth Launcher - resolution, display mode, 60 fps, anisotropic filtering, precise mouse look, gamepad"
-            VALUE "FileVersion", "0.3.10.0"
+            VALUE "FileVersion", "0.3.11.0"
             VALUE "InternalName", "CoCHD"
             VALUE "LegalCopyright", "Copyright 2026 BockwurstWilly and Corey Willis - PolyForm Noncommercial 1.0.0"
             VALUE "OriginalFilename", "CoCHD.asi"
             VALUE "ProductName", "Dark Corners of the Earth Launcher"
-            VALUE "ProductVersion", "0.3.10"
+            VALUE "ProductVersion", "0.3.11"
         END
     END
     BLOCK "VarFileInfo"

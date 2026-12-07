@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -43,11 +45,15 @@ namespace CoCHD
             };
             modGrid.DefaultCellStyle.Font = Theme.Body;
             modGrid.DefaultCellStyle.Padding = new Padding(Theme.S(4), 0, Theme.S(4), 0);
-            modGrid.RowTemplate.Height = TextRenderer.MeasureText("Ag", Theme.Body).Height + Theme.S(14);
+            modGrid.RowTemplate.Height = Math.Max(TextRenderer.MeasureText("Ag", Theme.Body).Height + Theme.S(14), Theme.S(36));
             var on = new DataGridViewCheckBoxColumn { Width = Theme.S(44), AutoSizeMode = DataGridViewAutoSizeColumnMode.None, SortMode = DataGridViewColumnSortMode.NotSortable };
+            // the pack's logo (modpack.json "logo"), or a tile with the Mods icon when it has none or it fails a check
+            var logo = new DataGridViewImageColumn { Width = Theme.S(40), AutoSizeMode = DataGridViewAutoSizeColumnMode.None, SortMode = DataGridViewColumnSortMode.NotSortable, ImageLayout = DataGridViewImageCellLayout.Normal };
+            logo.DefaultCellStyle.NullValue = null;
+            logo.DefaultCellStyle.Padding = new Padding(0);
             var name = new DataGridViewTextBoxColumn { ReadOnly = true, AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, FillWeight = 60, SortMode = DataGridViewColumnSortMode.NotSortable, Tag = "value" };
             var what = new DataGridViewTextBoxColumn { ReadOnly = true, AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, FillWeight = 40, SortMode = DataGridViewColumnSortMode.NotSortable };
-            modGrid.Columns.AddRange(new DataGridViewColumn[] { on, name, what });
+            modGrid.Columns.AddRange(new DataGridViewColumn[] { on, logo, name, what });
             // the tick column is drawn as a Fluent check box
             modGrid.CellPainting += (o, e) =>
             {
@@ -115,6 +121,11 @@ namespace CoCHD
                 return;
             }
             modFilling = true;
+            foreach (DataGridViewRow old in modGrid.Rows)
+            {
+                var img = old.Cells[1].Value as Image;
+                if (img != null && img != fallbackLogo) img.Dispose();
+            }
             modGrid.Rows.Clear();
             foreach (var pack in mods.Packs)
             {
@@ -124,20 +135,20 @@ namespace CoCHD
                 Count(parts, "mods_file", pack.OverrideFiles().Count + pack.Textures.Count);
                 Count(parts, "mods_level", pack.Levels.Count);
                 Count(parts, "mods_textline", pack.Text.Count);
-                int r = modGrid.Rows.Add(mods.IsEnabled(pack.Id), pack.Name + "  " + pack.Version, string.Join(", ", parts.ToArray()));
+                int r = modGrid.Rows.Add(mods.IsEnabled(pack.Id), PackLogoImage(pack), pack.Name + "  " + pack.Version, string.Join(", ", parts.ToArray()));
                 modGrid.Rows[r].Tag = pack.Id;
                 if (string.Equals(pack.Id, keep, StringComparison.OrdinalIgnoreCase))
-                    modGrid.CurrentCell = modGrid.Rows[r].Cells[1];
+                    modGrid.CurrentCell = modGrid.Rows[r].Cells[2];
             }
             // packs whose modpack.json can't be read: listed greyed out, so a typo doesn't make a pack vanish
             foreach (var b in mods.Broken)
             {
-                int r = modGrid.Rows.Add(false, Path.GetFileName(b.Key.TrimEnd('\\')), T.Get("mods_broken"));
+                int r = modGrid.Rows.Add(false, FallbackLogo(), Path.GetFileName(b.Key.TrimEnd('\\')), T.Get("mods_broken"));
                 var row = modGrid.Rows[r];
                 row.Tag = "!" + b.Key;
                 row.Cells[0].ReadOnly = true;
                 row.DefaultCellStyle.ForeColor = Theme.TextDisabled;
-                row.Cells[2].Style.ForeColor = Theme.Warn;
+                row.Cells[3].Style.ForeColor = Theme.Warn;
             }
             modFilling = false;
             ShowModInfo();
@@ -162,7 +173,7 @@ namespace CoCHD
                     LoadMods();
                     foreach (DataGridViewRow row in modGrid.Rows)
                         if (string.Equals(row.Tag as string, id, StringComparison.OrdinalIgnoreCase))
-                            modGrid.CurrentCell = row.Cells[1];
+                            modGrid.CurrentCell = row.Cells[2];
                     SetStatus(T.Get(wasOn ? "mods_importedon" : "mods_imported", lib.Get(id) != null ? lib.Get(id).Name : id), Ink.Secondary);
                 }
                 catch (Exception ex)
@@ -170,6 +181,68 @@ namespace CoCHD
                     MessageBox.Show(this, T.Get("mods_importfail", ex.Message), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
             }
+        }
+
+        Bitmap fallbackLogo;
+
+        int LogoSide { get { return Math.Max(modGrid.RowTemplate.Height - Theme.S(8), Theme.S(16)); } }
+
+        /// <summary>A pack's logo, drawn to the row's size, or the fallback tile. The file passes PackLogo's checks
+        /// (kind by its first bytes, file and picture size, inside the pack, no links) before it is decoded, from the
+        /// same bytes that were checked; a decode that fails, or a picture of another size than its header said, gets
+        /// the fallback too.</summary>
+        Image PackLogoImage(ModPack pack)
+        {
+            string error;
+            string file = pack.LogoFile(out error);
+            if (file == null)
+                return FallbackLogo();
+            try
+            {
+                byte[] data = File.ReadAllBytes(file);
+                string kind;
+                int w, h;
+                if (PackLogo.CheckBytes(data, out kind, out w, out h) != null)
+                    return FallbackLogo();
+                using (var ms = new MemoryStream(data))
+                using (var img = Image.FromStream(ms, false, true))
+                {
+                    var want = kind == "png" ? ImageFormat.Png : ImageFormat.Jpeg;
+                    if (img.Width != w || img.Height != h || !img.RawFormat.Equals(want))
+                        return FallbackLogo();
+                    int side = LogoSide;
+                    var bmp = new Bitmap(side, side, PixelFormat.Format32bppArgb);
+                    using (var g = Graphics.FromImage(bmp))
+                    {
+                        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                        g.SmoothingMode = SmoothingMode.AntiAlias;
+                        float k = (float)side / Math.Max(w, h);
+                        float dw = w * k, dh = h * k;
+                        g.DrawImage(img, new RectangleF((side - dw) / 2, (side - dh) / 2, dw, dh));
+                    }
+                    return bmp;
+                }
+            }
+            catch (Exception)
+            {
+                return FallbackLogo();
+            }
+        }
+
+        /// <summary>The tile shown for a pack without a usable logo: the Mods icon on a rounded square.</summary>
+        Image FallbackLogo()
+        {
+            int side = LogoSide;
+            if (fallbackLogo != null && fallbackLogo.Width == side)
+                return fallbackLogo;
+            fallbackLogo = new Bitmap(side, side, PixelFormat.Format32bppArgb);
+            using (var g = Graphics.FromImage(fallbackLogo))
+            {
+                Theme.Surface(g, new RectangleF(0, 0, side, side), Theme.S(4), Theme.Control, Theme.ControlStroke);
+                Theme.Glyph(g, Theme.GlyphPuzzle, Theme.Icon16, new Rectangle(0, 0, side, side), Theme.TextSecondary);
+            }
+            return fallbackLogo;
         }
 
         static void Count(List<string> parts, string key, int n)

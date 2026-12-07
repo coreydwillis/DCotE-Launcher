@@ -73,7 +73,7 @@ namespace CoCHD
                             throw new InvalidOperationException(T.Get("err_nogame"));
                         var inst = new Installer(line => { w.WriteLine(line); w.Flush(); });
                         if (install)
-                            inst.Install(dir, Options(args));
+                            inst.Install(dir, Options(args, dir));
                         else
                             inst.Uninstall(dir);
                         return 0;
@@ -134,7 +134,7 @@ namespace CoCHD
             var dir = Arg(args, "/dir=");
             try
             {
-                new Installer(_ => { }).Install(dir, Options(args));
+                new Installer(_ => { }).Install(dir, Options(args, dir));
                 MessageBox.Show(form, T.Get("su_success"), form.Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
@@ -144,14 +144,27 @@ namespace CoCHD
             form.Close();
         }
 
-        static InstallOptions Options(string[] args)
+        /// <summary>/nolaa and /intros turn those off. Without them, a new install turns both on and an update keeps
+        /// what the launcher's Game page set.</summary>
+        static InstallOptions Options(string[] args, string dir)
         {
+            bool update = false, laa = true, skip = true;
+            try
+            {
+                update = !string.IsNullOrEmpty(dir) && Installer.IsInstalled(dir);
+                if (update)
+                {
+                    laa = Game.Check(dir).LargeAddressAware;
+                    skip = PatchSettings.IntrosHidden(dir);
+                }
+            }
+            catch (Exception) { }
             return new InstallOptions
             {
                 DesktopShortcut = !Has(args, "/nodesktop"),
                 StartMenuShortcut = !Has(args, "/nostartmenu"),
-                LargeAddressAware = !Has(args, "/nolaa"),
-                SkipIntro = !Has(args, "/intros"),
+                LargeAddressAware = laa && !Has(args, "/nolaa"),
+                SkipIntro = skip && !Has(args, "/intros"),
             };
         }
 

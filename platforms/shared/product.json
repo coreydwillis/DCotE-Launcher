@@ -1,7 +1,7 @@
 {
   "_about": "Name, version and links shared by the macOS and Linux launchers. Keep the version the same as Version.Text in src/common/Text.cs.",
   "name": "Dark Corners of the Earth Launcher",
-  "version": "0.3.8",
+  "version": "0.3.9",
   "appId": "io.github.coreydwillis.DCoTELauncher",
   "repo": "https://github.com/coreydwillis/DCotE-Launcher",
   "roadmap": "https://github.com/coreydwillis/DCotE-Launcher/blob/main/docs/roadmap.md",

@@ -1,4 +1,4 @@
-Dark Corners of the Earth Launcher 0.3.8
+Dark Corners of the Earth Launcher 0.3.9
 ==================================================
 
 A launcher and fix pack for Call of Cthulhu: Dark Corners of the Earth (GOG release) on
@@ -110,6 +110,9 @@ Notes
 
 Versions
 --------
+  0.3.9  A silent update (/install /silent) keeps Large Address Aware and Skip intros as
+         set in the launcher. The launcher can't crash anymore when it's closed while it reads
+         the game's lines in the background.
   0.3.8  Follows 1.4.1. Version numbers start again below 1.0, the same as DCoTE Mod
          Studio's, because the launcher is still early and not ready for a full release.
          Renamed to Dark Corners of the Earth Launcher, with a new icon. No game artwork in the

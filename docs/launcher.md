@@ -83,7 +83,7 @@ See [Controllers](controller.md) for the full layout.
 | Setting | What it does |
 |---|---|
 | **Game language** | The language the game starts in |
-| **Skip intros** | Skips the logo videos at startup. Story videos still play |
+| **Intro videos** | Which intro videos play at startup. **Skip recommended** skips the copyright notice and the Bethesda logo, and keeps the Headfirst logo, the warning and the Call of Cthulhu intro. **Skip all** skips all five. **Custom** lets you pick each video. Story videos always play |
 | **Large Address Aware** | Lets the 32-bit game use 4 GB of memory instead of 2 GB, which helps with large textures and mods. Changes one bit in the game's exe. The original is backed up |
 | **24-hour time in save names** | With a 12-hour (AM/PM) Windows time format, the game can't overwrite full save slots. This fixes it for the game only |
 | **Saved games** | **Open** shows the folder with your saves |

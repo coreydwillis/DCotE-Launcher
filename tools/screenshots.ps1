@@ -40,6 +40,9 @@ Copy-Item "$root\payload\ModPacks" "$demo\mods\ModPacks" -Recurse
 # the Mods page only checks that dcotemod.exe is there; it never runs while the pictures are taken
 New-Item -ItemType Directory -Force "$demo\_HDPatch\DCoTE-mods" | Out-Null
 New-Item -ItemType File "$demo\_HDPatch\DCoTE-mods\dcotemod.exe" | Out-Null
+# the Game page shows "Skip recommended": empty stand-ins for the two videos it moves aside
+New-Item -ItemType Directory -Force "$demo\_HDPatch_Backup\pcvideo" | Out-Null
+foreach ($v in 'legal.wmv', 'beth_logo.wmv') { New-Item -ItemType File "$demo\_HDPatch_Backup\pcvideo\$v" | Out-Null }
 
 if (Test-Path $Out) { Get-ChildItem $Out -Filter '*.png' | Remove-Item }
 foreach ($t in 'light', 'dark') {

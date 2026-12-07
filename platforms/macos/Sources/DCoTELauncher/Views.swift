@@ -266,7 +266,9 @@ struct GamePage: View {
     var body: some View {
         PreviewForm {
             Picker(selection: .constant(0)) { Text("English").tag(0); Text("Deutsch").tag(1) } label: { Label(t("ga_lang"), systemImage: "globe") }
-            Toggle(isOn: .constant(true)) { described(t("ga_intro"), t("ga_intro_desc"), "forward.end") }
+            Picker(selection: .constant(1)) {
+                Text(t("ga_intro_none")).tag(0); Text(t("ga_intro_rec")).tag(1); Text(t("ga_intro_all")).tag(2); Text(t("ga_intro_custom")).tag(3)
+            } label: { described(t("ga_intro"), t("ga_intro_desc_recommended"), "forward.end") }
             Toggle(isOn: .constant(true)) { described(t("ga_savetime"), t("ga_savetime_note"), "clock") }
             Toggle(isOn: .constant(model.check.largeAddressAware)) { described(t("ga_laa"), t("ga_laa_desc"), "memorychip") }
             LabeledContent { Button(t("ga_saves_open")) {} } label: { Label(t("ga_saves"), systemImage: "folder") }

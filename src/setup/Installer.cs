@@ -144,10 +144,12 @@ namespace CoCHD
                 log(T.Get("log_registry"));
             }
 
-            // 5. intro videos
-            if (o.SkipIntro)
+            // 5. intro videos: a new install skips the recommended ones; an update keeps the launcher's choice
+            if (!o.SkipIntro)
+                PatchSettings.SetIntrosHidden(dir, false);
+            else if (!update)
             {
-                PatchSettings.SetIntrosHidden(dir, true);
+                PatchSettings.SetHiddenIntros(dir, PatchSettings.RecommendedSkips);
                 log(T.Get("log_intro"));
             }
 

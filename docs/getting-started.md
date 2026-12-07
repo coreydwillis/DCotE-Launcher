@@ -25,7 +25,7 @@
 
 5. Select **Install**.
 
-A new install turns on **Large Address Aware** and **Skip intros**. You can change both on the launcher's
+A new install turns on **Large Address Aware** and skips the copyright notice and the Bethesda logo at startup. You can change both on the launcher's
 [Game page](launcher.md#game).
 
 ![The setup window](images/setup-light.png)
@@ -60,7 +60,7 @@ Every original file comes back from the backup. Your saved games and settings ar
 | `Engine\scripts\` | The Widescreen Fix and `CoCHD.asi`, with their settings files |
 | `Engine\CoCDCoTELauncher.exe` | The launcher. The original is backed up |
 | `Engine\CoCMainWin32.exe` | Only the Large Address Aware bit, while it's on. The original is backed up |
-| `Development\pcvideo\` | The logo videos move to the backup, while **Skip intros** is on |
+| `Development\pcvideo\` | Skipped intro videos move to the backup until you play them again |
 | `_HDPatch\` | The setup (for uninstalling), this guide, licenses and `dcotemod.exe` |
 | `_HDPatch_Backup\` | The original files |
 | `mods\ModPacks\` | The five built-in mod packs |

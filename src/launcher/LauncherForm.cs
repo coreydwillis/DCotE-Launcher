@@ -183,11 +183,16 @@ namespace CoCHD
                 if (!Quotes.Cached && tool != null)
                     System.Threading.ThreadPool.QueueUserWorkItem(_ =>
                     {
-                        if (!Quotes.Build(tool, dir))
-                            return;
-                        var q = Quotes.Pick();
-                        if (q != null && IsHandleCreated)
-                            BeginInvoke(new Action(() => motto.Text = "“" + q + "”"));
+                        // the window may be gone by now: nothing here may throw on this thread
+                        try
+                        {
+                            if (!Quotes.Build(tool, dir))
+                                return;
+                            var q = Quotes.Pick();
+                            if (q != null && IsHandleCreated && !IsDisposed)
+                                BeginInvoke(new Action(() => { if (!motto.IsDisposed) motto.Text = "“" + q + "”"; }));
+                        }
+                        catch (Exception) { }
                     });
             }
 

@@ -151,6 +151,24 @@ class ModPackTests(unittest.TestCase):
     def test_no_game(self):
         self.assertEqual([], modpacks.list_packs(None))
 
+    def test_logo_rules(self):
+        import struct
+        import zlib
+
+        def png(w, h):
+            ihdr = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
+            return b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + b"IHDR" + ihdr + struct.pack(">I", zlib.crc32(b"IHDR" + ihdr))
+
+        folder = self.game / "mods/ModPacks/more-ammo"
+        for name, data in (("good.png", png(128, 128)), ("near.png", png(128, 110)), ("wide.png", png(256, 64)),
+                           ("small.png", png(32, 32)), ("fake.png", b"GIF89a" + b"\0" * 40)):
+            (folder / name).write_bytes(data)
+        self.assertIsNotNone(modpacks.check_logo(folder, "good.png"))
+        self.assertIsNotNone(modpacks.check_logo(folder, "near.png"))
+        for rel in ("wide.png", "small.png", "fake.png", "missing.png", "../more-ammo/good.png", "/etc/good.png", "modpack.json"):
+            self.assertIsNone(modpacks.check_logo(folder, rel), rel)
+        self.assertIn("512 KB", modpacks.check_logo_bytes(png(128, 128) + b"\0" * (513 * 1024)))
+
 
 class TextAndConfigTests(unittest.TestCase):
     def test_no_dashes_in_new_texts(self):

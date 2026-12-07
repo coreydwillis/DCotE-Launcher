@@ -1,5 +1,5 @@
 // DCoTE-mods - mod packs: reading them, turning them on and off, and applying the enabled ones.
-// Shared by dcotemod.exe and the HD Patch launcher (C# 7.3 on .NET Framework 4: nothing newer here).
+// Shared by dcotemod.exe and the Complete Launcher (C# 7.3 on .NET Framework 4: nothing newer here).
 // Format: docs/mod-packs.md. MIT License - see LICENSE in the DCoTE-mods repository.
 //
 //   <game>\mods\                        the game reads <game>\mods\X instead of <game>\X through the
@@ -216,6 +216,9 @@ namespace DCoTEMods.Packs
         public string AiArt = "";
         /// <summary>What the AI was used for, in the author's words (optional).</summary>
         public string AiNote = "";
+        /// <summary>The pack's logo: a PNG or JPEG in the pack folder, relative to it ("logo.png"), or "". Read it
+        /// with <see cref="LogoFile"/>, which checks it (see <see cref="PackLogo"/>).</summary>
+        public string Logo = "";
         public List<string> Tags = new List<string>();
         public List<ScriptPatch> Scripts = new List<ScriptPatch>();
         public List<SettingEdit> Settings = new List<SettingEdit>();
@@ -245,6 +248,17 @@ namespace DCoTEMods.Packs
 
         public string FilesDir { get { return System.IO.Path.Combine(Folder, "files"); } }
 
+        /// <summary>The full path of the pack's logo when it passes every check of <see cref="PackLogo.Check"/>, else
+        /// null (no logo, or a bad one: show the fallback icon). error says why a named logo was refused.</summary>
+        public string LogoFile(out string error)
+        {
+            error = null;
+            if (string.IsNullOrEmpty(Logo)) return null;
+            string full;
+            error = PackLogo.Check(Folder, Logo, out full);
+            return error == null ? full : null;
+        }
+
         public static ModPack Load(string folder)
         {
             string file = System.IO.Path.Combine(folder, FileName);
@@ -267,6 +281,7 @@ namespace DCoTEMods.Packs
                 Updated = MiniJson.Str(o, "updated", ""),
                 AiArt = NormalizeAi(MiniJson.Str(o, "ai_art", "")),
                 AiNote = MiniJson.Text(o, "ai_note") ?? "",
+                Logo = MiniJson.Str(o, "logo", "").Replace('\\', '/'),
             };
             foreach (object c in MiniJson.List(o, "changes"))
                 if (c != null) p.Changes.Add(c.ToString());
@@ -450,6 +465,7 @@ namespace DCoTEMods.Packs
             o["new_game"] = NewGame;
             if (!string.IsNullOrEmpty(AiArt)) o["ai_art"] = AiArt;
             if (!string.IsNullOrEmpty(AiNote)) o["ai_note"] = AiNote;
+            if (!string.IsNullOrEmpty(Logo)) o["logo"] = Logo.Replace('\\', '/');
             o["tags"] = Tags.Cast<object>().ToList();
             var scripts = new List<object>();
             foreach (var s in Scripts)
@@ -618,6 +634,139 @@ namespace DCoTEMods.Packs
             }
             string id = b.ToString().Trim('-');
             return id.Length == 0 ? "my-mod" : id;
+        }
+    }
+
+    /// <summary>A mod pack's logo: shown by the Mod Studio and the launcher, so it is checked before it is read. A
+    /// pack is someone else's file. The rules (docs/mod-packs.md): a PNG or JPEG, known by its first bytes and not
+    /// only its name; at most 512 KB; from 64 x 64 to 512 x 512 pixels; square or near square (the long side at
+    /// most 1.25 times the short one); a path inside the pack folder, with no "..", no drive and no link out of it.
+    /// The size is read from the file's header, so a picture is never decoded before its size is known; whoever
+    /// decodes it still treats a failure as "no logo" and checks the decoded size matches.</summary>
+    public static class PackLogo
+    {
+        public const long MaxBytes = 512 * 1024;
+        public const int MinSide = 64, MaxSide = 512;
+        public const double MaxAspect = 1.25;
+
+        /// <summary>Checks the logo a pack names. Returns null when it is good (full is then its path), else why not.</summary>
+        public static string Check(string packFolder, string rel, out string full)
+        {
+            full = null;
+            if (string.IsNullOrEmpty(rel) || !ModPack.SafeRelative(rel))
+                return "the logo must be a file in the pack folder (no \"..\", no drive)";
+            string ext = System.IO.Path.GetExtension(rel).ToLowerInvariant();
+            if (ext != ".png" && ext != ".jpg" && ext != ".jpeg")
+                return "the logo must be a .png, .jpg or .jpeg file";
+            string root, path;
+            try
+            {
+                root = System.IO.Path.GetFullPath(packFolder).TrimEnd('\\', '/');
+                path = System.IO.Path.GetFullPath(System.IO.Path.Combine(root, rel.Replace('/', System.IO.Path.DirectorySeparatorChar)));
+            }
+            catch (Exception ex) { return "bad logo path: " + ex.Message; }
+            if (!path.StartsWith(root + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                return "the logo must be a file in the pack folder";
+            // no link anywhere from the pack folder down: a link could point out of the pack
+            for (string p = path; p.Length > root.Length; p = System.IO.Path.GetDirectoryName(p))
+            {
+                if (!File.Exists(p) && !Directory.Exists(p))
+                    return "the logo file is missing: " + rel;
+                if ((File.GetAttributes(p) & FileAttributes.ReparsePoint) != 0)
+                    return "the logo must not be a link or be in a linked folder";
+            }
+            if (!File.Exists(path))
+                return "the logo file is missing: " + rel;
+            string why = CheckFile(path);
+            if (why != null) return why;
+            full = path;
+            return null;
+        }
+
+        /// <summary>Checks a picture file's size, kind and pixel size (the Mod Studio's export checks the author's
+        /// picture with it before copying it into a pack). Null when it is good, else why not.</summary>
+        public static string CheckFile(string path)
+        {
+            int w, h;
+            string kind;
+            return CheckFile(path, out kind, out w, out h);
+        }
+
+        /// <summary>As CheckFile, giving its kind ("png" or "jpeg") and the size its header says.</summary>
+        public static string CheckFile(string path, out string kind, out int width, out int height)
+        {
+            kind = null; width = height = 0;
+            byte[] data;
+            try
+            {
+                var fi = new FileInfo(path);
+                if (!fi.Exists) return "the logo file is missing";
+                if (fi.Length > MaxBytes) return "the logo is " + (fi.Length / 1024) + " KB; at most " + (MaxBytes / 1024) + " KB";
+                if (fi.Length < 24) return "the logo is not a PNG or JPEG picture";
+                data = File.ReadAllBytes(path);
+            }
+            catch (Exception ex) { return "could not read the logo: " + ex.Message; }
+            return CheckBytes(data, out kind, out width, out height);
+        }
+
+        /// <summary>Checks a picture's bytes: kind by its first bytes, size from its header.</summary>
+        public static string CheckBytes(byte[] data, out string kind, out int width, out int height)
+        {
+            kind = null; width = height = 0;
+            if (data == null || data.Length < 24) return "the logo is not a PNG or JPEG picture";
+            if (data.LongLength > MaxBytes) return "the logo is larger than " + (MaxBytes / 1024) + " KB";
+            if (!PngSize(data, out width, out height) && !JpegSize(data, out width, out height))
+                return IsPng(data) || IsJpeg(data) ? "the logo's header can't be read" : "the logo is not a PNG or JPEG picture";
+            kind = IsPng(data) ? "png" : "jpeg";
+            if (width < MinSide || height < MinSide) return "the logo is " + width + " x " + height + "; at least " + MinSide + " x " + MinSide;
+            if (width > MaxSide || height > MaxSide) return "the logo is " + width + " x " + height + "; at most " + MaxSide + " x " + MaxSide;
+            if (Math.Max(width, height) > MaxAspect * Math.Min(width, height)) return "the logo is " + width + " x " + height + "; it must be square or near square";
+            return null;
+        }
+
+        static readonly byte[] PngMagic = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
+
+        public static bool IsPng(byte[] d) { return d.Length >= 8 && PngMagic.Select((b, i) => d[i] == b).All(x => x); }
+        public static bool IsJpeg(byte[] d) { return d.Length >= 3 && d[0] == 0xFF && d[1] == 0xD8 && d[2] == 0xFF; }
+
+        /// <summary>A PNG's size, from its first chunk, which must be IHDR.</summary>
+        static bool PngSize(byte[] d, out int w, out int h)
+        {
+            w = h = 0;
+            if (!IsPng(d) || d.Length < 24 || d[12] != 'I' || d[13] != 'H' || d[14] != 'D' || d[15] != 'R') return false;
+            long lw = (long)d[16] << 24 | (long)d[17] << 16 | (long)d[18] << 8 | d[19];
+            long lh = (long)d[20] << 24 | (long)d[21] << 16 | (long)d[22] << 8 | d[23];
+            if (lw <= 0 || lh <= 0 || lw > int.MaxValue || lh > int.MaxValue) return false;
+            w = (int)lw; h = (int)lh;
+            return true;
+        }
+
+        /// <summary>A JPEG's size, from its first start-of-frame segment.</summary>
+        static bool JpegSize(byte[] d, out int w, out int h)
+        {
+            w = h = 0;
+            if (!IsJpeg(d)) return false;
+            int i = 2;
+            while (i + 4 <= d.Length)
+            {
+                if (d[i] != 0xFF) return false;
+                byte m = d[i + 1];
+                if (m == 0xFF) { i++; continue; }   // fill byte
+                if (m == 0xD8 || m == 0x01 || (m >= 0xD0 && m <= 0xD7)) { i += 2; continue; }   // no length
+                if (m == 0xD9 || m == 0xDA) return false;   // end, or the picture data before any frame
+                int len = d[i + 2] << 8 | d[i + 3];
+                if (len < 2) return false;
+                bool sof = m >= 0xC0 && m <= 0xCF && m != 0xC4 && m != 0xC8 && m != 0xCC;
+                if (sof)
+                {
+                    if (i + 9 > d.Length) return false;
+                    h = d[i + 5] << 8 | d[i + 6];
+                    w = d[i + 7] << 8 | d[i + 8];
+                    return w > 0 && h > 0;
+                }
+                i += 2 + len;
+            }
+            return false;
         }
     }
 

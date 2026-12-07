@@ -16,6 +16,9 @@ Select a pack to see its details: author, version, description, credits, tags, t
 new game, and whether its author says AI was used to make its art. **Mods folder** opens the folder, and **Refresh**
 reads it again after you add a pack by hand.
 
+Each pack shows its logo when it has one. A logo must be a PNG or JPEG of at most 512 KB, from 64 to 512 pixels on a
+side, and square or nearly square. A missing or broken logo shows a puzzle piece instead.
+
 Untick a pack and select **Play** to remove its changes from the game.
 
 ### Built-in packs
@@ -65,7 +68,8 @@ Start with DCoTE Mod Studio's documentation:
 ## Mod pack safety
 
 The launcher refuses packs whose files point outside the pack, and packs that contain programs. A pack holds data
-only: changed scripts, settings, text and media.
+only: changed scripts, settings, text and media. A pack's logo is read only from a picture inside the pack, and the
+launcher checks the picture before it shows it.
 
 ## Related
 

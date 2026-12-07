@@ -4,9 +4,10 @@ Read only: turning packs on and applying them comes later. The pack format is de
 docs/mod-packs.md, and src/common/ModPacks.cs reads it on Windows.
 """
 import json
+import struct
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 from . import data
 from .game import find_file
@@ -31,6 +32,14 @@ class ModPack:
     enabled: bool = False
     counts: dict = field(default_factory=dict)
     broken: str = ""
+    logo: str = ""
+    folder: Optional[Path] = None
+
+    def logo_file(self) -> Optional[Path]:
+        """The pack's logo picture, or None when it has none or it breaks the rules (then a fallback icon shows)."""
+        if not self.logo or self.folder is None:
+            return None
+        return check_logo(self.folder, self.logo)
 
     def summary(self) -> str:
         """What the pack changes, as the Windows list shows it: "2 scripts, 1 setting"."""
@@ -67,6 +76,79 @@ class ModPack:
         if self.changes:
             lines += ["", t("mods_changes")] + ["  " + c for c in self.changes]
         return "\n".join(lines)
+
+
+LOGO_MAX_BYTES = 512 * 1024
+LOGO_MIN_SIDE = 64
+LOGO_MAX_SIDE = 512
+LOGO_MAX_ASPECT = 1.25
+
+
+def _logo_size(data: bytes):
+    """("png" or "jpeg", width, height) read from the header, or None. Mirrors PackLogo in src/common/ModPacks.cs."""
+    if data[:8] == b"\x89PNG\r\n\x1a\n" and len(data) >= 24 and data[12:16] == b"IHDR":
+        w, h = struct.unpack(">II", data[16:24])
+        return "png", w, h
+    if data[:3] == b"\xff\xd8\xff":
+        i = 2
+        while i + 4 <= len(data):
+            if data[i] != 0xFF:
+                return None
+            marker = data[i + 1]
+            if marker == 0xFF:
+                i += 1
+                continue
+            if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7:
+                i += 2
+                continue
+            length = struct.unpack(">H", data[i + 2:i + 4])[0]
+            if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
+                if i + 9 > len(data):
+                    return None
+                h, w = struct.unpack(">HH", data[i + 5:i + 9])
+                return "jpeg", w, h
+            if length < 2:
+                return None
+            i += 2 + length
+    return None
+
+
+def check_logo_bytes(data: bytes) -> str:
+    """An empty string when the picture follows the logo rules, else why it doesn't."""
+    if len(data) > LOGO_MAX_BYTES:
+        return "the picture is larger than 512 KB"
+    size = _logo_size(data)
+    if size is None:
+        return "the picture isn't a PNG or JPEG"
+    _, w, h = size
+    if min(w, h) < LOGO_MIN_SIDE or max(w, h) > LOGO_MAX_SIDE:
+        return "the picture must be 64 to 512 pixels on each side"
+    if max(w, h) > min(w, h) * LOGO_MAX_ASPECT:
+        return "the picture must be square or nearly square"
+    return ""
+
+
+def check_logo(folder: Path, rel: str) -> Optional[Path]:
+    """The logo's full path when rel is a safe relative path inside the pack to a picture that follows the rules."""
+    rel = (rel or "").replace("\\", "/")
+    parts = rel.split("/")
+    if not rel or rel.startswith("/") or ":" in rel or any(p in ("", ".", "..") for p in parts):
+        return None
+    if Path(rel).suffix.lower() not in (".png", ".jpg", ".jpeg"):
+        return None
+    path = folder
+    for part in parts:
+        path = path / part
+        if path.is_symlink():
+            return None
+    try:
+        if not path.resolve().is_relative_to(folder.resolve()) or not path.is_file():
+            return None
+        with path.open("rb") as f:
+            data = f.read(LOGO_MAX_BYTES + 1)
+    except OSError:
+        return None
+    return path if not check_logo_bytes(data) else None
 
 
 def _count(doc: dict, folder: Path) -> dict:
@@ -108,6 +190,8 @@ def read_pack(folder: Path) -> ModPack:
         tags=[str(x) for x in doc.get("tags") or []],
         changes=[str(x) for x in doc.get("changes") or []],
         counts=_count(doc, folder),
+        logo=str(doc.get("logo") or ""),
+        folder=folder,
     )
 
 

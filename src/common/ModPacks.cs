@@ -569,10 +569,21 @@ namespace DCoTEMods.Packs
         {
             var list = new List<string>();
             if (Directory.Exists(FilesDir))
-                foreach (string f in Directory.GetFiles(FilesDir, "*", SearchOption.AllDirectories))
-                    list.Add(Paths.Relative(FilesDir, f));
+                AddFiles(FilesDir, list);
             list.Sort(StringComparer.OrdinalIgnoreCase);
             return list;
+        }
+
+        // the files under a folder of the pack, leaving out links (a file or a folder that is a link): one could point
+        // out of the pack and put any file of the PC into the mods folder
+        void AddFiles(string dir, List<string> list)
+        {
+            foreach (string f in Directory.GetFiles(dir))
+                if ((File.GetAttributes(f) & FileAttributes.ReparsePoint) == 0)
+                    list.Add(Paths.Relative(FilesDir, f));
+            foreach (string d in Directory.GetDirectories(dir))
+                if ((File.GetAttributes(d) & FileAttributes.ReparsePoint) == 0)
+                    AddFiles(d, list);
         }
 
         public bool HasScripts { get { return Scripts.Count > 0; } }
@@ -601,11 +612,15 @@ namespace DCoTEMods.Packs
             if (string.IsNullOrWhiteSpace(rel) || rel.IndexOf(':') >= 0 || rel.IndexOf('\0') >= 0) return false;
             string r = rel.Replace('/', '\\');
             if (r.StartsWith("\\") || System.IO.Path.IsPathRooted(r)) return false;
-            return !r.Split('\\').Any(part => part == ".." || part.Trim().Trim('.').Length == 0 && part.Length > 0);
+            // a part ending in "." or " " is refused too: Windows drops those when it opens the path, so "Engine \x" or
+            // "x.exe." would get past the checks below and land as Engine\x or x.exe
+            return !r.Split('\\').Any(part => part == ".." || part.Trim().Trim('.').Length == 0 && part.Length > 0 ||
+                                              part.EndsWith(".") || part.EndsWith(" "));
         }
 
         static readonly string[] CodeExtensions = { ".exe", ".dll", ".asi", ".com", ".scr", ".cmd", ".ps1", ".psm1", ".vbs", ".vbe",
-            ".js", ".jse", ".wsf", ".wsh", ".msi", ".msp", ".sys", ".drv", ".ocx", ".cpl", ".lnk", ".url", ".reg", ".hta", ".jar", ".pif" };
+            ".js", ".jse", ".wsf", ".wsh", ".msi", ".msp", ".sys", ".drv", ".ocx", ".cpl", ".lnk", ".url", ".reg", ".hta", ".jar", ".pif",
+            ".psd1", ".ps1xml", ".inf", ".chm", ".msc", ".scf", ".ax", ".xll", ".application", ".appref-ms", ".settingcontent-ms" };
 
         /// <summary>Whether a file in a pack's files\ may go in the mods folder: game data only. Programs, and anything
         /// in Engine\ (where the game and the hook that reads the mods folder live), would run when the game starts.</summary>
@@ -856,6 +871,9 @@ namespace DCoTEMods.Packs
         {
             return ModPack.MakeId(p.Id.StartsWith(".import-") || p.Id.StartsWith("import-") ? Path.GetFileNameWithoutExtension(zip) : p.Id);
         }
+
+        /// <summary>A zip's pack unpacked into a temporary folder (checked as for import); the caller deletes it.</summary>
+        public string UnzipToTemp(string zip) => Unzip(zip);
 
         // the pack's folder from a zip, unpacked into a temporary folder in the packs folder: entries outside it are
         // refused (no "..", no rooted paths), and the folder that holds modpack.json becomes the pack

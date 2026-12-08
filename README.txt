@@ -1,4 +1,4 @@
-Dark Corners of the Earth Launcher 0.3.11
+Dark Corners of the Earth Launcher 0.3.12
 ==================================================
 
 A launcher and fix pack for Call of Cthulhu: Dark Corners of the Earth (GOG release) on
@@ -110,6 +110,9 @@ Notes
 
 Versions
 --------
+  0.3.12 Mod packs: files that are links are left out, and paths with a part ending in a
+         dot or a space are refused, as are more program file types. Bundles dcotemod
+         0.5.0 from DCoTE Mod Studio.
   0.3.11 About page: optional update check. On start the launcher asks GitHub for a newer
          release at most once a day and offers to open its page; Check now asks at once.
          Nothing is downloaded. Turn it off with Check for updates on start.

@@ -21,17 +21,7 @@ side, and square or nearly square. A missing or broken logo shows a puzzle piece
 
 Untick a pack and select **Play** to remove its changes from the game.
 
-### Built-in packs
-
-Five packs come with the launcher:
-
-| Pack | What it does |
-|---|---|
-| **All Weapons** | Every level starts with all the weapons and ammunition |
-| **God Mode** | Jack can't be hurt |
-| **Double Ammo Capacity** | Jack carries twice as much ammunition for every gun |
-| **Unlock Difficulties and Cinematics** | Unlocks every difficulty level and the cinematics |
-| **Developer Debug Menu** | Turns on the game's debug menu setting. Experimental: how to open the menu is still being worked out |
+The launcher starts with an empty mod library on a fresh installation. Updates keep packs already in your mods folder.
 
 ## How the launcher and DCoTE Mod Studio work together
 

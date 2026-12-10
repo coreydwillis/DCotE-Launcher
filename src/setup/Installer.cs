@@ -41,12 +41,11 @@ namespace CoCHD
         static readonly string[] Added =
         {
             @"Engine\dinput8.dll", @"Engine\scripts\CoCHD.asi", @"Engine\scripts\CoCHD.ini", @"Engine\scripts\CoCHD.log",
-            @"Engine\scripts\CallOfCthulhu.WidescreenFix.asi", @"Engine\scripts\CallOfCthulhu.WidescreenFix.ini",
-            @"Engine\scripts\CallOfCthulhu.WidescreenFix.log", ShortcutName,
+            ShortcutName,
             "Call of Cthulhu - HD Launcher.lnk", "Dark Corners of the Earth Complete Launcher.lnk",
         };
         // settings files a reinstall/update must not reset
-        static readonly string[] UserSettings = { PatchSettings.CocHdIni, PatchSettings.WfpIni };
+        static readonly string[] UserSettings = { PatchSettings.CocHdIni };
 
         readonly Action<string> log;
         public Installer(Action<string> log) { this.log = log; }
@@ -81,11 +80,13 @@ namespace CoCHD
                 log(T.Get("log_update"));
             }
 
-            // 2. payload: Engine\... into the game, ModPacks\... into the game's mods\ModPacks (the mods folder that
-            //    Vortex and DCoTEHook use too), doc\... into _HDPatch, DCoTE-mods\... (dcotemod.exe,
+            // Remove the bundled ThirteenAG Call of Cthulhu plugin from older launcher installs.
+            // It crashes at high back-buffer resolutions; only remove the exact bundled binary.
+            RemoveLegacyWidescreenPlugin(dir);
+
+            // 2. payload: Engine\... into the game, doc\... into _HDPatch, DCoTE-mods\... (dcotemod.exe,
             //    which the launcher runs for mod packs that edit level scripts) into _HDPatch\DCoTE-mods
-            // reading the packs moves the ones in the old <game>\ModPacks into mods\ModPacks first, so the shipped
-            // packs below replace those and aren't left behind twice
+            // migrate any existing packs from the old <game>\ModPacks folder into mods\ModPacks
             try { new DCoTEMods.Packs.ModLibrary(dir); }
             catch (Exception ex) { log(ex.Message); }
             var asm = Assembly.GetExecutingAssembly();
@@ -94,7 +95,6 @@ namespace CoCHD
                 var rel = res.Substring(Resource.Length).Replace('/', '\\');
                 string target = rel.StartsWith(@"doc\") ? Path.Combine(dir, PatchDir, rel.Substring(4))
                     : rel.StartsWith(@"DCoTE-mods\") ? Path.Combine(dir, PatchDir, rel)
-                    : rel.StartsWith(@"ModPacks\") ? Path.Combine(dir, DCoTEMods.Packs.ModLibrary.PacksFolder, rel.Substring(9))
                     : Path.Combine(dir, rel);
                 if (UserSettings.Contains(rel, StringComparer.OrdinalIgnoreCase) && File.Exists(target))
                 {
@@ -152,6 +152,8 @@ namespace CoCHD
                 PatchSettings.SetHiddenIntros(dir, PatchSettings.RecommendedSkips);
                 log(T.Get("log_intro"));
             }
+            else
+                PatchSettings.SetHiddenIntros(dir, PatchSettings.HiddenIntros(dir));
 
             // 6. uninstaller copy, shortcuts, Apps & Features entry
             var self = Assembly.GetExecutingAssembly().Location;
@@ -182,6 +184,26 @@ namespace CoCHD
             log(T.Get("log_shortcuts"));
             Register(dir);
             log(T.Get("log_done"));
+        }
+
+        void RemoveLegacyWidescreenPlugin(string dir)
+        {
+            const string relative = @"Engine\scripts\CallOfCthulhu.WidescreenFix.asi";
+            const string bundledSha256 = "72AB2F28A0F69C188895AC9B13F1715F3E5817F805410F242B199D0A984BBC0F";
+            string path = Path.Combine(dir, relative);
+            if (!File.Exists(path)) return;
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+            using (var stream = File.OpenRead(path))
+            {
+                string hash = BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "");
+                if (!string.Equals(hash, bundledSha256, StringComparison.OrdinalIgnoreCase))
+                {
+                    log("kept modified legacy widescreen plugin");
+                    return;
+                }
+            }
+            File.Delete(path);
+            log("removed legacy widescreen plugin (replaced by CoCHD hooks)");
         }
 
         static void BackUp(string dir, string backup, string name)
@@ -217,8 +239,7 @@ namespace CoCHD
 
         // ---- uninstall -------------------------------------------------------------------------------
 
-        // mod packs: the files Play wrote into mods\, the packs the patch shipped and the build cache;
-        // packs the player added (and their on/off list) stay
+        // Clear applied changes and the build cache. Leave the player's mod library in place.
         void RemoveModPacks(string dir)
         {
             try { new DCoTEMods.Packs.ModLibrary(dir).Clear(); }
@@ -226,24 +247,11 @@ namespace CoCHD
             var packs = Path.Combine(dir, DCoTEMods.Packs.ModLibrary.PacksFolder);
             if (!Directory.Exists(packs))
                 return;
-            var shipped = Assembly.GetExecutingAssembly().GetManifestResourceNames()
-                .Where(r => r.StartsWith(Resource + "ModPacks/"))
-                .Select(r => r.Substring(Resource.Length + "ModPacks/".Length).Split('/')[0])
-                .Distinct();
-            foreach (var id in shipped)
-            {
-                var d = Path.Combine(packs, id);
-                if (Directory.Exists(d))
-                {
-                    Directory.Delete(d, true);
-                    log(T.Get("log_delete", DCoTEMods.Packs.ModLibrary.PacksFolder + @"\" + id));
-                }
-            }
             var cache = Path.Combine(packs, ".cache");
             if (Directory.Exists(cache))
                 Directory.Delete(cache, true);
-            if (!Directory.EnumerateDirectories(packs).Any())
-                Directory.Delete(packs, true);
+            if (!Directory.EnumerateFileSystemEntries(packs).Any())
+                Directory.Delete(packs);
         }
 
         public void Uninstall(string dir)
@@ -258,6 +266,7 @@ namespace CoCHD
             PatchSettings.SetIntrosHidden(dir, false);
             foreach (var name in Added)
                 Delete(Path.Combine(dir, name));
+            RemoveLegacyWidescreenPlugin(dir);
             RemoveModPacks(dir);
             foreach (var name in Replaced)
             {

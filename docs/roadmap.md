@@ -13,7 +13,7 @@
 | Status | Feature |
 |---|---|
 | ✅ | GOG release 1.0(A) on Windows 10 and 11 |
-| ✅ | HD resolution from the monitor, capped at 3264 pixels wide, with the Widescreen Fix |
+| ✅ | Full monitor resolution with CoCHD camera correction and centred 4:3 UI remapping |
 | ✅ | Alt+Tab-safe fullscreen, borderless and windowed modes, and the 60 fps lock |
 | ✅ | Working in-game brightness and flashes, switchable film grain, MSAA and anisotropic filtering |
 | ✅ | Frame-rate-independent mouse look and key bindings in the launcher |

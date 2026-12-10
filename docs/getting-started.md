@@ -57,13 +57,13 @@ Every original file comes back from the backup. Your saved games and settings ar
 | Where | Change |
 |---|---|
 | `Engine\dinput8.dll` | ThirteenAG's Ultimate ASI Loader, which loads the fixes |
-| `Engine\scripts\` | The Widescreen Fix and `CoCHD.asi`, with their settings files |
+| `Engine\scripts\` | `CoCHD.asi` and its settings file |
 | `Engine\CoCDCoTELauncher.exe` | The launcher. The original is backed up |
 | `Engine\CoCMainWin32.exe` | Only the Large Address Aware bit, while it's on. The original is backed up |
 | `Development\pcvideo\` | Skipped intro videos move to the backup until you play them again |
 | `_HDPatch\` | The setup (for uninstalling), this guide, licenses and `dcotemod.exe` |
 | `_HDPatch_Backup\` | The original files |
-| `mods\ModPacks\` | The five built-in mod packs |
+| `mods\ModPacks\` | Mod packs you add or export from DCoTE Mod Studio |
 | Registry | The game's own display settings, the same values the original launcher writes, and the Apps entry |
 
 The folder names `_HDPatch` and `_HDPatch_Backup` come from the original HD Patch and are kept so updates from it

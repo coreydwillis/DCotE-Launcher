@@ -3,13 +3,8 @@
 
 Ultimate ASI Loader 7.7.0  (Engine\dinput8.dll)
   (c) ThirteenAG - MIT License (UltimateASILoader-License.txt)
-  unmodified binary, as shipped with the widescreen fix below
+  unmodified binary
   https://github.com/ThirteenAG/Ultimate-ASI-Loader
-
-Call of Cthulhu Widescreen Fix  (Engine\scripts\CallOfCthulhu.WidescreenFix.asi / .ini)
-  (c) ThirteenAG and contributors - MIT License (WidescreenFixesPack-License.txt)
-  unmodified binary of the release from 2024-09-11
-  https://github.com/ThirteenAG/WidescreenFixesPack/releases/tag/callofcthulhu
 
 Dark Corners of the Earth Launcher  (Engine\scripts\CoCHD.asi, Engine\CoCDCoTELauncher.exe,
 CoCHD_Setup.exe)
@@ -19,9 +14,13 @@ CoCHD_Setup.exe)
   PolyForm Noncommercial License 1.0.0 (License.txt)
   https://github.com/coreydwillis/DCotE-Launcher
 
-DCoTE-mods mod packs  (ModPacks.cs and MiniJson.cs in the launcher and setup, ModPacks\*\modpack.json)
+CoCFix  (UI and camera adaptation in Engine\scripts\CoCHD.asi)
+  (c) 2026 Peter Lockett (cerwym) - MIT License (CoCFix-MIT.txt)
+  https://github.com/cerwym/CoCFix
+
+DCoTE-mods mod pack support  (ModPacks.cs and MiniJson.cs in the launcher and setup)
   (c) 2026 Corey Willis - MIT License (DCoTE-mods-License.txt)
-  the mod pack format, the built-in packs (All Weapons, God Mode, ...) and the Mods tab's logic
+  the mod pack format and the Mods tab's logic
   https://github.com/coreydwillis/DCoTE-mods
 
 dcotemod.exe  (_HDPatch\DCoTE-mods\: dcotemod.exe, functiontable.csv, fixtable.csv)

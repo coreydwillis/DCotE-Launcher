@@ -12,7 +12,7 @@ using DCoTEMods.Packs;
 
 namespace CoCHD
 {
-    // The Mods page: the mod packs in <game>\mods\ModPacks (made with DCoTE Mod Studio, or shipped with the patch),
+    // The Mods page: mod packs in <game>\mods\ModPacks (made with DCoTE Mod Studio or added by the player),
     // ticked on or off and put in order. Play writes the ticked ones into <game>\mods, which CoCHD.asi reads.
     // mods\ is the folder other tools (Vortex, DCoTEHook) use too; packs in the old <game>\ModPacks are moved there.
     partial class LauncherForm

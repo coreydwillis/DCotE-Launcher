@@ -24,11 +24,11 @@ The launcher replaces the game's original launcher. It fixes the problems the PC
 The launcher includes:
 
 - **Fixes** - No crash on Alt+Tab, a 60 fps cap that avoids the stairs and bookcase bugs, and working brightness and screen flashes.
-- **HD Resolution** - Runs at your monitor's resolution, with ThirteenAG's Widescreen Fix for the HUD, text, and videos.
+- **HD Resolution** - Runs at your monitor's resolution, with centered 4:3 HUD/text mapping and a corrected camera aspect ratio.
 - **Graphics** - Fullscreen, borderless, or windowed, with MSAA, anisotropic filtering, and an option to turn off film grain.
 - **Mouse and Keyboard** - Smooth mouse look at any frame rate and key bindings you can change before you play.
 - **Controllers** - Xbox, DualShock 4, and DualSense controllers with the original Xbox layout.
-- **Mod Packs** - Play mods made with [DCoTE Mod Studio](https://github.com/coreydwillis/DCoTE-mods). Five packs are included.
+- **Mod Packs** - Import and play packs made with [DCoTE Mod Studio](https://github.com/coreydwillis/DCoTE-mods).
 
 The launcher matches your Windows settings, including light or dark mode and your accent color.
 

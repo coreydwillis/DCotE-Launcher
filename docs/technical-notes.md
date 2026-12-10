@@ -2,15 +2,14 @@
 
 > How the fixes work, and every file and setting the launcher touches.
 
-Everything happens in memory. Apart from the optional Large Address Aware bit, the game's exe stays unchanged, and
-every code location is found by byte pattern rather than a fixed address.
+Everything happens in memory. Apart from the optional Large Address Aware bit, the game's exe stays unchanged.
+Resolution and UI hooks validate the expected instruction bytes at the supported game's code locations before patching.
 
 ## Components
 
 | File | What it is |
 |---|---|
 | `Engine\dinput8.dll` | ThirteenAG's Ultimate ASI Loader 7.7.0. Loads `Engine\scripts\*.asi` |
-| `Engine\scripts\CallOfCthulhu.WidescreenFix.asi` and `.ini` | ThirteenAG's Widescreen Fix (release of 2024-09-11) |
 | `Engine\scripts\CoCHD.asi` and `.ini` | The launcher's own fixes, described below. Source in `src/asi/` |
 | `Engine\CoCDCoTELauncher.exe` | The launcher. The original is in `_HDPatch_Backup` |
 | `_HDPatch\DCoTE-mods\dcotemod.exe` | DCoTE Mod Studio's command-line tool, for mod packs |
@@ -18,9 +17,16 @@ every code location is found by byte pattern rather than a fixed address.
 ## Resolution
 
 A hook on `SHGetValueA` answers the game's reads of `ScreenWidth`, `ScreenHeight` and `RefreshRate` under
-`HKCU\Software\Bethesda Softworks\Call Of Cthulhu DCoTE\Settings` with the monitor's mode, capped at 3264 pixels wide.
-Wider than about 3276 pixels, the game's interface breaks; 3264 also keeps the inventory's health pulse and damage
-model.
+`HKCU\Software\Bethesda Softworks\Call Of Cthulhu DCoTE\Settings` with the selected resolution, without the old
+3264-pixel cap. CoCHD remaps GUI rectangles, text and the cursor into a centered 4:3 band and changes the game's
+camera aspect constant to match the actual back buffer. It also scales and repositions the cursor, and can
+pillarbox fullscreen 4:3 videos with `[Display] PillarboxVideos=1`.
+
+At 3840×2160 the right edge of the 4:3 band is x=3360. That can still overflow the rectangle renderer's
+signed 16-bit fields at its original 10 units per pixel. CoCHD verifies and redirects the rectangle packer
+and both matching shader scale calculations to a private multiplier. At 4K it uses 5 units per pixel.
+The same path protects full-screen rectangles up to the dimensions of the back buffer. Text retains
+its own coordinate and glyph scales.
 
 ## Fullscreen
 

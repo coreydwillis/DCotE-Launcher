@@ -71,7 +71,7 @@ powershell -ExecutionPolicy Bypass -File tools\screenshots.ps1
 ```
 
 It takes every picture in light and dark mode from a clean copy of the game, made in `out\demo-game` and removed
-afterwards. The copy has only the built-in mod packs and default settings, and the windows show it as
+afterwards. The copy has default settings but no mod packs, and the windows show it as
 `C:\GOG Games\Call of Cthulhu - DCotE`, so the pictures carry no personal folders or mods. The launcher and setup open
 it with `/demo=<folder>`, which is meant only for screenshots.
 
@@ -98,7 +98,7 @@ matches the rest.
 | `src/launcher/` | `CoCDCoTELauncher.exe`, the launcher |
 | `src/setup/` | `CoCHD_Setup.exe`: install, update and uninstall |
 | `src/res/` | Logos |
-| `payload/` | Third-party files for the game folder (unchanged), their licenses, and the built-in mod packs |
+| `payload/` | Third-party files for the game folder (unchanged) and their licenses |
 | `tests/` | The end-to-end test and the PlayStation parser test |
 | `tools/` | In-game tests and the simulated pad |
 | `docs/` | This documentation and its screenshots |

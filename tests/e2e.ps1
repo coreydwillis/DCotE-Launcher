@@ -49,6 +49,7 @@ try {
     $d = @(0..($a.Length - 1) | Where-Object { $a[$_] -ne $b[$_] })
     Check ($d.Count -eq 1 -and ($b[$d[0]] -band 0x20) -and ($b[$d[0]] -bxor $a[$d[0]]) -eq 0x20) 'exe: only the Large Address Aware bit changed'
     Check (-not (Test-Path "$GameCopy\Development\pcvideo\beth_logo.wmv") -and (Test-Path "$GameCopy\_HDPatch_Backup\pcvideo\beth_logo.wmv")) 'logo videos moved aside'
+    Check (-not (Test-Path "$GameCopy\Development\pcvideo\legal.wmv") -and (Test-Path "$GameCopy\_HDPatch_Backup\pcvideo\legal.wmv")) 'legal video moved aside'
     Check (Test-Path "$GameCopy\Development\pcvideo\credits.wmv") 'story videos stay'
     Check (Test-Path "$GameCopy\_HDPatch\CoCHD_Setup.exe") 'uninstaller copy'
     Check (Test-Path "$GameCopy\_HDPatch\README.txt") 'readme'
@@ -61,7 +62,8 @@ try {
     $k = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\CoCDCotEHDPatch' -ErrorAction SilentlyContinue
     Check ($k -and $k.InstallLocation -eq $GameCopy) 'Apps & Features entry'
     $s = Get-ItemProperty 'HKCU:\Software\Bethesda Softworks\Call Of Cthulhu DCoTE\Settings'
-    Check ($s.MultisampleMode -eq 4 -and $s.VideoModeSet -eq 1 -and $s.ScreenWidth -le 3264) "registry defaults (MSAA $($s.MultisampleMode), $($s.ScreenWidth)x$($s.ScreenHeight))"
+    Check ($s.MultisampleMode -eq 4 -and $s.VideoModeSet -eq 1 -and $s.ScreenWidth -ge 640 -and $s.ScreenHeight -ge 480) "registry defaults without resolution cap (MSAA $($s.MultisampleMode), $($s.ScreenWidth)x$($s.ScreenHeight))"
+    Check (-not (Test-Path "$GameCopy\Engine\scripts\CallOfCthulhu.WidescreenFix.asi")) 'legacy widescreen plugin is not installed'
 
     "== launcher reads the installation"
     $snap = Join-Path $env:TEMP 'cochd_e2e_snap'
@@ -84,12 +86,11 @@ try {
 
     "== update keeps settings"
     (Get-Content "$GameCopy\Engine\scripts\CoCHD.ini") -replace '^Sens=.*', 'Sens=4.2' | Set-Content "$GameCopy\Engine\scripts\CoCHD.ini"
-    (Get-Content "$GameCopy\Engine\scripts\CallOfCthulhu.WidescreenFix.ini") -replace 'StretchFullscreenImages = 1', 'StretchFullscreenImages = 0' |
-        Set-Content "$GameCopy\Engine\scripts\CallOfCthulhu.WidescreenFix.ini"
+    Copy-Item "$GameCopy\_HDPatch_Backup\pcvideo\legal.wmv" "$GameCopy\Development\pcvideo\legal.wmv"
     $rc = Setup @('/install', '/silent', "/dir=`"$GameCopy`"", '/nodesktop', '/nostartmenu')
     Check ($rc -eq 0) "update exit code 0 ($rc)"
     Check ((Select-String -Path "$GameCopy\Engine\scripts\CoCHD.ini" -Pattern '^Sens=4.2$' -Quiet)) 'CoCHD.ini kept'
-    Check ((Select-String -Path "$GameCopy\Engine\scripts\CallOfCthulhu.WidescreenFix.ini" -Pattern 'StretchFullscreenImages = 0' -Quiet)) 'widescreen fix ini kept'
+    Check ((-not (Test-Path "$GameCopy\Development\pcvideo\legal.wmv")) -and (Test-Path "$GameCopy\_HDPatch_Backup\pcvideo\legal.wmv")) 'update reapplies skip state when an identical active video reappears'
     Check ((Get-FileHash "$GameCopy\_HDPatch_Backup\Engine\CoCMainWin32.exe" -Algorithm SHA1).Hash -eq $exeBefore) 'backup still holds the original exe'
     Check ((Get-FileHash "$GameCopy\_HDPatch_Backup\Engine\CoCDCoTELauncher.exe" -Algorithm SHA1).Hash -eq 'B890A414C525FB44DC0E24223F43849AE5AEBB8A') 'backup still holds the original launcher'
 

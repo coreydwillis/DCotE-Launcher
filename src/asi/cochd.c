@@ -1,15 +1,14 @@
 /*
  * Call of Cthulhu: Dark Corners of the Earth - HD Patch: CoCHD.asi
  * Loaded by the Ultimate ASI Loader (Engine\dinput8.dll) from Engine\scripts\, next to
- * ThirteenAG's widescreen fix. Settings: Engine\scripts\CoCHD.ini, read at game start.
+ * the launcher's own resolution and UI fixes. Settings: Engine\scripts\CoCHD.ini, read at game start.
  *
  * 1. Resolution: the game reads ScreenWidth/ScreenHeight/RefreshRate with SHGetValueA from
  *    HKCU\...\Call Of Cthulhu DCoTE\Settings. With [Display] Resolution=auto these reads return
  *    the monitor's own resolution, so the game always matches the screen, however it is started
- *    (launcher, GOG Galaxy, the exe). Width is capped at 3264: the 2D UI stores pixels * 10 in
- *    16-bit vertices (at most 3276 px), and past 2808 px the inventory's off-screen panel overflowed
- *    until it was clamped (patch_ui_quads). Wider monitors render at 3264 px with the monitor's aspect
- *    ratio (4K: 3264 x 1836), scaled up by Direct3D. An explicit WxH in the ini is used as is.
+ *    (launcher, GOG Galaxy, the exe). UI draw hooks remap menus, text, and the cursor into a centred 4:3 band
+ *    before the game packs pixel coordinates into 16-bit vertices. Automatic mode uses the monitor's
+ *    full resolution. An explicit WxH in the ini is used as is.
  *
  * 2. Display mode: [Display] Mode = fullscreen | borderless | windowed. The device is always
  *    windowed: the game resets the device on every focus change without releasing its
@@ -74,12 +73,11 @@
 #include <setupapi.h>
 #include <hidsdi.h>
 #include <shlobj.h>
+#include <intrin.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
 #include "sony_pad.h"
-
-#define HUD_MAX_WIDTH 3264
 
 /* DirectInput's mouse state (dinput.h is not needed for anything else) */
 typedef struct { LONG lX, lY, lZ; BYTE rgbButtons[4]; } DIMOUSESTATE;
@@ -94,7 +92,7 @@ static struct {
     DWORD width, height;      /* used when not auto */
     int mode;
     DWORD refresh;            /* 0 = auto */
-    BOOL vsync;
+    BOOL vsync, pillarbox_videos;
     int fps;                  /* frame limit, 0 = off */
     int anisotropy;
     int mouse;
@@ -159,6 +157,7 @@ static void load_settings(void)
     GetPrivateProfileStringA("Display", "RefreshRate", "auto", buf, sizeof(buf), ini_path);
     cfg.refresh = lstrcmpiA(buf, "auto") == 0 ? 0 : (DWORD)atoi(buf);
     cfg.vsync = GetPrivateProfileIntA("Display", "VSync", 1, ini_path) != 0;
+    cfg.pillarbox_videos = GetPrivateProfileIntA("Display", "PillarboxVideos", 1, ini_path) != 0;
     cfg.fps = GetPrivateProfileIntA("Display", "FPSLimit", 60, ini_path);
     if (cfg.fps < 0 || cfg.fps > 60)
         cfg.fps = 60; /* the game is not stable above 60 */
@@ -329,14 +328,9 @@ static void choose_mode(void)
     if (!cfg.res_auto) {
         game_w = cfg.width;
         game_h = cfg.height;
-    } else if (mon_w <= HUD_MAX_WIDTH) {
+    } else {
         game_w = mon_w;
         game_h = mon_h;
-    } else {
-        /* the widest the HUD can handle, with the monitor's aspect ratio (the device is windowed, so
-         * the size need not be a display mode - Direct3D scales it). Same formula as Display.Auto(). */
-        game_w = HUD_MAX_WIDTH;
-        game_h = (HUD_MAX_WIDTH * mon_h + mon_w / 2) / mon_w;
     }
 
     /*
@@ -359,64 +353,409 @@ static void choose_mode(void)
          cfg.mode == MODE_FULLSCREEN ? "fullscreen" : cfg.mode == MODE_BORDERLESS ? "borderless" : "windowed");
 }
 
-/*
- * The 2D quad builder at 0x4E1210 (arg 2: rect x0, y0, x1, y1 in pixels) packs the rect into 16-bit
- * vertices as pixels * 10. The inventory draws an off-screen panel from the screen width out to
- * width * 7/6, which goes past 32767 above 2808 px wide, wraps negative and covers the screen (the
- * health pulse and the damage model vanish). A copy of the rect clamped to +-3276 px keeps every value
- * in range; the clamped part is off screen at any width the patch allows (HUD_MAX_WIDTH).
- */
-#define QUAD_FN 0x4E1210
-#define QUAD_LIMIT 3276.0f
-static float quad_rects[8][4];
-static int quad_next;
-static const BYTE quad_prologue[8] = { 0x83, 0xEC, 0x1C, 0x53, 0x8B, 0x5C, 0x24, 0x28 };
-static const DWORD quad_resume = QUAD_FN + 8;
+/* GUI coordinates are laid out for the full back buffer. Map them into a centred 4:3 band before
+ * the game's own UI renderer packs the coordinates. */
+#define GUI_RECT_FN 0x4E1210
+#define GUI_TEXT_FN 0x4E0A50
+static float ui_scale = 1.0f, ui_offset, ui_width;
+static DWORD ui_backbuffer_w, ui_backbuffer_h;
+static float ui_rect_pack_scale = 10.0f;
+static BOOL ui_rect_pack_hooked;
+static volatile LONG ui_in_text;
+typedef void (__cdecl *GuiDrawRect_t)(void *, float *, float *, void *, void *, void *);
+/* Fastcall with a dummy EDX slot preserves the original thiscall ABI in C. */
+typedef void (__fastcall *GuiDrawText_t)(void *, void *, void *, unsigned, float, float, void *, void *);
+typedef HRESULT (STDMETHODCALLTYPE *SetVertexShaderConstantF_t)(IDirect3DDevice9 *, UINT, const float *, UINT);
+static GuiDrawRect_t real_GuiDrawRect;
+static GuiDrawText_t real_GuiDrawText;
+static SetVertexShaderConstantF_t real_SetVertexShaderConstantF;
 
-static const float *__cdecl quad_clamp(const float *r)
+/* The mouse cursor is drawn as a small pre-transformed D3D9 quad, outside the GUI-coordinate hooks. */
+typedef HRESULT (STDMETHODCALLTYPE *SetFVF_t)(IDirect3DDevice9 *, DWORD);
+typedef HRESULT (STDMETHODCALLTYPE *SetVertexShader_t)(IDirect3DDevice9 *, IDirect3DVertexShader9 *);
+typedef HRESULT (STDMETHODCALLTYPE *SetStreamSource_t)(IDirect3DDevice9 *, UINT, IDirect3DVertexBuffer9 *, UINT, UINT);
+typedef HRESULT (STDMETHODCALLTYPE *DrawPrimitive_t)(IDirect3DDevice9 *, D3DPRIMITIVETYPE, UINT, UINT);
+typedef HRESULT (STDMETHODCALLTYPE *DrawPrimitiveUP_t)(IDirect3DDevice9 *, D3DPRIMITIVETYPE, UINT, const void *, UINT);
+static SetFVF_t real_SetFVF;
+static SetVertexShader_t real_SetVertexShader;
+static SetStreamSource_t real_SetStreamSource;
+static DrawPrimitive_t real_DrawPrimitive;
+static DrawPrimitiveUP_t real_DrawPrimitiveUP;
+static DWORD ui_fvf;
+static IDirect3DVertexShader9 *ui_vertex_shader;
+static IDirect3DVertexBuffer9 *ui_stream0;
+static UINT ui_stream0_offset, ui_stream0_stride;
+static IDirect3DBaseTexture9 *ui_texture0;
+
+/* CoCFix's Camera::SetProjection site: only replace the game's own 4:3-ish aspect constant. */
+#define CAMERA_SET_PROJECTION 0x4347C0
+static const DWORD game_aspect_bits = 0x3FA9ACA5;
+typedef void (__fastcall *SetProjection_t)(void *, void *, float, float);
+static SetProjection_t real_SetProjection;
+
+static float ui_map_x(float x)
 {
-    float *c;
-    int i;
-
-    if (!r || (r[0] <= QUAD_LIMIT && r[0] >= -QUAD_LIMIT && r[1] <= QUAD_LIMIT && r[1] >= -QUAD_LIMIT &&
-               r[2] <= QUAD_LIMIT && r[2] >= -QUAD_LIMIT && r[3] <= QUAD_LIMIT && r[3] >= -QUAD_LIMIT))
-        return r;
-    c = quad_rects[quad_next];
-    quad_next = (quad_next + 1) & 7;
-    for (i = 0; i < 4; i++)
-        c[i] = r[i] > QUAD_LIMIT ? QUAD_LIMIT : r[i] < -QUAD_LIMIT ? -QUAD_LIMIT : r[i];
-    return c;
+    return x * ui_scale + ui_offset;
 }
 
-/* entry of 0x4E1210: swap arg 2 for the clamped copy, then the 8 replaced prologue bytes */
-static __declspec(naked) void quad_wrap(void)
+static void ui_set_backbuffer(DWORD width, DWORD height)
 {
-    __asm {
-        push dword ptr [esp + 8]
-        call quad_clamp
-        add esp, 4
-        mov dword ptr [esp + 8], eax
-        sub esp, 1Ch
-        push ebx
-        mov ebx, dword ptr [esp + 28h]
-        jmp dword ptr [quad_resume]
+    float band, max_axis;
+    if (!width) width = game_w;
+    if (!height) height = game_h;
+    if (!width || !height) return;
+    ui_backbuffer_w = width;
+    ui_backbuffer_h = height;
+    ui_width = (float)width;
+    max_axis = (float)(width > height ? width : height);
+    ui_rect_pack_scale = 10.0f;
+    /* Leave room for rectangles that extend past the viewport. */
+    while (max_axis * ui_rect_pack_scale > 30000.0f)
+        ui_rect_pack_scale *= 0.5f;
+    band = (float)height * (4.0f / 3.0f);
+    if (band >= ui_width - 1.0f) {
+        ui_scale = 1.0f;
+        ui_offset = 0.0f;
+    } else {
+        ui_scale = band / ui_width;
+        ui_offset = (ui_width - band) * 0.5f;
     }
 }
 
-static void patch_ui_quads(void)
+static void ui_record_backbuffer(IDirect3DDevice9 *dev, const D3DPRESENT_PARAMETERS *pp)
 {
-    BYTE jmp[8];
+    IDirect3DSurface9 *surface = NULL;
+    D3DSURFACE_DESC desc;
+    DWORD width = pp->BackBufferWidth, height = pp->BackBufferHeight;
+    if (SUCCEEDED(IDirect3DDevice9_GetBackBuffer(dev, 0, 0, D3DBACKBUFFER_TYPE_MONO, &surface))) {
+        if (SUCCEEDED(IDirect3DSurface9_GetDesc(surface, &desc))) {
+            width = desc.Width;
+            height = desc.Height;
+        }
+        IDirect3DSurface9_Release(surface);
+    }
+    ui_set_backbuffer(width, height);
+    ui_fvf = 0;
+    ui_vertex_shader = NULL;
+    ui_texture0 = NULL;
+    ui_stream0 = NULL;
+    logm("UI back buffer: %lux%lu, band %.1f..%.1f, rect packing %.3f (%s)",
+         ui_backbuffer_w, ui_backbuffer_h, ui_offset, ui_width - ui_offset,
+         ui_rect_pack_hooked ? ui_rect_pack_scale : 10.0f,
+         ui_rect_pack_hooked ? "adjustable" : "stock");
+}
+
+/* A checked x86 detour with a trampoline for the original function. */
+static void *install_detour(DWORD address, const BYTE *expected, SIZE_T length, void *hook)
+{
+    BYTE *target = (BYTE *)address, *trampoline;
+    BYTE patch[16];
     DWORD rel;
 
-    if (IsBadReadPtr((void *)QUAD_FN, 8) || memcmp((void *)QUAD_FN, quad_prologue, 8) != 0) {
-        logm("UI quad clamp: 0x4E1210 does not match, not installed");
+    if (!length || length > sizeof(patch) || IsBadReadPtr(target, length) || memcmp(target, expected, length) != 0) {
+        logm("detour: %08lx bytes do not match, skipped", address);
+        return NULL;
+    }
+    trampoline = (BYTE *)VirtualAlloc(NULL, length + 5, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    if (!trampoline) {
+        logm("detour: %08lx trampoline allocation failed", address);
+        return NULL;
+    }
+    memcpy(trampoline, target, length);
+    trampoline[length] = 0xE9;
+    rel = address + (DWORD)length - ((DWORD)trampoline + (DWORD)length + 5);
+    memcpy(trampoline + length + 1, &rel, 4);
+    memset(patch, 0x90, length);
+    patch[0] = 0xE9;
+    rel = (DWORD)hook - (address + 5);
+    memcpy(patch + 1, &rel, 4);
+    write_code(target, patch, length);
+    return trampoline;
+}
+
+static void __cdecl Hook_GuiDrawRect(void *renderer, float *screen, float *uv, void *a4, void *a5, void *a6)
+{
+    static LONG logged;
+    float mapped[4];
+    if (screen && ui_scale < 0.9999f && !(screen[0] <= 1.0f && screen[2] >= ui_width - 1.0f)) {
+        mapped[0] = ui_map_x(screen[0]); mapped[1] = screen[1];
+        mapped[2] = ui_map_x(screen[2]); mapped[3] = screen[3];
+        if (InterlockedCompareExchange(&logged, 1, 0) == 0)
+            logm("UI rect sample: %.1f..%.1f -> %.1f..%.1f at %lux%lu",
+                 screen[0], screen[2], mapped[0], mapped[2], ui_backbuffer_w, ui_backbuffer_h);
+        real_GuiDrawRect(renderer, mapped, uv, a4, a5, a6);
         return;
     }
-    rel = (DWORD)quad_wrap - (QUAD_FN + 5);
-    jmp[0] = 0xE9;
-    memcpy(jmp + 1, &rel, 4);
-    jmp[5] = jmp[6] = jmp[7] = 0x90;
-    write_code((void *)QUAD_FN, jmp, 8);
+    real_GuiDrawRect(renderer, screen, uv, a4, a5, a6);
+}
+
+static void __fastcall Hook_GuiDrawText(void *self, void *edx, void *renderer, unsigned id, float x, float y, void *a5, void *a6)
+{
+    static LONG logged;
+    if (ui_scale < 0.9999f) {
+        LONG was_in_text = InterlockedExchange(&ui_in_text, 1);
+        if (InterlockedCompareExchange(&logged, 1, 0) == 0)
+            logm("UI text sample: x %.1f -> %.1f at %lux%lu", x, ui_map_x(x), ui_backbuffer_w, ui_backbuffer_h);
+        real_GuiDrawText(self, NULL, renderer, id, ui_map_x(x), y, a5, a6);
+        InterlockedExchange(&ui_in_text, was_in_text);
+    } else {
+        real_GuiDrawText(self, NULL, renderer, id, x, y, a5, a6);
+    }
+    (void)edx;
+}
+
+static HRESULT STDMETHODCALLTYPE Hook_SetVertexShaderConstantF(IDirect3DDevice9 *dev, UINT start, const float *data, UINT count)
+{
+    if (data && InterlockedCompareExchange(&ui_in_text, 0, 0) && ui_scale < 0.9999f && start == 95 && count == 1) {
+        float mapped[4];
+        memcpy(mapped, data, sizeof(mapped));
+        mapped[0] *= ui_scale;
+        return real_SetVertexShaderConstantF(dev, start, mapped, count);
+    }
+    return real_SetVertexShaderConstantF(dev, start, data, count);
+}
+
+static BOOL called_from_game(DWORD caller)
+{
+    return caller >= 0x401000 && caller < 0x628000;
+}
+
+static UINT primitive_vertices(D3DPRIMITIVETYPE type, UINT primitives)
+{
+    switch (type) {
+    case D3DPT_TRIANGLELIST: return primitives * 3;
+    case D3DPT_TRIANGLESTRIP: case D3DPT_TRIANGLEFAN: return primitives + 2;
+    case D3DPT_LINELIST: return primitives * 2;
+    case D3DPT_LINESTRIP: return primitives + 1;
+    default: return primitives;
+    }
+}
+
+enum { RHW_UNCHANGED, RHW_CURSOR, RHW_VIDEO };
+
+static BOOL ui_is_video_texture(IDirect3DBaseTexture9 *texture)
+{
+    D3DSURFACE_DESC desc;
+    if (!texture || IDirect3DBaseTexture9_GetType(texture) != D3DRTYPE_TEXTURE ||
+        FAILED(IDirect3DTexture9_GetLevelDesc((IDirect3DTexture9 *)texture, 0, &desc)) ||
+        (desc.Usage & D3DUSAGE_RENDERTARGET))
+        return FALSE;
+    return (desc.Usage & D3DUSAGE_DYNAMIC) != 0 || desc.Width * 3 == desc.Height * 4;
+}
+
+static int map_cursor_vertices(float *vertices, UINT stride, UINT count)
+{
+    static LONG logged_cursor, logged_video;
+    float min_x = 1.0e9f, max_x = -1.0e9f, min_y = 1.0e9f;
+    float cursor_scale = ui_backbuffer_h > 720 ? (float)ui_backbuffer_h / 720.0f : 1.0f;
+    float dx;
+    UINT i;
+    if (!vertices || !count || count > 8 || stride < 16 || stride > 64 || !ui_backbuffer_w || !ui_backbuffer_h)
+        return RHW_UNCHANGED;
+    for (i = 0; i < count; i++) {
+        float *p = (float *)((BYTE *)vertices + i * stride);
+        if (p[0] < min_x) min_x = p[0];
+        if (p[0] > max_x) max_x = p[0];
+        if (p[1] < min_y) min_y = p[1];
+    }
+    if (max_x - min_x > ui_width * 0.5f) {
+        if (!cfg.pillarbox_videos || ui_offset <= 0.0f || !ui_is_video_texture(ui_texture0))
+            return RHW_UNCHANGED; /* full-screen fades and backdrops keep covering the screen */
+        for (i = 0; i < count; i++) {
+            float *p = (float *)((BYTE *)vertices + i * stride);
+            p[0] = ui_map_x(p[0]);
+        }
+        if (InterlockedCompareExchange(&logged_video, 1, 0) == 0)
+            logm("video quad pillarboxed in %lux%lu buffer, band %.0f..%.0f",
+                 ui_backbuffer_w, ui_backbuffer_h, ui_offset, ui_width - ui_offset);
+        return RHW_VIDEO;
+    }
+    if (cursor_scale > 8.0f) cursor_scale = 8.0f;
+    if (ui_scale >= 0.9999f && cursor_scale <= 1.001f)
+        return RHW_UNCHANGED;
+    dx = ui_map_x(min_x) - min_x;
+    for (i = 0; i < count; i++) {
+        float *p = (float *)((BYTE *)vertices + i * stride);
+        p[0] = min_x + (p[0] - min_x) * cursor_scale + dx;
+        p[1] = min_y + (p[1] - min_y) * cursor_scale;
+    }
+    if (InterlockedCompareExchange(&logged_cursor, 1, 0) == 0)
+        logm("cursor quad mapped at %lux%lu scale %.3f offset %.1f",
+             ui_backbuffer_w, ui_backbuffer_h, cursor_scale, dx);
+    return RHW_CURSOR;
+}
+
+static HRESULT STDMETHODCALLTYPE Hook_SetFVF(IDirect3DDevice9 *dev, DWORD fvf)
+{
+    ui_fvf = fvf;
+    return real_SetFVF(dev, fvf);
+}
+
+static HRESULT STDMETHODCALLTYPE Hook_SetVertexShader(IDirect3DDevice9 *dev, IDirect3DVertexShader9 *shader)
+{
+    ui_vertex_shader = shader;
+    return real_SetVertexShader(dev, shader);
+}
+
+static HRESULT STDMETHODCALLTYPE Hook_SetStreamSource(IDirect3DDevice9 *dev, UINT stream, IDirect3DVertexBuffer9 *buffer,
+                                                       UINT offset, UINT stride)
+{
+    if (stream == 0) {
+        ui_stream0 = buffer;
+        ui_stream0_offset = offset;
+        ui_stream0_stride = stride;
+    }
+    return real_SetStreamSource(dev, stream, buffer, offset, stride);
+}
+
+typedef HRESULT (STDMETHODCALLTYPE *SetTexture_t)(IDirect3DDevice9 *, DWORD, IDirect3DBaseTexture9 *);
+static SetTexture_t real_SetTexture;
+
+static HRESULT STDMETHODCALLTYPE Hook_SetTexture(IDirect3DDevice9 *dev, DWORD stage, IDirect3DBaseTexture9 *texture)
+{
+    if (stage == 0)
+        ui_texture0 = texture;
+    return real_SetTexture(dev, stage, texture);
+}
+
+static void ui_clear_video_bars(IDirect3DDevice9 *dev)
+{
+    D3DRECT bars[2];
+    LONG left = (LONG)ui_offset;
+    LONG right = (LONG)(ui_width - ui_offset);
+    bars[0].x1 = 0; bars[0].y1 = 0; bars[0].x2 = left; bars[0].y2 = (LONG)ui_backbuffer_h;
+    bars[1].x1 = right; bars[1].y1 = 0; bars[1].x2 = (LONG)ui_backbuffer_w; bars[1].y2 = (LONG)ui_backbuffer_h;
+    IDirect3DDevice9_Clear(dev, 2, bars, D3DCLEAR_TARGET, D3DCOLOR_XRGB(0, 0, 0), 1.0f, 0);
+}
+
+static HRESULT STDMETHODCALLTYPE Hook_DrawPrimitive(IDirect3DDevice9 *dev, D3DPRIMITIVETYPE type, UINT start, UINT count)
+{
+    UINT n = primitive_vertices(type, count), bytes;
+    void *vertices = NULL;
+    BYTE saved[8 * 64];
+    int mapped = RHW_UNCHANGED;
+    HRESULT hr;
+    if (called_from_game((DWORD)_ReturnAddress()) && !ui_vertex_shader && ui_stream0 && ui_stream0_stride >= 16 && ui_stream0_stride <= 64 &&
+        (ui_fvf & D3DFVF_POSITION_MASK) == D3DFVF_XYZRHW && n > 0 && n <= 8) {
+        bytes = n * ui_stream0_stride;
+        if (SUCCEEDED(IDirect3DVertexBuffer9_Lock(ui_stream0, ui_stream0_offset + start * ui_stream0_stride,
+                                                   bytes, &vertices, 0))) {
+            memcpy(saved, vertices, bytes);
+            mapped = map_cursor_vertices((float *)vertices, ui_stream0_stride, n);
+            IDirect3DVertexBuffer9_Unlock(ui_stream0);
+        }
+    }
+    if (mapped == RHW_VIDEO)
+        ui_clear_video_bars(dev);
+    hr = real_DrawPrimitive(dev, type, start, count);
+    if (mapped != RHW_UNCHANGED && SUCCEEDED(IDirect3DVertexBuffer9_Lock(ui_stream0, ui_stream0_offset + start * ui_stream0_stride,
+                                                                         bytes, &vertices, 0))) {
+        memcpy(vertices, saved, bytes);
+        IDirect3DVertexBuffer9_Unlock(ui_stream0);
+    }
+    return hr;
+}
+
+static HRESULT STDMETHODCALLTYPE Hook_DrawPrimitiveUP(IDirect3DDevice9 *dev, D3DPRIMITIVETYPE type, UINT count,
+                                                       const void *data, UINT stride)
+{
+    UINT n = primitive_vertices(type, count), bytes;
+    BYTE mapped[8 * 64];
+    HRESULT hr;
+    if (called_from_game((DWORD)_ReturnAddress()) && !ui_vertex_shader && data && stride >= 16 && stride <= 64 &&
+        (ui_fvf & D3DFVF_POSITION_MASK) == D3DFVF_XYZRHW && n > 0 && n <= 8) {
+        bytes = n * stride;
+        memcpy(mapped, data, bytes);
+        {
+            int kind = map_cursor_vertices((float *)mapped, stride, n);
+            if (kind != RHW_UNCHANGED) {
+                if (kind == RHW_VIDEO)
+                    ui_clear_video_bars(dev);
+                hr = real_DrawPrimitiveUP(dev, type, count, mapped, stride);
+                ui_stream0 = NULL;
+                return hr;
+            }
+        }
+    }
+    hr = real_DrawPrimitiveUP(dev, type, count, data, stride);
+    ui_stream0 = NULL;
+    return hr;
+}
+
+static void __fastcall Hook_SetProjection(void *self, void *edx, float fov, float aspect)
+{
+    static LONG logged;
+    DWORD bits;
+    memcpy(&bits, &aspect, sizeof(bits));
+    if (bits == game_aspect_bits && (ui_backbuffer_w || game_w) && (ui_backbuffer_h || game_h)) {
+        aspect = (float)(ui_backbuffer_w ? ui_backbuffer_w : game_w) /
+                 (float)(ui_backbuffer_h ? ui_backbuffer_h : game_h);
+        if (InterlockedCompareExchange(&logged, 1, 0) == 0)
+            logm("camera aspect corrected to %.4f", aspect);
+    }
+    real_SetProjection(self, NULL, fov, aspect);
+    (void)edx;
+}
+
+static void patch_camera_aspect(void)
+{
+    static const BYTE prologue[18] = {
+        0xF3,0x0F,0x10,0x44,0x24,0x04, 0xF3,0x0F,0x10,0x4C,0x24,0x08,
+        0x83,0xEC,0x0C,0x56,0x8B,0xF1
+    };
+    if (IsBadReadPtr((void *)CAMERA_SET_PROJECTION, sizeof(prologue)) ||
+        memcmp((void *)CAMERA_SET_PROJECTION, prologue, sizeof(prologue)) != 0) {
+        logm("camera aspect hook: signature mismatch, skipped");
+        return;
+    }
+    real_SetProjection = (SetProjection_t)install_detour(CAMERA_SET_PROJECTION, prologue, 6, Hook_SetProjection);
+    logm("camera aspect hook: %s", real_SetProjection ? "installed" : "FAILED");
+}
+
+/* GuiDrawRect stores x/y in SHORTs and computes c95.xy as 1/(size * packing scale).
+ * Redirect all three reads together. The shared game constant also serves glyphs,
+ * which use a separate vertex cache, so leave that constant and the UV scale alone. */
+static BOOL patch_ui_rect_packing(void)
+{
+    static const struct {
+        BYTE *at;
+        BYTE bytes[8];
+        UINT operand;
+    } sites[] = {
+        { (BYTE *)0x4E129A, { 0xF3, 0x0F, 0x10, 0x05, 0x70, 0xAC, 0x68, 0x00 }, 4 },
+        { (BYTE *)0x4E1438, { 0xD9, 0x05, 0x70, 0xAC, 0x68, 0x00 }, 2 },
+        { (BYTE *)0x4E145C, { 0xD9, 0x05, 0x70, 0xAC, 0x68, 0x00 }, 2 }
+    };
+    BYTE *first = sites[0].at;
+    SIZE_T size = sites[2].at + 6 - first;
+    const float *scale = &ui_rect_pack_scale;
+    DWORD old;
+    UINT i;
+
+    if (IsBadReadPtr(first, size))
+        return FALSE;
+    for (i = 0; i < ARRAYSIZE(sites); i++)
+        if (memcmp(sites[i].at, sites[i].bytes, sites[i].operand + 4) != 0)
+            return FALSE;
+    if (!VirtualProtect(first, size, PAGE_EXECUTE_READWRITE, &old))
+        return FALSE;
+    for (i = 0; i < ARRAYSIZE(sites); i++)
+        memcpy(sites[i].at + sites[i].operand, &scale, sizeof(scale));
+    VirtualProtect(first, size, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), first, size);
+    return TRUE;
+}
+
+static void patch_ui_layout(void)
+{
+    static const BYTE rect_prologue[8] = { 0x83, 0xEC, 0x1C, 0x53, 0x8B, 0x5C, 0x24, 0x28 };
+    static const BYTE text_prologue[7] = { 0x8B, 0x44, 0x24, 0x08, 0x83, 0xEC, 0x14 };
+    ui_set_backbuffer(game_w, game_h);
+    real_GuiDrawRect = (GuiDrawRect_t)install_detour(GUI_RECT_FN, rect_prologue, sizeof(rect_prologue), Hook_GuiDrawRect);
+    ui_rect_pack_hooked = real_GuiDrawRect && patch_ui_rect_packing();
+    real_GuiDrawText = (GuiDrawText_t)install_detour(GUI_TEXT_FN, text_prologue, sizeof(text_prologue), Hook_GuiDrawText);
+    logm("UI 4:3 remap: %lux%lu scale %.4f offset %.1f, rect %s, text %s",
+         game_w, game_h, ui_scale, ui_offset, real_GuiDrawRect ? "ok" : "FAILED", real_GuiDrawText ? "ok" : "FAILED");
 }
 
 /* fullscreen mode: switch the monitor to game_hz at game start (on) and back at exit (off) - never in between, a mode change loses the device */
@@ -1940,6 +2279,7 @@ static HRESULT STDMETHODCALLTYPE Hook_Reset(IDirect3DDevice9 *dev, D3DPRESENT_PA
     logm("Reset -> %08lx", (DWORD)hr);
     if (SUCCEEDED(hr)) {
         current_pp = *pp;
+        ui_record_backbuffer(dev, pp);
         place_window(game_window, pp->BackBufferWidth, pp->BackBufferHeight);
     }
     next_frame = 0;
@@ -1963,6 +2303,7 @@ static HRESULT STDMETHODCALLTYPE Hook_CreateDevice(IDirect3D9 *self_, UINT adapt
     if (FAILED(hr))
         return hr;
     current_pp = *pp;
+    ui_record_backbuffer(*out, pp);
     place_window(game_window, pp->BackBufferWidth, pp->BackBufferHeight);
     if (!real_Present) {
         real_Present = (Present_t)patch_vtable(*out, 17, Hook_Present);
@@ -1971,6 +2312,16 @@ static HRESULT STDMETHODCALLTYPE Hook_CreateDevice(IDirect3D9 *self_, UINT adapt
             real_SetSamplerState = (SetSamplerState_t)patch_vtable(*out, 69, Hook_SetSamplerState);
         if (cfg.game_gamma || log_file)
             real_SetGammaRamp = (SetGammaRamp_t)patch_vtable(*out, 21, Hook_SetGammaRamp);
+        real_SetVertexShaderConstantF = (SetVertexShaderConstantF_t)patch_vtable(*out, 94, Hook_SetVertexShaderConstantF);
+        real_SetFVF = (SetFVF_t)patch_vtable(*out, 89, Hook_SetFVF);
+        real_SetVertexShader = (SetVertexShader_t)patch_vtable(*out, 92, Hook_SetVertexShader);
+        real_SetStreamSource = (SetStreamSource_t)patch_vtable(*out, 100, Hook_SetStreamSource);
+        real_SetTexture = (SetTexture_t)patch_vtable(*out, 65, Hook_SetTexture);
+        real_DrawPrimitive = (DrawPrimitive_t)patch_vtable(*out, 81, Hook_DrawPrimitive);
+        real_DrawPrimitiveUP = (DrawPrimitiveUP_t)patch_vtable(*out, 83, Hook_DrawPrimitiveUP);
+        logm("UI text scale hook %s", real_SetVertexShaderConstantF ? "installed" : "FAILED");
+        logm("UI 2D hooks %s", real_SetFVF && real_SetVertexShader && real_SetStreamSource && real_SetTexture &&
+             real_DrawPrimitive && real_DrawPrimitiveUP ? "installed" : "FAILED");
     }
     return hr;
 }
@@ -2522,7 +2873,8 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 
         init_mods();
         choose_mode();
-        patch_ui_quads();
+        patch_ui_layout();
+        patch_camera_aspect();
         real_SHGetValueA = (SHGetValueA_t)patch_iat("SHLWAPI.dll", "SHGetValueA", Hook_SHGetValueA);
         real_Direct3DCreate9 = (Direct3DCreate9_t)patch_iat("d3d9.dll", "Direct3DCreate9", Hook_Direct3DCreate9);
         if (cfg.save_time_24h)

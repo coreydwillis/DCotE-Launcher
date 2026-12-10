@@ -102,7 +102,6 @@ namespace CoCHD
             { "gfx_af_off", new[] { "Trilinear", "Trilinear" } },
             { "gfx_af_x", new[] { "{0}x anisotrop", "{0}x anisotropic" } },
             { "gfx_vsync", new[] { "VSync", "VSync" } },
-            { "gfx_stretch", new[] { "Menübilder bildschirmfüllend", "Full-screen menu images" } },
             { "gfx_grain", new[] { "Filmkorn und Filmkratzer", "Film grain and scratches" } },
 
             // sound
@@ -209,7 +208,7 @@ namespace CoCHD
             { "info_problems", new[] { "Probleme:", "Problems:" } },
             { "info_tested", new[] { "Getestete Spielversion.", "Tested game version." } },
             { "info_untested", new[] { "Kompatible, nicht getestete Spielversion.", "Compatible, untested game version." } },
-            { "info_components", new[] { "Basiert auf dem CoC DCotE HD Patch von BockwurstWilly, unter der PolyForm Noncommercial License 1.0.0: frei nutzen, weitergeben und verändern, nicht kommerziell. Enthält den Widescreen Fix und den Ultimate ASI Loader von ThirteenAG (MIT) und dcotemod aus DCoTE Mod Studio (MIT), das die Skript-Werkzeuge von sucklead nutzt.", "Based on the CoC DCotE HD Patch by BockwurstWilly, under the PolyForm Noncommercial License 1.0.0: free to use, share and change, not for commercial use. Includes ThirteenAG's Widescreen Fix and Ultimate ASI Loader (MIT), and dcotemod from DCoTE Mod Studio (MIT), which uses sucklead's script tools." } },
+            { "info_components", new[] { "Basiert auf dem CoC DCotE HD Patch von BockwurstWilly, unter der PolyForm Noncommercial License 1.0.0: frei nutzen, weitergeben und verändern, nicht kommerziell. Enthält den Ultimate ASI Loader von ThirteenAG (MIT) und dcotemod aus DCoTE Mod Studio (MIT), das die Skript-Werkzeuge von sucklead nutzt. CoCHD enthält eigene Auflösungs- und UI-Korrekturen.", "Based on the CoC DCotE HD Patch by BockwurstWilly, under the PolyForm Noncommercial License 1.0.0: free to use, share and change, not for commercial use. Includes ThirteenAG's Ultimate ASI Loader (MIT) and dcotemod from DCoTE Mod Studio (MIT), which uses sucklead's script tools. CoCHD provides its own resolution and UI fixes." } },
             { "info_lang", new[] { "Sprache / Language", "Language / Sprache" } },
             { "lang_auto", new[] { "Automatisch (Windows-Sprache)", "Automatic (Windows language)" } },
             { "info_open", new[] { "Spielordner", "Game folder" } },

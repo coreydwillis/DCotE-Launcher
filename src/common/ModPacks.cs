@@ -594,6 +594,28 @@ namespace DCoTEMods.Packs
         public bool HasUses { get { return Uses.Count > 0; } }
         public bool HasTables { get { return Tables.Count > 0; } }
         public bool HasShaders { get { return Shaders.Count > 0; } }
+
+        public static bool IsShaderFile(string rel)
+        {
+            const string folder = @"Resources\PC\SHADERS\";
+            if (!rel.StartsWith(folder, StringComparison.OrdinalIgnoreCase)) return false;
+            string name = rel.Substring(folder.Length);
+            if (name.IndexOfAny(new[] { '\\', '/' }) >= 0) return false;
+            string ext = System.IO.Path.GetExtension(name).ToLowerInvariant();
+            return (ext == ".pso" || ext == ".vso") && SafeName(System.IO.Path.GetFileNameWithoutExtension(name));
+        }
+
+        /// <summary>A selectable graphics profile uses the normal mod pack format and carries only shader changes.</summary>
+        public bool IsShaderOnly
+        {
+            get
+            {
+                if (HasScripts || HasLevels || HasText || HasTextures || HasCollision || HasUses || HasTables || Settings.Count > 0)
+                    return false;
+                var files = OverrideFiles();
+                return (HasShaders || files.Count > 0) && files.All(IsShaderFile);
+            }
+        }
         /// <summary>Applying it needs dcotemod.exe: it edits or adds scripts, moves props, changes text or collision, adds
         /// use points, tuning tables or shader constants, or replaces textures inside packed files.</summary>
         public bool NeedsTool { get { return HasScripts || HasLevels || HasText || HasTextures || HasCollision || HasUses || HasTables || HasShaders; } }
@@ -1084,7 +1106,9 @@ namespace DCoTEMods.Packs
 
             // 1. files\ of each pack, in order (a later pack replaces an earlier one's file)
             var copies = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var p in EnabledPacks())
+            var enabled = EnabledPacks();
+            var lastShaderFile = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            foreach (var p in enabled)
                 foreach (string rel in p.OverrideFiles())
                 {
                     if (!ModPack.DataFile(rel))
@@ -1097,6 +1121,8 @@ namespace DCoTEMods.Packs
                         r.Warnings.Add(p.Name + " replaces " + rel + " from " + prev);
                     owner[rel] = p.Name;
                     copies[rel] = Path.Combine(p.FilesDir, rel);
+                    if (ModPack.IsShaderFile(rel))
+                        lastShaderFile[rel.Split('\\').Last()] = enabled.IndexOf(p);
                 }
 
             // 2. settings edits, applied to the pack's own copy of the XML if one has it, else to the exe's
@@ -1228,7 +1254,7 @@ namespace DCoTEMods.Packs
             }
 
             // 4. moved props and changed text, in pack order (a later pack's move of the same prop or line wins)
-            var levelPacks = EnabledPacks().Where(p => p.HasLevels || p.HasText || p.HasTextures || p.HasCollision || p.HasUses || p.HasTables || p.HasShaders).ToList();
+            var levelPacks = enabled.Where(p => p.HasLevels || p.HasText || p.HasTextures || p.HasCollision || p.HasUses || p.HasTables || p.HasShaders).ToList();
             var levelBuilder = builder as ILevelBuilder;
             if (levelPacks.Count > 0 && levelBuilder == null)
             {
@@ -1277,6 +1303,14 @@ namespace DCoTEMods.Packs
                     }
                     foreach (var kv in p.Shaders)
                     {
+                        // A whole replacement starts a new shader. Edits after it apply to the stock shader,
+                        // since the registers in a compiled replacement might have different meanings.
+                        int replacement;
+                        if (lastShaderFile.TryGetValue(kv.Key, out replacement) && replacement >= enabled.IndexOf(p))
+                        {
+                            r.Warnings.Add(p.Name + " shader constants for " + kv.Key + " were superseded by " + enabled[replacement].Name);
+                            continue;
+                        }
                         IDictionary<int, double[]> m;
                         if (!shaderDefs.TryGetValue(kv.Key, out m)) shaderDefs[kv.Key] = m = new Dictionary<int, double[]>();
                         foreach (var c in kv.Value)
@@ -1313,7 +1347,9 @@ namespace DCoTEMods.Packs
                     foreach (string rel in levelBuilder.BuildLevels(moves, text, pictures.Values.ToList(), collision, useAdds, tableChanges.Values.ToList(), shaderDefs, tmp, log))
                     {
                         if (copies.Remove(rel))
-                            r.Warnings.Add(rel + " from a pack's files is replaced by the moved props and text");
+                            r.Warnings.Add(rel + (ModPack.IsShaderFile(rel)
+                                ? " from an earlier pack is replaced by stock shader bytecode with the later constant edits"
+                                : " from a pack's files is replaced by generated game data"));
                         Write(Path.Combine(Overlay, rel), File.ReadAllBytes(Path.Combine(tmp, rel)), r, written, rel);
                     }
                 }
@@ -1668,11 +1704,12 @@ namespace DCoTEMods.Packs
     {
         public static string Relative(string root, string path)
         {
-            string r = Path.GetFullPath(root).TrimEnd('\\', '/') + "\\";
-            string p = Path.GetFullPath(path);
+            char separator = Path.DirectorySeparatorChar;
+            string r = Path.GetFullPath(root.Replace('\\', separator).Replace('/', separator)).TrimEnd('\\', '/') + separator;
+            string p = Path.GetFullPath(path.Replace('\\', separator).Replace('/', separator));
             if (!p.StartsWith(r, StringComparison.OrdinalIgnoreCase))
                 throw new ModPackException(path + " is not under " + root);
-            return p.Substring(r.Length);
+            return p.Substring(r.Length).Replace('/', '\\');
         }
 
         public static string Sha256(IEnumerable<string> parts)

@@ -25,8 +25,9 @@ The launcher includes:
 
 - **Fixes** - No crash on Alt+Tab, a 60 fps cap that avoids the stairs and bookcase bugs, and working brightness and screen flashes.
 - **HD Resolution** - Runs at your monitor's resolution, with centered 4:3 HUD/text mapping and a corrected camera aspect ratio.
-- **Graphics** - Display mode, resolution, field of view, Xbox lighting and brightness, film grain, and 4:3 video options.
-- **Performance** - VSync, MSAA, texture filtering, and compatibility options for memory and CPU use.
+- **Display** - Resolution, fullscreen or windowed mode, field of view, and VSync.
+- **Graphics** - MSAA, texture filtering, Xbox lighting and brightness, film grain, and 4:3 video options.
+- **Compatibility** - Large Address Aware and an optional single CPU core workaround.
 - **Mouse and Keyboard** - Smooth mouse look at any frame rate and key bindings you can change before you play.
 - **Controllers** - Xbox, DualShock 4, and DualSense controllers with the original Xbox layout.
 - **Mod Packs** - Import and play packs made with [DCoTE Mod Studio](https://github.com/coreydwillis/DCoTE-mods).

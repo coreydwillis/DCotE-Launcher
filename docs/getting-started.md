@@ -25,7 +25,7 @@
 
 5. Select **Install**.
 
-A new install turns on **Large Address Aware** under [Performance](launcher.md#performance) and skips the copyright
+A new install turns on **Large Address Aware** under [Compatibility](launcher.md#compatibility) and skips the copyright
 notice and Bethesda logo under [Game](launcher.md#game).
 
 ![The setup window](images/setup-light.png)

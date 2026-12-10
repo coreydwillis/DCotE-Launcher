@@ -5,7 +5,7 @@ namespace CoCHD
 {
     static class Version
     {
-        public const string Text = "0.3.12";
+        public const string Text = "0.4.0";
     }
 
     /// <summary>The product's name and its web pages.</summary>
@@ -65,13 +65,16 @@ namespace CoCHD
 
             // launcher frame
             { "nav_gfx", new[] { "Grafik", "Graphics" } },
-            { "nav_performance", new[] { "Leistung", "Performance" } },
-            { "gfx_display_group", new[] { "Anzeige und Kamera", "Display and camera" } },
-            { "gfx_picture_group", new[] { "Bild und Videos", "Picture and videos" } },
-            { "perf_rendering", new[] { "Darstellung", "Rendering" } },
-            { "perf_vsync_desc", new[] { "Synchronisiert die Ausgabe mit dem Monitor. Das Spiel bleibt auf 60 FPS begrenzt.", "Syncs frames to the display. The game stays capped at 60 FPS." } },
-            { "perf_msaa_desc", new[] { "Glättet Kanten. Mehr Samples benötigen mehr GPU-Leistung.", "Smooths edges. More samples cost GPU time." } },
-            { "perf_compatibility", new[] { "Kompatibilität", "Compatibility" } },
+            { "nav_display", new[] { "Anzeige", "Display" } },
+            { "nav_compatibility", new[] { "Kompatibilität", "Compatibility" } },
+            { "gfx_quality", new[] { "Bildqualität", "Image quality" } },
+            { "gfx_effects", new[] { "Beleuchtung und Effekte", "Lighting and effects" } },
+            { "gfx_shader_profile", new[] { "Shader-Paket", "Shader pack" } },
+            { "gfx_shader_none", new[] { "Keins", "None" } },
+            { "gfx_shader_multiple", new[] { "Mehrere im Mods-Tab aktiv", "Multiple enabled in Mods" } },
+            { "gfx_shader_desc", new[] { "Shader-Pakete im Mods-Tab importieren. Gilt beim nächsten Spielstart.", "Import shader-only packs in Mods. Applies on the next game launch." } },
+            { "display_vsync_desc", new[] { "Synchronisiert die Ausgabe mit dem Monitor. Das Spiel bleibt auf 60 FPS begrenzt.", "Syncs frames to the display. The game stays capped at 60 FPS." } },
+            { "gfx_msaa_desc", new[] { "Glättet Kanten. Mehr Samples benötigen mehr GPU-Leistung.", "Smooths edges. More samples cost GPU time." } },
             { "ga_startup_group", new[] { "Spielstart", "Startup" } },
             { "ga_saves_group", new[] { "Spielstände", "Saved games" } },
             { "enh_lighting", new[] { "Beleuchtung", "Lighting" } },

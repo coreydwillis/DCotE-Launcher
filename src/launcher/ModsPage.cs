@@ -21,6 +21,8 @@ namespace CoCHD
         DataGridView modGrid;
         TextField modInfo;
         bool modFilling;
+        FluentCombo shaderProfile;
+        bool fillingShaderProfiles;
 
         Control BuildModsPage()
         {
@@ -118,6 +120,7 @@ namespace CoCHD
             {
                 mods = null;
                 modInfo.Text = ex.Message;
+                LoadShaderProfiles();
                 return;
             }
             modFilling = true;
@@ -151,7 +154,46 @@ namespace CoCHD
                 row.Cells[3].Style.ForeColor = Theme.Warn;
             }
             modFilling = false;
+            LoadShaderProfiles();
             ShowModInfo();
+        }
+
+        void LoadShaderProfiles()
+        {
+            if (shaderProfile == null)
+                return;
+            var profiles = mods == null ? new List<ModPack>() : mods.Packs.Where(p => p.IsShaderOnly).ToList();
+            var enabled = profiles.Where(p => mods.IsEnabled(p.Id)).ToList();
+            fillingShaderProfiles = true;
+            try
+            {
+                shaderProfile.Items.Clear();
+                shaderProfile.Items.Add(new Choice("", T.Get("gfx_shader_none")));
+                foreach (var profile in profiles)
+                    shaderProfile.Items.Add(new Choice(profile.Id, profile.Name));
+                if (enabled.Count > 1)
+                    shaderProfile.Items.Add(new Choice("!multiple", T.Get("gfx_shader_multiple")));
+                Select(shaderProfile, enabled.Count > 1 ? "!multiple" : enabled.Count == 1 ? enabled[0].Id : "");
+                shaderProfile.Enabled = profiles.Count > 0;
+            }
+            finally { fillingShaderProfiles = false; }
+        }
+
+        void SelectShaderProfile()
+        {
+            if (fillingShaderProfiles || mods == null || shaderProfile.SelectedItem == null)
+                return;
+            string id = Value(shaderProfile);
+            if (id == "!multiple")
+                return;
+            try
+            {
+                foreach (var profile in mods.Packs.Where(p => p.IsShaderOnly))
+                    mods.SetEnabled(profile.Id, string.Equals(profile.Id, id, StringComparison.OrdinalIgnoreCase));
+                mods.Save();
+            }
+            catch (Exception ex) { SetStatus(ex.Message, Ink.Warn); }
+            LoadMods();
         }
 
         // a mod pack someone shared as a .zip: unpacked into mods\ModPacks (left off), then picked in the list
@@ -337,6 +379,7 @@ namespace CoCHD
             {
                 mods.SetEnabled((string)row.Tag, (bool)row.Cells[0].Value);
                 mods.Save();
+                LoadShaderProfiles();
             }
             catch (Exception ex) { SetStatus(ex.Message, Ink.Warn); }
         }

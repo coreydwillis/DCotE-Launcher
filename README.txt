@@ -1,4 +1,4 @@
-Dark Corners of the Earth Launcher 0.3.12
+Dark Corners of the Earth Launcher 0.4.0
 ==================================================
 
 A launcher and fix pack for Call of Cthulhu: Dark Corners of the Earth (GOG release) on
@@ -25,14 +25,13 @@ Using the launcher with a controller
   D-pad or stick selects and changes, A switches, LB and RB change the page, Y applies and
   Start plays.
 
-Graphics
---------
+Display
+-------
   * Automatic uses the monitor's full resolution on every start, including from GOG Galaxy.
     Set a custom resolution in the launcher if needed.
   * The 3D camera uses the render aspect ratio. Menus, HUD and text on wide displays are
     centered in a 4:3 area. CoCFix by cerwym informed these fixes.
-  * Graphics includes 4:3 framing for intro videos and prerecorded cutscenes.
-  * Graphics also offers Xbox lighting and brightness and vertical field of view.
+  * Vertical field of view can be adjusted under Display.
   * Display mode: fullscreen, borderless window or window, all safe with Alt+Tab. The
     original crashes on Alt+Tab in fullscreen, because it resets the graphics device without
     releasing its resources. "Fullscreen" is therefore a borderless window over the whole
@@ -40,6 +39,11 @@ Graphics
   * Frame rate locked to 60 fps. Above that, the game is unstable: crashes, hanging scripts,
     and the known stairs and bookcase bugs. VSync at 60 Hz in fullscreen, otherwise a precise
     frame limiter.
+
+Graphics
+--------
+  * MSAA anti-aliasing and up to 16x anisotropic texture filtering.
+  * Xbox lighting and brightness presets, and 4:3 framing for prerecorded videos.
   * The in-game brightness option and screen flashes work again. The game sets both with a
     gamma ramp, which Windows ignores in borderless fullscreen, so the launcher's fixes apply
     it to the picture themselves. Tip against the grey haze in fog: lower the brightness a
@@ -47,9 +51,8 @@ Graphics
   * Film grain and scratches can be turned off (launcher > Graphics). On by default, as in
     the original.
 
-Performance
------------
-  * VSync, MSAA anti-aliasing, and up to 16x anisotropic texture filtering.
+Compatibility
+-------------
   * Large Address Aware lets the 32-bit game use up to 4 GB for large textures and mods.
   * Single CPU core is an optional workaround for repeated crashes.
 
@@ -114,6 +117,9 @@ Notes
 
 Versions
 --------
+  0.4.0  Native 4K, optional Xbox lighting and brightness, shader packs, and 5.1 audio.
+         New Display, Graphics and Compatibility tabs. Windows binaries are now
+         DCotELauncher.exe and DCotELauncher_Setup.exe.
   0.3.12 Mod packs: files that are links are left out, and paths with a part ending in a
          dot or a space are refused, as are more program file types. Bundles dcotemod
          0.5.0 from DCoTE Mod Studio.

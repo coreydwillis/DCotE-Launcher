@@ -8,9 +8,10 @@ Ultimate ASI Loader 7.7.0  (Engine\dinput8.dll)
 
 Dark Corners of the Earth Launcher  (Engine\scripts\CoCHD.asi, Engine\DCotELauncher.exe,
 Engine\CoCDCoTELauncher.exe [GOG Settings forwarder], DCotELauncher_Setup.exe)
+  Maintained by Corey Willis, copyright 2026 for his launcher contributions.
   based on the CoC DCotE HD Patch by BockwurstWilly
   https://github.com/BockwurstWilly/CoC-DCotE-HD-Patch
-  (c) 2026 BockwurstWilly (https://github.com/BockwurstWilly) and Corey Willis
+  Original HD Patch (c) 2026 BockwurstWilly (https://github.com/BockwurstWilly)
   PolyForm Noncommercial License 1.0.0 (License.txt)
   https://github.com/coreydwillis/DCotE-Launcher
 

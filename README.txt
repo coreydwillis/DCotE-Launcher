@@ -190,11 +190,12 @@ Technical details
 
 Credits and license
 -------------------
+  Maintained by Corey Willis. Copyright 2026 Corey Willis for his launcher contributions.
   Based on the CoC DCotE HD Patch by BockwurstWilly:
   https://github.com/BockwurstWilly/CoC-DCotE-HD-Patch
-  Copyright 2026 BockwurstWilly (https://github.com/BockwurstWilly) and Corey Willis.
-  Licensed under the PolyForm Noncommercial License 1.0.0 (Licenses\License.txt).
-  Bundled third-party files keep their own licenses (THIRD-PARTY.txt).
+  Use, modify and share for noncommercial purposes under PolyForm Noncommercial 1.0.0.
+  See Licenses\License.txt for the short notice and Licenses\PolyForm-Noncommercial-1.0.0.txt
+  for the full terms. See CREDITS.md and THIRD-PARTY.txt for other contributors and licenses.
 
 Call of Cthulhu: Dark Corners of the Earth (c) 2005 Bethesda Softworks LLC. This is an
 unofficial fan project and contains no game files.

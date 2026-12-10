@@ -54,6 +54,11 @@ try {
     Check (Test-Path "$GameCopy\Development\pcvideo\credits.wmv") 'story videos stay'
     Check (Test-Path "$GameCopy\_HDPatch\DCotELauncher_Setup.exe") 'uninstaller copy'
     Check (Test-Path "$GameCopy\_HDPatch\README.txt") 'readme'
+    Check (Test-Path "$GameCopy\_HDPatch\CREDITS.md") 'credits'
+    foreach ($license in 'License.txt', 'PolyForm-Noncommercial-1.0.0.txt') {
+        $source = if ($license -eq 'License.txt') { "$root\LICENSE" } else { "$root\payload\licenses\$license" }
+        Check ((Get-FileHash $source).Hash -eq (Get-FileHash "$GameCopy\_HDPatch\licenses\$license").Hash) "installed $license"
+    }
     $tool = "$GameCopy\_HDPatch\DCoTE-mods\dcotemod.exe"
     foreach ($f in 'dcotemod.exe', 'functiontable.csv', 'fixtable.csv', 'LICENSE.txt', 'LICENSE-sucklead-DCoTETools.txt') {
         Check (Test-Path "$GameCopy\_HDPatch\DCoTE-mods\$f") "bundled DCoTE-mods\$f"

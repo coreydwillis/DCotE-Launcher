@@ -99,7 +99,9 @@ $resources += "/resource:$obj\CoCHD.asi,payload/Engine/scripts/CoCHD.asi"
 $resources += "/resource:$launcher,payload/Engine/DCotELauncher.exe"
 $resources += "/resource:$gogLauncher,payload/Engine/CoCDCoTELauncher.exe"
 $resources += "/resource:$root\README.txt,payload/doc/README.txt"
+$resources += "/resource:$root\CREDITS.md,payload/doc/CREDITS.md"
 $resources += "/resource:$root\THIRD-PARTY.txt,payload/doc/THIRD-PARTY.txt"
+$resources += "/resource:$root\LICENSE,payload/doc/licenses/License.txt"
 foreach ($f in Get-ChildItem "$payload\licenses" -File) { $resources += "/resource:$($f.FullName),payload/doc/licenses/$($f.Name)" }
 $setupName = 'DCotELauncher_Setup.exe'
 $setup = Join-Path $out $setupName
@@ -115,6 +117,7 @@ if (Test-Path $rel) { Remove-Item $rel -Recurse -Force }
 New-Item -ItemType Directory -Force "$rel\Licenses" | Out-Null
 Copy-Item $setup "$rel\$setupName"
 Copy-Item "$root\README.txt" "$rel\README.txt"
+Copy-Item "$root\CREDITS.md" "$rel\CREDITS.md"
 Copy-Item "$root\THIRD-PARTY.txt" "$rel\Licenses\THIRD-PARTY.txt"
 Copy-Item "$payload\licenses\*" "$rel\Licenses\"
 Copy-Item "$root\LICENSE" "$rel\Licenses\License.txt"

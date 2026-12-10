@@ -42,6 +42,12 @@ Invoke-Checked 'CoCHD.asi' {
     cmd /c "call `"$vcvars`" >nul 2>nul && cd /d `"$obj`" && rc /nologo /fo cochd.res `"$src\asi\cochd.rc`" && cl /nologo /W3 /WX /O1 /LD /GS- /MT /D_CRT_SECURE_NO_WARNINGS `"$src\asi\cochd.c`" cochd.res /link winmm.lib user32.lib kernel32.lib shell32.lib setupapi.lib hid.lib /OUT:CoCHD.asi"
 }
 
+# Mod Studio compares the numeric Windows file version when updating the shared hook.
+$version = ([regex]::Match((Get-Content "$src\common\Text.cs" -Raw), 'Text = "([^"]+)"')).Groups[1].Value
+$hook = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $obj 'CoCHD.asi'))
+$hookVersion = '{0}.{1}.{2}' -f $hook.FileMajorPart, $hook.FileMinorPart, $hook.FileBuildPart
+if ($hookVersion -ne $version) { throw "CoCHD.asi version $hookVersion must match launcher $version. Check FILEVERSION in cochd.rc." }
+
 # --- icon (generated, so the package carries no game artwork): assets\icon.svg, the DCoTE Mod Studio icon in amber and violet --
 $ico = Join-Path $obj 'cochd.ico'
 . (Join-Path $PSScriptRoot 'tools\Draw-Icon.ps1')
@@ -103,7 +109,6 @@ $hash = (Get-FileHash $setup -Algorithm SHA256).Hash
 Write-Host ("== done: {0} ({1:N1} MB) SHA256 {2}" -f $setup, ((Get-Item $setup).Length / 1MB), $hash)
 
 # --- release package ----------------------------------------------------------------------------
-$version = ([regex]::Match((Get-Content "$src\common\Text.cs" -Raw), 'Text = "([^"]+)"')).Groups[1].Value
 $name = "DCoTE_Launcher_$version"
 $rel = Join-Path $out "release\$name"
 if (Test-Path $rel) { Remove-Item $rel -Recurse -Force }

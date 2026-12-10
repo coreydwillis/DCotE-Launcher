@@ -1,5 +1,9 @@
 ## What this changes
 
+## Related issue
+
+Link the issue this addresses, if one exists.
+
 ## How it was tested
 
 - [ ] `build.ps1` succeeds

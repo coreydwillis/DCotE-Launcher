@@ -4,14 +4,17 @@ How to report a bug, suggest a feature, or submit a change to the launcher.
 
 ## Report a Bug or Request a Feature
 
-Open an [issue](https://github.com/coreydwillis/DCotE-Launcher/issues/new/choose) and choose a template. For a bug, include:
+Search the [launcher issue tracker](https://github.com/coreydwillis/DCotE-Launcher/issues) first. Add useful reproduction details to an existing issue, or [open a new issue](https://github.com/coreydwillis/DCotE-Launcher/issues/new/choose) with the bug or feature template.
+
+For a bug, include:
 
 - The launcher version and your game version, both shown on the **About** page
 - Your Windows version
-- The steps that cause the problem
+- Steps to reproduce, what you expected, and what happened
+- The resolution, display mode and relevant settings for a graphics or display issue
 - `Engine\scripts\CoCHD.log`, if the problem happens in the game. See [Troubleshooting](docs/troubleshooting.md#turn-on-the-diagnostic-log).
 
-For problems with making mods, use [DCoTE Mod Studio's issues](https://github.com/coreydwillis/DCoTE-mods/issues).
+Use launcher issues for setup, game fixes, or applying packs in the **Mods** tab. Use [DCoTE Mod Studio's issues](https://github.com/coreydwillis/DCoTE-mods/issues) for making mods or running `dcotemod`. If the problem spans both, link the related issue from the other repository.
 
 ## Submit a Pull Request
 
@@ -26,7 +29,7 @@ For problems with making mods, use [DCoTE Mod Studio's issues](https://github.co
 
 4. If you changed how the launcher looks, check it in light and dark mode and update the screenshots with `tools\screenshots.ps1`.
 5. Update `docs\` and `README.txt` if you changed a setting or page.
-6. Open the pull request and fill in the template.
+6. Open the pull request and fill in the template. Link the issue that it addresses.
 
 Every pull request is reviewed before it's merged.
 

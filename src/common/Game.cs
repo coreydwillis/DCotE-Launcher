@@ -183,7 +183,7 @@ namespace CoCHD
     /// <summary>Byte patterns inside CoCMainWin32.exe that the fixes depend on (null = any byte).</summary>
     static class Signatures
     {
-        // widescreen fix: resolution setup (ThirteenAG's ResHook)
+        // game resolution setup
         public static readonly int?[] Resolution = { 0x8B, 0x4C, 0x24, 0x18, 0xBF, 0x01, 0x00, 0x00, 0x00, 0xC7 };
         // player look: push 8; call timers; mov ecx,eax; call delta; fmul [60.0]; fstp [esp+8]
         public static readonly int?[] LookTime = { 0x6A, 0x08, 0xE8, null, null, null, null, 0x8B, 0xC8, 0xE8, null, null, null, null, 0xD8, 0x0D, null, null, null, null, 0xD9, 0x5C, 0x24, 0x08 };

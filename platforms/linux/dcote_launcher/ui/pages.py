@@ -33,7 +33,6 @@ def graphics(win) -> Adw.PreferencesPage:
         combo(t("gfx_aa"), [t("gfx_off"), "2x MSAA", "4x MSAA", "8x MSAA"], 3, icon="applications-graphics-symbolic"),
         combo(t("gfx_af"), [t("gfx_af_off")] + [t("gfx_af_x", n) for n in (2, 4, 8, 16)], 4, icon="image-x-generic-symbolic"),
         switch(t("gfx_vsync"), True, icon="view-refresh-symbolic"),
-        switch(t("gfx_stretch"), True, icon="image-x-generic-symbolic"),
         switch(t("gfx_grain"), True, icon="camera-video-symbolic"),
     ))
 
@@ -128,7 +127,7 @@ def about(win) -> Adw.PreferencesPage:
 
     credits = Adw.PreferencesGroup(title=t("info_credits"), description=t("info_components"))
     for label, url in ((t("info_link_original"), product["original"]), (t("info_studio"), product["modStudio"]),
-                       ("Widescreen Fixes Pack", "https://github.com/ThirteenAG/WidescreenFixesPack"),
+                       ("CoCFix", "https://github.com/cerwym/CoCFix"),
                        (t("info_link_license"), product["license"])):
         row = Adw.ActionRow(title=label, activatable=True)
         row.add_suffix(Gtk.Image.new_from_icon_name("external-link-symbolic"))

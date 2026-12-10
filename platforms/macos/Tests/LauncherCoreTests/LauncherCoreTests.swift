@@ -104,17 +104,11 @@ final class LauncherCoreTests: XCTestCase {
         XCTAssertTrue(c.tested, c.version)
     }
 
-    func testBuiltInModPacks() throws {
-        // the repository's payload/ModPacks, laid out as in a game folder
-        let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    func testNoBundledModPacks() throws {
         let game = tmp.appendingPathComponent("game")
         try FileManager.default.createDirectory(at: game.appendingPathComponent("mods"), withIntermediateDirectories: true)
-        try FileManager.default.copyItem(at: repo.appendingPathComponent("payload/ModPacks"),
-                                         to: game.appendingPathComponent("mods/ModPacks"))
         let packs = ModPackReader.list(game)
-        XCTAssertEqual(5, packs.count)
-        XCTAssertTrue(packs.allSatisfy { $0.broken.isEmpty && !$0.summary().isEmpty })
+        XCTAssertTrue(packs.isEmpty)
     }
 
     func testStrings() {

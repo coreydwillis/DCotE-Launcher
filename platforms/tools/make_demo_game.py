@@ -1,5 +1,5 @@
 """Makes a stand-in game folder for screenshots and CI: a fake CoCMainWin32.exe that carries the code patterns the
-fixes look for, fmodex.dll, and the five built-in mod packs. It holds no game files.
+fixes look for and fmodex.dll. It holds no game files or mod packs.
 
     python platforms/tools/make_demo_game.py <folder>
 """
@@ -32,7 +32,6 @@ def main(folder: str) -> None:
     (game / "Engine").mkdir(parents=True)
     (game / "Engine" / "CoCMainWin32.exe").write_bytes(fake_exe())
     (game / "Engine" / "fmodex.dll").write_bytes(b"stand-in")
-    shutil.copytree(ROOT / "payload" / "ModPacks", game / "mods" / "ModPacks")
     print(game)
 
 

@@ -14,9 +14,6 @@ namespace CoCHD
     /// <summary>Display modes of the primary monitor - the same choice CoCHD.asi makes for "auto".</summary>
     static class Display
     {
-        /// <summary>Wider than this breaks the inventory (found by testing; same value as HUD_MAX_WIDTH in CoCHD.asi).</summary>
-        public const int HudMaxWidth = 3264;
-
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)]
         struct DEVMODE
         {
@@ -53,28 +50,21 @@ namespace CoCHD
             return new DisplayMode { Width = dm.dmPelsWidth, Height = dm.dmPelsHeight, Hz = dm.dmDisplayFrequency };
         }
 
-        /// <summary>The launcher's list, largest first: the widest 16:9 size the HUD can handle (3264 x 1836), then the
-        /// monitor's own 32-bit modes up to that width - wider ones break the inventory and are left out.</summary>
+        /// <summary>The launcher's list, largest first, including the monitor's 32-bit modes.</summary>
         public static List<DisplayMode> Modes()
         {
-            var max = new DisplayMode { Width = HudMaxWidth, Height = (HudMaxWidth * 9 + 8) / 16 };
-            var monitor = Raw().Where(d => d.dmBitsPerPel == 32 && d.dmPelsWidth <= HudMaxWidth && d.dmPelsWidth >= 800)
+            return Raw().Where(d => d.dmBitsPerPel == 32 && d.dmPelsWidth >= 800 && d.dmPelsWidth <= 16384 &&
+                                    d.dmPelsHeight >= 480 && d.dmPelsHeight <= 16384)
                 .GroupBy(d => new { d.dmPelsWidth, d.dmPelsHeight })
                 .Select(g => new DisplayMode { Width = g.Key.dmPelsWidth, Height = g.Key.dmPelsHeight, Hz = g.Max(x => x.dmDisplayFrequency) })
-                .Where(m => m.Width != max.Width || m.Height != max.Height);
-            return new[] { max }.Concat(monitor)
                 .OrderByDescending(m => m.Width * m.Height).ThenByDescending(m => m.Width)
                 .ToList();
         }
 
-        /// <summary>What "auto" renders at: the monitor's resolution, or the HUD maximum width with the monitor's
-        /// aspect ratio (4K: 3264 x 1836). Same formula as choose_mode() in CoCHD.asi.</summary>
+        /// <summary>What "auto" renders at: the monitor's current resolution.</summary>
         public static DisplayMode Auto()
         {
-            var cur = Current();
-            if (cur.Width <= HudMaxWidth || cur.Height <= 0)
-                return cur;
-            return new DisplayMode { Width = HudMaxWidth, Height = (HudMaxWidth * cur.Height + cur.Width / 2) / cur.Width };
+            return Current();
         }
     }
 

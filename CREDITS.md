@@ -17,7 +17,6 @@ Required Notice: Copyright 2026 BockwurstWilly (https://github.com/BockwurstWill
 | Project | License | Used For |
 |---|---|---|
 | [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader) 7.7.0 | MIT | `Engine\dinput8.dll`, unchanged. Loads the fixes into the game. |
-| [Widescreen Fixes Pack](https://github.com/ThirteenAG/WidescreenFixesPack), Call of Cthulhu fix (2024-09-11) | MIT | `Engine\scripts\CallOfCthulhu.WidescreenFix.asi`, unchanged. Aspect ratio, HUD, text, and videos. |
 
 ## DCoTE Mod Studio
 
@@ -25,9 +24,15 @@ Required Notice: Copyright 2026 BockwurstWilly (https://github.com/BockwurstWill
 
 - `dcotemod.exe`, which applies mod packs that change level scripts
 - `src/common/ModPacks.cs` and `MiniJson.cs`, the mod pack reader
-- The five built-in mod packs in `payload/ModPacks/`
 
 `dcotemod.exe` includes sucklead's DCoTETools, the .NET runtime and Roslyn, and the NAudio, NVorbis, OggVorbisEncoder, and libvorbis audio libraries. Their licenses are listed in [THIRD-PARTY.txt](THIRD-PARTY.txt). See [DCoTE Mod Studio's credits](https://github.com/coreydwillis/DCoTE-mods/blob/main/CREDITS.md) for details.
+
+## CoCFix
+
+[CoCFix](https://github.com/cerwym/CoCFix) by [cerwym](https://github.com/cerwym) is an MIT-licensed reference for
+the high-resolution fixes. Its centered 4:3 UI coordinate remapping, text scaling, cursor/video quad handling,
+camera aspect hook, and inventory overflow analysis informed the port in `src/asi/cochd.c`. The CoCFix MIT
+license notice is installed at `_HDPatch/licenses/CoCFix-MIT.txt`.
 
 ## sucklead
 

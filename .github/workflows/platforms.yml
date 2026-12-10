@@ -4,9 +4,9 @@ name: macOS and Linux
 on:
   push:
     branches: [main]
-    paths: [platforms/**, assets/**, payload/ModPacks/**, .github/workflows/platforms.yml]
+    paths: [platforms/**, assets/**, .github/workflows/platforms.yml]
   pull_request:
-    paths: [platforms/**, assets/**, payload/ModPacks/**, .github/workflows/platforms.yml]
+    paths: [platforms/**, assets/**, .github/workflows/platforms.yml]
   workflow_dispatch:
 
 permissions:

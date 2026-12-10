@@ -27,11 +27,10 @@ Using the launcher with a controller
 
 Graphics
 --------
-  * Resolution taken from the monitor on every start, also from GOG Galaxy. The game's
-    interface can't go wider than 3264 pixels, so wider monitors render at 3264 pixels wide
-    with the monitor's aspect ratio (4K: 3264 x 1836) and are scaled up. A custom resolution
-    can be set in the launcher.
-  * ThirteenAG's Widescreen Fix: correct aspect ratio, HUD, text and videos.
+  * Automatic uses the monitor's full resolution on every start, including from GOG Galaxy.
+    Set a custom resolution in the launcher if needed.
+  * The 3D camera uses the render aspect ratio. Menus, HUD and text on wide displays are
+    centered in a 4:3 area. CoCFix by cerwym informed these fixes.
   * Display mode: fullscreen, borderless window or window, all safe with Alt+Tab. The
     original crashes on Alt+Tab in fullscreen, because it resets the graphics device without
     releasing its resources. "Fullscreen" is therefore a borderless window over the whole
@@ -96,8 +95,8 @@ Sound
 Mods
 ----
   The launcher's Mods page lists the mod packs in mods\ModPacks. Ticked packs are applied
-  when you select Play, and Import adds a pack someone shared as a .zip. Five packs come with
-  the launcher.
+  when you select Play, and Import adds a pack someone shared as a .zip. The launcher ships
+  without mod packs. Updates keep packs already in your mods folder.
   To make your own mods, use DCoTE Mod Studio: https://github.com/coreydwillis/DCoTE-mods
 
 Notes

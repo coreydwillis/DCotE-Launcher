@@ -20,13 +20,12 @@ that file to pick new ones. No game text comes with the launcher.
 
 | Setting | What it does |
 |---|---|
-| **Resolution** | **Automatic** reads your monitor on every start. The game's interface can't go wider than about 3276 pixels, so wider monitors render at 3264 pixels wide with the monitor's aspect ratio (4K: 3264 x 1836) and are scaled up |
+| **Resolution** | **Automatic** reads your monitor's full resolution on every start. On wide displays, menus and HUD elements are centred in a 4:3 area while the 3D view fills the screen |
 | **Custom resolution** | Select the check box to enter a size that isn't in the list. The list is turned off while it's on. A width and height, such as `2560x1440` (1440p), sets both. A width alone, such as `2560`, gives 16:9 |
 | **Display mode** | **Fullscreen (60 Hz)**, **Borderless window** or **Window**. All three survive Alt+Tab |
 | **Anti-aliasing** | MSAA, as offered by your graphics card |
 | **Texture filtering** | Trilinear, or up to 16x anisotropic |
 | **VSync** | Waits for the monitor's refresh. With it off, a frame limiter keeps the game at 60 fps |
-| **Full-screen menu images** | Stretches full-screen pictures, such as menus and loading screens, to fill a wide screen. Off shows them at their own aspect ratio |
 | **Film grain and scratches** | The game's noise and film scratches, strongest in cutscenes. On by default, as in the original |
 
 The frame rate is always capped at 60 fps. Above that, the game's scripts hang and the known stairs and bookcase bugs
@@ -100,7 +99,7 @@ Lists your mod packs and applies the ticked ones when you select **Play**. See [
 
 Shows the launcher's version, your game folder and version, and the language of the launcher. From here you can
 open this guide (**Readme**), the game's manual, DCoTE Mod Studio's page, the game folder, or **Uninstall**. The
-**Credits** section links to the original HD Patch, DCoTE Mod Studio, the Widescreen Fixes Pack and the license.
+**Credits** section links to the original HD Patch, DCoTE Mod Studio, CoCFix and the license.
 
 The launcher is in English or German. **Automatic** follows the Windows language.
 

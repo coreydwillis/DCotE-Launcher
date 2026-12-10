@@ -9,13 +9,12 @@ namespace CoCHD
 {
     /// <summary>
     /// Every setting the launcher offers, read from and written to the place that owns it:
-    /// Engine\scripts\CoCHD.ini (display, frame rate, filtering, mouse, gamepad), the widescreen fix's
-    /// ini, the game's registry key (anti-aliasing, subtitles, language, resolution) and the intro videos.
+    /// Engine\scripts\CoCHD.ini (display, frame rate, filtering, mouse, gamepad), the game's registry
+    /// key (anti-aliasing, subtitles, language, resolution) and the intro videos.
     /// </summary>
     class PatchSettings
     {
         public const string CocHdIni = @"Engine\scripts\CoCHD.ini";
-        public const string WfpIni = @"Engine\scripts\CallOfCthulhu.WidescreenFix.ini";
         public static readonly string[] IntroVideos =
         {
             "beth_logo.wmv", "hf_logo.wmv", "cocdcote_logo.wmv", "cocdcote_logo_french.wmv", "cocdcote_logo_german.wmv",
@@ -35,7 +34,6 @@ namespace CoCHD
         public bool VSync = true;
         public int Anisotropy = 16;
         public int Msaa = 4;                     // D3DMULTISAMPLE_TYPE: 0, 2, 4, 8
-        public bool StretchFullscreenImages = true;
         public bool FilmGrain = true;
 
         // mouse
@@ -73,9 +71,6 @@ namespace CoCHD
             s.PadInvert = ParseInt(hd.Get("Pad", "InvertY"), 0) != 0;
             s.SaveTime24h = ParseInt(hd.Get("Game", "SaveTime24h"), 1) != 0;
 
-            var wfp = IniDoc.Load(Path.Combine(dir, WfpIni));
-            s.StretchFullscreenImages = ParseInt(wfp.Get("MAIN", "StretchFullscreenImages"), 1) != 0;
-
             using (var k = Registry.CurrentUser.OpenSubKey(Game.RegSettings))
             {
                 if (k != null)
@@ -108,10 +103,6 @@ namespace CoCHD
             hd.Set("Pad", "InvertY", PadInvert ? "1" : "0");
             hd.Set("Game", "SaveTime24h", SaveTime24h ? "1" : "0");
             hd.Save();
-
-            var wfp = IniDoc.Load(Path.Combine(Dir, WfpIni));
-            wfp.Set("MAIN", "StretchFullscreenImages", StretchFullscreenImages ? "1" : "0");
-            wfp.Save();
 
             WriteRegistry(Resolution, Msaa, Subtitles, Language);
             SetHiddenIntros(Dir, SkippedIntros);
@@ -149,7 +140,7 @@ namespace CoCHD
             }
         }
 
-        /// <summary>"WxH" as set: an explicit resolution is not capped (the cap only applies to "auto").</summary>
+        /// <summary>"WxH" as set: a custom resolution within the sanity range is accepted.</summary>
         public static DisplayMode ParseMode(string s)
         {
             DisplayMode m;
@@ -183,7 +174,7 @@ namespace CoCHD
 
         public static bool IntrosHidden(string dir)
         {
-            return IntroVideos.Any(v => File.Exists(Path.Combine(HiddenVideoDir(dir), v)));
+            return HiddenIntros(dir).Count != 0;
         }
 
         static IEnumerable<string> FilesOf(string intro)
@@ -195,7 +186,8 @@ namespace CoCHD
         /// <summary>The intros whose videos are moved aside.</summary>
         public static HashSet<string> HiddenIntros(string dir)
         {
-            return new HashSet<string>(Intros.Where(i => FilesOf(i).Any(v => File.Exists(Path.Combine(HiddenVideoDir(dir), v)))));
+            var hidden = HiddenVideoDir(dir);
+            return new HashSet<string>(Intros.Where(i => FilesOf(i).Any(v => File.Exists(Path.Combine(hidden, v)))));
         }
 
         /// <summary>Moves the videos of the given intros aside and brings all others back.</summary>
@@ -218,13 +210,48 @@ namespace CoCHD
             foreach (var v in files)
             {
                 string from = Path.Combine(hide ? videos : hidden, v), to = Path.Combine(hide ? hidden : videos, v);
-                if (!File.Exists(from) || File.Exists(to))
+                if (!File.Exists(from))
                     continue;
+                if (File.Exists(to))
+                {
+                    // Earlier versions could leave an identical active copy in place when its backup
+                    // already existed. Converge to the requested state without discarding differing files.
+                    if (FilesIdentical(from, to))
+                        File.Delete(from);
+                    continue;
+                }
                 Directory.CreateDirectory(Path.GetDirectoryName(to));
                 File.Move(from, to);
             }
             if (!hide && Directory.Exists(hidden) && !Directory.EnumerateFileSystemEntries(hidden).Any())
                 Directory.Delete(hidden);
+        }
+
+        static bool FilesIdentical(string left, string right)
+        {
+            var a = new FileInfo(left);
+            var b = new FileInfo(right);
+            if (a.Length != b.Length) return false;
+            using (var x = File.OpenRead(left))
+            using (var y = File.OpenRead(right))
+            {
+                var xb = new byte[81920];
+                var yb = new byte[xb.Length];
+                int nx;
+                while ((nx = x.Read(xb, 0, xb.Length)) > 0)
+                {
+                    int ny = 0;
+                    while (ny < nx)
+                    {
+                        int n = y.Read(yb, ny, nx - ny);
+                        if (n == 0) return false;
+                        ny += n;
+                    }
+                    for (int i = 0; i < nx; i++)
+                        if (xb[i] != yb[i]) return false;
+                }
+                return y.ReadByte() == -1;
+            }
         }
 
         static int ParseInt(string s, int fallback)

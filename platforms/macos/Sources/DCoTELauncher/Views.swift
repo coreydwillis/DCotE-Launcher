@@ -206,7 +206,6 @@ struct GraphicsPage: View {
                 ForEach([2, 4, 8, 16], id: \.self) { n in Text(t("gfx_af_x", n)).tag(n) }
             } label: { Label(t("gfx_af"), systemImage: "line.3.horizontal.decrease") }
             Toggle(isOn: .constant(true)) { Label(t("gfx_vsync"), systemImage: "arrow.triangle.2.circlepath") }
-            Toggle(isOn: .constant(true)) { Label(t("gfx_stretch"), systemImage: "photo") }
             Toggle(isOn: .constant(true)) { Label(t("gfx_grain"), systemImage: "film") }
         }
     }
@@ -359,7 +358,7 @@ struct AboutPage: View {
             Section {
                 Link(t("info_link_original"), destination: Product.url("original"))
                 Link(t("info_studio"), destination: Product.url("modStudio"))
-                Link("Widescreen Fixes Pack", destination: URL(string: "https://github.com/ThirteenAG/WidescreenFixesPack")!)
+                Link("CoCFix", destination: URL(string: "https://github.com/cerwym/CoCFix")!)
                 Link(t("info_link_license"), destination: Product.url("license"))
             } header: { Text(t("info_credits")) } footer: { Text(t("info_components")) }
         }

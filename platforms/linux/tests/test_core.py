@@ -122,19 +122,20 @@ class SearchTests(unittest.TestCase):
 class ModPackTests(unittest.TestCase):
     def setUp(self):
         self.game = Path(tempfile.mkdtemp())
-        shutil.copytree(REPO / "payload" / "ModPacks", self.game / "mods" / "ModPacks")
+        (self.game / "mods/ModPacks").mkdir(parents=True)
 
     def tearDown(self):
         shutil.rmtree(self.game, ignore_errors=True)
 
-    def test_built_in_packs(self):
+    def test_no_bundled_packs(self):
         packs = modpacks.list_packs(self.game)
-        self.assertEqual(5, len(packs))
-        ammo = next(p for p in packs if p.id == "more-ammo")
-        self.assertEqual("5 settings", ammo.summary())
-        self.assertIn("AI usage: not stated by the author.", ammo.details())
+        self.assertEqual([], packs)
 
     def test_saved_order_and_enabled(self):
+        for pack_id in ("god-mode", "all-weapons"):
+            folder = self.game / "mods/ModPacks" / pack_id
+            folder.mkdir()
+            (folder / "modpack.json").write_text(json.dumps({"id": pack_id, "name": pack_id}))
         (self.game / "mods/ModPacks/modpacks.json").write_text(json.dumps({"format": 2, "enabled": ["god-mode"], "order": ["god-mode", "all-weapons"]}))
         packs = modpacks.list_packs(self.game)
         self.assertEqual(["god-mode", "all-weapons"], [p.id for p in packs[:2]])
@@ -160,6 +161,7 @@ class ModPackTests(unittest.TestCase):
             return b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + b"IHDR" + ihdr + struct.pack(">I", zlib.crc32(b"IHDR" + ihdr))
 
         folder = self.game / "mods/ModPacks/more-ammo"
+        folder.mkdir()
         for name, data in (("good.png", png(128, 128)), ("near.png", png(128, 110)), ("wide.png", png(256, 64)),
                            ("small.png", png(32, 32)), ("fake.png", b"GIF89a" + b"\0" * 40)):
             (folder / name).write_bytes(data)

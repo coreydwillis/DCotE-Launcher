@@ -9,9 +9,9 @@ GOG Galaxy's **Verify / Repair** restores the original launcher and exe. Run `Co
 
 ## The setup says the game version is unknown
 
-The fixes find their places in `CoCMainWin32.exe` by byte pattern. If a pattern is missing, the setup refuses to
-install rather than risk a broken game. The tested build is the GOG release 1.0(A). Builds that are found compatible
-but untested install with a warning.
+Setup checks for required byte patterns in `CoCMainWin32.exe`. The tested build is GOG 1.0(A).
+Compatible but untested builds install with a warning. The UI and camera hooks also check the instructions
+at their expected locations at game startup and skip hooks whose instructions differ.
 
 ## The picture looks grey or washed out in fog
 

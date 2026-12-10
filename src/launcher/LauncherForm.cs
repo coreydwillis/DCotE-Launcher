@@ -39,7 +39,7 @@ namespace CoCHD
         TextField tbResolution;
         CheckBox chkCustomRes;
         InkLabel lblResolution;
-        CheckBox chkVSync, chkStretch, chkGrain;
+        CheckBox chkVSync, chkGrain;
         // sound
         CheckBox chkSubtitles;
         // mouse & keyboard
@@ -592,7 +592,7 @@ namespace CoCHD
         {
             int y;
             var p = NewPage(T.Get("nav_gfx"), out y);
-            // the list offers the widest 16:9 size the HUD can handle and the monitor's modes up to that width; "custom" takes any WxH
+            // the list offers the monitor's modes; "custom" takes any valid WxH
             var auto = Display.Auto();
             var cur = Display.Current();
             cbResolution = Options("auto", T.Get("gfx_res_auto", auto.Width, auto.Height));
@@ -619,7 +619,6 @@ namespace CoCHD
             cbMsaa = ComboRow(p, ref y, "", T.Get("gfx_aa"), Options("0", T.Get("gfx_off"), "2", "2x MSAA", "4", "4x MSAA", "8", "8x MSAA"));
             cbAniso = ComboRow(p, ref y, Theme.GlyphFilter, T.Get("gfx_af"), Options("0", T.Get("gfx_af_off"), "4", T.Get("gfx_af_x", 4), "8", T.Get("gfx_af_x", 8), "16", T.Get("gfx_af_x", 16)));
             chkVSync = Toggle(p, ref y, Theme.GlyphSync, T.Get("gfx_vsync"));
-            chkStretch = Toggle(p, ref y, Theme.GlyphPhoto, T.Get("gfx_stretch"));
             chkGrain = Toggle(p, ref y, Theme.GlyphFilm, T.Get("gfx_grain"));
             return p;
         }
@@ -632,7 +631,7 @@ namespace CoCHD
             tbResolution.Visible = custom;
             cbResolution.Enabled = !custom;
             lblResolution.Text = !custom ? T.Get("gfx_res_custom_off") : ok ? T.Get("gfx_res_custom_ok", m.Width, m.Height) : T.Get("gfx_res_custom_bad");
-            lblResolution.Ink = custom && !ok ? Ink.Warn : ok && m.Width > Display.HudMaxWidth ? Ink.Warn : Ink.Secondary;
+            lblResolution.Ink = custom && !ok ? Ink.Warn : Ink.Secondary;
         }
 
         Control BuildAudioPage()
@@ -885,7 +884,7 @@ namespace CoCHD
             var links = new FlowLayoutPanel { BackColor = Color.Transparent, AutoSize = true, WrapContents = true, Location = new Point(0, y), MaximumSize = new Size(PageW, 0) };
             links.Controls.Add(new Link(T.Get("info_link_original"), Product.Original) { Margin = new Padding(0, 0, 20, 4) });
             links.Controls.Add(new Link("DCoTE Mod Studio", Product.ModStudio) { Margin = new Padding(0, 0, 20, 4) });
-            links.Controls.Add(new Link("Widescreen Fixes Pack", "https://github.com/ThirteenAG/WidescreenFixesPack") { Margin = new Padding(0, 0, 20, 4) });
+            links.Controls.Add(new Link("CoCFix", "https://github.com/cerwym/CoCFix") { Margin = new Padding(0, 0, 20, 4) });
             links.Controls.Add(new Link(T.Get("info_link_license"), "https://polyformproject.org/licenses/noncommercial/1.0.0") { Margin = new Padding(0, 0, 20, 4) });
             p.Controls.Add(links);
             return p;
@@ -965,7 +964,6 @@ namespace CoCHD
             Select(cbMsaa, s.Msaa.ToString(Inv));
             Select(cbAniso, s.Anisotropy <= 1 ? "0" : s.Anisotropy.ToString(Inv));
             chkVSync.Checked = s.VSync;
-            chkStretch.Checked = s.StretchFullscreenImages;
             chkGrain.Checked = s.FilmGrain;
 
             chkSubtitles.Checked = s.Subtitles;
@@ -1004,7 +1002,6 @@ namespace CoCHD
             s.Msaa = int.Parse(Value(cbMsaa), Inv);
             s.Anisotropy = int.Parse(Value(cbAniso), Inv);
             s.VSync = chkVSync.Checked;
-            s.StretchFullscreenImages = chkStretch.Checked;
             s.FilmGrain = chkGrain.Checked;
 
             s.Subtitles = chkSubtitles.Checked;

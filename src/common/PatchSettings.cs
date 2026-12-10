@@ -36,6 +36,9 @@ namespace CoCHD
         public int Msaa = 4;                     // D3DMULTISAMPLE_TYPE: 0, 2, 4, 8
         public bool FilmGrain = true;
         public bool XboxLighting, XboxBrightness, SingleCore;
+        public string CharacterLighting = "Follow";
+        public int CharacterSpecular = 100;
+        public bool CrashReport = true, CrashDump;
         public bool PillarboxVideos = true;
         public string FovScale = "1.00", CursorScale = "0";
 
@@ -47,6 +50,8 @@ namespace CoCHD
         public bool Pad = true;
         public double PadLook = 200;            // degrees per second at full tilt
         public bool PadInvert;
+        public bool Rumble = true;
+        public bool AnalogLean;
 
         // game
         public bool Subtitles = true;
@@ -55,6 +60,7 @@ namespace CoCHD
         public HashSet<string> SkippedIntros = new HashSet<string>();   // ids from Intros
         public bool LargeAddressAware;          // a header bit of the game's exe (the original is in the backup)
         public bool SaveTime24h = true;         // [Game] SaveTime24h: save names with a 24-hour time
+        public bool AllowLegalSkip = true;
 
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
@@ -70,6 +76,12 @@ namespace CoCHD
             s.FilmGrain = ParseInt(hd.Get("Display", "FilmGrain"), 1) != 0;
             s.PillarboxVideos = ParseInt(hd.Get("Display", "PillarboxVideos"), 1) != 0;
             s.XboxLighting = string.Equals(hd.Get("Enhancements", "Lighting", "PC"), "Xbox", StringComparison.OrdinalIgnoreCase);
+            string characterLighting = hd.Get("Enhancements", "CharacterLighting", "Follow");
+            if (string.Equals(characterLighting, "PC", StringComparison.OrdinalIgnoreCase)) s.CharacterLighting = "PC";
+            if (string.Equals(characterLighting, "Xbox", StringComparison.OrdinalIgnoreCase)) s.CharacterLighting = "Xbox";
+            s.CharacterSpecular = Math.Max(0, Math.Min(100, ParseInt(hd.Get("Enhancements", "CharacterSpecular"), 100)));
+            s.CrashReport = ParseInt(hd.Get("Debug", "CrashReport"), 1) != 0;
+            s.CrashDump = ParseInt(hd.Get("Debug", "CrashDump"), 0) != 0;
             s.XboxBrightness = string.Equals(hd.Get("Enhancements", "Brightness", "PC"), "Xbox", StringComparison.OrdinalIgnoreCase);
             s.SingleCore = ParseInt(hd.Get("Enhancements", "SingleCore"), 0) != 0;
             s.FovScale = hd.Get("Enhancements", "FovScale", s.FovScale);
@@ -79,7 +91,10 @@ namespace CoCHD
             s.Pad = ParseInt(hd.Get("Pad", "Enabled"), 1) != 0;
             s.PadLook = ParseDouble(hd.Get("Pad", "LookSpeed"), s.PadLook);
             s.PadInvert = ParseInt(hd.Get("Pad", "InvertY"), 0) != 0;
+            s.Rumble = ParseInt(hd.Get("Pad", "Rumble"), 1) != 0;
+            s.AnalogLean = ParseInt(hd.Get("Pad", "AnalogLean"), 0) != 0;
             s.SaveTime24h = ParseInt(hd.Get("Game", "SaveTime24h"), 1) != 0;
+            s.AllowLegalSkip = ParseInt(hd.Get("Game", "AllowLegalSkip"), 1) != 0;
             s.Surround = ParseInt(hd.Get("Audio", "Surround"), 0) == 1;
 
             using (var k = Registry.CurrentUser.OpenSubKey(Game.RegSettings))
@@ -108,6 +123,10 @@ namespace CoCHD
             hd.Set("Display", "FilmGrain", FilmGrain ? "1" : "0");
             hd.Set("Display", "PillarboxVideos", PillarboxVideos ? "1" : "0");
             hd.Set("Enhancements", "Lighting", XboxLighting ? "Xbox" : "PC");
+            hd.Set("Enhancements", "CharacterLighting", CharacterLighting);
+            hd.Set("Enhancements", "CharacterSpecular", CharacterSpecular.ToString(Inv));
+            hd.Set("Debug", "CrashReport", CrashReport ? "1" : "0");
+            hd.Set("Debug", "CrashDump", CrashDump ? "1" : "0");
             hd.Set("Enhancements", "Brightness", XboxBrightness ? "Xbox" : "PC");
             hd.Set("Enhancements", "FovScale", FovScale);
             hd.Set("Enhancements", "CursorScale", CursorScale);
@@ -118,7 +137,10 @@ namespace CoCHD
             hd.Set("Pad", "Enabled", Pad ? "1" : "0");
             hd.Set("Pad", "LookSpeed", PadLook.ToString("0", Inv));
             hd.Set("Pad", "InvertY", PadInvert ? "1" : "0");
+            hd.Set("Pad", "Rumble", Rumble ? "1" : "0");
+            hd.Set("Pad", "AnalogLean", AnalogLean ? "1" : "0");
             hd.Set("Game", "SaveTime24h", SaveTime24h ? "1" : "0");
+            hd.Set("Game", "AllowLegalSkip", AllowLegalSkip ? "1" : "0");
             hd.Set("Audio", "Surround", Surround ? "1" : "0");
             hd.Save();
 

@@ -1,4 +1,4 @@
-Dark Corners of the Earth Launcher 0.4.0
+Dark Corners of the Earth Launcher 0.4.1
 ==================================================
 
 A launcher and fix pack for Call of Cthulhu: Dark Corners of the Earth (GOG release) on
@@ -117,6 +117,8 @@ Notes
 
 Versions
 --------
+  0.4.1  Game-driven XInput rumble, optional analog lean, separate character lighting,
+         skippable legal video, relocated save notices, and local crash reports.
   0.4.0  Native 4K, optional Xbox lighting and brightness, shader packs, and 5.1 audio.
          New Display, Graphics and Compatibility tabs. Windows binaries are now
          DCotELauncher.exe and DCotELauncher_Setup.exe.

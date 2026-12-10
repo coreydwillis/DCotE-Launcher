@@ -179,15 +179,17 @@ static HRESULT lighting_compile(int kind, ID3DBlob **code, ID3DBlob **errors)
     typedef HRESULT (WINAPI *CompileShader)(LPCSTR, UINT, const D3D_SHADER_MACRO *, void *, LPCSTR, LPCSTR,
                                              DWORD, ID3DBlob **, ID3DBlob **, IUnknown **);
     HMODULE compiler = GetModuleHandleW(L"d3dx9_28.dll");
+    char strength[24];
     D3D_SHADER_MACRO macros[] = {
-        { "RAMP_OVERRIDE", "0" }, { "SIGNED_NDL", "1" }, { "OVERBRIGHT", "1.0" }, { "SPECULAR", "1" },
-        { "SPEC_POWER", "16.0" }, { "SPEC_STRENGTH", "1.0" },
+        { "RAMP_OVERRIDE", "0" }, { "SIGNED_NDL", "1" }, { "OVERBRIGHT", "1.0" }, { "SPECULAR", cfg.character_specular ? "1" : "0" },
+        { "SPEC_POWER", "16.0" }, { "SPEC_STRENGTH", strength },
         { "HAS_SPEC", kind >= SKIN_SPEC ? "1" : "0" },
         { "HAS_DAMAGE", kind == SKIN_DAMAGE || kind == SKIN_SPEC_DAMAGE ? "1" : "0" },
         { NULL, NULL }
     };
     if (!compiler)
         return E_FAIL;
+    sprintf_s(strength, sizeof(strength), "(%u.0 / 100.0)", cfg.character_specular);
     if (kind == LIGHTMAP || kind == LIGHTMAP_DETAIL) {
         const char *src = kind == LIGHTMAP ? kXboxLmapPsh : kXboxLmapDetailPsh;
         AssembleShader assemble = (AssembleShader)GetProcAddress(compiler, "D3DXAssembleShader");
@@ -233,7 +235,9 @@ static HRESULT STDMETHODCALLTYPE lighting_hook_ps(IDirect3DDevice9 *dev, const D
     ID3DBlob *compiled = NULL, *errors = NULL;
     int slot = lighting_take_pixel_file();
     HRESULT hr = lighting_create_ps(dev, code, out);
-    if (slot < 0 || FAILED(hr) || !out || !(stock = *out) ||
+    BOOL characters = cfg.character_lighting == 2 || (cfg.character_lighting == 0 && cfg.xbox_lighting);
+    if (slot < 0 || !(lighting_shaders[slot].kind >= SKIN ? characters : cfg.xbox_lighting) ||
+        FAILED(hr) || !out || !(stock = *out) ||
         FAILED(IDirect3DPixelShader9_GetFunction(stock, NULL, &size)) || size > sizeof(bytes) ||
         FAILED(IDirect3DPixelShader9_GetFunction(stock, bytes, &size)))
         return hr;
@@ -259,7 +263,8 @@ static void lighting_install(IDirect3DDevice9 *dev)
 {
     lighting_load_originals();
     if (lighting_count) {
-        lighting_create_vs = (CreateShaderVS)patch_vtable(dev, 91, lighting_hook_vs);
+        if (cfg.xbox_lighting)
+            lighting_create_vs = (CreateShaderVS)patch_vtable(dev, 91, lighting_hook_vs);
         if (lighting_pixel_file != TLS_OUT_OF_INDEXES)
             lighting_create_ps = (CreateShaderPS)patch_vtable(dev, 106, lighting_hook_ps);
     }

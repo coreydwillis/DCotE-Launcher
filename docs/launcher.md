@@ -42,6 +42,8 @@ The game is capped at 60 fps to avoid broken scripts and the known stairs and bo
 | Setting | What it does |
 |---|---|
 | **Lighting** | **PC** uses the stock shaders. **Xbox** uses the CoCFix profile for lightmaps, character lighting and highlights, and movable objects |
+| **Character lighting** | Follows the lighting preset by default. Choose **PC** to keep stock characters with Xbox scenery, or choose **Xbox** for the reverse |
+| **Character highlights** | Sets specular strength for the Xbox character shaders. A lower setting reduces shine |
 | **Brightness curve** | **PC** keeps the original slider curve. **Xbox** gives a darker picture at the same in-game setting |
 | **Shader pack** | Picks a shader-only pack from the Mods library. Import packs under **Mods**, or add examples from Mod Studio. Selecting a pack here enables it in Mods and deselects the other shader-only packs |
 | **Film grain and scratches** | The game's noise and film scratches, strongest in cutscenes. On by default, as in the original |
@@ -57,6 +59,8 @@ several shader packs instead, enable them under **Mods**.
 |---|---|
 | **Large Address Aware** | On by default for fresh installs. Lets the 32-bit game use up to 4 GB of memory for large textures and mods |
 | **Single CPU core** | An optional workaround for repeated crashes. It can reduce performance and defaults to off |
+| **Crash reports** | Writes a local report in `Engine\crashes` with exception, display and memory information. On by default |
+| **Crash minidumps** | Adds a small memory dump to the report. Off by default |
 
 ## Sound
 
@@ -101,6 +105,8 @@ the game's menu shows the same layout. They appear after the game has been start
 | **Use controller** | Turns controller support on or off. The status line shows whether a pad is connected |
 | **Camera speed** | How fast the right stick turns the view |
 | **Invert camera vertically** | Up looks down |
+| **Vibration** | Plays game rumble on XInput controllers. On by default |
+| **Analog lean** | Click the left stick to toggle sideways leaning. Stick tilt controls how far you lean. Off by default |
 | **Layout** | The button layout, with the keys each button presses. It follows your key bindings |
 
 See [Controllers](controller.md) for the full layout.
@@ -113,6 +119,7 @@ See [Controllers](controller.md) for the full layout.
 |---|---|
 | **Game language** | The language the game starts in |
 | **Intro videos** | Which intro videos play at startup. **Skip recommended** skips the copyright notice and the Bethesda logo, and keeps the Headfirst logo, the warning and the Call of Cthulhu intro. **Skip all** skips all five. **Custom** lets you pick each video. Story videos always play |
+| **Allow skipping the legal notice** | Lets you dismiss the legal video with a button press when it plays. On by default |
 | **24-hour time in save names** | With a 12-hour (AM/PM) Windows time format, the game can't overwrite full save slots. This fixes it for the game only |
 | **Saved games** | **Open** shows the folder with your saves |
 

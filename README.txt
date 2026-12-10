@@ -1,4 +1,4 @@
-Dark Corners of the Earth Launcher 0.4.1
+Dark Corners of the Earth Launcher 0.4.2
 ==================================================
 
 A launcher and fix pack for Call of Cthulhu: Dark Corners of the Earth (GOG release) on
@@ -124,6 +124,7 @@ Notes
 
 Versions
 --------
+  0.4.2  Optional Cheats tab for gameplay, unlocks and developer options.
   0.4.1  Game-driven XInput rumble, optional analog lean, separate character lighting,
          skippable legal video, relocated save notices, and local crash reports.
   0.4.0  Native 4K, optional Xbox lighting and brightness, shader packs, and 5.1 audio.
@@ -173,7 +174,6 @@ Versions
 Technical details
 -----------------
   * Engine\dinput8.dll: Ultimate ASI Loader 7.7.0 (ThirteenAG), loads Engine\scripts\*.asi
-  * Engine\scripts\CallOfCthulhu.WidescreenFix.asi/.ini: ThirteenAG, release 2024-09-11
   * Engine\scripts\CoCHD.asi/.ini: the launcher's fixes (resolution, fullscreen, frame rate,
     gamma, film grain, mouse, controller, mods folder). How they work:
     https://github.com/coreydwillis/DCotE-Launcher/blob/main/docs/technical-notes.md

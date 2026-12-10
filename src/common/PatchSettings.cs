@@ -26,6 +26,15 @@ namespace CoCHD
         /// and the Call of Cthulhu logo still play.</summary>
         public static readonly string[] RecommendedSkips = { "legal", "beth_logo" };
 
+        public static readonly string[][] CheatGroups =
+        {
+            new[] { "GodMode", "InfiniteAmmo", "GiveAllWeapons", "DoubleEscapeTime" },
+            new[] { "UnlockDifficulty", "UnlockCinematics", "UnlockAllContent", "ExtendedEndMovie" },
+            new[] { "NoFilmEffects" },
+            new[] { "DebugMenu", "DevContinue", "StartInFlyMode", "ReachArm", "PickStartMap" },
+        };
+        public readonly HashSet<string> EnabledCheats = new HashSet<string>();
+
         public string Dir;
 
         // display
@@ -96,6 +105,9 @@ namespace CoCHD
             s.SaveTime24h = ParseInt(hd.Get("Game", "SaveTime24h"), 1) != 0;
             s.AllowLegalSkip = ParseInt(hd.Get("Game", "AllowLegalSkip"), 1) != 0;
             s.Surround = ParseInt(hd.Get("Audio", "Surround"), 0) == 1;
+            foreach (string key in CheatGroups.SelectMany(group => group))
+                if (ParseInt(hd.Get("Cheats", key), 0) == 1)
+                    s.EnabledCheats.Add(key);
 
             using (var k = Registry.CurrentUser.OpenSubKey(Game.RegSettings))
             {
@@ -141,6 +153,8 @@ namespace CoCHD
             hd.Set("Pad", "AnalogLean", AnalogLean ? "1" : "0");
             hd.Set("Game", "SaveTime24h", SaveTime24h ? "1" : "0");
             hd.Set("Game", "AllowLegalSkip", AllowLegalSkip ? "1" : "0");
+            foreach (string key in CheatGroups.SelectMany(group => group))
+                hd.Set("Cheats", key, EnabledCheats.Contains(key) ? "1" : "0");
             hd.Set("Audio", "Surround", Surround ? "1" : "0");
             hd.Save();
 

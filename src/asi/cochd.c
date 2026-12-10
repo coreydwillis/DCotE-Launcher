@@ -2736,6 +2736,8 @@ static CreateFileA_t real_CreateFileA;
 static CreateFileW_t real_CreateFileW;
 static wchar_t mods_root_w[MAX_PATH];
 static GetFileAttributesA_t real_GetFileAttributesA;
+static BOOL script_cheats_on;
+static void track_cheat_script(HANDLE handle, const char *name, BOOL redirected);
 
 /* <game>\mods\X for a game path "..\X", if that file exists. */
 static BOOL mod_path(LPCSTR path, char *out, size_t n)
@@ -2769,6 +2771,12 @@ static HANDLE WINAPI Hook_CreateFileA(LPCSTR name, DWORD access, DWORD share, LP
             logm("open: %s", name ? name : "-");
     }
     file = real_CreateFileA(redirected ? mod : name, access, share, sa, disposition, flags, tmpl);
+    if (script_cheats_on && (access & GENERIC_READ) && !(access & (GENERIC_WRITE | GENERIC_ALL)) &&
+        disposition == OPEN_EXISTING && !(flags & FILE_FLAG_OVERLAPPED)) {
+        DWORD error = GetLastError();
+        track_cheat_script(file, name, redirected);
+        SetLastError(error);
+    }
     if (lighting_pixel_file != TLS_OUT_OF_INDEXES && name && (len = strlen(name)) > 4 &&
         !_stricmp(name + len - 4, ".pso")) {
         DWORD error = GetLastError();
@@ -3060,14 +3068,19 @@ static void init_mods(void)
         logm("mods: a D3DX texture loader was not hooked, menu pictures in mods are not used");
 }
 
-static void init_shader_file_tracking(void)
+#include "cheats.h"
+
+static void init_file_tracking(void)
 {
     if (cfg.xbox_lighting || cfg.character_lighting == 2)
         lighting_pixel_file = TlsAlloc();
-    if (mods_on || lighting_pixel_file != TLS_OUT_OF_INDEXES) {
+    script_cheats_on = real_cheat_read != NULL;
+    if (mods_on || script_cheats_on || lighting_pixel_file != TLS_OUT_OF_INDEXES) {
         real_CreateFileA = (CreateFileA_t)patch_iat("KERNEL32.dll", "CreateFileA", Hook_CreateFileA);
         if (!real_CreateFileA && mods_on)
             logm("mods: CreateFileA not hooked, mod files are not used");
+        if (!real_CreateFileA && script_cheats_on)
+            logm("cheats: script changes unavailable (could not hook file opens)");
     }
     if (mods_on) {
         DWORD n = GetModuleFileNameW(NULL, mods_root_w, ARRAYSIZE(mods_root_w));
@@ -3297,7 +3310,8 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         init_mods();
         if (cfg.allow_legal_skip)
             patch_legal_skip();
-        init_shader_file_tracking();
+        init_cheats();
+        init_file_tracking();
         choose_mode();
         patch_ui_layout();
         if (cfg.save_notice_placement)

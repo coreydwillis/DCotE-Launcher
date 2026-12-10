@@ -39,9 +39,11 @@ Keep the relevant checks in the separate Steam compatibility work.
 
 | Status | Feature |
 |---|---|
+| 🔭 | Frame rates above 60 fps: find where physics, scripted events, and timers depend on frame rate. Keep the 60 fps cap until those behaviors are verified at higher rates |
 | 🔭 | Other releases of the game, such as Steam and retail copies, where their exe matches the patterns the fixes need |
 | 🔭 | More launcher languages |
 | 🔭 | Mod pack updates and conflicts shown on the **Mods** page, shared with DCoTE Mod Studio's pack format |
+| 🔭 | Shared code kept in step with DCoTE Mod Studio: `ModPacks.cs` and `MiniJson.cs` are copied by hand, `dcotemod` is bundled from a local build, and the Studio bundles this game hook from a local build. A shared source, a CI check that the copies match, and builds from each other's published releases would stop copies falling behind (0.3.11 missed three mod pack security fixes) |
 
 ## Accessibility
 

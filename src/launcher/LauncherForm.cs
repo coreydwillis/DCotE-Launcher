@@ -64,6 +64,7 @@ namespace CoCHD
         // game
         FluentCombo cbLanguage;
         CheckBox chkSaveTime, chkLegalSkip;
+        readonly Dictionary<string, CheckBox> cheatChecks = new Dictionary<string, CheckBox>();
         FluentCombo cbIntro;
         InkLabel lblIntro;
         readonly Dictionary<string, CheckBox> introChecks = new Dictionary<string, CheckBox>();
@@ -214,6 +215,7 @@ namespace CoCHD
             AddPage("nav_mouse", Theme.GlyphKeyboard, "mouse-keyboard", BuildMousePage());
             AddPage("nav_pad", Theme.GlyphGamepad, "controller", BuildPadPage());
             AddPage("nav_game", Theme.GlyphSettings, "game", BuildGamePage());
+            AddPage("nav_cheats", Theme.GlyphSettings, "cheats", BuildCheatsPage());
             AddPage("nav_mods", Theme.GlyphPuzzle, "mods", BuildModsPage());
             AddPage("nav_info", Theme.GlyphInfo, "about", BuildInfoPage());
             foreach (var p in pages)
@@ -818,6 +820,22 @@ namespace CoCHD
             return p;
         }
 
+        Control BuildCheatsPage()
+        {
+            int y;
+            var p = NewPage(T.Get("nav_cheats"), out y);
+            Note(p, ref y, T.Get("cheat_restart"));
+            string[] headings = { "cheat_Play", "cheat_Unlocks", "cheat_Presentation", "cheat_Developer" };
+            for (int i = 0; i < PatchSettings.CheatGroups.Length; i++)
+            {
+                SubHead(p, ref y, T.Get(headings[i]), null);
+                foreach (string key in PatchSettings.CheatGroups[i])
+                    cheatChecks.Add(key, Toggle(p, ref y, Theme.GlyphSettings, T.Get("cheat_" + key),
+                                               T.Get("cheat_" + key + "_desc")));
+            }
+            return p;
+        }
+
         Control BuildGamePage()
         {
             int y;
@@ -1095,6 +1113,8 @@ namespace CoCHD
             UpdateIntroUi();
             chkSaveTime.Checked = s.SaveTime24h;
             chkLegalSkip.Checked = s.AllowLegalSkip;
+            foreach (var check in cheatChecks)
+                check.Value.Checked = s.EnabledCheats.Contains(check.Key);
             chkLaa.Checked = s.LargeAddressAware;
             UpdateMouseUi();
             UpdatePadUi();
@@ -1142,6 +1162,10 @@ namespace CoCHD
             s.SkippedIntros = new HashSet<string>(introChecks.Where(kv => kv.Value.Checked).Select(kv => kv.Key));
             s.SaveTime24h = chkSaveTime.Checked;
             s.AllowLegalSkip = chkLegalSkip.Checked;
+            s.EnabledCheats.Clear();
+            foreach (var check in cheatChecks)
+                if (check.Value.Checked)
+                    s.EnabledCheats.Add(check.Key);
             s.LargeAddressAware = chkLaa.Checked;
         }
 

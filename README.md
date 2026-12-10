@@ -30,6 +30,7 @@ The launcher includes:
 - **Compatibility** - Large Address Aware and an optional single CPU core workaround.
 - **Mouse and Keyboard** - Smooth mouse look at any frame rate and key bindings you can change before you play.
 - **Controllers** - Xbox, DualShock 4, and DualSense controllers with the original Xbox layout.
+- **Cheats** - Optional DCoTEPatch and CoCFix gameplay cheats, unlocks, and developer options for the GOG game.
 - **Mod Packs** - Import and play packs made with [DCoTE Mod Studio](https://github.com/coreydwillis/DCoTE-mods).
 
 The launcher matches your Windows settings, including light or dark mode and your accent color.
@@ -52,6 +53,7 @@ Start the game from the **Dark Corners of the Earth Launcher** shortcut, or from
 - [Getting Started](docs/getting-started.md) - Install, update, and uninstall.
 - [Using the Launcher](docs/launcher.md) - Every page and setting.
 - [Controllers](docs/controller.md) - Supported controllers and the button layout.
+- [Cheats](#cheats) - Enable cheats and learn when they take effect.
 - [Mods](docs/mods.md) - Play mod packs and make your own.
 - [Troubleshooting](docs/troubleshooting.md) - Known game bugs and fixes.
 - [Roadmap](docs/roadmap.md) - What's planned, including macOS and Linux.
@@ -67,6 +69,17 @@ Bug reports and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md
 ## Credits
 
 The launcher is based on the [CoC DCotE HD Patch](https://github.com/BockwurstWilly/CoC-DCotE-HD-Patch) by [BockwurstWilly](https://github.com/BockwurstWilly). It also uses work by ThirteenAG, sucklead, and the PCGamingWiki community. See [CREDITS.md](CREDITS.md) for details.
+
+## Cheats
+
+Open **Cheats** in the launcher. Every option starts off. Select the ones you want, then click **Apply** or **Play** and start a fresh game session. Fly mode and the start-map picker are intended for a new game. Use the debug menu (F1) to turn fly mode off during play.
+
+- **Gameplay** offers god mode, infinite ammo, weapons and ammo at level start, and more time in the air-filled tunnels.
+- **Unlocks** includes difficulty levels, the cinematics gallery, bonus content, and the extended ending. For difficulty levels and cinematics, start a new game once and return to the main menu. The game may keep unlocks in your profile after you turn the cheats off.
+- **Cutscenes** can hide the film grain and letterbox overlay in in-engine scenes.
+- **Developer options** enables the debug menu, developer continue, fly mode, reach arm, and the new-game map picker.
+
+The launcher applies these cheats in memory on the supported GOG build. If a mod replaces a level’s script archive, its version takes priority and the script cheats are skipped for that level. Intro and legal video controls remain on **Game**. The general film grain setting is under **Graphics**.
 
 ## License
 

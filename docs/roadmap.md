@@ -39,6 +39,7 @@ Keep the relevant checks in the separate Steam compatibility work.
 
 | Status | Feature |
 |---|---|
+| 🔭 | Frame rates above 60 fps: find where physics, scripted events, and timers depend on frame rate. Keep the 60 fps cap until those behaviors are verified at higher rates |
 | 🔭 | Other releases of the game, such as Steam and retail copies, where their exe matches the patterns the fixes need |
 | 🔭 | More launcher languages |
 | 🔭 | Mod pack updates and conflicts shown on the **Mods** page, shared with DCoTE Mod Studio's pack format |

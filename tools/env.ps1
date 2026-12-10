@@ -12,4 +12,4 @@ $Engine = Join-Path $Game 'Engine'
 $Ini = "$Engine\scripts\CoCHD.ini"
 $Log = "$Engine\scripts\CoCHD.log"
 $Bin = Join-Path $PSScriptRoot 'bin'
-$Setup = Join-Path $Project 'out\CoCHD_Setup.exe'
+$Setup = Join-Path $Project 'out\DCotELauncher_Setup.exe'

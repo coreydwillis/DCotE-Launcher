@@ -6,15 +6,15 @@ Ultimate ASI Loader 7.7.0  (Engine\dinput8.dll)
   unmodified binary
   https://github.com/ThirteenAG/Ultimate-ASI-Loader
 
-Dark Corners of the Earth Launcher  (Engine\scripts\CoCHD.asi, Engine\CoCDCoTELauncher.exe,
-CoCHD_Setup.exe)
+Dark Corners of the Earth Launcher  (Engine\scripts\CoCHD.asi, Engine\DCotELauncher.exe,
+Engine\CoCDCoTELauncher.exe [GOG Settings forwarder], DCotELauncher_Setup.exe)
   based on the CoC DCotE HD Patch by BockwurstWilly
   https://github.com/BockwurstWilly/CoC-DCotE-HD-Patch
   (c) 2026 BockwurstWilly (https://github.com/BockwurstWilly) and Corey Willis
   PolyForm Noncommercial License 1.0.0 (License.txt)
   https://github.com/coreydwillis/DCotE-Launcher
 
-CoCFix  (UI and camera adaptation in Engine\scripts\CoCHD.asi)
+CoCFix  (UI, camera, shader, brightness and audio adaptations in Engine\scripts\CoCHD.asi)
   (c) 2026 Peter Lockett (cerwym) - MIT License (CoCFix-MIT.txt)
   https://github.com/cerwym/CoCFix
 

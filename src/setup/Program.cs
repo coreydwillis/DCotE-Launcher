@@ -7,7 +7,7 @@ using System.Windows.Forms;
 namespace CoCHD
 {
     /// <summary>
-    /// CoCHD_Setup.exe [/install | /uninstall] [/dir="..."] [/silent] [/nodesktop] [/nostartmenu] [/nolaa] [/intros] [/theme=light|dark] [/demo="..."] [/snapshot="..."]
+    /// DCotELauncher_Setup.exe [/install | /uninstall] [/dir="..."] [/silent] [/nodesktop] [/nostartmenu] [/nolaa] [/intros] [/theme=light|dark] [/demo="..."] [/snapshot="..."]
     /// Without /install or /uninstall the setup window opens.
     /// </summary>
     static class Program
@@ -53,9 +53,9 @@ namespace CoCHD
             // (compare folder names, not paths: 8.3 short names would defeat a path comparison)
             var exeDir = Path.GetDirectoryName(Application.ExecutablePath);
             if (uninstall && dir != null && !Has(args, "/fromtemp") &&
-                string.Equals(Path.GetFileName(exeDir), Installer.PatchDir, StringComparison.OrdinalIgnoreCase))
+                string.Equals(Path.GetFileName(exeDir), Game.PatchDir, StringComparison.OrdinalIgnoreCase))
             {
-                var tmp = Path.Combine(Path.GetTempPath(), "CoCHD_Uninstall.exe");
+                var tmp = Path.Combine(Path.GetTempPath(), "DCotELauncher_Uninstall.exe");
                 File.Copy(Application.ExecutablePath, tmp, true);
                 var rest = string.Join(" ", args.Select(Quote)) + " /fromtemp /dir=\"" + dir + "\"";
                 Process.Start(new ProcessStartInfo(tmp, rest) { UseShellExecute = false });
@@ -64,7 +64,7 @@ namespace CoCHD
 
             if (silent && (install || uninstall))
             {
-                var logPath = Path.Combine(Path.GetTempPath(), "CoCHD_Setup.log");
+                var logPath = Path.Combine(Path.GetTempPath(), Path.ChangeExtension(Game.SetupFileName, ".log"));
                 using (var w = new StreamWriter(logPath, false, new System.Text.UTF8Encoding(true)))
                 {
                     try
@@ -145,7 +145,7 @@ namespace CoCHD
         }
 
         /// <summary>/nolaa and /intros turn those off. Without them, a new install turns both on and an update keeps
-        /// what the launcher's Game page set.</summary>
+        /// the launcher's saved choices.</summary>
         static InstallOptions Options(string[] args, string dir)
         {
             bool update = false, laa = true, skip = true;

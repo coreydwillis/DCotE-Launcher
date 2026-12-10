@@ -18,32 +18,58 @@ that file to pick new ones. No game text comes with the launcher.
 
 ## Graphics
 
+### Display and camera
+
 | Setting | What it does |
 |---|---|
 | **Resolution** | **Automatic** reads your monitor's full resolution on every start. On wide displays, menus and HUD elements are centred in a 4:3 area while the 3D view fills the screen |
 | **Custom resolution** | Select the check box to enter a size that isn't in the list. The list is turned off while it's on. A width and height, such as `2560x1440` (1440p), sets both. A width alone, such as `2560`, gives 16:9 |
 | **Display mode** | **Fullscreen (60 Hz)**, **Borderless window** or **Window**. All three survive Alt+Tab |
-| **Anti-aliasing** | MSAA, as offered by your graphics card |
-| **Texture filtering** | Trilinear, or up to 16x anisotropic |
-| **VSync** | Waits for the monitor's refresh. With it off, a frame limiter keeps the game at 60 fps |
-| **Film grain and scratches** | The game's noise and film scratches, strongest in cutscenes. On by default, as in the original |
+| **Vertical field of view** | Scales the original camera field of view from 80% to 130%. The default is 100% |
 
-The frame rate is always capped at 60 fps. Above that, the game's scripts hang and the known stairs and bookcase bugs
-appear.
+### Picture and videos
+
+| Setting | What it does |
+|---|---|
+| **Lighting** | **PC** uses the stock shaders. **Xbox** uses the CoCFix profile for lightmaps, character lighting and highlights, and movable objects |
+| **Brightness curve** | **PC** keeps the original slider curve. **Xbox** gives a darker picture at the same in-game setting |
+| **Film grain and scratches** | The game's noise and film scratches, strongest in cutscenes. On by default, as in the original |
+| **Keep videos in 4:3** | Uses side bars on wide displays to preserve the shape of intro videos and prerecorded cutscenes. On by default |
+
+## Performance
+
+### Rendering
+
+| Setting | What it does |
+|---|---|
+| **VSync** | Syncs frames to the display. With it off, a frame limiter keeps the game at 60 fps |
+| **Anti-aliasing** | MSAA smooths edges. Higher sample counts cost more GPU time |
+| **Texture filtering** | Trilinear, or up to 16x anisotropic |
+
+The game is capped at 60 fps to avoid broken scripts and the known stairs and bookcase bugs.
+
+### Compatibility
+
+| Setting | What it does |
+|---|---|
+| **Large Address Aware** | Lets the 32-bit game use up to 4 GB of memory for large textures and mods. Setup backs up the original executable |
+| **Single CPU core** | An optional workaround for repeated crashes. It can reduce performance and defaults to off |
 
 ## Sound
 
 ![Sound](images/launcher-sound-light.png)
 
-The game mixes all of its sound in software with FMOD Ex and follows the speaker setup in Windows. There is no EAX or
-hardware 3D sound in the PC version, so the launcher adds none.
+The game mixes its audio in software with FMOD Ex. Use **Game default** for stereo speakers or headphones.
 
 | Setting | What it does |
 |---|---|
 | **Speakers** | Shows the Windows speaker setup. **Windows sound** opens the Windows settings to change it |
+| **Speaker output** | **Game default** keeps the original mixer setup. **5.1 surround** requests six-channel output on the next game launch |
 | **Subtitles** | Turns subtitles on or off |
 
-Set the volume levels in the game's own menu.
+Choose **5.1 surround** with a physical surround speaker setup. Headphones and stereo speakers may lose dialogue
+or crackle even if Windows reports surround output. If FMOD cannot start a six-channel mix, the launcher retries in stereo.
+Set volume levels in the game's own menu.
 
 ## Mouse & Keyboard
 
@@ -57,6 +83,7 @@ modern one. It also turns further when the frame rate drops.
 | **Modern mouse control** | The same turn at any frame rate, with no smoothing or acceleration |
 | **Sensitivity** | On the Counter-Strike scale (0.022 degrees x value per count). If you know your value from other shooters, use the same one |
 | **Invert mouse** | Up looks down |
+| **Menu cursor size** | **Automatic** scales the cursor above 720p. **100%** uses the original size |
 | **Key bindings** | Double-click a binding, or select **Change**, then press a key, mouse button or wheel. Esc cancels. Hold Del to clear |
 
 **Original** and **Modern (WASD)** load a complete key layout. The bindings are saved in the game's own options, so
@@ -83,7 +110,6 @@ See [Controllers](controller.md) for the full layout.
 |---|---|
 | **Game language** | The language the game starts in |
 | **Intro videos** | Which intro videos play at startup. **Skip recommended** skips the copyright notice and the Bethesda logo, and keeps the Headfirst logo, the warning and the Call of Cthulhu intro. **Skip all** skips all five. **Custom** lets you pick each video. Story videos always play |
-| **Large Address Aware** | Lets the 32-bit game use 4 GB of memory instead of 2 GB, which helps with large textures and mods. Changes one bit in the game's exe. The original is backed up |
 | **24-hour time in save names** | With a 12-hour (AM/PM) Windows time format, the game can't overwrite full save slots. This fixes it for the game only |
 | **Saved games** | **Open** shows the folder with your saves |
 

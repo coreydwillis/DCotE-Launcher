@@ -1,12 +1,12 @@
-# End-to-end test of CoCHD_Setup.exe against a pristine copy of the GOG game folder.
+# End-to-end test of DCotELauncher_Setup.exe against a pristine copy of the GOG game folder.
 #   e2e.ps1 -GameCopy <folder with an unpatched GOG install (at least Engine, Development\pcvideo, MainMenu)>
 # Install -> verify -> update (settings must survive) -> uninstall -> byte-compare with the start state.
 # The game's registry settings are saved before and restored afterwards.
 param([Parameter(Mandatory)] [string]$GameCopy)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
-$setup = Join-Path $root 'out\CoCHD_Setup.exe'
-$log = Join-Path $env:TEMP 'CoCHD_Setup.log'
+$setup = Join-Path $root 'out\DCotELauncher_Setup.exe'
+$log = Join-Path $env:TEMP 'DCotELauncher_Setup.log'
 $regKey = 'HKCU\Software\Bethesda Softworks\Call Of Cthulhu DCoTE'
 $regBackup = Join-Path $env:TEMP 'cochd_e2e_registry.reg'
 # the Apps & Features entry of a patch installed in the real game: the test install takes it over
@@ -23,7 +23,7 @@ function Setup([string[]]$a) {
     $p = Start-Process $setup -ArgumentList $a -Wait -PassThru
     # an uninstall started from the game folder continues in a temporary copy
     Start-Sleep -Milliseconds 500
-    while (Get-Process CoCHD_Uninstall -ErrorAction SilentlyContinue) { Start-Sleep -Milliseconds 300 }
+    while (Get-Process DCotELauncher_Uninstall -ErrorAction SilentlyContinue) { Start-Sleep -Milliseconds 300 }
     $p.ExitCode
 }
 
@@ -43,7 +43,8 @@ try {
         Check ((Get-FileHash $f.FullName).Hash -eq (Get-FileHash "$GameCopy\$rel").Hash) "installed $rel"
     }
     Check ((Get-FileHash "$root\out\obj\CoCHD.asi").Hash -eq (Get-FileHash "$GameCopy\Engine\scripts\CoCHD.asi").Hash) 'installed CoCHD.asi'
-    Check ((Get-FileHash "$root\out\obj\CoCDCoTELauncher.exe").Hash -eq (Get-FileHash "$GameCopy\Engine\CoCDCoTELauncher.exe").Hash) 'launcher replaced'
+    Check ((Get-FileHash "$root\out\obj\DCotELauncher.exe").Hash -eq (Get-FileHash "$GameCopy\Engine\DCotELauncher.exe").Hash) 'launcher installed'
+    Check ((Get-FileHash "$root\out\obj\CoCDCoTELauncher.exe").Hash -eq (Get-FileHash "$GameCopy\Engine\CoCDCoTELauncher.exe").Hash) 'GOG Settings forwarder installed'
     Check (Test-Path "$GameCopy\_HDPatch_Backup\Engine\CoCDCoTELauncher.exe") 'original launcher backed up'
     $a = [IO.File]::ReadAllBytes("$GameCopy\_HDPatch_Backup\Engine\CoCMainWin32.exe"); $b = [IO.File]::ReadAllBytes("$GameCopy\Engine\CoCMainWin32.exe")
     $d = @(0..($a.Length - 1) | Where-Object { $a[$_] -ne $b[$_] })
@@ -51,7 +52,7 @@ try {
     Check (-not (Test-Path "$GameCopy\Development\pcvideo\beth_logo.wmv") -and (Test-Path "$GameCopy\_HDPatch_Backup\pcvideo\beth_logo.wmv")) 'logo videos moved aside'
     Check (-not (Test-Path "$GameCopy\Development\pcvideo\legal.wmv") -and (Test-Path "$GameCopy\_HDPatch_Backup\pcvideo\legal.wmv")) 'legal video moved aside'
     Check (Test-Path "$GameCopy\Development\pcvideo\credits.wmv") 'story videos stay'
-    Check (Test-Path "$GameCopy\_HDPatch\CoCHD_Setup.exe") 'uninstaller copy'
+    Check (Test-Path "$GameCopy\_HDPatch\DCotELauncher_Setup.exe") 'uninstaller copy'
     Check (Test-Path "$GameCopy\_HDPatch\README.txt") 'readme'
     $tool = "$GameCopy\_HDPatch\DCoTE-mods\dcotemod.exe"
     foreach ($f in 'dcotemod.exe', 'functiontable.csv', 'fixtable.csv', 'LICENSE.txt', 'LICENSE-sucklead-DCoTETools.txt') {
@@ -68,11 +69,11 @@ try {
     "== launcher reads the installation"
     $snap = Join-Path $env:TEMP 'cochd_e2e_snap'
     if (Test-Path $snap) { Remove-Item $snap -Recurse -Force }
-    Start-Process "$GameCopy\Engine\CoCDCoTELauncher.exe" -ArgumentList "/snapshot=$snap" -Wait
-    Check ((Get-ChildItem $snap -Filter 'launcher-*.png').Count -eq 7) 'launcher renders all pages from the installed copy'
+    Start-Process "$GameCopy\Engine\DCotELauncher.exe" -ArgumentList "/snapshot=`"$snap`"" -Wait
+    Check ((Get-ChildItem $snap -Filter 'launcher-*.png').Count -eq 8) 'launcher renders all pages from the installed copy'
 
     "== a script pack, applied with the bundled dcotemod.exe (what Play does)"
-    if (Test-Path "$GameCopy\Scripts") {
+    if ((Test-Path "$GameCopy\Scripts") -and (Test-Path "$GameCopy\mods\ModPacks\all-weapons\modpack.json")) {
         & $tool mods enable all-weapons --game $GameCopy | Out-Null
         $out = & $tool mods apply --game $GameCopy 2>&1
         Check ($LASTEXITCODE -eq 0) "mods apply exit code 0 ($LASTEXITCODE)"
@@ -81,7 +82,7 @@ try {
         # the uninstall keeps the player's on/off list by design; this test started without one
         Remove-Item "$GameCopy\mods\ModPacks\modpacks.json" -ErrorAction SilentlyContinue
     } else {
-        'SKIP  script pack (the game copy has no Scripts folder)'
+        'SKIP  script pack (requires Scripts and an imported All Weapons pack)'
     }
 
     "== update keeps settings"
@@ -95,9 +96,9 @@ try {
     Check ((Get-FileHash "$GameCopy\_HDPatch_Backup\Engine\CoCDCoTELauncher.exe" -Algorithm SHA1).Hash -eq 'B890A414C525FB44DC0E24223F43849AE5AEBB8A') 'backup still holds the original launcher'
 
     "== uninstall (Apps & Features path: the copy in _HDPatch)"
-    $p = Start-Process "$GameCopy\_HDPatch\CoCHD_Setup.exe" -ArgumentList '/uninstall', '/silent' -Wait -PassThru
+    $p = Start-Process "$GameCopy\_HDPatch\DCotELauncher_Setup.exe" -ArgumentList '/uninstall', '/silent' -Wait -PassThru
     Start-Sleep -Milliseconds 500
-    while (Get-Process CoCHD_Uninstall -ErrorAction SilentlyContinue) { Start-Sleep -Milliseconds 300 }
+    while (Get-Process DCotELauncher_Uninstall -ErrorAction SilentlyContinue) { Start-Sleep -Milliseconds 300 }
     Get-Content $log -Encoding UTF8 | Select-String '^!!' | ForEach-Object { "      log: $_" }
     $after = Snap $GameCopy
     $diff = Compare-Object $before $after | ForEach-Object { '{0} {1}' -f $_.SideIndicator, $_.InputObject }
@@ -105,7 +106,7 @@ try {
     $diff | ForEach-Object { "      $_" }
     Check (-not (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\CoCDCotEHDPatch')) 'Apps & Features entry removed'
     Start-Sleep 4
-    Check (-not (Test-Path (Join-Path $env:TEMP 'CoCHD_Uninstall.exe'))) 'temporary uninstaller removed itself'
+    Check (-not (Test-Path (Join-Path $env:TEMP 'DCotELauncher_Uninstall.exe'))) 'temporary uninstaller removed itself'
 }
 finally {
     # reg.exe reports success on stderr: run it through cmd so PowerShell does not treat that as an error

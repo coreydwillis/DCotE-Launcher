@@ -103,7 +103,9 @@ static struct {
     BOOL pad_invert, pad_analog;
     BOOL game_gamma;          /* apply the game's gamma ramp ourselves (windowed devices ignore it) */
     BOOL save_time_24h;       /* save names always with a 24-hour time (12-hour breaks overwriting) */
-    BOOL log;
+    BOOL xbox_lighting, xbox_brightness, single_core;
+    double fov_scale, cursor_scale;
+    BOOL log, audio_surround, audio_trace;
 } cfg;
 
 /* film grain on/off ([Display] FilmGrain), read by the naked grain_wrap */
@@ -165,6 +167,18 @@ static void load_settings(void)
     grain_on = GetPrivateProfileIntA("Display", "FilmGrain", 1, ini_path) != 0;
     cfg.game_gamma = GetPrivateProfileIntA("Display", "GameGamma", 1, ini_path) != 0;
 
+    GetPrivateProfileStringA("Enhancements", "Lighting", "PC", buf, sizeof(buf), ini_path);
+    cfg.xbox_lighting = lstrcmpiA(buf, "Xbox") == 0;
+    GetPrivateProfileStringA("Enhancements", "Brightness", "PC", buf, sizeof(buf), ini_path);
+    cfg.xbox_brightness = lstrcmpiA(buf, "Xbox") == 0;
+    cfg.single_core = GetPrivateProfileIntA("Enhancements", "SingleCore", 0, ini_path) != 0;
+    cfg.fov_scale = ini_double("Enhancements", "FovScale", 1.0);
+    if (!(cfg.fov_scale >= 0.80 && cfg.fov_scale <= 1.30))
+        cfg.fov_scale = 1.0;
+    cfg.cursor_scale = ini_double("Enhancements", "CursorScale", 0.0);
+    if (!(cfg.cursor_scale >= 1.0 && cfg.cursor_scale <= 8.0))
+        cfg.cursor_scale = 0.0;
+
     GetPrivateProfileStringA("Mouse", "Mode", "sens", buf, sizeof(buf), ini_path);
     cfg.mouse = lstrcmpiA(buf, "off") == 0 ? MOUSE_OFF : lstrcmpiA(buf, "scale") == 0 ? MOUSE_SCALE :
                 lstrcmpiA(buf, "cm360") == 0 ? MOUSE_CM360 : MOUSE_SENS;
@@ -194,6 +208,8 @@ static void load_settings(void)
     if (cfg.pad_curve < 1.0 || cfg.pad_curve > 4.0) cfg.pad_curve = 2.0;
 
     cfg.log = GetPrivateProfileIntA("Debug", "Log", 0, ini_path) != 0;
+    cfg.audio_surround = GetPrivateProfileIntA("Audio", "Surround", 0, ini_path) == 1;
+    cfg.audio_trace = GetPrivateProfileIntA("Debug", "AudioTrace", 0, ini_path) != 0;
     GetPrivateProfileStringA("Debug", "PostEffectsOff", "0", buf, sizeof(buf), ini_path);
     post_effects_off = (LONG)strtoul(buf, NULL, 0);
 }
@@ -221,6 +237,8 @@ static void *patch_vtable(void *obj, int slot, void *hook)
     write_code(&vtbl[slot], &hook, sizeof(hook));
     return orig;
 }
+
+#include "xbox_lighting.h"
 
 /* Replace an import of the game exe; returns the original function or NULL. */
 static void *patch_iat(const char *dll, const char *name, void *hook)
@@ -552,6 +570,8 @@ static int map_cursor_vertices(float *vertices, UINT stride, UINT count)
     UINT i;
     if (!vertices || !count || count > 8 || stride < 16 || stride > 64 || !ui_backbuffer_w || !ui_backbuffer_h)
         return RHW_UNCHANGED;
+    if (cfg.cursor_scale > 0.0)
+        cursor_scale = (float)cfg.cursor_scale;
     for (i = 0; i < count; i++) {
         float *p = (float *)((BYTE *)vertices + i * stride);
         if (p[0] < min_x) min_x = p[0];
@@ -690,6 +710,7 @@ static void __fastcall Hook_SetProjection(void *self, void *edx, float fov, floa
     if (bits == game_aspect_bits && (ui_backbuffer_w || game_w) && (ui_backbuffer_h || game_h)) {
         aspect = (float)(ui_backbuffer_w ? ui_backbuffer_w : game_w) /
                  (float)(ui_backbuffer_h ? ui_backbuffer_h : game_h);
+        fov *= (float)cfg.fov_scale;
         if (InterlockedCompareExchange(&logged, 1, 0) == 0)
             logm("camera aspect corrected to %.4f", aspect);
     }
@@ -1876,6 +1897,46 @@ static const char gamma_hlsl[] =
     "    return float4(tex2D(lut, float2(c.r, 0.5)).r, tex2D(lut, float2(c.g, 0.5)).g, tex2D(lut, float2(c.b, 0.5)).b, 1);\n"
     "}\n";
 
+/* CoCFix's Xbox brightness curve. Match only the eleven PC slider ramps so
+ * coloured or temporary effects such as lightning retain their own ramps. */
+static void gamma_remap_brightness(D3DGAMMARAMP *ramp)
+{
+    static BYTE pc[11][256], xbox[11][256];
+    static BOOL ready;
+    int notch, i, best = -1, best_error = 513;
+    if (!ready) {
+        for (notch = 0; notch <= 10; notch++) {
+            for (i = 0; i < 256; i++) {
+                pc[notch][i] = (BYTE)(255.0 * pow(i / 255.0, 1.0 / (0.5 + notch * 0.10)));
+                xbox[notch][i] = (BYTE)(255.0 * pow(i / 255.0, 1.0 / (0.5 + notch * 0.07)));
+            }
+        }
+        ready = TRUE;
+    }
+    for (i = 0; i < 256; i++)
+        if (ramp->red[i] != ramp->green[i] || ramp->red[i] != ramp->blue[i])
+            return;
+    for (notch = 0; notch <= 10; notch++) {
+        int error = 0;
+        for (i = 0; i < 256; i++) {
+            int delta = abs((ramp->red[i] >> 8) - pc[notch][i]);
+            if (delta > 2)
+                break;
+            error += delta;
+        }
+        if (i == 256 && error < best_error) {
+            best_error = error;
+            best = notch;
+        }
+    }
+    if (best < 0)
+        return;
+    for (i = 0; i < 256; i++) {
+        WORD v = (WORD)(xbox[best][i] << 8);
+        ramp->red[i] = ramp->green[i] = ramp->blue[i] = v;
+    }
+}
+
 /* the game sets a gamma ramp (brightness option, flashes) - keep it */
 static void STDMETHODCALLTYPE Hook_SetGammaRamp(IDirect3DDevice9 *dev, UINT chain, DWORD flags, const D3DGAMMARAMP *r)
 {
@@ -1887,8 +1948,10 @@ static void STDMETHODCALLTYPE Hook_SetGammaRamp(IDirect3DDevice9 *dev, UINT chai
     gamma_calls++;
     if (chain == 0 && r) {
         game_ramp = *r;
+        if (cfg.xbox_brightness)
+            gamma_remap_brightness(&game_ramp);
         for (i = 0; i < 256 && identity; i++)
-            if ((r->red[i] >> 8) != i || (r->green[i] >> 8) != i || (r->blue[i] >> 8) != i)
+            if ((game_ramp.red[i] >> 8) != i || (game_ramp.green[i] >> 8) != i || (game_ramp.blue[i] >> 8) != i)
                 identity = 0;
         ramp_identity = identity;
         ramp_dirty = 1;
@@ -2322,6 +2385,8 @@ static HRESULT STDMETHODCALLTYPE Hook_CreateDevice(IDirect3D9 *self_, UINT adapt
         logm("UI text scale hook %s", real_SetVertexShaderConstantF ? "installed" : "FAILED");
         logm("UI 2D hooks %s", real_SetFVF && real_SetVertexShader && real_SetStreamSource && real_SetTexture &&
              real_DrawPrimitive && real_DrawPrimitiveUP ? "installed" : "FAILED");
+        if (cfg.xbox_lighting)
+            lighting_install(*out);
     }
     return hr;
 }
@@ -2406,7 +2471,7 @@ static HRESULT WINAPI Hook_DirectInput8Create(HINSTANCE inst, DWORD ver, REFIID 
     return hr;
 }
 
-/* ---- FMOD Ex (diagnostics, and mod pack sounds: the game's audio setup is left as shipped) --- */
+/* ---- FMOD Ex (optional surround, diagnostics, and mod pack sounds) -------------------------- */
 
 static BOOL mod_path(LPCSTR path, char *out, size_t n);
 static volatile LONG mods_redirects;
@@ -2416,24 +2481,96 @@ typedef int (WINAPI *FMOD_Get1_t)(void *, int *);
 typedef int (WINAPI *FMOD_GetSoftwareFormat_t)(void *, int *, int *, int *, int *, int *, int *);
 typedef int (WINAPI *FMOD_GetHardwareChannels_t)(void *, int *, int *, int *);
 typedef int (WINAPI *FMOD_CreateSound_t)(void *, const char *, unsigned, void *, void **);
+typedef int (WINAPI *FMOD_PlaySound_t)(void *, int, void *, int, void **);
+typedef int (WINAPI *FMOD_Channel_Stop_t)(void *);
 static FMOD_System_Init_t real_FMOD_System_Init;
 static FMOD_CreateSound_t real_FMOD_CreateSound;
+static FMOD_PlaySound_t real_FMOD_PlaySound;
+static FMOD_Channel_Stop_t real_FMOD_Channel_Stop;
 static unsigned sound_modes_seen;
+
+/* Adapted from CoCFix (Peter Lockett, MIT). Only change the verified main
+ * mixer call. A rejected or non-six-channel configuration retries in stereo. */
+static int init_audio_51(void *sys, int channels, unsigned flags, void *extra, HMODULE fm,
+                         FMOD_GetSoftwareFormat_t format, const void *caller)
+{
+    static const BYTE site[] = { 0xA1,0x20,0x49,0x6F,0x00,0x6A,0x00,0x68,0x00,0x09,0x00,0x00,
+                                 0x6A,0x20,0x50,0xE8,0xB5,0x10,0x00,0x00 };
+    static const BYTE reload[] = { 0x8B,0x0D,0x20,0x49,0x6F,0x00 };
+    static const BYTE thunk[] = { 0xFF,0x25,0x68,0x83,0x62,0x00 };
+    typedef int (WINAPI *SetMode)(void *, int);
+    typedef int (WINAPI *GetVersion)(void *, unsigned *);
+    typedef int (WINAPI *CloseAudio)(void *);
+    SetMode set_mode;
+    GetVersion get_version;
+    CloseAudio close_audio;
+    unsigned version = 0;
+    int code, output_channels = 0;
+    const char *stage;
+
+    if (caller != (const void *)0x438567)
+        return real_FMOD_System_Init(sys, channels, flags, extra);
+    if (!fm || !format || !sys || IsBadReadPtr((void *)0x438553, sizeof(site)) ||
+        IsBadReadPtr((void *)0x43857F, sizeof(reload)) || IsBadReadPtr((void *)0x43961C, sizeof(thunk)) ||
+        IsBadReadPtr((void *)0x6F4920, sizeof(void *)) ||
+        memcmp((void *)0x438553, site, sizeof(site)) || memcmp((void *)0x43857F, reload, sizeof(reload)) ||
+        memcmp((void *)0x43961C, thunk, sizeof(thunk)) || *(void **)0x6F4920 != sys ||
+        GetProcAddress(fm, "FMOD_System_Init") != (FARPROC)real_FMOD_System_Init) {
+        logm("audio: unrecognized mixer call; using game default");
+        return real_FMOD_System_Init(sys, channels, flags, extra);
+    }
+    set_mode = (SetMode)GetProcAddress(fm, "FMOD_System_SetSpeakerMode");
+    get_version = (GetVersion)GetProcAddress(fm, "FMOD_System_GetVersion");
+    close_audio = (CloseAudio)GetProcAddress(fm, "FMOD_System_Close");
+    if (!set_mode || !get_version || !close_audio || get_version(sys, &version) || version != 0x00040105) {
+        logm("audio: unrecognized FMOD API; using game default");
+        return real_FMOD_System_Init(sys, channels, flags, extra);
+    }
+    code = set_mode(sys, 4); /* FMOD_SPEAKERMODE_5POINT1 */
+    if (code) {
+        logm("audio: 5.1 mode rejected (%d); using game default", code);
+        return real_FMOD_System_Init(sys, channels, flags, extra);
+    }
+    stage = "initialize";
+    code = real_FMOD_System_Init(sys, channels, flags, extra);
+    if (!code) {
+        int close_result;
+        stage = "verify six output channels";
+        code = format(sys, NULL, NULL, &output_channels, NULL, NULL, NULL);
+        if (!code && output_channels == 6) {
+            logm("audio: 5.1 active (six FMOD mixer channels)");
+            return 0;
+        }
+        close_result = close_audio(sys);
+        if (close_result) {
+            logm("audio: could not close initialized mixer for stereo fallback (%d)", close_result);
+            return 0;
+        }
+    }
+    logm("audio: 5.1 fallback at %s (%d, %d output channels)", stage, code, output_channels);
+    code = set_mode(sys, 2); /* FMOD_SPEAKERMODE_STEREO */
+    if (code)
+        logm("audio: could not select stereo (%d); retrying initialization", code);
+    return real_FMOD_System_Init(sys, channels, flags, extra);
+}
 
 static int WINAPI Hook_FMOD_System_Init(void *sys, int channels, unsigned flags, void *extra)
 {
-    int r = real_FMOD_System_Init(sys, channels, flags, extra);
     HMODULE fm = GetModuleHandleA("fmodex.dll");
     FMOD_Get1_t speaker = fm ? (FMOD_Get1_t)GetProcAddress(fm, "FMOD_System_GetSpeakerMode") : NULL;
     FMOD_Get1_t output = fm ? (FMOD_Get1_t)GetProcAddress(fm, "FMOD_System_GetOutput") : NULL;
     FMOD_GetSoftwareFormat_t fmt = fm ? (FMOD_GetSoftwareFormat_t)GetProcAddress(fm, "FMOD_System_GetSoftwareFormat") : NULL;
     FMOD_GetHardwareChannels_t hw = fm ? (FMOD_GetHardwareChannels_t)GetProcAddress(fm, "FMOD_System_GetHardwareChannels") : NULL;
     int sm = -1, out = -1, rate = 0, f = 0, och = 0, ich = 0, res = 0, bits = 0, h2 = 0, h3 = 0, ht = 0;
+    int r = cfg.audio_surround ? init_audio_51(sys, channels, flags, extra, fm, fmt, _ReturnAddress()) :
+                                 real_FMOD_System_Init(sys, channels, flags, extra);
 
-    if (speaker) speaker(sys, &sm);
-    if (output) output(sys, &out);
-    if (fmt) fmt(sys, &rate, &f, &och, &ich, &res, &bits);
-    if (hw) hw(sys, &h2, &h3, &ht);
+    if (!log_file)
+        return r;
+    if (!r && speaker) speaker(sys, &sm);
+    if (!r && output) output(sys, &out);
+    if (!r && fmt) fmt(sys, &rate, &f, &och, &ich, &res, &bits);
+    if (!r && hw) hw(sys, &h2, &h3, &ht);
     logm("FMOD init(%d channels, flags %x) -> %d: output %d, speaker mode %d, %d Hz, %d out channels, hw voices 2d %d 3d %d",
          channels, flags, r, out, sm, rate, och, h2, h3);
     return r;
@@ -2441,19 +2578,41 @@ static int WINAPI Hook_FMOD_System_Init(void *sys, int channels, unsigned flags,
 
 static int WINAPI Hook_FMOD_CreateSound(void *sys, const char *name, unsigned mode, void *info, void **sound)
 {
+    char mod[MAX_PATH];
+    const char *source = name;
+    BOOL from_memory = (mode & (0x800 | 0x1000)) != 0;
+    int r;
     if ((mode & ~sound_modes_seen) && log_file) {
         sound_modes_seen |= mode;
-        logm("FMOD sound mode %08x (%s)", mode, name && !(mode & 0x800) ? name : "-");
+        logm("FMOD sound mode %08x (%s)", mode, name && !from_memory ? name : "-");
     }
-    if (name && !(mode & 0x800 /* FMOD_OPENMEMORY */)) {
-        char mod[MAX_PATH];
-        if (mod_path(name, mod, sizeof(mod))) {
-            if (InterlockedIncrement(&mods_redirects) <= 200)
-                logm("mods: %s", mod);
-            return real_FMOD_CreateSound(sys, mod, mode, info, sound);
-        }
+    if (name && !from_memory && mod_path(name, mod, sizeof(mod))) {
+        if (InterlockedIncrement(&mods_redirects) <= 200)
+            logm("mods: %s", mod);
+        source = mod;
     }
-    return real_FMOD_CreateSound(sys, name, mode, info, sound);
+    r = real_FMOD_CreateSound(sys, source, mode, info, sound);
+    if (cfg.audio_trace)
+        logm("audio: load sound=%p result=%d mode=%08x source=%s", !r && sound ? *sound : NULL, r, mode,
+             from_memory ? "(memory/raw)" : source ? source : "-");
+    return r;
+}
+
+static int WINAPI Hook_FMOD_PlaySound(void *sys, int index, void *sound, int paused, void **channel)
+{
+    int r = real_FMOD_PlaySound(sys, index, sound, paused, channel);
+    if (cfg.audio_trace)
+        logm("audio: play sound=%p channel=%p index=%d paused=%d result=%d",
+             sound, !r && channel ? *channel : NULL, index, paused, r);
+    return r;
+}
+
+static int WINAPI Hook_FMOD_Channel_Stop(void *channel)
+{
+    int r = real_FMOD_Channel_Stop(channel);
+    if (cfg.audio_trace)
+        logm("audio: stop channel=%p result=%d", channel, r);
+    return r;
 }
 
 /* ---- mod packs ------------------------------------------------------------------------------
@@ -2472,8 +2631,10 @@ static BOOL mods_on;
 static volatile LONG mods_redirects;
 
 typedef HANDLE (WINAPI *CreateFileA_t)(LPCSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
+typedef HANDLE (WINAPI *CreateFileW_t)(LPCWSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
 typedef DWORD (WINAPI *GetFileAttributesA_t)(LPCSTR);
 static CreateFileA_t real_CreateFileA;
+static CreateFileW_t real_CreateFileW;
 static GetFileAttributesA_t real_GetFileAttributesA;
 
 /* <game>\mods\X for a game path "..\X", if that file exists. */
@@ -2494,18 +2655,41 @@ static HANDLE WINAPI Hook_CreateFileA(LPCSTR name, DWORD access, DWORD share, LP
                                       DWORD disposition, DWORD flags, HANDLE tmpl)
 {
     char mod[MAX_PATH];
+    HANDLE file;
+    size_t len;
+    BOOL redirected = !(access & (GENERIC_WRITE | GENERIC_ALL)) && disposition == OPEN_EXISTING &&
+                      mod_path(name, mod, sizeof(mod));
 
-    if (!(access & (GENERIC_WRITE | GENERIC_ALL)) && disposition == OPEN_EXISTING && mod_path(name, mod, sizeof(mod))) {
+    if (redirected) {
         if (InterlockedIncrement(&mods_redirects) <= 200)
             logm("mods: %s", mod);
-        return real_CreateFileA(mod, access, share, sa, disposition, flags, tmpl);
-    }
-    {
+    } else {
         static volatile LONG seen;
         if (log_file && InterlockedIncrement(&seen) <= 40)
             logm("open: %s", name ? name : "-");
     }
-    return real_CreateFileA(name, access, share, sa, disposition, flags, tmpl);
+    file = real_CreateFileA(redirected ? mod : name, access, share, sa, disposition, flags, tmpl);
+    if (lighting_pixel_file != TLS_OUT_OF_INDEXES && name && (len = strlen(name)) > 4 &&
+        !_stricmp(name + len - 4, ".pso")) {
+        DWORD error = GetLastError();
+        wchar_t wide[MAX_PATH];
+        if (MultiByteToWideChar(CP_ACP, 0, name, -1, wide, ARRAYSIZE(wide)))
+            lighting_note_file(wide, !redirected && file != INVALID_HANDLE_VALUE && disposition == OPEN_EXISTING);
+        else
+            lighting_take_pixel_file();
+        SetLastError(error);
+    }
+    return file;
+}
+
+static HANDLE WINAPI Hook_CreateFileW(LPCWSTR name, DWORD access, DWORD share, LPSECURITY_ATTRIBUTES sa,
+                                      DWORD disposition, DWORD flags, HANDLE tmpl)
+{
+    HANDLE file = real_CreateFileW(name, access, share, sa, disposition, flags, tmpl);
+    DWORD error = GetLastError();
+    lighting_note_file(name, file != INVALID_HANDLE_VALUE && disposition == OPEN_EXISTING);
+    SetLastError(error);
+    return file;
 }
 
 static DWORD WINAPI Hook_GetFileAttributesA(LPCSTR name)
@@ -2721,9 +2905,6 @@ static void init_mods(void)
     logm("mods: %s", mods_dir);
     import_mod_xmls();
     real_GetFileAttributesA = (GetFileAttributesA_t)patch_iat("KERNEL32.dll", "GetFileAttributesA", Hook_GetFileAttributesA);
-    real_CreateFileA = (CreateFileA_t)patch_iat("KERNEL32.dll", "CreateFileA", Hook_CreateFileA);
-    if (!real_CreateFileA)
-        logm("mods: CreateFileA not hooked, mod files are not used");
     real_FindFirstFileA = (FindFirstFileA_t)patch_iat("KERNEL32.dll", "FindFirstFileA", Hook_FindFirstFileA);
     if (!real_FindFirstFileA)
         logm("mods: FindFirstFileA not hooked, a mods script bundle larger than the game's is cut short");
@@ -2731,6 +2912,24 @@ static void init_mods(void)
     real_D3DXFromFileExA = (D3DXFromFileExA_t)patch_iat("d3dx9_28.dll", "D3DXCreateTextureFromFileExA", Hook_D3DXFromFileExA);
     if (!real_D3DXFromFileA || !real_D3DXFromFileExA)
         logm("mods: a D3DX texture loader was not hooked, menu pictures in mods are not used");
+}
+
+static void init_shader_file_tracking(void)
+{
+    if (cfg.xbox_lighting)
+        lighting_pixel_file = TlsAlloc();
+    if (mods_on || lighting_pixel_file != TLS_OUT_OF_INDEXES) {
+        real_CreateFileA = (CreateFileA_t)patch_iat("KERNEL32.dll", "CreateFileA", Hook_CreateFileA);
+        if (!real_CreateFileA && mods_on)
+            logm("mods: CreateFileA not hooked, mod files are not used");
+    }
+    if (lighting_pixel_file != TLS_OUT_OF_INDEXES) {
+        real_CreateFileW = (CreateFileW_t)patch_iat("KERNEL32.dll", "CreateFileW", Hook_CreateFileW);
+        logm("Xbox lighting: pixel shader filenames tracked via CreateFileA=%d CreateFileW=%d",
+             real_CreateFileA != NULL, real_CreateFileW != NULL);
+    } else if (cfg.xbox_lighting) {
+        logm("Xbox lighting: filename tracking unavailable; keeping PC pixel shaders");
+    }
 }
 
 /* ---- script trace and crash report (only with [Debug] Log=1) ------------------------------------
@@ -2862,6 +3061,12 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         if (cfg.log)
             log_file = fopen(log_path, "w");
         logm("CoCHD.asi 1.3.3 - %s", ini_path);
+        if (cfg.single_core) {
+            DWORD_PTR process_mask, system_mask;
+            BOOL applied = GetProcessAffinityMask(GetCurrentProcess(), &process_mask, &system_mask) &&
+                           process_mask && SetProcessAffinityMask(GetCurrentProcess(), process_mask & (~process_mask + 1));
+            logm("single CPU core: %s", applied ? "active" : "unavailable");
+        }
         SetProcessDPIAware();
         timeBeginPeriod(1);
         QueryPerformanceFrequency(&qpc_freq);
@@ -2872,6 +3077,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
             wait_timer = CreateWaitableTimerA(NULL, TRUE, NULL);
 
         init_mods();
+        init_shader_file_tracking();
         choose_mode();
         patch_ui_layout();
         patch_camera_aspect();
@@ -2900,10 +3106,16 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         }
         if (cfg.log || cfg.pad)
             real_DirectInput8Create = (DirectInput8Create_t)patch_iat("DINPUT8.dll", "DirectInput8Create", Hook_DirectInput8Create);
-        if (cfg.log)
+        if (cfg.log || cfg.audio_surround)
             real_FMOD_System_Init = (FMOD_System_Init_t)patch_iat("fmodex.dll", "FMOD_System_Init", Hook_FMOD_System_Init);
         if (cfg.log || mods_on)
             real_FMOD_CreateSound = (FMOD_CreateSound_t)patch_iat("fmodex.dll", "FMOD_System_CreateSound", Hook_FMOD_CreateSound);
+        if (cfg.log && cfg.audio_trace) {
+            real_FMOD_PlaySound = (FMOD_PlaySound_t)patch_iat("fmodex.dll", "FMOD_System_PlaySound", Hook_FMOD_PlaySound);
+            real_FMOD_Channel_Stop = (FMOD_Channel_Stop_t)patch_iat("fmodex.dll", "FMOD_Channel_Stop", Hook_FMOD_Channel_Stop);
+            logm("audio: trace hooks load=%d play=%d stop=%d", real_FMOD_CreateSound != NULL,
+                 real_FMOD_PlaySound != NULL, real_FMOD_Channel_Stop != NULL);
+        }
         logm("hooks: SHGetValueA %p, Direct3DCreate9 %p, DirectInput8Create %p, XInput %p, GetTimeFormatA %p",
              (void *)real_SHGetValueA, (void *)real_Direct3DCreate9, (void *)real_DirectInput8Create, (void *)xinput_get,
              (void *)real_GetTimeFormatA);

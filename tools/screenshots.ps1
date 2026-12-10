@@ -18,8 +18,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 if (-not $Out) { $Out = Join-Path $root 'docs\images' }
-if (-not $Launcher) { $Launcher = Join-Path $root 'out\obj\CoCDCoTELauncher.exe' }
-if (-not $Setup) { $Setup = Join-Path $root 'out\CoCHD_Setup.exe' }
+if (-not $Launcher) { $Launcher = Join-Path $root 'out\obj\DCotELauncher.exe' }
+if (-not $Setup) { $Setup = Join-Path $root 'out\DCotELauncher_Setup.exe' }
 foreach ($f in $Launcher, $Setup) { if (-not (Test-Path $f)) { throw "$f is missing. Run build.ps1 first." } }
 
 if (-not $Game) {

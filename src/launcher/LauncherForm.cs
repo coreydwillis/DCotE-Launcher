@@ -23,6 +23,7 @@ namespace CoCHD
         readonly Surface bottom = new Surface();
         readonly List<NavItem> navItems = new List<NavItem>();
         readonly List<Control> pages = new List<Control>();
+        readonly List<string> pageSnapshotNames = new List<string>();
         readonly InkLabel status = Theme.Label("", Theme.Body, Ink.Secondary);
         readonly Timer statusTimer = new Timer { Interval = 4000 };
         readonly Panel padHints = new Panel();
@@ -35,15 +36,20 @@ namespace CoCHD
         bool snapshot;
 
         // graphics
-        FluentCombo cbResolution, cbMode, cbMsaa, cbAniso;
+        FluentCombo cbResolution, cbMode, cbLighting, cbBrightness, cbFov;
         TextField tbResolution;
         CheckBox chkCustomRes;
         InkLabel lblResolution;
-        CheckBox chkVSync, chkGrain;
+        CheckBox chkGrain, chkPillarboxVideos;
+        // performance
+        FluentCombo cbMsaa, cbAniso;
+        CheckBox chkVSync, chkSingleCore, chkLaa;
         // sound
         CheckBox chkSubtitles;
+        FluentCombo cbSpeakerOutput;
         // mouse & keyboard
         readonly GameOptions options = GameOptions.Load();
+        FluentCombo cbCursor;
         CheckBox chkModernMouse, chkInvert;
         FluentSlider slSens;
         InkLabel lblSens;
@@ -54,7 +60,7 @@ namespace CoCHD
         InkLabel lblPadLook, lblPadStatus;
         // game
         FluentCombo cbLanguage;
-        CheckBox chkSaveTime, chkLaa;
+        CheckBox chkSaveTime;
         FluentCombo cbIntro;
         InkLabel lblIntro;
         readonly Dictionary<string, CheckBox> introChecks = new Dictionary<string, CheckBox>();
@@ -161,16 +167,6 @@ namespace CoCHD
             nav.Bounds = new Rectangle(Gap - 4, mainY, NavW, mainH);
             nav.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
             Controls.Add(nav);
-            var names = new[] { "nav_gfx", "nav_audio", "nav_mouse", "nav_pad", "nav_game", "nav_mods", "nav_info" };
-            var icons = new[] { Theme.GlyphDisplay, Theme.GlyphVolume, Theme.GlyphKeyboard, Theme.GlyphGamepad, Theme.GlyphSettings, Theme.GlyphPuzzle, Theme.GlyphInfo };
-            for (int i = 0; i < names.Length; i++)
-            {
-                int index = i;
-                var b = new NavItem { Text = T.Get(names[i]), Glyph = icons[i], Bounds = new Rectangle(4, i * 40, NavW - 12, 36) };
-                b.Click += (o, e) => ShowPage(index);
-                nav.Controls.Add(b);
-                navItems.Add(b);
-            }
             // a line from the game (see Quotes), or the motto until there is one; the screenshots keep the motto
             var motto = Theme.Label(T.Get("motto"), Theme.Caption, Ink.Tertiary);
             motto.MaximumSize = new Size(NavW - 40, 0);
@@ -204,13 +200,14 @@ namespace CoCHD
             content.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             Controls.Add(content);
 
-            pages.Add(BuildGraphicsPage());
-            pages.Add(BuildAudioPage());
-            pages.Add(BuildMousePage());
-            pages.Add(BuildPadPage());
-            pages.Add(BuildGamePage());
-            pages.Add(BuildModsPage());
-            pages.Add(BuildInfoPage());
+            AddPage("nav_gfx", Theme.GlyphDisplay, "graphics", BuildGraphicsPage());
+            AddPage("nav_performance", Theme.GlyphSpeed, "performance", BuildPerformancePage());
+            AddPage("nav_audio", Theme.GlyphVolume, "sound", BuildAudioPage());
+            AddPage("nav_mouse", Theme.GlyphKeyboard, "mouse-keyboard", BuildMousePage());
+            AddPage("nav_pad", Theme.GlyphGamepad, "controller", BuildPadPage());
+            AddPage("nav_game", Theme.GlyphSettings, "game", BuildGamePage());
+            AddPage("nav_mods", Theme.GlyphPuzzle, "mods", BuildModsPage());
+            AddPage("nav_info", Theme.GlyphInfo, "about", BuildInfoPage());
             foreach (var p in pages)
             {
                 p.Dock = DockStyle.Fill;
@@ -305,6 +302,17 @@ namespace CoCHD
             if (padHints.Visible != show)
                 padHints.Visible = show;
             status.Visible = !show;
+        }
+
+        void AddPage(string titleKey, string glyph, string snapshotName, Control contentPage)
+        {
+            int index = pages.Count;
+            var item = new NavItem { Text = T.Get(titleKey), Glyph = glyph, Bounds = new Rectangle(4, index * 40, NavW - 12, 36) };
+            item.Click += (o, e) => ShowPage(index);
+            nav.Controls.Add(item);
+            navItems.Add(item);
+            pages.Add(contentPage);
+            pageSnapshotNames.Add(snapshotName);
         }
 
         void ShowPage(int index)
@@ -581,6 +589,13 @@ namespace CoCHD
 
         static string Value(FluentCombo cb) { return ((Choice)cb.SelectedItem).Value; }
 
+        static void SelectEnhancementScale(FluentCombo cb, string value, string format, string fallback)
+        {
+            decimal number;
+            Select(cb, decimal.TryParse(value, NumberStyles.Float, Inv, out number)
+                ? number.ToString(format, Inv) : fallback);
+        }
+
         static void OpenUrl(string url)
         {
             try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch (Exception) { }
@@ -592,6 +607,7 @@ namespace CoCHD
         {
             int y;
             var p = NewPage(T.Get("nav_gfx"), out y);
+            SubHead(p, ref y, T.Get("gfx_display_group"), null);
             // the list offers the monitor's modes; "custom" takes any valid WxH
             var auto = Display.Auto();
             var cur = Display.Current();
@@ -616,10 +632,16 @@ namespace CoCHD
                     tbResolution.Box.Focus();
             };
             cbMode = ComboRow(p, ref y, Theme.GlyphDisplay, T.Get("gfx_mode"), Options("fullscreen", T.Get("gfx_mode_fs"), "borderless", T.Get("gfx_mode_bl"), "windowed", T.Get("gfx_mode_win")));
-            cbMsaa = ComboRow(p, ref y, "", T.Get("gfx_aa"), Options("0", T.Get("gfx_off"), "2", "2x MSAA", "4", "4x MSAA", "8", "8x MSAA"));
-            cbAniso = ComboRow(p, ref y, Theme.GlyphFilter, T.Get("gfx_af"), Options("0", T.Get("gfx_af_off"), "4", T.Get("gfx_af_x", 4), "8", T.Get("gfx_af_x", 8), "16", T.Get("gfx_af_x", 16)));
-            chkVSync = Toggle(p, ref y, Theme.GlyphSync, T.Get("gfx_vsync"));
+            cbFov = ComboRow(p, ref y, Theme.GlyphResize, T.Get("enh_fov"),
+                Options("0.80", "80%", "0.90", "90%", "1.00", "100%", "1.10", "110%", "1.20", "120%", "1.30", "130%"),
+                T.Get("enh_fov_desc"));
+            SubHead(p, ref y, T.Get("gfx_picture_group"), null);
+            cbLighting = ComboRow(p, ref y, Theme.GlyphFilter, T.Get("enh_lighting"),
+                Options("PC", "PC", "Xbox", "Xbox"), T.Get("enh_lighting_desc"));
+            cbBrightness = ComboRow(p, ref y, Theme.GlyphDisplay, T.Get("enh_brightness"),
+                Options("PC", "PC", "Xbox", "Xbox"), T.Get("enh_brightness_desc"));
             chkGrain = Toggle(p, ref y, Theme.GlyphFilm, T.Get("gfx_grain"));
+            chkPillarboxVideos = Toggle(p, ref y, Theme.GlyphFilm, T.Get("gfx_videos"), T.Get("gfx_videos_desc"));
             return p;
         }
 
@@ -634,6 +656,22 @@ namespace CoCHD
             lblResolution.Ink = custom && !ok ? Ink.Warn : Ink.Secondary;
         }
 
+        Control BuildPerformancePage()
+        {
+            int y;
+            var p = NewPage(T.Get("nav_performance"), out y);
+            SubHead(p, ref y, T.Get("perf_rendering"), null);
+            chkVSync = Toggle(p, ref y, Theme.GlyphSync, T.Get("gfx_vsync"), T.Get("perf_vsync_desc"));
+            cbMsaa = ComboRow(p, ref y, "", T.Get("gfx_aa"), Options("0", T.Get("gfx_off"), "2", "2x MSAA", "4", "4x MSAA", "8", "8x MSAA"),
+                T.Get("perf_msaa_desc"));
+            cbAniso = ComboRow(p, ref y, Theme.GlyphFilter, T.Get("gfx_af"), Options("0", T.Get("gfx_af_off"), "4", T.Get("gfx_af_x", 4), "8", T.Get("gfx_af_x", 8), "16", T.Get("gfx_af_x", 16)));
+            SubHead(p, ref y, T.Get("perf_compatibility"), null);
+            chkLaa = Toggle(p, ref y, Theme.GlyphMemory, T.Get("ga_laa"), T.Get("ga_laa_desc"));
+            chkSingleCore = Toggle(p, ref y, Theme.GlyphSpeed, T.Get("enh_core"), T.Get("enh_core_desc"));
+            Note(p, ref y, T.Get("enh_restart"));
+            return p;
+        }
+
         Control BuildAudioPage()
         {
             int y;
@@ -642,6 +680,8 @@ namespace CoCHD
             var open = Theme.Button(T.Get("au_open"), false, Theme.GlyphOpen).Fit(140);
             open.Click += (o, e) => { try { Process.Start("control.exe", "mmsys.cpl"); } catch (Exception) { } };
             Card(p, ref y, Theme.GlyphSpeaker, T.Get("au_windows"), T.Get("au_windows_desc", spk == null ? T.Get("spk_unknown") : T.Get(spk)), open);
+            cbSpeakerOutput = ComboRow(p, ref y, Theme.GlyphSpeaker, T.Get("au_output"),
+                Options("default", T.Get("au_output_default"), "surround", T.Get("spk_51")), T.Get("au_output_desc"));
             chkSubtitles = Toggle(p, ref y, Theme.GlyphCaptions, T.Get("au_subtitles"));
             Note(p, ref y, T.Get("au_note"));
             return p;
@@ -657,6 +697,9 @@ namespace CoCHD
             slSens.ValueChanged += (o, e) => UpdateMouseUi();
             chkInvert = Toggle(p, ref y, Theme.GlyphSwap, T.Get("mo_invert"));
             chkInvert.Enabled = options.Loaded;
+            cbCursor = ComboRow(p, ref y, Theme.GlyphMouse, T.Get("enh_cursor"),
+                Options("0", T.Get("enh_auto"), "1", "100%", "2", "200%", "3", "300%", "4", "400%"),
+                T.Get("enh_cursor_desc"));
 
             SubHead(p, ref y, T.Get("keys_title"), options.Loaded ? T.Get("keys_hint") : T.Get("keys_nofile"), options.Loaded ? Ink.Secondary : Ink.Warn);
             grid = Table(4, Half, true);
@@ -728,10 +771,11 @@ namespace CoCHD
         {
             int y;
             var p = NewPage(T.Get("nav_game"), out y);
+            SubHead(p, ref y, T.Get("ga_startup_group"), null);
             cbLanguage = ComboRow(p, ref y, Theme.GlyphLanguage, T.Get("ga_lang"), Options("English", "English", "Deutsch", "Deutsch", "Francais", "Français"));
             BuildIntroCards(p, ref y);
+            SubHead(p, ref y, T.Get("ga_saves_group"), null);
             chkSaveTime = Toggle(p, ref y, Theme.GlyphClock, T.Get("ga_savetime"), T.Get("ga_savetime_note"));
-            chkLaa = Toggle(p, ref y, Theme.GlyphMemory, T.Get("ga_laa"), T.Get("ga_laa_desc"));
             var savesDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), @"Bethesda\Call of Cthulhu");
             var saves = Theme.Button(T.Get("ga_saves_open"), false, Theme.GlyphFolder).Fit(120);
             saves.Click += (o, e) =>
@@ -869,8 +913,8 @@ namespace CoCHD
             var remove = Theme.Button(T.Get("info_uninstall"), false, Theme.GlyphDelete);
             remove.Click += (o, e) =>
             {
-                // the uninstaller replaces this launcher with the original: start it, then get out of its way
-                var u = Path.Combine(dir, @"_HDPatch\CoCHD_Setup.exe");
+                // The uninstaller removes this executable after the launcher closes.
+                var u = Path.Combine(dir, Game.PatchDir, Game.SetupFileName);
                 if (!File.Exists(u))
                     return;
                 Process.Start(new ProcessStartInfo(u, "/uninstall") { WorkingDirectory = dir });
@@ -965,8 +1009,15 @@ namespace CoCHD
             Select(cbAniso, s.Anisotropy <= 1 ? "0" : s.Anisotropy.ToString(Inv));
             chkVSync.Checked = s.VSync;
             chkGrain.Checked = s.FilmGrain;
+            Select(cbLighting, s.XboxLighting ? "Xbox" : "PC");
+            Select(cbBrightness, s.XboxBrightness ? "Xbox" : "PC");
+            SelectEnhancementScale(cbFov, s.FovScale, "0.00######", "1.00");
+            SelectEnhancementScale(cbCursor, s.CursorScale, "0.########", "0");
+            chkPillarboxVideos.Checked = s.PillarboxVideos;
+            chkSingleCore.Checked = s.SingleCore;
 
             chkSubtitles.Checked = s.Subtitles;
+            Select(cbSpeakerOutput, s.Surround ? "surround" : "default");
 
             chkModernMouse.Checked = s.ModernMouse;
             slSens.Value = (int)Math.Round(s.Sens * 10);
@@ -1003,8 +1054,15 @@ namespace CoCHD
             s.Anisotropy = int.Parse(Value(cbAniso), Inv);
             s.VSync = chkVSync.Checked;
             s.FilmGrain = chkGrain.Checked;
+            s.XboxLighting = Value(cbLighting) == "Xbox";
+            s.XboxBrightness = Value(cbBrightness) == "Xbox";
+            s.FovScale = Value(cbFov);
+            s.CursorScale = Value(cbCursor);
+            s.PillarboxVideos = chkPillarboxVideos.Checked;
+            s.SingleCore = chkSingleCore.Checked;
 
             s.Subtitles = chkSubtitles.Checked;
+            s.Surround = Value(cbSpeakerOutput) == "surround";
 
             s.ModernMouse = chkModernMouse.Checked;
             s.Sens = slSens.Value / 10.0;
@@ -1360,13 +1418,14 @@ namespace CoCHD
             Directory.CreateDirectory(folder);
             ActiveControl = null;
             Theme.FocusVisible = false;
-            string[] names = { "graphics", "sound", "mouse-keyboard", "controller", "game", "mods", "about" };
             for (int i = 0; i < pages.Count; i++)
             {
                 ShowPage(i);
                 status.Text = "";
-                ShowPadHints(i == 3 ? PadKind.Xbox : PadKind.None);
-                UpdatePadStatus(i == 3 ? PadKind.Xbox : PadKind.None);
+                var name = pageSnapshotNames[i];
+                var demoPad = name == "controller" ? PadKind.Xbox : PadKind.None;
+                ShowPadHints(demoPad);
+                UpdatePadStatus(demoPad);
                 Refresh();
                 for (int n = 0; n < 6; n++)
                 {
@@ -1374,7 +1433,7 @@ namespace CoCHD
                     System.Threading.Thread.Sleep(60);
                 }
                 using (var bmp = Theme.CaptureWindow(this))
-                    bmp.Save(Path.Combine(folder, "launcher-" + names[i] + (Theme.Dark ? "-dark" : "-light") + ".png"), ImageFormat.Png);
+                    bmp.Save(Path.Combine(folder, "launcher-" + name + (Theme.Dark ? "-dark" : "-light") + ".png"), ImageFormat.Png);
             }
             Close();
         }

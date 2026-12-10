@@ -9,11 +9,11 @@ Online guide: https://github.com/coreydwillis/DCotE-Launcher/tree/main/docs
 
 Install
 -------
-  Run CoCHD_Setup.exe. It finds the game through GOG, checks the game files and installs.
+  Run DCotELauncher_Setup.exe. It finds the game through GOG, checks the game files and installs.
   Then start the game from "Dark Corners of the Earth Launcher" (desktop or Start
   menu), or from GOG Galaxy as usual. The fixes are active either way.
-  The launcher replaces the original launcher (CoCDCoTELauncher.exe, which is backed up), so
-  GOG Galaxy's "Settings" entry opens it too.
+  DCotELauncher.exe is installed in Engine. GOG Galaxy's "Settings" entry opens it through
+  the original launcher path. The original executable is backed up and restored on uninstall.
 
   Update: run the new version's setup and select Update. Your settings are kept.
 
@@ -31,6 +31,8 @@ Graphics
     Set a custom resolution in the launcher if needed.
   * The 3D camera uses the render aspect ratio. Menus, HUD and text on wide displays are
     centered in a 4:3 area. CoCFix by cerwym informed these fixes.
+  * Graphics includes 4:3 framing for intro videos and prerecorded cutscenes.
+  * Graphics also offers Xbox lighting and brightness and vertical field of view.
   * Display mode: fullscreen, borderless window or window, all safe with Alt+Tab. The
     original crashes on Alt+Tab in fullscreen, because it resets the graphics device without
     releasing its resources. "Fullscreen" is therefore a borderless window over the whole
@@ -38,18 +40,22 @@ Graphics
   * Frame rate locked to 60 fps. Above that, the game is unstable: crashes, hanging scripts,
     and the known stairs and bookcase bugs. VSync at 60 Hz in fullscreen, otherwise a precise
     frame limiter.
-  * Anti-aliasing (MSAA, an original feature) and 16x anisotropic texture filtering.
   * The in-game brightness option and screen flashes work again. The game sets both with a
     gamma ramp, which Windows ignores in borderless fullscreen, so the launcher's fixes apply
     it to the picture themselves. Tip against the grey haze in fog: lower the brightness a
     little in the game's menu.
   * Film grain and scratches can be turned off (launcher > Graphics). On by default, as in
     the original.
-  * Large Address Aware: the 32-bit game may use 4 GB of memory instead of 2 GB (for HD
-    texture mods).
+
+Performance
+-----------
+  * VSync, MSAA anti-aliasing, and up to 16x anisotropic texture filtering.
+  * Large Address Aware lets the 32-bit game use up to 4 GB for large textures and mods.
+  * Single CPU core is an optional workaround for repeated crashes.
 
 Mouse and keyboard
 ------------------
+  Menu cursor size is adjusted on this tab.
   The original turns the view 0.35 degrees per mouse count at the middle of its slider,
   which was made for 400 DPI mice: with today's mice even the slowest setting is far too
   fast. It also multiplies mouse movement by the frame time, so the same hand movement turns
@@ -87,10 +93,9 @@ Controller
 
 Sound
 -----
-  The game mixes its sound only in software with FMOD Ex and follows the Windows speaker
-  setup. The PC version has no EAX and no hardware 3D, so nothing is added. Best setup: set
-  your real speaker layout in Windows (stereo, 5.1 or 7.1; headphones: stereo), subtitles
-  and language in the launcher, and volume levels in the game.
+  The Sound tab offers optional 5.1 surround with a physical surround speaker setup.
+  It takes effect on the next game launch. Use Game default on headphones or stereo speakers.
+  Set volume levels in the game's own menu.
 
 Mods
 ----
@@ -158,7 +163,8 @@ Technical details
     gamma, film grain, mouse, controller, mods folder). How they work:
     https://github.com/coreydwillis/DCotE-Launcher/blob/main/docs/technical-notes.md
   * Engine\CoCMainWin32.exe: Large Address Aware bit (optional; original in _HDPatch_Backup)
-  * Engine\CoCDCoTELauncher.exe: the launcher (original in _HDPatch_Backup)
+  * Engine\DCotELauncher.exe: the launcher
+  * Engine\CoCDCoTELauncher.exe: GOG Settings forwarder (original in _HDPatch_Backup)
   * Development\pcvideo: logo videos moved to _HDPatch_Backup\pcvideo when skipped
   * _HDPatch\DCoTE-mods\dcotemod.exe: applies mod packs that rebuild level scripts
   * Registry (HKCU\Software\Bethesda Softworks\Call Of Cthulhu DCoTE\Settings):

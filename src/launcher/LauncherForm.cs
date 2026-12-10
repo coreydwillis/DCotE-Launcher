@@ -38,10 +38,12 @@ namespace CoCHD
         bool snapshot;
 
         // display
-        FluentCombo cbResolution, cbMode, cbFov;
+        FluentCombo cbResolution, cbMode;
+        FluentSlider slFov;
+        decimal fovScale;
         TextField tbResolution;
         CheckBox chkCustomRes, chkVSync;
-        InkLabel lblResolution;
+        InkLabel lblResolution, lblFov;
         // graphics
         FluentCombo cbLighting, cbCharacterLighting, cbCharacterSpecular, cbBrightness, cbMsaa, cbAniso;
         CheckBox chkGrain, chkPillarboxVideos;
@@ -459,9 +461,9 @@ namespace CoCHD
         }
 
         /// <summary>A slider with its value written to its left.</summary>
-        FluentSlider Slider(Panel p, ref int y, string glyph, string label, int min, int max, out InkLabel value)
+        FluentSlider Slider(Panel p, ref int y, string glyph, string label, int min, int max, out InkLabel value, string description = null)
         {
-            var sl = new FluentSlider { Minimum = min, Maximum = max, Width = 220 };
+            var sl = new FluentSlider { Minimum = min, Maximum = max, Width = 220, AccessibleName = label, AccessibleRole = AccessibleRole.Slider };
             var pair = new Panel { BackColor = Color.Transparent, Size = new Size(sl.Width + 76, 32) };
             value = Theme.Label("", Theme.Body, Ink.Secondary);
             value.AutoSize = false;
@@ -470,7 +472,7 @@ namespace CoCHD
             sl.Location = new Point(76, 0);
             pair.Controls.Add(value);
             pair.Controls.Add(sl);
-            Card(p, ref y, glyph, label, null, pair);
+            Card(p, ref y, glyph, label, description, pair);
             return sl;
         }
 
@@ -656,9 +658,13 @@ namespace CoCHD
                     tbResolution.Box.Focus();
             };
             cbMode = ComboRow(p, ref y, Theme.GlyphDisplay, T.Get("gfx_mode"), Options("fullscreen", T.Get("gfx_mode_fs"), "borderless", T.Get("gfx_mode_bl"), "windowed", T.Get("gfx_mode_win")));
-            cbFov = ComboRow(p, ref y, Theme.GlyphResize, T.Get("enh_fov"),
-                Options("0.80", "80%", "0.90", "90%", "1.00", "100%", "1.10", "110%", "1.20", "120%", "1.30", "130%"),
+            slFov = Slider(p, ref y, Theme.GlyphResize, T.Get("enh_fov"), 80, 130, out lblFov,
                 T.Get("enh_fov_desc"));
+            slFov.ValueChanged += (o, e) =>
+            {
+                fovScale = slFov.Value / 100m;
+                UpdateFovLabel();
+            };
             chkVSync = Toggle(p, ref y, Theme.GlyphSync, T.Get("gfx_vsync"), T.Get("display_vsync_desc"));
             return p;
         }
@@ -1083,7 +1089,13 @@ namespace CoCHD
             Select(cbCharacterLighting, s.CharacterLighting);
             Select(cbCharacterSpecular, s.CharacterSpecular.ToString(Inv));
             Select(cbBrightness, s.XboxBrightness ? "Xbox" : "PC");
-            SelectEnhancementScale(cbFov, s.FovScale, "0.00######", "1.00");
+            decimal savedFov;
+            if (!decimal.TryParse(s.FovScale, NumberStyles.Float, Inv, out savedFov) || savedFov < 0.80m || savedFov > 1.30m)
+                savedFov = 1.00m;
+            slFov.Value = (int)Math.Round(savedFov * 100m, MidpointRounding.AwayFromZero);
+            // Keep hand-edited fractional percentages until the user moves the slider.
+            fovScale = savedFov;
+            UpdateFovLabel();
             SelectEnhancementScale(cbCursor, s.CursorScale, "0.########", "0");
             chkPillarboxVideos.Checked = s.PillarboxVideos;
             chkSingleCore.Checked = s.SingleCore;
@@ -1120,6 +1132,11 @@ namespace CoCHD
             UpdatePadUi();
         }
 
+        void UpdateFovLabel()
+        {
+            lblFov.Text = (fovScale * 100m).ToString("0.##") + "%";
+        }
+
         void TakeValues()
         {
             s.Resolution = Value(cbResolution);
@@ -1138,7 +1155,7 @@ namespace CoCHD
             s.CharacterLighting = Value(cbCharacterLighting);
             s.CharacterSpecular = int.Parse(Value(cbCharacterSpecular), Inv);
             s.XboxBrightness = Value(cbBrightness) == "Xbox";
-            s.FovScale = Value(cbFov);
+            s.FovScale = fovScale.ToString("0.00######", Inv);
             s.CursorScale = Value(cbCursor);
             s.PillarboxVideos = chkPillarboxVideos.Checked;
             s.SingleCore = chkSingleCore.Checked;

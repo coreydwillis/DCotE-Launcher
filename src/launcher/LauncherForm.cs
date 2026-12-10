@@ -19,6 +19,8 @@ namespace CoCHD
 
         readonly DoubleBufferedPanel hero = new DoubleBufferedPanel();
         readonly Surface nav = new Surface();
+        readonly Surface navButtons = new Surface { AutoScroll = true };
+        InkLabel navMotto;
         readonly Surface content = new Surface();
         readonly Surface bottom = new Surface();
         readonly List<NavItem> navItems = new List<NavItem>();
@@ -35,15 +37,16 @@ namespace CoCHD
         int page;
         bool snapshot;
 
-        // graphics
-        FluentCombo cbResolution, cbMode, cbLighting, cbBrightness, cbFov;
+        // display
+        FluentCombo cbResolution, cbMode, cbFov;
         TextField tbResolution;
-        CheckBox chkCustomRes;
+        CheckBox chkCustomRes, chkVSync;
         InkLabel lblResolution;
+        // graphics
+        FluentCombo cbLighting, cbBrightness, cbMsaa, cbAniso;
         CheckBox chkGrain, chkPillarboxVideos;
-        // performance
-        FluentCombo cbMsaa, cbAniso;
-        CheckBox chkVSync, chkSingleCore, chkLaa;
+        // compatibility
+        CheckBox chkSingleCore, chkLaa;
         // sound
         CheckBox chkSubtitles;
         FluentCombo cbSpeakerOutput;
@@ -91,7 +94,10 @@ namespace CoCHD
             ShowPage(0);
             UpdateStatus();
             Theme.ScaleToDpi(this);
+            nav.Resize += (o, e) => LayoutNavigation();
+            navMotto.SizeChanged += (o, e) => LayoutNavigation();
             FitToScreen();
+            LayoutNavigation();
             Theme.Changed += OnThemeChanged;
             padTimer.Tick += (o, e) => PollPad();
             padTimer.Start();
@@ -153,6 +159,7 @@ namespace CoCHD
 
         const int W = 1000, H = 760, HeroH = 104, BottomH = 64, Gap = 12;
         const int NavW = 232;
+        const int NavRow = 40;
         const int CardH = 60, CardGap = 4;
         int PageW { get { return content.Width - 18; } }
 
@@ -167,12 +174,12 @@ namespace CoCHD
             nav.Bounds = new Rectangle(Gap - 4, mainY, NavW, mainH);
             nav.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
             Controls.Add(nav);
+            navButtons.Bounds = nav.ClientRectangle;
+            nav.Controls.Add(navButtons);
             // a line from the game (see Quotes), or the motto until there is one; the screenshots keep the motto
-            var motto = Theme.Label(T.Get("motto"), Theme.Caption, Ink.Tertiary);
+            var motto = navMotto = Theme.Label(T.Get("motto"), Theme.Caption, Ink.Tertiary);
             motto.MaximumSize = new Size(NavW - 40, 0);
             motto.Location = new Point(18, mainH - 44);
-            motto.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
-            motto.SizeChanged += (o, e) => motto.Top = nav.ClientSize.Height - motto.Height - Theme.S(14);
             nav.Controls.Add(motto);
             if (Game.DemoDir == null)
             {
@@ -200,8 +207,9 @@ namespace CoCHD
             content.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             Controls.Add(content);
 
-            AddPage("nav_gfx", Theme.GlyphDisplay, "graphics", BuildGraphicsPage());
-            AddPage("nav_performance", Theme.GlyphSpeed, "performance", BuildPerformancePage());
+            AddPage("nav_display", Theme.GlyphDisplay, "display", BuildDisplayPage());
+            AddPage("nav_gfx", Theme.GlyphFilter, "graphics", BuildGraphicsPage());
+            AddPage("nav_compatibility", Theme.GlyphSettings, "compatibility", BuildCompatibilityPage());
             AddPage("nav_audio", Theme.GlyphVolume, "sound", BuildAudioPage());
             AddPage("nav_mouse", Theme.GlyphKeyboard, "mouse-keyboard", BuildMousePage());
             AddPage("nav_pad", Theme.GlyphGamepad, "controller", BuildPadPage());
@@ -307,12 +315,26 @@ namespace CoCHD
         void AddPage(string titleKey, string glyph, string snapshotName, Control contentPage)
         {
             int index = pages.Count;
-            var item = new NavItem { Text = T.Get(titleKey), Glyph = glyph, Bounds = new Rectangle(4, index * 40, NavW - 12, 36) };
+            var item = new NavItem { Text = T.Get(titleKey), Glyph = glyph, Bounds = new Rectangle(4, index * NavRow, NavW - 12, 36) };
             item.Click += (o, e) => ShowPage(index);
-            nav.Controls.Add(item);
+            navButtons.Controls.Add(item);
             navItems.Add(item);
             pages.Add(contentPage);
             pageSnapshotNames.Add(snapshotName);
+        }
+
+        void LayoutNavigation()
+        {
+            // Give the page list the full sidebar when space is tight.
+            int listHeight = navItems.Count * Theme.S(NavRow);
+            int footerHeight = navMotto.Height + Theme.S(28);
+            bool showMotto = nav.ClientSize.Height >= listHeight + footerHeight;
+            navMotto.Visible = showMotto;
+            navMotto.Top = nav.ClientSize.Height - navMotto.Height - Theme.S(14);
+            navButtons.SetBounds(0, 0, nav.ClientSize.Width, Math.Max(0, nav.ClientSize.Height - (showMotto ? footerHeight : 0)));
+            int scrollWidth = navButtons.Height < listHeight ? SystemInformation.VerticalScrollBarWidth : 0;
+            foreach (var item in navItems)
+                item.Width = Math.Max(0, navButtons.Width - Theme.S(12) - scrollWidth);
         }
 
         void ShowPage(int index)
@@ -323,6 +345,7 @@ namespace CoCHD
                 pages[i].Visible = i == index;
                 navItems[i].Selected = i == index;
             }
+            navButtons.ScrollControlIntoView(navItems[index]);
         }
 
         // ---- page building blocks --------------------------------------------------------------------
@@ -603,11 +626,10 @@ namespace CoCHD
 
         // ---- pages -------------------------------------------------------------------------------
 
-        Control BuildGraphicsPage()
+        Control BuildDisplayPage()
         {
             int y;
-            var p = NewPage(T.Get("nav_gfx"), out y);
-            SubHead(p, ref y, T.Get("gfx_display_group"), null);
+            var p = NewPage(T.Get("nav_display"), out y);
             // the list offers the monitor's modes; "custom" takes any valid WxH
             var auto = Display.Auto();
             var cur = Display.Current();
@@ -635,11 +657,26 @@ namespace CoCHD
             cbFov = ComboRow(p, ref y, Theme.GlyphResize, T.Get("enh_fov"),
                 Options("0.80", "80%", "0.90", "90%", "1.00", "100%", "1.10", "110%", "1.20", "120%", "1.30", "130%"),
                 T.Get("enh_fov_desc"));
-            SubHead(p, ref y, T.Get("gfx_picture_group"), null);
+            chkVSync = Toggle(p, ref y, Theme.GlyphSync, T.Get("gfx_vsync"), T.Get("display_vsync_desc"));
+            return p;
+        }
+
+        Control BuildGraphicsPage()
+        {
+            int y;
+            var p = NewPage(T.Get("nav_gfx"), out y);
+            SubHead(p, ref y, T.Get("gfx_quality"), null);
+            cbMsaa = ComboRow(p, ref y, "", T.Get("gfx_aa"), Options("0", T.Get("gfx_off"), "2", "2x MSAA", "4", "4x MSAA", "8", "8x MSAA"),
+                T.Get("gfx_msaa_desc"));
+            cbAniso = ComboRow(p, ref y, Theme.GlyphFilter, T.Get("gfx_af"), Options("0", T.Get("gfx_af_off"), "4", T.Get("gfx_af_x", 4), "8", T.Get("gfx_af_x", 8), "16", T.Get("gfx_af_x", 16)));
+            SubHead(p, ref y, T.Get("gfx_effects"), null);
             cbLighting = ComboRow(p, ref y, Theme.GlyphFilter, T.Get("enh_lighting"),
                 Options("PC", "PC", "Xbox", "Xbox"), T.Get("enh_lighting_desc"));
             cbBrightness = ComboRow(p, ref y, Theme.GlyphDisplay, T.Get("enh_brightness"),
                 Options("PC", "PC", "Xbox", "Xbox"), T.Get("enh_brightness_desc"));
+            shaderProfile = ComboRow(p, ref y, Theme.GlyphFilter, T.Get("gfx_shader_profile"),
+                Options("", T.Get("gfx_shader_none")), T.Get("gfx_shader_desc"));
+            shaderProfile.SelectedIndexChanged += (o, e) => SelectShaderProfile();
             chkGrain = Toggle(p, ref y, Theme.GlyphFilm, T.Get("gfx_grain"));
             chkPillarboxVideos = Toggle(p, ref y, Theme.GlyphFilm, T.Get("gfx_videos"), T.Get("gfx_videos_desc"));
             return p;
@@ -656,16 +693,10 @@ namespace CoCHD
             lblResolution.Ink = custom && !ok ? Ink.Warn : Ink.Secondary;
         }
 
-        Control BuildPerformancePage()
+        Control BuildCompatibilityPage()
         {
             int y;
-            var p = NewPage(T.Get("nav_performance"), out y);
-            SubHead(p, ref y, T.Get("perf_rendering"), null);
-            chkVSync = Toggle(p, ref y, Theme.GlyphSync, T.Get("gfx_vsync"), T.Get("perf_vsync_desc"));
-            cbMsaa = ComboRow(p, ref y, "", T.Get("gfx_aa"), Options("0", T.Get("gfx_off"), "2", "2x MSAA", "4", "4x MSAA", "8", "8x MSAA"),
-                T.Get("perf_msaa_desc"));
-            cbAniso = ComboRow(p, ref y, Theme.GlyphFilter, T.Get("gfx_af"), Options("0", T.Get("gfx_af_off"), "4", T.Get("gfx_af_x", 4), "8", T.Get("gfx_af_x", 8), "16", T.Get("gfx_af_x", 16)));
-            SubHead(p, ref y, T.Get("perf_compatibility"), null);
+            var p = NewPage(T.Get("nav_compatibility"), out y);
             chkLaa = Toggle(p, ref y, Theme.GlyphMemory, T.Get("ga_laa"), T.Get("ga_laa_desc"));
             chkSingleCore = Toggle(p, ref y, Theme.GlyphSpeed, T.Get("enh_core"), T.Get("enh_core_desc"));
             Note(p, ref y, T.Get("enh_restart"));

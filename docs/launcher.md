@@ -2,7 +2,7 @@
 
 > Every page of the launcher, what each setting does, and how to use it with a controller.
 
-The launcher opens on **Graphics**. Pick a page on the left, change what you need, and select **Play**. **Apply**
+The launcher opens on **Display**. Pick a page on the left, change what you need, and select **Play**. **Apply**
 saves without starting the game, and **Close** leaves without saving.
 
 The launcher follows your Windows settings: light or dark mode, the accent color, high contrast, and the Windows 11
@@ -16,9 +16,7 @@ that file to pick new ones. No game text comes with the launcher.
 |---|---|
 | ![Graphics, light](images/launcher-graphics-light.png) | ![Graphics, dark](images/launcher-graphics-dark.png) |
 
-## Graphics
-
-### Display and camera
+## Display
 
 | Setting | What it does |
 |---|---|
@@ -26,33 +24,38 @@ that file to pick new ones. No game text comes with the launcher.
 | **Custom resolution** | Select the check box to enter a size that isn't in the list. The list is turned off while it's on. A width and height, such as `2560x1440` (1440p), sets both. A width alone, such as `2560`, gives 16:9 |
 | **Display mode** | **Fullscreen (60 Hz)**, **Borderless window** or **Window**. All three survive Alt+Tab |
 | **Vertical field of view** | Scales the original camera field of view from 80% to 130%. The default is 100% |
+| **VSync** | Syncs frames to the display. With it off, a frame limiter keeps the game at 60 fps |
 
-### Picture and videos
+The game is capped at 60 fps to avoid broken scripts and the known stairs and bookcase bugs.
+
+## Graphics
+
+### Image quality
+
+| Setting | What it does |
+|---|---|
+| **Anti-aliasing** | MSAA smooths edges. Higher sample counts cost more GPU time |
+| **Texture filtering** | Trilinear, or up to 16x anisotropic |
+
+### Lighting and effects
 
 | Setting | What it does |
 |---|---|
 | **Lighting** | **PC** uses the stock shaders. **Xbox** uses the CoCFix profile for lightmaps, character lighting and highlights, and movable objects |
 | **Brightness curve** | **PC** keeps the original slider curve. **Xbox** gives a darker picture at the same in-game setting |
+| **Shader pack** | Picks a shader-only pack from the Mods library. Import packs under **Mods**, or add examples from Mod Studio. Selecting a pack here enables it in Mods and deselects the other shader-only packs |
 | **Film grain and scratches** | The game's noise and film scratches, strongest in cutscenes. On by default, as in the original |
 | **Keep videos in 4:3** | Uses side bars on wide displays to preserve the shape of intro videos and prerecorded cutscenes. On by default |
 
-## Performance
+Choose **PC** under **Lighting** to compare shader packs against the stock game. Shader files supplied by a mod
+take priority for the shaders they replace. Other enabled packs stay in their existing load order. To stack
+several shader packs instead, enable them under **Mods**.
 
-### Rendering
-
-| Setting | What it does |
-|---|---|
-| **VSync** | Syncs frames to the display. With it off, a frame limiter keeps the game at 60 fps |
-| **Anti-aliasing** | MSAA smooths edges. Higher sample counts cost more GPU time |
-| **Texture filtering** | Trilinear, or up to 16x anisotropic |
-
-The game is capped at 60 fps to avoid broken scripts and the known stairs and bookcase bugs.
-
-### Compatibility
+## Compatibility
 
 | Setting | What it does |
 |---|---|
-| **Large Address Aware** | Lets the 32-bit game use up to 4 GB of memory for large textures and mods. Setup backs up the original executable |
+| **Large Address Aware** | On by default for fresh installs. Lets the 32-bit game use up to 4 GB of memory for large textures and mods |
 | **Single CPU core** | An optional workaround for repeated crashes. It can reduce performance and defaults to off |
 
 ## Sound

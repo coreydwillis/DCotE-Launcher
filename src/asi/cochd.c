@@ -2635,6 +2635,7 @@ typedef HANDLE (WINAPI *CreateFileW_t)(LPCWSTR, DWORD, DWORD, LPSECURITY_ATTRIBU
 typedef DWORD (WINAPI *GetFileAttributesA_t)(LPCSTR);
 static CreateFileA_t real_CreateFileA;
 static CreateFileW_t real_CreateFileW;
+static wchar_t mods_root_w[MAX_PATH];
 static GetFileAttributesA_t real_GetFileAttributesA;
 
 /* <game>\mods\X for a game path "..\X", if that file exists. */
@@ -2685,9 +2686,27 @@ static HANDLE WINAPI Hook_CreateFileA(LPCSTR name, DWORD access, DWORD share, LP
 static HANDLE WINAPI Hook_CreateFileW(LPCWSTR name, DWORD access, DWORD share, LPSECURITY_ATTRIBUTES sa,
                                       DWORD disposition, DWORD flags, HANDLE tmpl)
 {
-    HANDLE file = real_CreateFileW(name, access, share, sa, disposition, flags, tmpl);
-    DWORD error = GetLastError();
-    lighting_note_file(name, file != INVALID_HANDLE_VALUE && disposition == OPEN_EXISTING);
+    wchar_t mod[MAX_PATH];
+    BOOL redirected = FALSE;
+    HANDLE file;
+    DWORD error;
+    static const wchar_t shader_dir[] = L"Resources\\PC\\SHADERS\\";
+    if (mods_root_w[0] && name && !(access & (GENERIC_WRITE | GENERIC_ALL)) && disposition == OPEN_EXISTING &&
+        name[0] == L'.' && name[1] == L'.' && name[2] == L'\\' &&
+        !_wcsnicmp(name + 3, shader_dir, ARRAYSIZE(shader_dir) - 1)) {
+        const wchar_t *base = name + 3 + ARRAYSIZE(shader_dir) - 1;
+        const wchar_t *ext = wcsrchr(base, L'.');
+        if (ext && !wcspbrk(base, L"\\/:") && (!lstrcmpiW(ext, L".vso") || !lstrcmpiW(ext, L".pso")) &&
+            wcslen(mods_root_w) + wcslen(name + 3) < ARRAYSIZE(mod)) {
+            DWORD attrs;
+            swprintf_s(mod, ARRAYSIZE(mod), L"%ls%ls", mods_root_w, name + 3);
+            attrs = GetFileAttributesW(mod);
+            redirected = attrs != INVALID_FILE_ATTRIBUTES && !(attrs & FILE_ATTRIBUTE_DIRECTORY);
+        }
+    }
+    file = real_CreateFileW(redirected ? mod : name, access, share, sa, disposition, flags, tmpl);
+    error = GetLastError();
+    lighting_note_file(name, !redirected && file != INVALID_HANDLE_VALUE && disposition == OPEN_EXISTING);
     SetLastError(error);
     return file;
 }
@@ -2923,8 +2942,21 @@ static void init_shader_file_tracking(void)
         if (!real_CreateFileA && mods_on)
             logm("mods: CreateFileA not hooked, mod files are not used");
     }
-    if (lighting_pixel_file != TLS_OUT_OF_INDEXES) {
+    if (mods_on) {
+        DWORD n = GetModuleFileNameW(NULL, mods_root_w, ARRAYSIZE(mods_root_w));
+        wchar_t *slash = n && n < ARRAYSIZE(mods_root_w) ? wcsrchr(mods_root_w, L'\\') : NULL;
+        if (slash) {
+            *slash = 0;
+            slash = wcsrchr(mods_root_w, L'\\');
+        }
+        if (slash && (size_t)(slash - mods_root_w) + ARRAYSIZE(L"\\mods\\") <= ARRAYSIZE(mods_root_w))
+            wcscpy(slash, L"\\mods\\");
+        else
+            mods_root_w[0] = 0;
+    }
+    if (mods_root_w[0] || lighting_pixel_file != TLS_OUT_OF_INDEXES)
         real_CreateFileW = (CreateFileW_t)patch_iat("KERNEL32.dll", "CreateFileW", Hook_CreateFileW);
+    if (lighting_pixel_file != TLS_OUT_OF_INDEXES) {
         logm("Xbox lighting: pixel shader filenames tracked via CreateFileA=%d CreateFileW=%d",
              real_CreateFileA != NULL, real_CreateFileW != NULL);
     } else if (cfg.xbox_lighting) {
@@ -3060,7 +3092,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         load_settings();
         if (cfg.log)
             log_file = fopen(log_path, "w");
-        logm("CoCHD.asi 1.3.3 - %s", ini_path);
+        logm("CoCHD.asi 0.4.0 - %s", ini_path);
         if (cfg.single_core) {
             DWORD_PTR process_mask, system_mask;
             BOOL applied = GetProcessAffinityMask(GetCurrentProcess(), &process_mask, &system_mask) &&

@@ -11,7 +11,8 @@ Resolution and UI hooks validate the expected instruction bytes at the supported
 |---|---|
 | `Engine\dinput8.dll` | ThirteenAG's Ultimate ASI Loader 7.7.0. Loads `Engine\scripts\*.asi` |
 | `Engine\scripts\CoCHD.asi` and `.ini` | The launcher's own fixes, described below. Source in `src/asi/` |
-| `Engine\CoCDCoTELauncher.exe` | The launcher. The original is in `_HDPatch_Backup` |
+| `Engine\DCotELauncher.exe` | The launcher |
+| `Engine\CoCDCoTELauncher.exe` | Forwards GOG Galaxy's Settings entry to the launcher. The original is in `_HDPatch_Backup` |
 | `_HDPatch\DCoTE-mods\dcotemod.exe` | DCoTE Mod Studio's command-line tool, for mod packs |
 
 ## Resolution
@@ -27,6 +28,31 @@ signed 16-bit fields at its original 10 units per pixel. CoCHD verifies and redi
 and both matching shader scale calculations to a private multiplier. At 4K it uses 5 units per pixel.
 The same path protects full-screen rectangles up to the dimensions of the back buffer. Text retains
 its own coordinate and glyph scales.
+
+## Optional lighting and brightness
+
+The **Xbox** lighting preset adapts CoCFix's lightmap and character shader sources and its movable vertex lighting
+adjustment. CoCHD identifies pixel shaders by their filename and verifies their bytecode against the stock files in
+`Resources\PC\SHADERS`. The GOG specular, non-specular and glow materials can share the same bytecode, so bytecode
+alone cannot identify a character material. The profile keeps the glow shader and any pixel shader whose filename
+cannot be confirmed. It also keeps the original if compilation or creation fails. The game supplies
+`d3dx9_28.dll` to assemble and compile the replacements. With logging enabled, `CoCHD.log` lists the shaders used
+and compiler errors.
+
+The Xbox brightness curve is independent of the shaders. The gamma hook maps recognized PC brightness slider ramps
+to the Xbox curve and passes other ramps through. The launcher normally emulates these ramps in its windowed device.
+
+CoCFix reports that GOG already includes the blue-light and skybox shader fixes and the rain vertex correction.
+The launcher targets that GOG build, so there are no duplicate toggles for those fixes.
+
+## Sound output and diagnostics
+
+The optional 5.1 mode adapts CoCFix's initialization path for the verified GOG mixer call and FMOD Ex 4.1.5.
+It requests 5.1 before initialization, checks for six mixer channels, and attempts stereo fallback if needed.
+The default option leaves FMOD initialization to the game. Six mixer channels confirm the selected software mix.
+
+For audio troubleshooting, enable `Log=1` and `AudioTrace=1` in `[Debug]` in `CoCHD.ini` and restart the game.
+`CoCHD.log` records FMOD sounds as they load, play, and stop. Match the sound and channel handles across entries.
 
 ## Fullscreen
 

@@ -35,6 +35,9 @@ namespace CoCHD
         public int Anisotropy = 16;
         public int Msaa = 4;                     // D3DMULTISAMPLE_TYPE: 0, 2, 4, 8
         public bool FilmGrain = true;
+        public bool XboxLighting, XboxBrightness, SingleCore;
+        public bool PillarboxVideos = true;
+        public string FovScale = "1.00", CursorScale = "0";
 
         // mouse
         public bool ModernMouse = true;         // [Mouse] Mode=sens + FrameIndependent=1, else original
@@ -47,6 +50,7 @@ namespace CoCHD
 
         // game
         public bool Subtitles = true;
+        public bool Surround;
         public string Language = "English";     // English | Deutsch | Francais
         public HashSet<string> SkippedIntros = new HashSet<string>();   // ids from Intros
         public bool LargeAddressAware;          // a header bit of the game's exe (the original is in the backup)
@@ -64,12 +68,19 @@ namespace CoCHD
             s.VSync = ParseInt(hd.Get("Display", "VSync"), 1) != 0;
             s.Anisotropy = ParseInt(hd.Get("Display", "Anisotropy"), s.Anisotropy);
             s.FilmGrain = ParseInt(hd.Get("Display", "FilmGrain"), 1) != 0;
+            s.PillarboxVideos = ParseInt(hd.Get("Display", "PillarboxVideos"), 1) != 0;
+            s.XboxLighting = string.Equals(hd.Get("Enhancements", "Lighting", "PC"), "Xbox", StringComparison.OrdinalIgnoreCase);
+            s.XboxBrightness = string.Equals(hd.Get("Enhancements", "Brightness", "PC"), "Xbox", StringComparison.OrdinalIgnoreCase);
+            s.SingleCore = ParseInt(hd.Get("Enhancements", "SingleCore"), 0) != 0;
+            s.FovScale = hd.Get("Enhancements", "FovScale", s.FovScale);
+            s.CursorScale = hd.Get("Enhancements", "CursorScale", s.CursorScale);
             s.ModernMouse = !string.Equals(hd.Get("Mouse", "Mode", "sens"), "off", StringComparison.OrdinalIgnoreCase);
             s.Sens = ParseDouble(hd.Get("Mouse", "Sens"), s.Sens);
             s.Pad = ParseInt(hd.Get("Pad", "Enabled"), 1) != 0;
             s.PadLook = ParseDouble(hd.Get("Pad", "LookSpeed"), s.PadLook);
             s.PadInvert = ParseInt(hd.Get("Pad", "InvertY"), 0) != 0;
             s.SaveTime24h = ParseInt(hd.Get("Game", "SaveTime24h"), 1) != 0;
+            s.Surround = ParseInt(hd.Get("Audio", "Surround"), 0) == 1;
 
             using (var k = Registry.CurrentUser.OpenSubKey(Game.RegSettings))
             {
@@ -95,6 +106,12 @@ namespace CoCHD
             hd.Set("Display", "FPSLimit", "60");
             hd.Set("Display", "Anisotropy", Anisotropy.ToString(Inv));
             hd.Set("Display", "FilmGrain", FilmGrain ? "1" : "0");
+            hd.Set("Display", "PillarboxVideos", PillarboxVideos ? "1" : "0");
+            hd.Set("Enhancements", "Lighting", XboxLighting ? "Xbox" : "PC");
+            hd.Set("Enhancements", "Brightness", XboxBrightness ? "Xbox" : "PC");
+            hd.Set("Enhancements", "FovScale", FovScale);
+            hd.Set("Enhancements", "CursorScale", CursorScale);
+            hd.Set("Enhancements", "SingleCore", SingleCore ? "1" : "0");
             hd.Set("Mouse", "Mode", ModernMouse ? "sens" : "off");
             hd.Set("Mouse", "Sens", Sens.ToString("0.00", Inv));
             hd.Set("Mouse", "FrameIndependent", ModernMouse ? "1" : "0");
@@ -102,6 +119,7 @@ namespace CoCHD
             hd.Set("Pad", "LookSpeed", PadLook.ToString("0", Inv));
             hd.Set("Pad", "InvertY", PadInvert ? "1" : "0");
             hd.Set("Game", "SaveTime24h", SaveTime24h ? "1" : "0");
+            hd.Set("Audio", "Surround", Surround ? "1" : "0");
             hd.Save();
 
             WriteRegistry(Resolution, Msaa, Subtitles, Language);

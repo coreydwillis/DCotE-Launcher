@@ -20,8 +20,6 @@ namespace CoCHD
     /// <summary>Install / uninstall. Every step logs; any exception aborts before the next step.</summary>
     class Installer
     {
-        public const string PatchDir = "_HDPatch";
-        public const string SetupCopy = "CoCHD_Setup.exe";
         const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\CoCDCotEHDPatch";
         public const string ShortcutName = Product.Name + ".lnk";
         // the shortcut's earlier names (HD Patch 1.3.4 and earlier, Complete Launcher 1.4.0): removed on update and uninstall
@@ -34,14 +32,15 @@ namespace CoCHD
             "Call of Cthulhu – HD Patch entfernen.lnk", "Call of Cthulhu - Remove HD Patch.lnk",
         };
         const string Resource = "payload/";
+        static readonly string[] LegacySetupFiles = { "CoCLauncher_Setup.exe", "CoCHD_Setup.exe" };
 
         // files of the GOG release the patch replaces or changes; backed up before the first install
-        static readonly string[] Replaced = { Game.LauncherExe, Game.Exe, @"Engine\dinput8.dll" };
+        static readonly string[] Replaced = { Game.GogLauncherExe, Game.Exe, @"Engine\dinput8.dll" };
         // files the patch adds (removed again on uninstall, unless restored from the backup)
         static readonly string[] Added =
         {
             @"Engine\dinput8.dll", @"Engine\scripts\CoCHD.asi", @"Engine\scripts\CoCHD.ini", @"Engine\scripts\CoCHD.log",
-            ShortcutName,
+            Game.LauncherExe, ShortcutName,
             "Call of Cthulhu - HD Launcher.lnk", "Dark Corners of the Earth Complete Launcher.lnk",
         };
         // settings files a reinstall/update must not reset
@@ -53,7 +52,7 @@ namespace CoCHD
         public static bool IsInstalled(string dir)
         {
             return dir != null && Directory.Exists(Path.Combine(dir, Game.BackupDir)) &&
-                   File.Exists(Path.Combine(dir, Game.BackupDir, Game.LauncherExe));
+                   File.Exists(Path.Combine(dir, Game.BackupDir, Game.GogLauncherExe));
         }
 
         // ---- install ---------------------------------------------------------------------------------
@@ -71,6 +70,8 @@ namespace CoCHD
             var backup = Path.Combine(dir, Game.BackupDir);
             if (!update)
             {
+                if (!File.Exists(Path.Combine(dir, Game.GogLauncherExe)))
+                    throw new FileNotFoundException(T.Get("chk_missing", Game.GogLauncherExe));
                 foreach (var name in Replaced)
                     BackUp(dir, backup, name);
                 log(T.Get("log_backup", backup));
@@ -90,11 +91,15 @@ namespace CoCHD
             try { new DCoTEMods.Packs.ModLibrary(dir); }
             catch (Exception ex) { log(ex.Message); }
             var asm = Assembly.GetExecutingAssembly();
-            foreach (var res in asm.GetManifestResourceNames().Where(r => r.StartsWith(Resource)).OrderBy(r => r))
+            var gogResource = Resource + Game.GogLauncherExe.Replace('\\', '/');
+            // Install the target before replacing GOG's entry point with the forwarder.
+            var resources = asm.GetManifestResourceNames().Where(r => r.StartsWith(Resource))
+                .OrderBy(r => r == gogResource).ThenBy(r => r);
+            foreach (var res in resources)
             {
                 var rel = res.Substring(Resource.Length).Replace('/', '\\');
-                string target = rel.StartsWith(@"doc\") ? Path.Combine(dir, PatchDir, rel.Substring(4))
-                    : rel.StartsWith(@"DCoTE-mods\") ? Path.Combine(dir, PatchDir, rel)
+                string target = rel.StartsWith(@"doc\") ? Path.Combine(dir, Game.PatchDir, rel.Substring(4))
+                    : rel.StartsWith(@"DCoTE-mods\") ? Path.Combine(dir, Game.PatchDir, rel)
                     : Path.Combine(dir, rel);
                 if (UserSettings.Contains(rel, StringComparer.OrdinalIgnoreCase) && File.Exists(target))
                 {
@@ -157,10 +162,10 @@ namespace CoCHD
 
             // 6. uninstaller copy, shortcuts, Apps & Features entry
             var self = Assembly.GetExecutingAssembly().Location;
-            var copy = Path.Combine(dir, PatchDir, SetupCopy);
+            var copy = Path.Combine(dir, Game.PatchDir, Game.SetupFileName);
             Directory.CreateDirectory(Path.GetDirectoryName(copy));
             if (!string.Equals(Path.GetFullPath(self), Path.GetFullPath(copy), StringComparison.OrdinalIgnoreCase))
-                File.Copy(self, copy, true);
+                FileUtil.WriteAtomic(copy, File.ReadAllBytes(self));
             var launcher = Path.Combine(dir, Game.LauncherExe);
             var icon = launcher;      // the launcher's own icon, not the game's
             var engine = Path.Combine(dir, Game.EngineDir);
@@ -179,11 +184,36 @@ namespace CoCHD
                 Shortcut.Create(Path.Combine(StartMenuDir(), ShortcutName), launcher, engine, icon);
                 Shortcut.Create(Path.Combine(StartMenuDir(), T.Get("lnk_uninstall") + ".lnk"), copy, dir, icon, "/uninstall");
             }
+            else
+                DeleteShortcut(Path.Combine(StartMenuDir(), ShortcutName), dir);
+            var desktopLink = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), ShortcutName);
             if (o.DesktopShortcut)
-                Shortcut.Create(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), ShortcutName), launcher, engine, icon);
+                Shortcut.Create(desktopLink, launcher, engine, icon);
+            else
+                DeleteShortcut(desktopLink, dir);
             log(T.Get("log_shortcuts"));
             Register(dir);
+            RemoveLegacyLauncher(dir);
+            foreach (var name in LegacySetupFiles)
+            {
+                var old = Path.Combine(dir, Game.PatchDir, name);
+                if (!string.Equals(Path.GetFullPath(self), Path.GetFullPath(old), StringComparison.OrdinalIgnoreCase))
+                    Delete(old);
+            }
             log(T.Get("log_done"));
+        }
+
+        void RemoveLegacyLauncher(string dir)
+        {
+            var path = Path.Combine(dir, Game.LegacyLauncherExe);
+            if (!File.Exists(path))
+                return;
+            string assembly;
+            try { assembly = AssemblyName.GetAssemblyName(path).Name; }
+            catch (BadImageFormatException) { return; }
+            catch (FileLoadException) { return; }
+            if (string.Equals(assembly, Path.GetFileNameWithoutExtension(path), StringComparison.OrdinalIgnoreCase))
+                Delete(path);
         }
 
         void RemoveLegacyWidescreenPlugin(string dir)
@@ -230,7 +260,7 @@ namespace CoCHD
                 k.SetValue("Publisher", "Corey Willis");
                 k.SetValue("InstallLocation", dir);
                 k.SetValue("DisplayIcon", Path.Combine(dir, Game.LauncherExe));
-                k.SetValue("UninstallString", "\"" + Path.Combine(dir, PatchDir, SetupCopy) + "\" /uninstall");
+                k.SetValue("UninstallString", "\"" + Path.Combine(dir, Game.PatchDir, Game.SetupFileName) + "\" /uninstall");
                 k.SetValue("NoModify", 1, RegistryValueKind.DWord);
                 k.SetValue("NoRepair", 1, RegistryValueKind.DWord);
                 k.SetValue("EstimatedSize", 4000, RegistryValueKind.DWord);
@@ -266,6 +296,7 @@ namespace CoCHD
             PatchSettings.SetIntrosHidden(dir, false);
             foreach (var name in Added)
                 Delete(Path.Combine(dir, name));
+            RemoveLegacyLauncher(dir);
             RemoveLegacyWidescreenPlugin(dir);
             RemoveModPacks(dir);
             foreach (var name in Replaced)
@@ -289,7 +320,7 @@ namespace CoCHD
             foreach (var name in UninstallShortcuts)
                 DeleteShortcut(Path.Combine(StartMenuDir(), name), dir);
             Directory.Delete(backup, true);
-            var patch = Path.Combine(dir, PatchDir);
+            var patch = Path.Combine(dir, Game.PatchDir);
             try
             {
                 if (Directory.Exists(patch))

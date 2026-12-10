@@ -25,7 +25,8 @@ The launcher includes:
 
 - **Fixes** - No crash on Alt+Tab, a 60 fps cap that avoids the stairs and bookcase bugs, and working brightness and screen flashes.
 - **HD Resolution** - Runs at your monitor's resolution, with centered 4:3 HUD/text mapping and a corrected camera aspect ratio.
-- **Graphics** - Fullscreen, borderless, or windowed, with MSAA, anisotropic filtering, and an option to turn off film grain.
+- **Graphics** - Display mode, resolution, field of view, Xbox lighting and brightness, film grain, and 4:3 video options.
+- **Performance** - VSync, MSAA, texture filtering, and compatibility options for memory and CPU use.
 - **Mouse and Keyboard** - Smooth mouse look at any frame rate and key bindings you can change before you play.
 - **Controllers** - Xbox, DualShock 4, and DualSense controllers with the original Xbox layout.
 - **Mod Packs** - Import and play packs made with [DCoTE Mod Studio](https://github.com/coreydwillis/DCoTE-mods).
@@ -40,7 +41,7 @@ The launcher matches your Windows settings, including light or dark mode and you
 ## Install
 
 1. Download the latest `DCoTE_Launcher_<version>.zip` from [Releases](../../releases).
-2. Unzip it and run `CoCHD_Setup.exe`.
+2. Unzip it and run `DCotELauncher_Setup.exe`.
 3. Select **Install**.
 
 Start the game from the **Dark Corners of the Earth Launcher** shortcut, or from GOG Galaxy. To update, run the new version's setup. To uninstall, use **Settings > Apps** in Windows.

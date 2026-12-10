@@ -196,7 +196,7 @@ namespace CoCHD
             {
                 DesktopShortcut = chkDesktop.Checked,
                 StartMenuShortcut = chkStart.Checked,
-                // a new install turns both on; an update keeps what's set in the launcher's Game page
+                // A new install turns both on. An update keeps the launcher's choices.
                 LargeAddressAware = !Installer.IsInstalled(Dir) || Game.Check(Dir).LargeAddressAware,
                 SkipIntro = !Installer.IsInstalled(Dir) || PatchSettings.IntrosHidden(Dir),
             };

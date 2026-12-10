@@ -4,7 +4,7 @@
 
 ## The launcher or fixes are gone after a GOG Galaxy repair
 
-GOG Galaxy's **Verify / Repair** restores the original launcher and exe. Run `CoCHD_Setup.exe` again and select
+GOG Galaxy's **Verify / Repair** restores the original launcher and exe. Run `DCotELauncher_Setup.exe` again and select
 **Update**. Your settings are kept.
 
 ## The setup says the game version is unknown

@@ -20,7 +20,8 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 
 | Output | What it is |
 |---|---|
-| `out\CoCHD_Setup.exe` | One setup with everything embedded: launcher, fixes, guide and licenses |
+| `out\DCotELauncher_Setup.exe` | One setup with everything embedded: launcher, fixes, guide and licenses |
+| `out\obj\DCotELauncher.exe` | Windows launcher embedded in setup |
 | `out\release\DCoTE_Launcher_<version>.zip` | The release package |
 
 The version is in `src\common\Text.cs` (`Version.Text`), both `AssemblyInfo.cs` files and `src\asi\cochd.rc`.
@@ -95,8 +96,9 @@ matches the rest.
 |---|---|
 | `src/asi/` | `CoCHD.asi`: resolution, fullscreen, frame rate, mouse, controller, gamma, film grain and the `mods` folder (C, MSVC x86). `sony_pad.h` reads DualShock 4 and DualSense reports |
 | `src/common/` | Shared by the launcher and setup: game detection, settings, key bindings, texts (English and German), theme, mod packs |
-| `src/launcher/` | `CoCDCoTELauncher.exe`, the launcher |
-| `src/setup/` | `CoCHD_Setup.exe`: install, update and uninstall |
+| `src/launcher/` | `DCotELauncher.exe`, the launcher |
+| `src/compat/` | GOG Settings forwarder shipped as `CoCDCoTELauncher.exe` |
+| `src/setup/` | `DCotELauncher_Setup.exe` for install, update and uninstall |
 | `src/res/` | Logos |
 | `payload/` | Third-party files for the game folder (unchanged) and their licenses |
 | `tests/` | The end-to-end test and the PlayStation parser test |
@@ -105,8 +107,9 @@ matches the rest.
 
 Game files are **not** part of the repository. `reference/` and `out/` are in `.gitignore`.
 
-The file names `CoCHD.asi`, `CoCHD_Setup.exe`, `_HDPatch` and the Apps entry `CoCDCotEHDPatch` come from the original
-HD Patch. They stay the same so existing installs update and uninstall cleanly.
+The setup uses the existing `_HDPatch` and `_HDPatch_Backup` folders and the Apps entry `CoCDCotEHDPatch`
+to update older installs. Setup migrates the saved uninstaller from either `CoCHD_Setup.exe` or
+`CoCLauncher_Setup.exe` to `DCotELauncher_Setup.exe` and removes the previous `CoCLauncher.exe` when present.
 
 ## macOS and Linux
 

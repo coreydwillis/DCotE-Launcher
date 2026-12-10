@@ -1,6 +1,6 @@
 # Builds the Dark Corners of the Earth Launcher: CoCHD.asi (MSVC x86),
-# CoCDCoTELauncher.exe (the launcher) and CoCHD_Setup.exe (C#, .NET Framework 4).
-# Output: out\CoCHD_Setup.exe (single file, everything embedded) and out\release\ (package for upload)
+# DCotELauncher.exe (the launcher) and DCotELauncher_Setup.exe (C#, .NET Framework 4).
+# Output: out\DCotELauncher_Setup.exe (single file, everything embedded) and out\release\ (package for upload)
 #
 # -DCoTEMod: the dist folder of a DCoTE-mods build (https://github.com/coreydwillis/DCoTE-mods, .\build.ps1 there).
 # Its dcotemod.exe is installed into _HDPatch\DCoTE-mods, so the launcher can apply mod packs that edit level
@@ -72,11 +72,15 @@ $common = Get-ChildItem "$src\common\*.cs" | ForEach-Object { $_.FullName }
 $cscBase = @('/nologo', '/target:winexe', '/optimize+', '/warnaserror+', '/platform:anycpu', '/langversion:7.3',
              "/win32manifest:$src\app.manifest", "/win32icon:$ico", '/utf8output') + $refs
 
-Write-Host '== CoCDCoTELauncher.exe'
-$launcher = Join-Path $obj 'CoCDCoTELauncher.exe'
+Write-Host '== DCotELauncher.exe'
+$launcher = Join-Path $obj 'DCotELauncher.exe'
 Invoke-Checked 'launcher' { & $csc @cscBase "/out:$launcher" @common (Get-ChildItem "$src\launcher\*.cs" | ForEach-Object { $_.FullName }) }
 
-Write-Host '== CoCHD_Setup.exe'
+Write-Host '== GOG Settings forwarder'
+$gogLauncher = Join-Path $obj 'CoCDCoTELauncher.exe'
+Invoke-Checked 'GOG Settings forwarder' { & $csc @cscBase "/out:$gogLauncher" "$src\compat\GogLauncher.cs" }
+
+Write-Host '== DCotELauncher_Setup.exe'
 # payload\Engine\... is installed into the game folder as is; the asi and launcher come from the build
 $resources = @()
 foreach ($f in Get-ChildItem "$payload\Engine" -File -Recurse) {
@@ -86,11 +90,13 @@ foreach ($f in Get-ChildItem "$payload\Engine" -File -Recurse) {
 # dcotemod.exe (DCoTE-mods, MIT) with the tables it reads and its license notices: installed into _HDPatch\DCoTE-mods
 foreach ($f in $dcotemodFiles) { $resources += "/resource:$(Join-Path $DCoTEMod $f),payload/DCoTE-mods/$f" }
 $resources += "/resource:$obj\CoCHD.asi,payload/Engine/scripts/CoCHD.asi"
-$resources += "/resource:$launcher,payload/Engine/CoCDCoTELauncher.exe"
+$resources += "/resource:$launcher,payload/Engine/DCotELauncher.exe"
+$resources += "/resource:$gogLauncher,payload/Engine/CoCDCoTELauncher.exe"
 $resources += "/resource:$root\README.txt,payload/doc/README.txt"
 $resources += "/resource:$root\THIRD-PARTY.txt,payload/doc/THIRD-PARTY.txt"
 foreach ($f in Get-ChildItem "$payload\licenses" -File) { $resources += "/resource:$($f.FullName),payload/doc/licenses/$($f.Name)" }
-$setup = Join-Path $out 'CoCHD_Setup.exe'
+$setupName = 'DCotELauncher_Setup.exe'
+$setup = Join-Path $out $setupName
 Invoke-Checked 'setup' { & $csc @cscBase "/out:$setup" @common (Get-ChildItem "$src\setup\*.cs" | ForEach-Object { $_.FullName }) @resources }
 
 $hash = (Get-FileHash $setup -Algorithm SHA256).Hash
@@ -102,12 +108,12 @@ $name = "DCoTE_Launcher_$version"
 $rel = Join-Path $out "release\$name"
 if (Test-Path $rel) { Remove-Item $rel -Recurse -Force }
 New-Item -ItemType Directory -Force "$rel\Licenses" | Out-Null
-Copy-Item $setup "$rel\CoCHD_Setup.exe"
+Copy-Item $setup "$rel\$setupName"
 Copy-Item "$root\README.txt" "$rel\README.txt"
 Copy-Item "$root\THIRD-PARTY.txt" "$rel\Licenses\THIRD-PARTY.txt"
 Copy-Item "$payload\licenses\*" "$rel\Licenses\"
 Copy-Item "$root\LICENSE" "$rel\Licenses\License.txt"
-"$hash *CoCHD_Setup.exe" | Set-Content "$rel\CoCHD_Setup.exe.sha256" -Encoding ASCII
+"$hash *$setupName" | Set-Content "$rel\$setupName.sha256" -Encoding ASCII
 $zip = Join-Path $out "release\$name.zip"
 if (Test-Path $zip) { Remove-Item $zip }
 # entries with forward slashes (Compress-Archive in PowerShell 5.1 writes backslashes, which other tools reject)

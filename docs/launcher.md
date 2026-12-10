@@ -123,6 +123,21 @@ See [Controllers](controller.md) for the full layout.
 | **24-hour time in save names** | With a 12-hour (AM/PM) Windows time format, the game can't overwrite full save slots. This fixes it for the game only |
 | **Saved games** | **Open** shows the folder with your saves |
 
+## Cheats
+
+All cheats are off by default. Apply your choices, then restart the game. Use **New Game** once to unlock
+difficulty levels or the cinematics gallery, then return to the menu. Unlocks can remain in your game profile.
+
+| Group | Options |
+|---|---|
+| **Gameplay** | God mode, infinite ammo, weapons at the start of each level, and doubled escape timers in the air-filled tunnels |
+| **Unlocks** | Difficulty levels, cinematics, bonus content, and the extended ending |
+| **Cutscenes** | Hide the overlay in in-engine cutscenes |
+| **Developer options** | Debug menu (F1), developer continue, fly mode, reach arm, and the new-game map picker |
+
+Enable the **Debug menu** along with **Start in fly mode** so you can return to normal movement. Script cheats
+apply to the original GOG level archives. A mod that replaces an archive takes priority for that level.
+
 ## Mods
 
 ![Mods](images/launcher-mods-light.png)

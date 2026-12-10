@@ -184,10 +184,11 @@ static void track_cheat_script(HANDLE handle, const char *name, BOOL redirected)
         const CheatScript *script = &cheat_scripts[i];
         unsigned slot;
         LARGE_INTEGER zero = { 0 };
+        LARGE_INTEGER size;
         ScriptEdits edits = { 0 };
         if (!(cheats & (LEVEL_SWITCHES | script->extra)) || _stricmp(base, script->filename))
             continue;
-        if (redirected || GetFileSize(handle, NULL) != script->size) {
+        if (redirected || !GetFileSizeEx(handle, &size) || size.QuadPart != script->size) {
             logm("cheats: script changes skipped for %s (%s)", base, redirected ? "mod replacement" : "size differs");
             return;
         }

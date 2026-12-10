@@ -33,7 +33,8 @@ Required Notice: Copyright 2026 BockwurstWilly (https://github.com/BockwurstWill
 the high-resolution fixes. Its centered 4:3 UI coordinate remapping, text scaling, cursor/video quad handling,
 camera aspect hook, and inventory overflow analysis informed the port in `src/asi/cochd.c`. The optional
 Xbox lighting preset adapts its shader sources and vertex lighting adjustment, and the brightness option
-uses its Xbox brightness curve. Optional 5.1 output and audio tracing adapt its FMOD work. The CoCFix MIT license notice is installed at
+uses its Xbox brightness curve. Optional 5.1 output and audio tracing adapt its FMOD work. Its controller rumble,
+analog lean, legal video and save notice fixes also informed this project. The CoCFix MIT license notice is installed at
 `_HDPatch/licenses/CoCFix-MIT.txt`.
 
 ## sucklead

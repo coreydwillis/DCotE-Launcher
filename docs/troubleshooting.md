@@ -46,6 +46,9 @@ The game creates its options file the first time it runs. Start the game once, t
 
 ## Turn on the diagnostic log
 
+When **Compatibility → Crash reports** is enabled, look in `Engine\crashes` for the local report. To include a
+memory dump, enable **Crash minidumps** before reproducing a problem. Review files before sharing them.
+
 In `Engine\scripts\CoCHD.ini`, set:
 
 ```ini

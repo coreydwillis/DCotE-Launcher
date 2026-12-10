@@ -43,10 +43,10 @@ namespace CoCHD
         CheckBox chkCustomRes, chkVSync;
         InkLabel lblResolution;
         // graphics
-        FluentCombo cbLighting, cbBrightness, cbMsaa, cbAniso;
+        FluentCombo cbLighting, cbCharacterLighting, cbCharacterSpecular, cbBrightness, cbMsaa, cbAniso;
         CheckBox chkGrain, chkPillarboxVideos;
         // compatibility
-        CheckBox chkSingleCore, chkLaa;
+        CheckBox chkSingleCore, chkLaa, chkCrashReport, chkCrashDump;
         // sound
         CheckBox chkSubtitles;
         FluentCombo cbSpeakerOutput;
@@ -58,12 +58,12 @@ namespace CoCHD
         InkLabel lblSens;
         DataGridView grid;
         // controller
-        CheckBox chkPad, chkPadInvert;
+        CheckBox chkPad, chkPadInvert, chkRumble, chkAnalogLean;
         FluentSlider slPadLook;
         InkLabel lblPadLook, lblPadStatus;
         // game
         FluentCombo cbLanguage;
-        CheckBox chkSaveTime;
+        CheckBox chkSaveTime, chkLegalSkip;
         FluentCombo cbIntro;
         InkLabel lblIntro;
         readonly Dictionary<string, CheckBox> introChecks = new Dictionary<string, CheckBox>();
@@ -672,6 +672,12 @@ namespace CoCHD
             SubHead(p, ref y, T.Get("gfx_effects"), null);
             cbLighting = ComboRow(p, ref y, Theme.GlyphFilter, T.Get("enh_lighting"),
                 Options("PC", "PC", "Xbox", "Xbox"), T.Get("enh_lighting_desc"));
+            cbCharacterLighting = ComboRow(p, ref y, Theme.GlyphFilter, T.Get("enh_characters"),
+                Options("Follow", T.Get("enh_characters_follow"), "PC", "PC", "Xbox", "Xbox"), T.Get("enh_characters_desc"));
+            cbCharacterSpecular = ComboRow(p, ref y, Theme.GlyphFilter, T.Get("enh_specular"),
+                Options("0", "0%", "25", "25%", "50", "50%", "75", "75%", "100", "100%"), T.Get("enh_specular_desc"));
+            cbLighting.SelectedIndexChanged += (o, e) => UpdateSpecularAvailability();
+            cbCharacterLighting.SelectedIndexChanged += (o, e) => UpdateSpecularAvailability();
             cbBrightness = ComboRow(p, ref y, Theme.GlyphDisplay, T.Get("enh_brightness"),
                 Options("PC", "PC", "Xbox", "Xbox"), T.Get("enh_brightness_desc"));
             shaderProfile = ComboRow(p, ref y, Theme.GlyphFilter, T.Get("gfx_shader_profile"),
@@ -680,6 +686,14 @@ namespace CoCHD
             chkGrain = Toggle(p, ref y, Theme.GlyphFilm, T.Get("gfx_grain"));
             chkPillarboxVideos = Toggle(p, ref y, Theme.GlyphFilm, T.Get("gfx_videos"), T.Get("gfx_videos_desc"));
             return p;
+        }
+
+        void UpdateSpecularAvailability()
+        {
+            var characters = cbCharacterLighting.SelectedItem as Choice;
+            var preset = cbLighting.SelectedItem as Choice;
+            cbCharacterSpecular.Enabled = characters != null &&
+                (characters.Value == "Xbox" || (characters.Value == "Follow" && preset != null && preset.Value == "Xbox"));
         }
 
         void UpdateResolutionUi()
@@ -699,6 +713,10 @@ namespace CoCHD
             var p = NewPage(T.Get("nav_compatibility"), out y);
             chkLaa = Toggle(p, ref y, Theme.GlyphMemory, T.Get("ga_laa"), T.Get("ga_laa_desc"));
             chkSingleCore = Toggle(p, ref y, Theme.GlyphSpeed, T.Get("enh_core"), T.Get("enh_core_desc"));
+            SubHead(p, ref y, T.Get("diag_title"), null);
+            chkCrashReport = Toggle(p, ref y, Theme.GlyphDocument, T.Get("diag_report"), T.Get("diag_report_desc"));
+            chkCrashDump = Toggle(p, ref y, Theme.GlyphMemory, T.Get("diag_dump"), T.Get("diag_dump_desc"));
+            chkCrashReport.CheckedChanged += (o, e) => chkCrashDump.Enabled = chkCrashReport.Checked;
             Note(p, ref y, T.Get("enh_restart"));
             return p;
         }
@@ -772,6 +790,8 @@ namespace CoCHD
             slPadLook = Slider(p, ref y, Theme.GlyphSpeed, T.Get("pad_look"), 60, 400, out lblPadLook);
             slPadLook.ValueChanged += (o, e) => UpdatePadUi();
             chkPadInvert = Toggle(p, ref y, Theme.GlyphSwap, T.Get("pad_invert"));
+            chkRumble = Toggle(p, ref y, Theme.GlyphGamepad, T.Get("pad_rumble"), T.Get("pad_rumble_desc"));
+            chkAnalogLean = Toggle(p, ref y, Theme.GlyphGamepad, T.Get("pad_lean"), T.Get("pad_lean_desc"));
 
             SubHead(p, ref y, T.Get("pad_layout"), T.Get("pad_layout_hint"));
             Func<string, string> act = id => GameOptions.Action(id).Name;
@@ -805,6 +825,7 @@ namespace CoCHD
             SubHead(p, ref y, T.Get("ga_startup_group"), null);
             cbLanguage = ComboRow(p, ref y, Theme.GlyphLanguage, T.Get("ga_lang"), Options("English", "English", "Deutsch", "Deutsch", "Francais", "Français"));
             BuildIntroCards(p, ref y);
+            chkLegalSkip = Toggle(p, ref y, Theme.GlyphSkip, T.Get("ga_legal_skip"), T.Get("ga_legal_skip_desc"));
             SubHead(p, ref y, T.Get("ga_saves_group"), null);
             chkSaveTime = Toggle(p, ref y, Theme.GlyphClock, T.Get("ga_savetime"), T.Get("ga_savetime_note"));
             var savesDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), @"Bethesda\Call of Cthulhu");
@@ -1041,11 +1062,16 @@ namespace CoCHD
             chkVSync.Checked = s.VSync;
             chkGrain.Checked = s.FilmGrain;
             Select(cbLighting, s.XboxLighting ? "Xbox" : "PC");
+            Select(cbCharacterLighting, s.CharacterLighting);
+            Select(cbCharacterSpecular, s.CharacterSpecular.ToString(Inv));
             Select(cbBrightness, s.XboxBrightness ? "Xbox" : "PC");
             SelectEnhancementScale(cbFov, s.FovScale, "0.00######", "1.00");
             SelectEnhancementScale(cbCursor, s.CursorScale, "0.########", "0");
             chkPillarboxVideos.Checked = s.PillarboxVideos;
             chkSingleCore.Checked = s.SingleCore;
+            chkCrashReport.Checked = s.CrashReport;
+            chkCrashDump.Checked = s.CrashDump;
+            chkCrashDump.Enabled = chkCrashReport.Checked;
 
             chkSubtitles.Checked = s.Subtitles;
             Select(cbSpeakerOutput, s.Surround ? "surround" : "default");
@@ -1058,6 +1084,8 @@ namespace CoCHD
             chkPad.Checked = s.Pad;
             slPadLook.Value = (int)Math.Round(s.PadLook);
             chkPadInvert.Checked = s.PadInvert;
+            chkRumble.Checked = s.Rumble;
+            chkAnalogLean.Checked = s.AnalogLean;
 
             Select(cbLanguage, s.Language);
             introFilling = true;
@@ -1066,6 +1094,7 @@ namespace CoCHD
             introFilling = false;
             UpdateIntroUi();
             chkSaveTime.Checked = s.SaveTime24h;
+            chkLegalSkip.Checked = s.AllowLegalSkip;
             chkLaa.Checked = s.LargeAddressAware;
             UpdateMouseUi();
             UpdatePadUi();
@@ -1086,11 +1115,15 @@ namespace CoCHD
             s.VSync = chkVSync.Checked;
             s.FilmGrain = chkGrain.Checked;
             s.XboxLighting = Value(cbLighting) == "Xbox";
+            s.CharacterLighting = Value(cbCharacterLighting);
+            s.CharacterSpecular = int.Parse(Value(cbCharacterSpecular), Inv);
             s.XboxBrightness = Value(cbBrightness) == "Xbox";
             s.FovScale = Value(cbFov);
             s.CursorScale = Value(cbCursor);
             s.PillarboxVideos = chkPillarboxVideos.Checked;
             s.SingleCore = chkSingleCore.Checked;
+            s.CrashReport = chkCrashReport.Checked;
+            s.CrashDump = chkCrashDump.Checked;
 
             s.Subtitles = chkSubtitles.Checked;
             s.Surround = Value(cbSpeakerOutput) == "surround";
@@ -1102,10 +1135,13 @@ namespace CoCHD
             s.Pad = chkPad.Checked;
             s.PadLook = slPadLook.Value;
             s.PadInvert = chkPadInvert.Checked;
+            s.Rumble = chkRumble.Checked;
+            s.AnalogLean = chkAnalogLean.Checked;
 
             s.Language = Value(cbLanguage);
             s.SkippedIntros = new HashSet<string>(introChecks.Where(kv => kv.Value.Checked).Select(kv => kv.Key));
             s.SaveTime24h = chkSaveTime.Checked;
+            s.AllowLegalSkip = chkLegalSkip.Checked;
             s.LargeAddressAware = chkLaa.Checked;
         }
 
@@ -1117,7 +1153,7 @@ namespace CoCHD
 
         void UpdatePadUi()
         {
-            slPadLook.Enabled = chkPadInvert.Enabled = chkPad.Checked;
+            slPadLook.Enabled = chkPadInvert.Enabled = chkRumble.Enabled = chkAnalogLean.Enabled = chkPad.Checked;
             lblPadLook.Text = slPadLook.Value + " °/s";
         }
 

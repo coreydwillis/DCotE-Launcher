@@ -5,7 +5,7 @@ namespace CoCHD
 {
     static class Version
     {
-        public const string Text = "0.4.0";
+        public const string Text = "0.4.1";
     }
 
     /// <summary>The product's name and its web pages.</summary>
@@ -78,6 +78,22 @@ namespace CoCHD
             { "ga_startup_group", new[] { "Spielstart", "Startup" } },
             { "ga_saves_group", new[] { "Spielstände", "Saved games" } },
             { "enh_lighting", new[] { "Beleuchtung", "Lighting" } },
+            { "enh_characters", new[] { "Figurenbeleuchtung", "Character lighting" } },
+            { "enh_characters_follow", new[] { "Wie Beleuchtung", "Match lighting preset" } },
+            { "enh_characters_desc", new[] { "PC-Figurenbeleuchtung lässt sich mit Xbox-Umgebung kombinieren.", "Use PC character lighting with the Xbox scenery preset, or vice versa." } },
+            { "enh_specular", new[] { "Glanz der Figuren", "Character highlights" } },
+            { "enh_specular_desc", new[] { "Regelt den Glanz der Xbox-Figurenbeleuchtung.", "Adjusts specular highlights in Xbox character lighting." } },
+            { "pad_rumble", new[] { "Vibration", "Vibration" } },
+            { "pad_rumble_desc", new[] { "Spieleffekte auf XInput-Controllern.", "Game effects on XInput controllers." } },
+            { "pad_lean", new[] { "Analoges Lehnen", "Analog lean" } },
+            { "pad_lean_desc", new[] { "Linken Stick drücken, um seitliches Lehnen ein- oder auszuschalten.", "Click the left stick to toggle sideways leaning." } },
+            { "ga_legal_skip", new[] { "Rechtshinweis überspringbar", "Allow skipping the legal notice" } },
+            { "ga_legal_skip_desc", new[] { "Wenn der Hinweis abgespielt wird, kann er per Tastendruck beendet werden.", "Dismiss the legal video with a button press when it plays." } },
+            { "diag_title", new[] { "Diagnose", "Diagnostics" } },
+            { "diag_report", new[] { "Absturzberichte", "Crash reports" } },
+            { "diag_report_desc", new[] { "Speichert Berichte im Spieleordner Engine\\crashes.", "Writes details to Engine\\crashes after a game crash." } },
+            { "diag_dump", new[] { "Minidumps", "Crash minidumps" } },
+            { "diag_dump_desc", new[] { "Speichert zusätzlich eine kleine Speicherauszugdatei.", "Saves a small memory dump alongside the crash report." } },
             { "enh_lighting_desc", new[] { "Xbox-Beleuchtung für Umgebung, Figuren und Objekte.", "Xbox lighting for scenery, characters, and props." } },
             { "enh_brightness", new[] { "Helligkeitskurve", "Brightness curve" } },
             { "enh_brightness_desc", new[] { "Xbox ist bei gleicher Reglerstellung dunkler.", "Xbox is darker at the same in-game setting." } },

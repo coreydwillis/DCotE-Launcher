@@ -74,6 +74,7 @@
 #include <hidsdi.h>
 #include <shlobj.h>
 #include <intrin.h>
+#include <dbghelp.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
@@ -100,12 +101,16 @@ static struct {
     BOOL fix_frametime;
     BOOL pad;
     double pad_look, pad_deadzone, pad_curve, pad_cursor;
-    BOOL pad_invert, pad_analog;
+    BOOL pad_invert, pad_analog, pad_rumble, pad_lean;
+    double rumble_strength;
     BOOL game_gamma;          /* apply the game's gamma ramp ourselves (windowed devices ignore it) */
     BOOL save_time_24h;       /* save names always with a 24-hour time (12-hour breaks overwriting) */
+    BOOL allow_legal_skip, save_notice_placement;
     BOOL xbox_lighting, xbox_brightness, single_core;
+    int character_lighting; /* 0 follows the preset, 1 PC, 2 Xbox */
+    UINT character_specular;
     double fov_scale, cursor_scale;
-    BOOL log, audio_surround, audio_trace;
+    BOOL log, audio_surround, audio_trace, crash_report, crash_dump;
 } cfg;
 
 /* film grain on/off ([Display] FilmGrain), read by the naked grain_wrap */
@@ -169,6 +174,11 @@ static void load_settings(void)
 
     GetPrivateProfileStringA("Enhancements", "Lighting", "PC", buf, sizeof(buf), ini_path);
     cfg.xbox_lighting = lstrcmpiA(buf, "Xbox") == 0;
+    GetPrivateProfileStringA("Enhancements", "CharacterLighting", "Follow", buf, sizeof(buf), ini_path);
+    cfg.character_lighting = lstrcmpiA(buf, "Xbox") == 0 ? 2 : lstrcmpiA(buf, "PC") == 0 ? 1 : 0;
+    cfg.character_specular = GetPrivateProfileIntA("Enhancements", "CharacterSpecular", 100, ini_path);
+    if (cfg.character_specular > 100)
+        cfg.character_specular = 100;
     GetPrivateProfileStringA("Enhancements", "Brightness", "PC", buf, sizeof(buf), ini_path);
     cfg.xbox_brightness = lstrcmpiA(buf, "Xbox") == 0;
     cfg.single_core = GetPrivateProfileIntA("Enhancements", "SingleCore", 0, ini_path) != 0;
@@ -195,6 +205,8 @@ static void load_settings(void)
     if (cfg.yratio <= 0) cfg.yratio = 1.0;
 
     cfg.save_time_24h = GetPrivateProfileIntA("Game", "SaveTime24h", 1, ini_path) != 0;
+    cfg.allow_legal_skip = GetPrivateProfileIntA("Game", "AllowLegalSkip", 1, ini_path) != 0;
+    cfg.save_notice_placement = GetPrivateProfileIntA("Game", "SaveNoticePlacement", 1, ini_path) != 0;
 
     cfg.pad = GetPrivateProfileIntA("Pad", "Enabled", 1, ini_path) != 0;
     cfg.pad_look = ini_double("Pad", "LookSpeed", 200.0);
@@ -202,6 +214,11 @@ static void load_settings(void)
     cfg.pad_curve = ini_double("Pad", "Curve", 2.0);
     cfg.pad_cursor = ini_double("Pad", "CursorSpeed", 0.0);
     cfg.pad_invert = GetPrivateProfileIntA("Pad", "InvertY", 0, ini_path) != 0;
+    cfg.pad_rumble = GetPrivateProfileIntA("Pad", "Rumble", 1, ini_path) != 0;
+    cfg.pad_lean = GetPrivateProfileIntA("Pad", "AnalogLean", 0, ini_path) != 0;
+    cfg.rumble_strength = ini_double("Pad", "RumbleStrength", 1.0);
+    if (!(cfg.rumble_strength >= 0.0 && cfg.rumble_strength <= 2.0))
+        cfg.rumble_strength = 1.0;
     cfg.pad_analog = GetPrivateProfileIntA("Pad", "AnalogWalk", 1, ini_path) != 0;
     if (cfg.pad_look <= 0) cfg.pad_look = 200.0;
     if (cfg.pad_deadzone < 0.05 || cfg.pad_deadzone > 0.6) cfg.pad_deadzone = 0.24;
@@ -210,6 +227,8 @@ static void load_settings(void)
     cfg.log = GetPrivateProfileIntA("Debug", "Log", 0, ini_path) != 0;
     cfg.audio_surround = GetPrivateProfileIntA("Audio", "Surround", 0, ini_path) == 1;
     cfg.audio_trace = GetPrivateProfileIntA("Debug", "AudioTrace", 0, ini_path) != 0;
+    cfg.crash_report = GetPrivateProfileIntA("Debug", "CrashReport", 1, ini_path) != 0;
+    cfg.crash_dump = GetPrivateProfileIntA("Debug", "CrashDump", 0, ini_path) != 0;
     GetPrivateProfileStringA("Debug", "PostEffectsOff", "0", buf, sizeof(buf), ini_path);
     post_effects_off = (LONG)strtoul(buf, NULL, 0);
 }
@@ -779,6 +798,38 @@ static void patch_ui_layout(void)
          game_w, game_h, ui_scale, ui_offset, real_GuiDrawRect ? "ok" : "FAILED", real_GuiDrawText ? "ok" : "FAILED");
 }
 
+typedef void (__fastcall *OpenSaveNotice_t)(void *, void *, int);
+static OpenSaveNotice_t open_save_notice;
+
+/* CoCFix moves transient save notices below the slots they would cover. */
+static void __fastcall Hook_OpenSaveNotice(void *dialog, void *unused, int config)
+{
+    BYTE *fields = (BYTE *)dialog;
+    int text_id = *(int *)(fields + 0xAFC);
+    if (text_id == 0xF94 || text_id == 0xF95 || text_id == 0xF9D || text_id == 0xFA1) {
+        BYTE *menu = *(BYTE **)0x6C8590;
+        float top = 0.80f;
+        if (menu && !IsBadReadPtr(menu + 0x240, 0x1C)) {
+            float below = *(float *)(menu + 0x258) + 0.04f;
+            float header = *(float *)(menu + 0x240);
+            if (below > 0.85f)
+                top = header >= 0.14f && header <= 1.0f ? header - 0.12f : 0.85f;
+            else if (below > top)
+                top = below;
+        }
+        *(float *)(fields + 0x8D8) = top;
+    }
+    open_save_notice(dialog, unused, config);
+}
+
+static void patch_save_notice(void)
+{
+    static const BYTE entry[] = { 0x81,0xEC,0x0C,0x02,0x00,0x00 };
+    if (IsBadReadPtr((void *)0x6C8590, sizeof(void *)))
+        return;
+    open_save_notice = (OpenSaveNotice_t)install_detour(0x41F5D0, entry, sizeof(entry), Hook_OpenSaveNotice);
+}
+
 /* fullscreen mode: switch the monitor to game_hz at game start (on) and back at exit (off) - never in between, a mode change loses the device */
 static void set_display_refresh(BOOL on)
 {
@@ -1162,6 +1213,8 @@ static void patch_mouse(void)
 typedef DWORD (WINAPI *XInputGetState_t)(DWORD, XINPUT_STATE *);
 static XInputGetState_t xinput_get;
 static int pad_index = -1;
+
+#include "pad_rumble.h"
 static DWORD pad_retry, pad_last_read;
 static XINPUT_STATE pad_state;
 static WORD pad_prev_buttons;
@@ -1545,6 +1598,32 @@ static WORD menu_dpad;
 static DWORD menu_pulse_end, menu_next_pulse;
 static BOOL menu_keys;
 
+typedef float (__fastcall *LeanSmoother_t)(void *, void *, float);
+static BOOL lean_hook, lean_mode;
+static float lean_amount;
+
+/* The game still animates the lean. Supply the stick's magnitude to its
+ * smoother only when it received a lean action in the matching direction. */
+static float __fastcall Hook_LeanSmoother(void *self_, void *unused, float dt)
+{
+    float *target = (float *)((BYTE *)self_ + 0x18);
+    if (cfg.pad && cfg.pad_lean && lean_mode && *target * lean_amount > 0.0f) {
+        *target = lean_amount;
+        *(float *)((BYTE *)self_ + 0x90) = lean_amount;
+    }
+    return ((LeanSmoother_t)0x616F70)(self_, unused, dt);
+}
+
+static void patch_pad_lean(void)
+{
+    static const BYTE call[] = { 0xE8,0xA6,0x8C,0x0D,0x00 };
+    BYTE *site = (BYTE *)0x53E2C5;
+    if (!IsBadReadPtr(site, sizeof(call)) && memcmp(site, call, sizeof(call)) == 0) {
+        put_call(site, Hook_LeanSmoother, 0);
+        lean_hook = TRUE;
+    }
+}
+
 static void pad_compute(void)
 {
     double speed = 1;
@@ -1559,8 +1638,23 @@ static void pad_compute(void)
     memset(pad_btn, 0, sizeof(pad_btn));
     if (now_buttons & XINPUT_GAMEPAD_START)
         pad_kbd[0x01] = 0x80; /* Esc: pause menu / back */
+    lean_amount = 0.0f;
+    if (!cfg.pad_lean || !in_play())
+        lean_mode = FALSE;
     if (in_play()) {
-        double m = sqrt(lx * lx + ly * ly);
+        double m;
+        if (cfg.pad_lean && lean_hook && (pressed & XINPUT_GAMEPAD_LEFT_THUMB))
+            lean_mode = !lean_mode;
+        if (lean_mode) {
+            double horizontal = fabs(lx);
+            if (horizontal > cfg.pad_deadzone) {
+                double tilt = (horizontal - cfg.pad_deadzone) / (1.0 - cfg.pad_deadzone);
+                lean_amount = (float)(lx < 0 ? -tilt : tilt);
+                hold(lx < 0 ? T_LEANL : T_LEANR);
+            }
+            lx = 0.0;
+        }
+        m = sqrt(lx * lx + ly * ly);
         if (m >= cfg.pad_deadzone) {
             /* walking speed follows the tilt (linear after the dead zone); the circle is stretched to a
                square so a full diagonal is as fast as two keys, like on the keyboard */
@@ -1796,6 +1890,8 @@ static void pad_read(void)
     if (pad_get(pad_index, &pad_state) != ERROR_SUCCESS) {
         logm("pad %d disconnected", pad_index);
         pad_index = -1;
+        lean_mode = FALSE;
+        lean_amount = 0.0f;
         set_walk_speed(1);
         pad_dir_on = 0;
         memset(pad_kbd, 0, sizeof(pad_kbd));
@@ -2139,6 +2235,8 @@ static DWORD window_style;
 
 static LRESULT CALLBACK Hook_WndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp)
 {
+    if ((msg == WM_ACTIVATEAPP && !wp) || msg == WM_DESTROY)
+        rumble_frame(FALSE);
     if (msg == WM_WINDOWPOSCHANGING && window_rect.right > window_rect.left) {
         WINDOWPOS *pos = (WINDOWPOS *)lp;
         /* minimising (Alt+Tab away) stays allowed; any other move or resize is pinned */
@@ -2267,6 +2365,7 @@ static HRESULT STDMETHODCALLTYPE Hook_Present(IDirect3DDevice9 *dev, const RECT 
     apply_gamma(dev);
     limit_frame();
     hr = real_Present(dev, src, dst, wnd, dirty);
+    rumble_frame(game_window && GetForegroundWindow() == game_window);
     update_mouse();
     if (!log_file)
         return hr;
@@ -2385,7 +2484,7 @@ static HRESULT STDMETHODCALLTYPE Hook_CreateDevice(IDirect3D9 *self_, UINT adapt
         logm("UI text scale hook %s", real_SetVertexShaderConstantF ? "installed" : "FAILED");
         logm("UI 2D hooks %s", real_SetFVF && real_SetVertexShader && real_SetStreamSource && real_SetTexture &&
              real_DrawPrimitive && real_DrawPrimitiveUP ? "installed" : "FAILED");
-        if (cfg.xbox_lighting)
+        if (cfg.xbox_lighting || cfg.character_lighting == 2)
             lighting_install(*out);
     }
     return hr;
@@ -2904,6 +3003,34 @@ static void import_mod_xmls(void)
     }
 }
 
+/* Apply after the mod XML import so a modified intro list is respected. */
+static void patch_legal_skip(void)
+{
+    static const char original[] = "<VideoNoSkip>legal.xmv</VideoNoSkip>";
+    static const char skippable[] = "<Video>legal.xmv</Video>";
+    BYTE *base = (BYTE *)GetModuleHandleA(NULL);
+    IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(base + ((IMAGE_DOS_HEADER *)base)->e_lfanew);
+    BYTE *settings = base + mod_xmls[0].start, *match = NULL;
+    DWORD length, i;
+    char replacement[sizeof(original) - 1];
+
+    if (mod_xmls[0].start + mod_xmls[0].range + 8 > nt->OptionalHeader.SizeOfImage ||
+        !(length = xml_length(settings, mod_xmls[0].range, 0)) ||
+        !xml_root_is((const char *)settings, length, mod_xmls[0].root))
+        return;
+    for (i = 0; i + sizeof(replacement) <= length; i++) {
+        if (memcmp(settings + i, original, sizeof(replacement))) continue;
+        if (match) return;
+        match = settings + i;
+    }
+    if (match) {
+        memset(replacement, ' ', sizeof(replacement));
+        memcpy(replacement, skippable, sizeof(skippable) - 1);
+        write_code(match, replacement, sizeof(replacement));
+        logm("intro: legal video can be skipped");
+    }
+}
+
 static void init_mods(void)
 {
     char *slash;
@@ -2935,7 +3062,7 @@ static void init_mods(void)
 
 static void init_shader_file_tracking(void)
 {
-    if (cfg.xbox_lighting)
+    if (cfg.xbox_lighting || cfg.character_lighting == 2)
         lighting_pixel_file = TlsAlloc();
     if (mods_on || lighting_pixel_file != TLS_OUT_OF_INDEXES) {
         real_CreateFileA = (CreateFileA_t)patch_iat("KERNEL32.dll", "CreateFileA", Hook_CreateFileA);
@@ -2959,7 +3086,7 @@ static void init_shader_file_tracking(void)
     if (lighting_pixel_file != TLS_OUT_OF_INDEXES) {
         logm("Xbox lighting: pixel shader filenames tracked via CreateFileA=%d CreateFileW=%d",
              real_CreateFileA != NULL, real_CreateFileW != NULL);
-    } else if (cfg.xbox_lighting) {
+    } else if (cfg.xbox_lighting || cfg.character_lighting == 2) {
         logm("Xbox lighting: filename tracking unavailable; keeping PC pixel shaders");
     }
 }
@@ -2978,6 +3105,56 @@ typedef LPTOP_LEVEL_EXCEPTION_FILTER (WINAPI *SetUnhandledExceptionFilter_t)(LPT
 static OutputDebugStringA_t real_OutputDebugStringA;
 static SetUnhandledExceptionFilter_t real_SetUnhandledExceptionFilter;
 static LPTOP_LEVEL_EXCEPTION_FILTER game_filter;
+typedef BOOL (WINAPI *MiniDumpWriteDump_t)(HANDLE, DWORD, HANDLE, MINIDUMP_TYPE,
+                                          PMINIDUMP_EXCEPTION_INFORMATION, PMINIDUMP_USER_STREAM_INFORMATION,
+                                          PMINIDUMP_CALLBACK_INFORMATION);
+static MiniDumpWriteDump_t write_minidump;
+
+static void write_crash_files(EXCEPTION_POINTERS *ep)
+{
+    wchar_t folder[MAX_PATH], filename[MAX_PATH], *slash;
+    SYSTEMTIME t;
+    MEMORYSTATUSEX mem = { sizeof(MEMORYSTATUSEX) };
+    DWORD pid = GetCurrentProcessId(), used;
+    DWORD n = GetModuleFileNameW(NULL, folder, ARRAYSIZE(folder));
+    HANDLE file;
+    char text[640];
+    int len;
+
+    if (!n || n >= ARRAYSIZE(folder) || !(slash = wcsrchr(folder, L'\\')) ||
+        (size_t)(slash - folder) + 80 >= ARRAYSIZE(folder))
+        return;
+    wcscpy(slash, L"\\crashes");
+    if (!CreateDirectoryW(folder, NULL) && GetLastError() != ERROR_ALREADY_EXISTS)
+        return;
+    GetLocalTime(&t);
+    swprintf_s(filename, ARRAYSIZE(filename), L"%ls\\crash-%04u%02u%02u-%02u%02u%02u-%lu.txt", folder,
+               t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, pid);
+    file = CreateFileW(filename, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_NEW, 0, NULL);
+    if (file != INVALID_HANDLE_VALUE) {
+        GlobalMemoryStatusEx(&mem);
+        len = _snprintf_s(text, sizeof(text), _TRUNCATE,
+            "CoCHD 0.4.1\r\nException %08lX at %p, thread %lu\r\n"
+            "Backbuffer %lux%lu, display mode %d, MSAA %u, refresh %lu Hz, Xbox lighting %d\r\n"
+            "Free virtual address space: %llu MiB\r\nVerbose game log: %s\r\n",
+            ep->ExceptionRecord->ExceptionCode, ep->ExceptionRecord->ExceptionAddress, GetCurrentThreadId(),
+            ui_backbuffer_w, ui_backbuffer_h, cfg.mode, (unsigned)current_pp.MultiSampleType, game_hz, cfg.xbox_lighting,
+            mem.ullAvailVirtual / (1024 * 1024), log_file ? "scripts\\CoCHD.log" : "disabled");
+        if (len > 0)
+            WriteFile(file, text, (DWORD)len, &used, NULL);
+        CloseHandle(file);
+    }
+    if (write_minidump) {
+        MINIDUMP_EXCEPTION_INFORMATION ex = { GetCurrentThreadId(), ep, FALSE };
+        wcscpy(wcsrchr(filename, L'.'), L".dmp");
+        file = CreateFileW(filename, GENERIC_WRITE, 0, NULL, CREATE_NEW, 0, NULL);
+        if (file != INVALID_HANDLE_VALUE) {
+            BOOL ok = write_minidump(GetCurrentProcess(), pid, file, MiniDumpNormal, &ex, NULL, NULL);
+            CloseHandle(file);
+            if (!ok) DeleteFileW(filename);
+        }
+    }
+}
 
 static void WINAPI Hook_OutputDebugStringA(LPCSTR s)
 {
@@ -3037,6 +3214,9 @@ static LONG WINAPI crash_filter(EXCEPTION_POINTERS *ep)
         HMODULE m = NULL;
         char mod[MAX_PATH] = "?";
         LONG i, first;
+        set_display_refresh(FALSE);
+        if (cfg.crash_report)
+            write_crash_files(ep);
         GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                            (LPCSTR)r->ExceptionAddress, &m);
         if (m)
@@ -3066,8 +3246,14 @@ static LPTOP_LEVEL_EXCEPTION_FILTER WINAPI Hook_SetUnhandledExceptionFilter(LPTO
 
 static void init_trace(void)
 {
-    InitializeCriticalSection(&trace_lock);
-    real_OutputDebugStringA = (OutputDebugStringA_t)patch_iat("KERNEL32.dll", "OutputDebugStringA", Hook_OutputDebugStringA);
+    if (cfg.log) {
+        InitializeCriticalSection(&trace_lock);
+        real_OutputDebugStringA = (OutputDebugStringA_t)patch_iat("KERNEL32.dll", "OutputDebugStringA", Hook_OutputDebugStringA);
+    }
+    if (cfg.crash_report && cfg.crash_dump) {
+        HMODULE dbg = LoadLibraryExW(L"dbghelp.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (dbg) write_minidump = (MiniDumpWriteDump_t)GetProcAddress(dbg, "MiniDumpWriteDump");
+    }
     SetUnhandledExceptionFilter(crash_filter);
     real_SetUnhandledExceptionFilter = (SetUnhandledExceptionFilter_t)patch_iat("KERNEL32.dll", "SetUnhandledExceptionFilter",
                                                                                 Hook_SetUnhandledExceptionFilter);
@@ -3092,7 +3278,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         load_settings();
         if (cfg.log)
             log_file = fopen(log_path, "w");
-        logm("CoCHD.asi 0.4.0 - %s", ini_path);
+        logm("CoCHD.asi 0.4.1 - %s", ini_path);
         if (cfg.single_core) {
             DWORD_PTR process_mask, system_mask;
             BOOL applied = GetProcessAffinityMask(GetCurrentProcess(), &process_mask, &system_mask) &&
@@ -3109,16 +3295,21 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
             wait_timer = CreateWaitableTimerA(NULL, TRUE, NULL);
 
         init_mods();
+        if (cfg.allow_legal_skip)
+            patch_legal_skip();
         init_shader_file_tracking();
         choose_mode();
         patch_ui_layout();
+        if (cfg.save_notice_placement)
+            patch_save_notice();
         patch_camera_aspect();
         real_SHGetValueA = (SHGetValueA_t)patch_iat("SHLWAPI.dll", "SHGetValueA", Hook_SHGetValueA);
         real_Direct3DCreate9 = (Direct3DCreate9_t)patch_iat("d3d9.dll", "Direct3DCreate9", Hook_Direct3DCreate9);
         if (cfg.save_time_24h)
             real_GetTimeFormatA = (GetTimeFormatA_t)patch_iat("KERNEL32.dll", "GetTimeFormatA", Hook_GetTimeFormatA);
-        if (cfg.log) {
+        if (cfg.log || cfg.crash_report)
             init_trace();
+        if (cfg.log) {
             real_RemoveDirectoryA = (PathOp_t)patch_iat("KERNEL32.dll", "RemoveDirectoryA", Hook_RemoveDirectoryA);
             real_DeleteFileA = (PathOp_t)patch_iat("KERNEL32.dll", "DeleteFileA", Hook_DeleteFileA);
             real_CreateDirectoryA = (CreateDirectoryA_t)patch_iat("KERNEL32.dll", "CreateDirectoryA", Hook_CreateDirectoryA);
@@ -3128,6 +3319,8 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
             if (!x) x = LoadLibraryA("xinput1_3.dll");
             if (!x) x = LoadLibraryA("xinput9_1_0.dll");
             xinput_get = x ? (XInputGetState_t)GetProcAddress(x, "XInputGetState") : NULL;
+            if (xinput_get)
+                rumble_install(x);
             {
                 HANDLE t;
                 InitializeCriticalSection(&sony_lock);
@@ -3154,12 +3347,16 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         patch_mouse();
         if (cfg.pad && cfg.pad_analog)
             patch_walk_direction();
+        if (cfg.pad)
+            patch_pad_lean();
         logm("walk direction %s", walk_dir_patched ? "analog" : "8-way");
         patch_film_grain();
         if (cfg.log)
             hook_post_effects();
         logm("film grain %s (%s)", grain_on ? "on" : "off", grain_patched ? "switchable" : "draw call not found");
     } else if (reason == DLL_PROCESS_DETACH) {
+        if (!reserved)
+            rumble_frame(FALSE);
         set_display_refresh(FALSE);
         set_walk_speed(1);
         if (log_file)

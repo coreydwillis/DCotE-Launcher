@@ -24,6 +24,19 @@
 
 ## Next
 
+### Remaining CoCFix work
+
+| Feature | Where it belongs |
+|---|---|
+| Device-aware prompts, alternate layouts and per-button remapping | Shared game hook and the launcher's Controller page. Studio picks up the same game hook |
+| In-game brightness and shader preview, FPS overlay and frame pacing display | Shared game hook. Reuse Studio's shader authoring and the existing shader pack format |
+| Steam installation and engine compatibility | Game detection and hook checks in both repositories. Verify against a real Steam install before claiming support |
+| Cheats, unlocks and campaign variants | Studio's pack authoring tools and the launcher Mods page. Keep these separate from the base installation |
+| Xbox menu background | Optional replacement from a user-supplied or appropriately licensed image |
+
+CoCFix's Blue Light and skybox shaders and the rain vertex values are already present in the GOG build.
+Keep the relevant checks in the separate Steam compatibility work.
+
 | Status | Feature |
 |---|---|
 | 🔭 | Other releases of the game, such as Steam and retail copies, where their exe matches the patterns the fixes need |

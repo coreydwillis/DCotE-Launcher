@@ -21,6 +21,7 @@ A clear description of the problem.
 - Launcher version (About):
 - Game version (About, for example GOG 1.0(A)):
 - Windows version:
+- Resolution and display mode, if it is a display issue:
 - Controller, if it is about a controller:
 
 **Log**

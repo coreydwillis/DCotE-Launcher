@@ -40,6 +40,7 @@ Keep the relevant checks in the separate Steam compatibility work.
 | Status | Feature |
 |---|---|
 | 🔭 | Frame rates above 60 fps: find where physics, scripted events, and timers depend on frame rate. Keep the 60 fps cap until those behaviors are verified at higher rates |
+| 🔭 | Resolution-aware `FieldOfVision`. Check whether three FOV settings or camera paths exist and whether a shared percentage should affect them. Compare 4:3, 16:9 and ultrawide against the current vertical FOV control. [#45](https://github.com/coreydwillis/DCotE-Launcher/issues/45) |
 | 🔭 | Other releases of the game, such as Steam and retail copies, where their exe matches the patterns the fixes need |
 | 🔭 | More launcher languages |
 | 🔭 | Mod pack updates and conflicts shown on the **Mods** page, shared with DCoTE Mod Studio's pack format |
@@ -85,5 +86,6 @@ Windows games on macOS and Linux, please open an
 
 ## Related
 
+- [Launcher issue tracker](https://github.com/coreydwillis/DCotE-Launcher/issues)
 - [DCoTE Mod Studio roadmap](https://github.com/coreydwillis/DCoTE-mods/blob/main/docs/roadmap.md)
 - [Development](development.md)

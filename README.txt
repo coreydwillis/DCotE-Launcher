@@ -51,6 +51,13 @@ Graphics
   * Film grain and scratches can be turned off (launcher > Graphics). On by default, as in
     the original.
 
+Cheats
+------
+  Optional gameplay cheats, unlocks and developer options. Apply the toggles, then
+  restart the game. Start a new game once for the difficulty and cinematics unlocks.
+  Unlocks can stay in your profile. If a mod replaces a level script archive, its
+  version takes priority over cheats that change that archive.
+
 Compatibility
 -------------
   * Large Address Aware lets the 32-bit game use up to 4 GB for large textures and mods.

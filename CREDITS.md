@@ -34,7 +34,8 @@ the high-resolution fixes. Its centered 4:3 UI coordinate remapping, text scalin
 camera aspect hook, and inventory overflow analysis informed the port in `src/asi/cochd.c`. The optional
 Xbox lighting preset adapts its shader sources and vertex lighting adjustment, and the brightness option
 uses its Xbox brightness curve. Optional 5.1 output and audio tracing adapt its FMOD work. Its controller rumble,
-analog lean, legal video and save notice fixes also informed this project. The CoCFix MIT license notice is installed at
+analog lean, legal video and save notice fixes also informed this project. The Cheats tab uses CoCFix’s research on
+GOG script offsets and executable changes. The CoCFix MIT license notice is installed at
 `_HDPatch/licenses/CoCFix-MIT.txt`.
 
 ## sucklead
@@ -44,6 +45,7 @@ analog lean, legal video and save notice fixes also informed this project. The C
 | Project | License | Used For |
 |---|---|---|
 | [DCoTETools](https://github.com/sucklead/DCoTETools) | MIT | Inside `dcotemod.exe`: the script compiler and decompiler. |
+| [DCoTEPatch](https://github.com/sucklead/DCoTEPatch) | Reference | Original cheat options and research on level scripts and executable settings. |
 | [DCoTEHook](https://github.com/sucklead/DCoTEHook) | MIT | Reference only. `CoCHD.asi` uses its `mods` folder layout and its table of settings locations. No code is copied. |
 
 ## References

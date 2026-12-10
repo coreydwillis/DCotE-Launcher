@@ -2,11 +2,15 @@
 
 The people and projects the launcher is built on, and the licenses that apply to their work.
 
+## Corey Willis
+
+[Corey Willis](https://github.com/coreydwillis) maintains DCotE Launcher and develops its launcher features and fixes.
+
 ## BockwurstWilly
 
 The launcher is based on the [CoC DCotE HD Patch](https://github.com/BockwurstWilly/CoC-DCotE-HD-Patch) by [BockwurstWilly](https://github.com/BockwurstWilly). BockwurstWilly created the original patch, launcher, and setup, including the fixes for resolution, fullscreen, frame rate, brightness, film grain, mouse look, and controllers.
 
-The original is licensed under the PolyForm Noncommercial License 1.0.0. Its required notice is at the top of [LICENSE](LICENSE):
+The original is licensed under PolyForm Noncommercial 1.0.0. The [launcher license notice](https://github.com/coreydwillis/DCotE-Launcher/blob/main/LICENSE) includes its required notice.
 
 ```
 Required Notice: Copyright 2026 BockwurstWilly (https://github.com/BockwurstWilly)
@@ -25,7 +29,7 @@ Required Notice: Copyright 2026 BockwurstWilly (https://github.com/BockwurstWill
 - `dcotemod.exe`, which applies mod packs that change level scripts
 - `src/common/ModPacks.cs` and `MiniJson.cs`, the mod pack reader
 
-`dcotemod.exe` includes sucklead's DCoTETools, the .NET runtime and Roslyn, and the NAudio, NVorbis, OggVorbisEncoder, and libvorbis audio libraries. Their licenses are listed in [THIRD-PARTY.txt](THIRD-PARTY.txt). See [DCoTE Mod Studio's credits](https://github.com/coreydwillis/DCoTE-mods/blob/main/CREDITS.md) for details.
+`dcotemod.exe` includes sucklead's DCoTETools, the .NET runtime and Roslyn, and the NAudio, NVorbis, OggVorbisEncoder, and libvorbis audio libraries. Their licenses are listed in the [third-party notices](https://github.com/coreydwillis/DCotE-Launcher/blob/main/THIRD-PARTY.txt). See [DCoTE Mod Studio's credits](https://github.com/coreydwillis/DCoTE-mods/blob/main/CREDITS.md) for details.
 
 ## CoCFix
 

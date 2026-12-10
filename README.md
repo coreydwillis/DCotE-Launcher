@@ -68,7 +68,7 @@ Bug reports and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md
 
 ## Credits
 
-The launcher is based on the [CoC DCotE HD Patch](https://github.com/BockwurstWilly/CoC-DCotE-HD-Patch) by [BockwurstWilly](https://github.com/BockwurstWilly). It also uses work by ThirteenAG, sucklead, and the PCGamingWiki community. See [CREDITS.md](CREDITS.md) for details.
+[Corey Willis](https://github.com/coreydwillis) maintains the launcher. It builds on BockwurstWilly’s [CoC DCotE HD Patch](https://github.com/BockwurstWilly/CoC-DCotE-HD-Patch) and work by cerwym, ThirteenAG, sucklead, and the PCGamingWiki community. See [CREDITS.md](CREDITS.md) for details.
 
 ## Cheats
 
@@ -83,6 +83,6 @@ The launcher applies these cheats in memory on the supported GOG build. If a mod
 
 ## License
 
-Licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE). Bundled third-party files keep their own licenses. See [THIRD-PARTY.txt](THIRD-PARTY.txt).
+You can use, modify, and share the launcher for noncommercial purposes under PolyForm Noncommercial 1.0.0. See the [short license notice](LICENSE), [full terms](payload/licenses/PolyForm-Noncommercial-1.0.0.txt), and [third-party notices](THIRD-PARTY.txt).
 
 Call of Cthulhu: Dark Corners of the Earth is a trademark of its owners. This is a fan project. It isn't affiliated with them and contains no game files.

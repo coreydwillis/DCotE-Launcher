@@ -4,7 +4,7 @@ using System.Reflection;
 [assembly: AssemblyDescription("Settings, fixes and mod packs for Call of Cthulhu: Dark Corners of the Earth")]
 [assembly: AssemblyCompany("Corey Willis")]
 [assembly: AssemblyProduct("Dark Corners of the Earth Launcher")]
-[assembly: AssemblyCopyright("Copyright 2026 BockwurstWilly (github.com/BockwurstWilly) and Corey Willis - PolyForm Noncommercial 1.0.0")]
+[assembly: AssemblyCopyright("Copyright 2026 Corey Willis (launcher contributions) and BockwurstWilly (original HD Patch) - PolyForm Noncommercial 1.0.0")]
 [assembly: AssemblyVersion("0.4.3.0")]
 [assembly: AssemblyFileVersion("0.4.3.0")]
 [assembly: AssemblyInformationalVersion("0.4.3")]

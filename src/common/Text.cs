@@ -287,7 +287,7 @@ namespace CoCHD
             { "info_problems", new[] { "Probleme:", "Problems:" } },
             { "info_tested", new[] { "Getestete Spielversion.", "Tested game version." } },
             { "info_untested", new[] { "Kompatible, nicht getestete Spielversion.", "Compatible, untested game version." } },
-            { "info_components", new[] { "Basiert auf dem CoC DCotE HD Patch von BockwurstWilly, unter der PolyForm Noncommercial License 1.0.0: frei nutzen, weitergeben und verändern, nicht kommerziell. Enthält den Ultimate ASI Loader von ThirteenAG (MIT) und dcotemod aus DCoTE Mod Studio (MIT), das die Skript-Werkzeuge von sucklead nutzt. CoCHD enthält eigene Auflösungs- und UI-Korrekturen.", "Based on the CoC DCotE HD Patch by BockwurstWilly, under the PolyForm Noncommercial License 1.0.0: free to use, share and change, not for commercial use. Includes ThirteenAG's Ultimate ASI Loader (MIT) and dcotemod from DCoTE Mod Studio (MIT), which uses sucklead's script tools. CoCHD provides its own resolution and UI fixes." } },
+            { "info_components", new[] { "Betreut von Corey Willis. Basiert auf dem CoC DCotE HD Patch von BockwurstWilly und nutzt Beiträge von cerwym, ThirteenAG und sucklead. Der Launcher steht unter der PolyForm Noncommercial License 1.0.0.", "Maintained by Corey Willis. Built on BockwurstWilly’s CoC DCotE HD Patch, with work by cerwym, ThirteenAG and sucklead. The launcher uses PolyForm Noncommercial 1.0.0." } },
             { "info_lang", new[] { "Sprache / Language", "Language / Sprache" } },
             { "lang_auto", new[] { "Automatisch (Windows-Sprache)", "Automatic (Windows language)" } },
             { "info_open", new[] { "Spielordner", "Game folder" } },

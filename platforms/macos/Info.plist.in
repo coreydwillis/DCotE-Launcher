@@ -14,6 +14,6 @@
   <key>LSApplicationCategoryType</key><string>public.app-category.games</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSHumanReadableCopyright</key><string>Copyright 2026 BockwurstWilly and Corey Willis. PolyForm Noncommercial 1.0.0.</string>
+  <key>NSHumanReadableCopyright</key><string>Copyright 2026 Corey Willis (launcher contributions) and BockwurstWilly (original HD Patch). PolyForm Noncommercial 1.0.0.</string>
 </dict>
 </plist>

@@ -14,7 +14,7 @@ BEGIN
             VALUE "FileDescription", "Dark Corners of the Earth Launcher - resolution, display mode, 60 fps, anisotropic filtering, precise mouse look, gamepad"
             VALUE "FileVersion", "0.4.3.0"
             VALUE "InternalName", "CoCHD"
-            VALUE "LegalCopyright", "Copyright 2026 BockwurstWilly and Corey Willis - PolyForm Noncommercial 1.0.0"
+            VALUE "LegalCopyright", "Copyright 2026 Corey Willis (launcher contributions) and BockwurstWilly (original HD Patch) - PolyForm Noncommercial 1.0.0"
             VALUE "OriginalFilename", "CoCHD.asi"
             VALUE "ProductName", "Dark Corners of the Earth Launcher"
             VALUE "ProductVersion", "0.4.3"

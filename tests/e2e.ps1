@@ -86,12 +86,14 @@ try {
     }
 
     "== update keeps settings"
-    (Get-Content "$GameCopy\Engine\scripts\CoCHD.ini") -replace '^Sens=.*', 'Sens=4.2' -replace '^GodMode=0$', 'GodMode=1' | Set-Content "$GameCopy\Engine\scripts\CoCHD.ini"
+    (Get-Content "$GameCopy\Engine\scripts\CoCHD.ini") -replace '^Sens=.*', 'Sens=4.2' -replace '^GodMode=0$', 'GodMode=1' -replace '^FovScale=.*', 'FovScale=1.175' |
+        Set-Content "$GameCopy\Engine\scripts\CoCHD.ini"
     Copy-Item "$GameCopy\_HDPatch_Backup\pcvideo\legal.wmv" "$GameCopy\Development\pcvideo\legal.wmv"
     $rc = Setup @('/install', '/silent', "/dir=`"$GameCopy`"", '/nodesktop', '/nostartmenu')
     Check ($rc -eq 0) "update exit code 0 ($rc)"
     Check ((Select-String -Path "$GameCopy\Engine\scripts\CoCHD.ini" -Pattern '^Sens=4.2$' -Quiet)) 'CoCHD.ini kept'
     Check ((Select-String -Path "$GameCopy\Engine\scripts\CoCHD.ini" -Pattern '^GodMode=1$' -Quiet)) 'cheat setting kept on update'
+    Check ((Select-String -Path "$GameCopy\Engine\scripts\CoCHD.ini" -Pattern '^FovScale=1\.175$' -Quiet)) 'custom field of view kept on update'
     Check ((-not (Test-Path "$GameCopy\Development\pcvideo\legal.wmv")) -and (Test-Path "$GameCopy\_HDPatch_Backup\pcvideo\legal.wmv")) 'update reapplies skip state when an identical active video reappears'
     Check ((Get-FileHash "$GameCopy\_HDPatch_Backup\Engine\CoCMainWin32.exe" -Algorithm SHA1).Hash -eq $exeBefore) 'backup still holds the original exe'
     Check ((Get-FileHash "$GameCopy\_HDPatch_Backup\Engine\CoCDCoTELauncher.exe" -Algorithm SHA1).Hash -eq 'B890A414C525FB44DC0E24223F43849AE5AEBB8A') 'backup still holds the original launcher'

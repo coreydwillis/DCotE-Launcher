@@ -23,7 +23,7 @@ that file to pick new ones. No game text comes with the launcher.
 | **Resolution** | **Automatic** reads your monitor's full resolution on every start. On wide displays, menus and HUD elements are centred in a 4:3 area while the 3D view fills the screen |
 | **Custom resolution** | Select the check box to enter a size that isn't in the list. The list is turned off while it's on. A width and height, such as `2560x1440` (1440p), sets both. A width alone, such as `2560`, gives 16:9 |
 | **Display mode** | **Fullscreen (60 Hz)**, **Borderless window** or **Window**. All three survive Alt+Tab |
-| **Vertical field of view** | Scales the original camera field of view from 80% to 130%. The default is 100% |
+| **Vertical field of view** | Drag the slider or focus it and use the arrow keys to adjust the original vertical field of view in 1% steps, from 80% to 130%. Set it to 100% for the original field of view |
 | **VSync** | Syncs frames to the display. With it off, a frame limiter keeps the game at 60 fps |
 
 The game is capped at 60 fps to avoid broken scripts and the known stairs and bookcase bugs.

@@ -430,6 +430,12 @@ static const DWORD game_aspect_bits = 0x3FA9ACA5;
 typedef void (__fastcall *SetProjection_t)(void *, void *, float, float);
 static SetProjection_t real_SetProjection;
 
+/* The player camera calls this wrapper after choosing and interpolating the current FOV. */
+#define PLAYER_SET_PROJECTION 0x4352C0
+#define CAMERA_FOV_OFFSET 0x48
+typedef void (__fastcall *SetPlayerProjection_t)(void *, void *, float);
+static SetPlayerProjection_t real_SetPlayerProjection;
+
 static float ui_map_x(float x)
 {
     return x * ui_scale + ui_offset;
@@ -729,7 +735,6 @@ static void __fastcall Hook_SetProjection(void *self, void *edx, float fov, floa
     if (bits == game_aspect_bits && (ui_backbuffer_w || game_w) && (ui_backbuffer_h || game_h)) {
         aspect = (float)(ui_backbuffer_w ? ui_backbuffer_w : game_w) /
                  (float)(ui_backbuffer_h ? ui_backbuffer_h : game_h);
-        fov *= (float)cfg.fov_scale;
         if (InterlockedCompareExchange(&logged, 1, 0) == 0)
             logm("camera aspect corrected to %.4f", aspect);
     }
@@ -750,6 +755,38 @@ static void patch_camera_aspect(void)
     }
     real_SetProjection = (SetProjection_t)install_detour(CAMERA_SET_PROJECTION, prologue, 6, Hook_SetProjection);
     logm("camera aspect hook: %s", real_SetProjection ? "installed" : "FAILED");
+}
+
+static void __fastcall Hook_SetPlayerProjection(void *camera, void *edx, float fov)
+{
+    static LONG logged;
+    float scaled = fov * (float)cfg.fov_scale;
+
+    real_SetPlayerProjection(camera, edx, scaled);
+    /* SetProjection stores the angle it used. Keep the unscaled value for gameplay
+     * effects that read it back as the starting angle for another transition. */
+    memcpy((BYTE *)camera + CAMERA_FOV_OFFSET, &fov, sizeof(fov));
+    if (InterlockedCompareExchange(&logged, 1, 0) == 0)
+        logm("player camera FOV: %.2f -> %.2f (scale %.3f)", fov, scaled, cfg.fov_scale);
+}
+
+static void patch_player_fov(void)
+{
+    static const BYTE wrapper[] = {
+        0x8B,0x44,0x24,0x04, 0x68,0xA5,0xAC,0xA9,0x3F, 0x50,
+        0xE8,0xF1,0xF4,0xFF,0xFF, 0xC2,0x04,0x00
+    };
+    const BYTE *target = (const BYTE *)PLAYER_SET_PROJECTION;
+
+    if (cfg.fov_scale == 1.0)
+        return;
+    if (IsBadReadPtr(target, sizeof(wrapper)) || memcmp(target, wrapper, sizeof(wrapper)) != 0) {
+        logm("player camera FOV hook: signature mismatch, skipped");
+        return;
+    }
+    /* Copy only the first two instructions. The relative call stays at its original address. */
+    real_SetPlayerProjection = (SetPlayerProjection_t)install_detour(PLAYER_SET_PROJECTION, wrapper, 9, Hook_SetPlayerProjection);
+    logm("player camera FOV hook: %s", real_SetPlayerProjection ? "installed" : "FAILED");
 }
 
 /* GuiDrawRect stores x/y in SHORTs and computes c95.xy as 1/(size * packing scale).
@@ -3317,6 +3354,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         if (cfg.save_notice_placement)
             patch_save_notice();
         patch_camera_aspect();
+        patch_player_fov();
         real_SHGetValueA = (SHGetValueA_t)patch_iat("SHLWAPI.dll", "SHGetValueA", Hook_SHGetValueA);
         real_Direct3DCreate9 = (Direct3DCreate9_t)patch_iat("d3d9.dll", "Direct3DCreate9", Hook_Direct3DCreate9);
         if (cfg.save_time_24h)

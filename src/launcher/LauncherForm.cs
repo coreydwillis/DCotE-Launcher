@@ -216,8 +216,8 @@ namespace CoCHD
             AddPage("nav_audio", Theme.GlyphVolume, "sound", BuildAudioPage());
             AddPage("nav_mouse", Theme.GlyphKeyboard, "mouse-keyboard", BuildMousePage());
             AddPage("nav_pad", Theme.GlyphGamepad, "controller", BuildPadPage());
-            AddPage("nav_game", Theme.GlyphSettings, "game", BuildGamePage());
-            AddPage("nav_cheats", Theme.GlyphSettings, "cheats", BuildCheatsPage());
+            AddPage("nav_game", Theme.GlyphFilm, "game", BuildGamePage());
+            AddPage("nav_cheats", Theme.GlyphCode, "cheats", BuildCheatsPage());
             AddPage("nav_mods", Theme.GlyphPuzzle, "mods", BuildModsPage());
             AddPage("nav_info", Theme.GlyphInfo, "about", BuildInfoPage());
             foreach (var p in pages)

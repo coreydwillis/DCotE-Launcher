@@ -196,7 +196,7 @@ namespace CoCHD
             { "au_output_default", new[] { "Lautsprecher (Standard)", "Speakers (default)" } },
             { "au_headphones", new[] { "Kopfhörer (Stereo)", "Headphones (stereo)" } },
             { "au_output_desc", new[] { "Gilt ab dem nächsten Spielstart.", "Applies on the next game launch." } },
-            { "au_surround_note", new[] { "5.1 ist für echte Surround-Lautsprecher. Bei Stereo können Schüsse knistern und Stimmen fehlen.", "Use 5.1 with physical surround speakers. On stereo devices, gunshots can crackle and voices can drop out." } },
+            { "au_surround_note", new[] { "5.1 ist für Surround-Lautsprecher vorgesehen. Bei Stereo können laute Effekte verzerren und Dialoge ausfallen.", "5.1 requires physical surround speakers. On stereo devices, loud effects may distort and dialogue may drop out." } },
             { "au_subtitles", new[] { "Untertitel", "Subtitles" } },
             { "au_note", new[] { "Das Spiel mischt seinen Ton selbst (FMOD Ex, ohne EAX). Lautstärken stellst du im Spiel ein.", "The game mixes its own sound (FMOD Ex, without EAX). Set the volume levels in the game." } },
 

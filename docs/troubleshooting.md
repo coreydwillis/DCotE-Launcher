@@ -25,6 +25,12 @@ These are bugs in the original game, and the launcher can't fix all of them:
 - Saves made while the game ran above 60 fps can carry bugs with them. The launcher keeps the game at 60 fps, but an
   old save may still be affected. Try an earlier save.
 
+## Gunshots distort or dialogue drops out with 5.1 enabled
+
+The game can distort loud effects or omit dialogue when **5.1 surround** is selected on stereo speakers or
+headphones, even if Windows reports surround support. In **Sound**, select **Speakers (default)** for stereo
+speakers or **Headphones (stereo)** for headphones, then restart the game.
+
 ## The controller does nothing
 
 - Check that **Use controller** is on, on the launcher's **Controller** page. The status line says whether a pad is

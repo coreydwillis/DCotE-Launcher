@@ -105,8 +105,10 @@ Controller
 Sound
 -----
   The Sound tab offers Speakers (default game mix), Headphones (stereo), and 5.1 Surround.
-  Use 5.1 with physical surround speakers. On stereo devices, some voices can drop out
-  and loud effects such as gunshots can crackle. Profiles apply on the next game launch.
+  Use 5.1 Surround only with physical surround speakers. On stereo speakers or headphones,
+  loud effects such as gunshots may distort and dialogue may drop out, even if Windows reports
+  surround support. Select Speakers (default) or Headphones (stereo) as appropriate, then
+  restart the game.
   Set volume levels in the game's own menu.
 
 Mods

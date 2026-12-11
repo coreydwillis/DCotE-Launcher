@@ -432,7 +432,6 @@ static SetProjection_t real_SetProjection;
 
 /* The player camera calls this wrapper after choosing and interpolating the current FOV. */
 #define PLAYER_SET_PROJECTION 0x4352C0
-#define CAMERA_FOV_OFFSET 0x48
 typedef void (__fastcall *SetPlayerProjection_t)(void *, void *, float);
 static SetPlayerProjection_t real_SetPlayerProjection;
 
@@ -762,10 +761,10 @@ static void __fastcall Hook_SetPlayerProjection(void *camera, void *edx, float f
     static LONG logged;
     float scaled = fov * (float)cfg.fov_scale;
 
+    /* Keep the displayed angle on the camera as well as in its projection matrix.
+     * The game reuses it to rebuild projection when the far clip distance changes.
+     * Movement interpolation keeps its own unscaled angle and passes it here. */
     real_SetPlayerProjection(camera, edx, scaled);
-    /* SetProjection stores the angle it used. Keep the unscaled value for gameplay
-     * effects that read it back as the starting angle for another transition. */
-    memcpy((BYTE *)camera + CAMERA_FOV_OFFSET, &fov, sizeof(fov));
     if (InterlockedCompareExchange(&logged, 1, 0) == 0)
         logm("player camera FOV: %.2f -> %.2f (scale %.3f)", fov, scaled, cfg.fov_scale);
 }

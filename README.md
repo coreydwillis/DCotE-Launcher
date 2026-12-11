@@ -15,7 +15,8 @@
   <img src="https://img.shields.io/badge/.NET%20Framework-4-512bd4" alt=".NET Framework 4">
 </p>
 
-![The launcher's Graphics page](docs/images/launcher-graphics-dark.png)
+<img width="1504" height="1187" alt="DCotELauncherDisplay" src="https://github.com/user-attachments/assets/cff38956-1db6-4aa6-a567-257c52a36ee5" />
+
 
 ## What Is the Launcher?
 

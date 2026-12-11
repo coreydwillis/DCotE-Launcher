@@ -64,6 +64,7 @@ namespace CoCHD
 
         // game
         public bool Subtitles = true;
+        public bool Headphones;
         public bool Surround;
         public string Language = "English";     // English | Deutsch | Francais
         public HashSet<string> SkippedIntros = new HashSet<string>();   // ids from Intros
@@ -104,7 +105,8 @@ namespace CoCHD
             s.AnalogLean = ParseInt(hd.Get("Pad", "AnalogLean"), 0) != 0;
             s.SaveTime24h = ParseInt(hd.Get("Game", "SaveTime24h"), 1) != 0;
             s.AllowLegalSkip = ParseInt(hd.Get("Game", "AllowLegalSkip"), 1) != 0;
-            s.Surround = ParseInt(hd.Get("Audio", "Surround"), 0) == 1;
+            s.Headphones = ParseInt(hd.Get("Audio", "Headphones"), 0) == 1;
+            s.Surround = !s.Headphones && ParseInt(hd.Get("Audio", "Surround"), 0) == 1;
             foreach (string key in CheatGroups.SelectMany(group => group))
                 if (ParseInt(hd.Get("Cheats", key), 0) == 1)
                     s.EnabledCheats.Add(key);
@@ -155,7 +157,8 @@ namespace CoCHD
             hd.Set("Game", "AllowLegalSkip", AllowLegalSkip ? "1" : "0");
             foreach (string key in CheatGroups.SelectMany(group => group))
                 hd.Set("Cheats", key, EnabledCheats.Contains(key) ? "1" : "0");
-            hd.Set("Audio", "Surround", Surround ? "1" : "0");
+            hd.Set("Audio", "Headphones", Headphones ? "1" : "0");
+            hd.Set("Audio", "Surround", !Headphones && Surround ? "1" : "0");
             hd.Save();
 
             WriteRegistry(Resolution, Msaa, Subtitles, Language);

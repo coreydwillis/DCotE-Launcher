@@ -104,8 +104,9 @@ Controller
 
 Sound
 -----
-  The Sound tab offers optional 5.1 surround with a physical surround speaker setup.
-  It takes effect on the next game launch. Use Game default on headphones or stereo speakers.
+  The Sound tab offers Speakers (default game mix), Headphones (stereo), and 5.1 Surround.
+  Use 5.1 with physical surround speakers. On stereo devices, some voices can drop out
+  and loud effects such as gunshots can crackle. Profiles apply on the next game launch.
   Set volume levels in the game's own menu.
 
 Mods

@@ -738,7 +738,9 @@ namespace CoCHD
             open.Click += (o, e) => { try { Process.Start("control.exe", "mmsys.cpl"); } catch (Exception) { } };
             Card(p, ref y, Theme.GlyphSpeaker, T.Get("au_windows"), T.Get("au_windows_desc", spk == null ? T.Get("spk_unknown") : T.Get(spk)), open);
             cbSpeakerOutput = ComboRow(p, ref y, Theme.GlyphSpeaker, T.Get("au_output"),
-                Options("default", T.Get("au_output_default"), "surround", T.Get("spk_51")), T.Get("au_output_desc"));
+                Options("default", T.Get("au_output_default"), "headphones", T.Get("au_headphones"),
+                        "surround", T.Get("spk_51")), T.Get("au_output_desc"));
+            Note(p, ref y, T.Get("au_surround_note"));
             chkSubtitles = Toggle(p, ref y, Theme.GlyphCaptions, T.Get("au_subtitles"));
             Note(p, ref y, T.Get("au_note"));
             return p;
@@ -1105,7 +1107,7 @@ namespace CoCHD
             chkCrashDump.Enabled = chkCrashReport.Checked;
 
             chkSubtitles.Checked = s.Subtitles;
-            Select(cbSpeakerOutput, s.Surround ? "surround" : "default");
+            Select(cbSpeakerOutput, s.Headphones ? "headphones" : s.Surround ? "surround" : "default");
 
             chkModernMouse.Checked = s.ModernMouse;
             slSens.Value = (int)Math.Round(s.Sens * 10);
@@ -1164,6 +1166,7 @@ namespace CoCHD
             s.CrashDump = chkCrashDump.Checked;
 
             s.Subtitles = chkSubtitles.Checked;
+            s.Headphones = Value(cbSpeakerOutput) == "headphones";
             s.Surround = Value(cbSpeakerOutput) == "surround";
 
             s.ModernMouse = chkModernMouse.Checked;

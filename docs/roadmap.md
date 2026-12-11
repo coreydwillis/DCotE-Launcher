@@ -21,6 +21,7 @@
 | ✅ | Mod packs from DCoTE Mod Studio, including packs that rebuild level scripts |
 | ✅ | A Windows 11 and Windows 10 style launcher that follows light and dark mode and the accent color |
 | 🧪 | The **Developer Debug Menu** pack: what the menu offers, and how to open it |
+| 🧪 | Audio profiles shipped in 0.4.5. Verify stereo playback and physical 5.1 with gunshots and dialogue. [#58](https://github.com/coreydwillis/DCotE-Launcher/issues/58) |
 
 ## Next
 
@@ -28,25 +29,27 @@
 
 | Feature | Where it belongs |
 |---|---|
-| Device-aware prompts, alternate layouts and per-button remapping | Shared game hook and the launcher's Controller page. Studio picks up the same game hook |
-| In-game brightness and shader preview, FPS overlay and frame pacing display | Shared game hook. Reuse Studio's shader authoring and the existing shader pack format |
-| Steam installation and engine compatibility | Game detection and hook checks in both repositories. Verify against a real Steam install before claiming support |
-| Cheats, unlocks and campaign variants | Studio's pack authoring tools and the launcher Mods page. Keep these separate from the base installation |
-| Xbox menu background | Optional replacement from a user-supplied or appropriately licensed image |
+| Device-aware prompts, alternate layouts and per-button remapping | Shared game hook and the launcher's Controller page. Studio picks up the same game hook [#55](https://github.com/coreydwillis/DCotE-Launcher/issues/55) |
+| In-game brightness and shader preview, FPS overlay and frame pacing display | Shared game hook. Reuse Studio's shader authoring and the existing shader pack format [#55](https://github.com/coreydwillis/DCotE-Launcher/issues/55) |
+| Steam installation and engine compatibility | Game detection and hook checks in both repositories. Verify against a real Steam install before claiming support [#54](https://github.com/coreydwillis/DCotE-Launcher/issues/54) |
+| Cheats, unlocks and campaign variants | Studio's pack authoring tools and the launcher Mods page. The All Weapons compatibility check is tracked in [Mod Studio #36](https://github.com/coreydwillis/DCoTE-mods/issues/36). |
+| Xbox menu background | Optional replacement from a user-supplied or appropriately licensed image [#55](https://github.com/coreydwillis/DCotE-Launcher/issues/55) |
 
 CoCFix's Blue Light and skybox shaders and the rain vertex values are already present in the GOG build.
 Keep the relevant checks in the separate Steam compatibility work.
 
 | Status | Feature |
 |---|---|
-| 🔭 | Frame rates above 60 fps: find where physics, scripted events, and timers depend on frame rate. Keep the 60 fps cap until those behaviors are verified at higher rates |
-| 🔭 | Resolution-aware `FieldOfVision`. Check whether three FOV settings or camera paths exist and whether a shared percentage should affect them. Compare 4:3, 16:9 and ultrawide against the current vertical FOV control. [#45](https://github.com/coreydwillis/DCotE-Launcher/issues/45) |
-| 🔭 | Other releases of the game, such as Steam and retail copies, where their exe matches the patterns the fixes need |
+| 🔭 | Frame rates above 60 fps: find where physics, scripted events, and timers depend on frame rate. Keep the 60 fps cap until those behaviors are verified at higher rates [#53](https://github.com/coreydwillis/DCotE-Launcher/issues/53) |
+| ✅ | Gameplay FOV uses the 50–160% scale and survives widescreen projection rebuilds. Released in 0.4.4. [#45](https://github.com/coreydwillis/DCotE-Launcher/issues/45) |
+| 🔭 | Other releases of the game, such as Steam and retail copies, where their exe matches the patterns the fixes need [#54](https://github.com/coreydwillis/DCotE-Launcher/issues/54) |
 | 🔭 | More launcher languages |
-| 🔭 | Mod pack updates and conflicts shown on the **Mods** page, shared with DCoTE Mod Studio's pack format |
-| 🔭 | Shared code kept in step with DCoTE Mod Studio: `ModPacks.cs` and `MiniJson.cs` are copied by hand, `dcotemod` is bundled from a local build, and the Studio bundles this game hook from a local build. A shared source, a CI check that the copies match, and builds from each other's published releases would stop copies falling behind (0.3.11 missed three mod pack security fixes) |
+| 🔭 | Mod pack updates and conflicts shown on the **Mods** page, shared with DCoTE Mod Studio's pack format [#56](https://github.com/coreydwillis/DCotE-Launcher/issues/56) |
+| 🔭 | Shared code kept in step with DCoTE Mod Studio: `ModPacks.cs` and `MiniJson.cs` are copied by hand, `dcotemod` is bundled from a local build, and the Studio bundles this game hook from a local build. A shared source, a CI check that the copies match, and builds from each other's published releases would stop copies falling behind (0.3.11 missed three mod pack security fixes) [#56](https://github.com/coreydwillis/DCotE-Launcher/issues/56) |
 
 ## Accessibility
+
+Track the first accessibility controls and manual checks in [#51](https://github.com/coreydwillis/DCotE-Launcher/issues/51).
 
 An **Accessibility** page in the launcher, for the game's strongest visual effects. For each effect, you'll be able to
 turn it off, lower its intensity, or show it in a different way, such as a colored edge or an on-screen icon instead
@@ -73,11 +76,11 @@ console games to macOS and Linux:
 
 | Status | Step |
 |---|---|
-| 🔭 | **Proton and Wine.** Test the game, the fixes and the launcher under Proton on Linux and the Steam Deck, and under Wine on macOS, and document what works |
-| 🧪 | **Native launchers.** Previews for macOS (SwiftUI) and Linux (GTK 4 and libadwaita) find the game, check its version and show the pages and mod packs. See [platforms](../platforms/README.md) |
-| 🔭 | **Settings and playing.** Changing settings, installing the fixes and starting the game from the macOS and Linux launchers. This comes once the decompilation and recompilation work has been evaluated |
-| 🔭 | **Native graphics and input.** Learn from projects that translate or recompile old Direct3D games, and from their layers that map DirectX to Vulkan and Metal, to see what a native build of the fixes would need |
-| 🔭 | **Mods everywhere.** Apply mod packs on every system with `dcotemod`, which DCoTE Mod Studio builds on .NET and can target macOS and Linux |
+| 🔭 | **Proton and Wine.** Test the game, the fixes and the launcher under Proton on Linux and the Steam Deck, and under Wine on macOS, and document what works [#54](https://github.com/coreydwillis/DCotE-Launcher/issues/54) |
+| 🧪 | **Native launchers.** Previews for macOS (SwiftUI) and Linux (GTK 4 and libadwaita) find the game, check its version and show the pages and mod packs. See [platforms](../platforms/README.md) [#57](https://github.com/coreydwillis/DCotE-Launcher/issues/57) |
+| 🔭 | **Settings and playing.** Changing settings, installing the fixes and starting the game from the macOS and Linux launchers. This comes once the decompilation and recompilation work has been evaluated [#57](https://github.com/coreydwillis/DCotE-Launcher/issues/57) |
+| 🔭 | **Native graphics and input.** Learn from projects that translate or recompile old Direct3D games, and from their layers that map DirectX to Vulkan and Metal, to see what a native build of the fixes would need [#57](https://github.com/coreydwillis/DCotE-Launcher/issues/57) |
+| 🔭 | **Mods everywhere.** Apply mod packs on every system with `dcotemod`, which DCoTE Mod Studio builds on .NET and can target macOS and Linux [#57](https://github.com/coreydwillis/DCotE-Launcher/issues/57) |
 
 This is a long-term goal. If you have experience with decompilation or recompilation projects, or with running
 Windows games on macOS and Linux, please open an

@@ -183,7 +183,7 @@ static void load_settings(void)
     cfg.xbox_brightness = lstrcmpiA(buf, "Xbox") == 0;
     cfg.single_core = GetPrivateProfileIntA("Enhancements", "SingleCore", 0, ini_path) != 0;
     cfg.fov_scale = ini_double("Enhancements", "FovScale", 1.0);
-    if (!(cfg.fov_scale >= 0.80 && cfg.fov_scale <= 1.30))
+    if (!(cfg.fov_scale >= 0.50 && cfg.fov_scale <= 1.60))
         cfg.fov_scale = 1.0;
     cfg.cursor_scale = ini_double("Enhancements", "CursorScale", 0.0);
     if (!(cfg.cursor_scale >= 1.0 && cfg.cursor_scale <= 8.0))
@@ -760,6 +760,10 @@ static void __fastcall Hook_SetPlayerProjection(void *camera, void *edx, float f
 {
     static LONG logged;
     float scaled = fov * (float)cfg.fov_scale;
+
+    /* Wide in-game camera effects can exceed the perspective limit at 160%. */
+    if (scaled > 179.0f)
+        scaled = 179.0f;
 
     /* Keep the displayed angle on the camera as well as in its projection matrix.
      * The game reuses it to rebuild projection when the far clip distance changes.

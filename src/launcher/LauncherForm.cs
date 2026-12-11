@@ -658,7 +658,7 @@ namespace CoCHD
                     tbResolution.Box.Focus();
             };
             cbMode = ComboRow(p, ref y, Theme.GlyphDisplay, T.Get("gfx_mode"), Options("fullscreen", T.Get("gfx_mode_fs"), "borderless", T.Get("gfx_mode_bl"), "windowed", T.Get("gfx_mode_win")));
-            slFov = Slider(p, ref y, Theme.GlyphResize, T.Get("enh_fov"), 80, 130, out lblFov,
+            slFov = Slider(p, ref y, Theme.GlyphResize, T.Get("enh_fov"), 50, 160, out lblFov,
                 T.Get("enh_fov_desc"));
             slFov.ValueChanged += (o, e) =>
             {
@@ -1090,7 +1090,8 @@ namespace CoCHD
             Select(cbCharacterSpecular, s.CharacterSpecular.ToString(Inv));
             Select(cbBrightness, s.XboxBrightness ? "Xbox" : "PC");
             decimal savedFov;
-            if (!decimal.TryParse(s.FovScale, NumberStyles.Float, Inv, out savedFov) || savedFov < 0.80m || savedFov > 1.30m)
+            if (!decimal.TryParse(s.FovScale, NumberStyles.Float, Inv, out savedFov) ||
+                savedFov < slFov.Minimum / 100m || savedFov > slFov.Maximum / 100m)
                 savedFov = 1.00m;
             slFov.Value = (int)Math.Round(savedFov * 100m, MidpointRounding.AwayFromZero);
             // Keep hand-edited fractional percentages until the user moves the slider.

@@ -1,4 +1,4 @@
-Dark Corners of the Earth Launcher 0.4.4
+Dark Corners of the Earth Launcher 0.4.5
 ==================================================
 
 A launcher and fix pack for Call of Cthulhu: Dark Corners of the Earth (GOG release) on
@@ -128,6 +128,7 @@ Notes
 
 Versions
 --------
+  0.4.5  Stereo headphone profile and 5.1 compatibility guidance.
   0.4.4  Keep gameplay FOV through camera rebuilds and extend its range to 50-160%.
   0.4.3  Vertical field-of-view slider with 1% steps and a live percentage.
   0.4.2  Optional Cheats tab for gameplay, unlocks and developer options.

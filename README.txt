@@ -1,4 +1,4 @@
-Dark Corners of the Earth Launcher 0.4.3
+Dark Corners of the Earth Launcher 0.4.4
 ==================================================
 
 A launcher and fix pack for Call of Cthulhu: Dark Corners of the Earth (GOG release) on
@@ -31,7 +31,7 @@ Display
     Set a custom resolution in the launcher if needed.
   * The 3D camera uses the render aspect ratio. Menus, HUD and text on wide displays are
     centered in a 4:3 area. CoCFix by cerwym informed these fixes.
-  * The Display tab has a vertical field-of-view slider from 80% to 130%.
+  * The Display tab has a vertical field-of-view slider from 50% to 160%.
     Set it to 100% for the original field of view.
   * Display mode: fullscreen, borderless window or window, all safe with Alt+Tab. The
     original crashes on Alt+Tab in fullscreen, because it resets the graphics device without
@@ -125,6 +125,7 @@ Notes
 
 Versions
 --------
+  0.4.4  Keep gameplay FOV through camera rebuilds and extend its range to 50-160%.
   0.4.3  Vertical field-of-view slider with 1% steps and a live percentage.
   0.4.2  Optional Cheats tab for gameplay, unlocks and developer options.
   0.4.1  Game-driven XInput rumble, optional analog lean, separate character lighting,

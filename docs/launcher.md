@@ -23,10 +23,16 @@ that file to pick new ones. No game text comes with the launcher.
 | **Resolution** | **Automatic** reads your monitor's full resolution on every start. On wide displays, menus and HUD elements are centred in a 4:3 area while the 3D view fills the screen |
 | **Custom resolution** | Select the check box to enter a size that isn't in the list. The list is turned off while it's on. A width and height, such as `2560x1440` (1440p), sets both. A width alone, such as `2560`, gives 16:9 |
 | **Display mode** | **Fullscreen (60 Hz)**, **Borderless window** or **Window**. All three survive Alt+Tab |
-| **Vertical field of view** | Drag the slider or focus it and use the arrow keys to adjust the original vertical field of view in 1% steps, from 80% to 130%. Set it to 100% for the original field of view |
+| **Vertical field of view** | Drag the slider or focus it and use the arrow keys to set the gameplay camera multiplier from 50% to 160% in 1% steps. Walking, running, and crouching keep their own camera angles and transitions. Set it to 100% for the original framing |
 | **VSync** | Syncs frames to the display. With it off, a frame limiter keeps the game at 60 fps |
 
 The game is capped at 60 fps to avoid broken scripts and the known stairs and bookcase bugs.
+
+The GOG player settings include separate `FieldOfVision`, `FieldOfVisionSneakMode`, and
+`FieldOfVisionMax` values alongside special camera settings. The launcher multiplies the angle
+chosen by the player camera after its movement-state interpolation. Aspect correction still
+uses the display dimensions. In-game comparison at 4:3, 16:9, and ultrawide is tracked in
+[launcher issue #45](https://github.com/coreydwillis/DCotE-Launcher/issues/45).
 
 ## Graphics
 
@@ -137,6 +143,11 @@ difficulty levels or the cinematics gallery, then return to the menu. Unlocks ca
 
 Enable the **Debug menu** along with **Start in fly mode** so you can return to normal movement. Script cheats
 apply to the original GOG level archives. A mod that replaces an archive takes priority for that level.
+
+**All weapons** can crash the game during a scripted character action if you carry a gun the level normally
+does not give you. Turn off the cheat and reload from before you received the extra weapons if this happens.
+
+**Hide in-engine cutscene overlays** removes grain and letterboxing from real-time cutscenes. Use **Graphics > Keep videos in 4:3** for prerecorded videos and **Game > Intro videos** to choose which startup videos play.
 
 ## Mods
 

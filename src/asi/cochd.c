@@ -183,7 +183,7 @@ static void load_settings(void)
     cfg.xbox_brightness = lstrcmpiA(buf, "Xbox") == 0;
     cfg.single_core = GetPrivateProfileIntA("Enhancements", "SingleCore", 0, ini_path) != 0;
     cfg.fov_scale = ini_double("Enhancements", "FovScale", 1.0);
-    if (!(cfg.fov_scale >= 0.80 && cfg.fov_scale <= 1.30))
+    if (!(cfg.fov_scale >= 0.50 && cfg.fov_scale <= 1.60))
         cfg.fov_scale = 1.0;
     cfg.cursor_scale = ini_double("Enhancements", "CursorScale", 0.0);
     if (!(cfg.cursor_scale >= 1.0 && cfg.cursor_scale <= 8.0))
@@ -429,6 +429,11 @@ static IDirect3DBaseTexture9 *ui_texture0;
 static const DWORD game_aspect_bits = 0x3FA9ACA5;
 typedef void (__fastcall *SetProjection_t)(void *, void *, float, float);
 static SetProjection_t real_SetProjection;
+
+/* The player camera calls this wrapper after choosing and interpolating the current FOV. */
+#define PLAYER_SET_PROJECTION 0x4352C0
+typedef void (__fastcall *SetPlayerProjection_t)(void *, void *, float);
+static SetPlayerProjection_t real_SetPlayerProjection;
 
 static float ui_map_x(float x)
 {
@@ -729,7 +734,6 @@ static void __fastcall Hook_SetProjection(void *self, void *edx, float fov, floa
     if (bits == game_aspect_bits && (ui_backbuffer_w || game_w) && (ui_backbuffer_h || game_h)) {
         aspect = (float)(ui_backbuffer_w ? ui_backbuffer_w : game_w) /
                  (float)(ui_backbuffer_h ? ui_backbuffer_h : game_h);
-        fov *= (float)cfg.fov_scale;
         if (InterlockedCompareExchange(&logged, 1, 0) == 0)
             logm("camera aspect corrected to %.4f", aspect);
     }
@@ -750,6 +754,42 @@ static void patch_camera_aspect(void)
     }
     real_SetProjection = (SetProjection_t)install_detour(CAMERA_SET_PROJECTION, prologue, 6, Hook_SetProjection);
     logm("camera aspect hook: %s", real_SetProjection ? "installed" : "FAILED");
+}
+
+static void __fastcall Hook_SetPlayerProjection(void *camera, void *edx, float fov)
+{
+    static LONG logged;
+    float scaled = fov * (float)cfg.fov_scale;
+
+    /* Wide in-game camera effects can exceed the perspective limit at 160%. */
+    if (scaled > 179.0f)
+        scaled = 179.0f;
+
+    /* Keep the displayed angle on the camera as well as in its projection matrix.
+     * The game reuses it to rebuild projection when the far clip distance changes.
+     * Movement interpolation keeps its own unscaled angle and passes it here. */
+    real_SetPlayerProjection(camera, edx, scaled);
+    if (InterlockedCompareExchange(&logged, 1, 0) == 0)
+        logm("player camera FOV: %.2f -> %.2f (scale %.3f)", fov, scaled, cfg.fov_scale);
+}
+
+static void patch_player_fov(void)
+{
+    static const BYTE wrapper[] = {
+        0x8B,0x44,0x24,0x04, 0x68,0xA5,0xAC,0xA9,0x3F, 0x50,
+        0xE8,0xF1,0xF4,0xFF,0xFF, 0xC2,0x04,0x00
+    };
+    const BYTE *target = (const BYTE *)PLAYER_SET_PROJECTION;
+
+    if (cfg.fov_scale == 1.0)
+        return;
+    if (IsBadReadPtr(target, sizeof(wrapper)) || memcmp(target, wrapper, sizeof(wrapper)) != 0) {
+        logm("player camera FOV hook: signature mismatch, skipped");
+        return;
+    }
+    /* Copy only the first two instructions. The relative call stays at its original address. */
+    real_SetPlayerProjection = (SetPlayerProjection_t)install_detour(PLAYER_SET_PROJECTION, wrapper, 9, Hook_SetPlayerProjection);
+    logm("player camera FOV hook: %s", real_SetPlayerProjection ? "installed" : "FAILED");
 }
 
 /* GuiDrawRect stores x/y in SHORTs and computes c95.xy as 1/(size * packing scale).
@@ -3147,7 +3187,7 @@ static void write_crash_files(EXCEPTION_POINTERS *ep)
     if (file != INVALID_HANDLE_VALUE) {
         GlobalMemoryStatusEx(&mem);
         len = _snprintf_s(text, sizeof(text), _TRUNCATE,
-            "CoCHD 0.4.3\r\nException %08lX at %p, thread %lu\r\n"
+            "CoCHD 0.4.4\r\nException %08lX at %p, thread %lu\r\n"
             "Backbuffer %lux%lu, display mode %d, MSAA %u, refresh %lu Hz, Xbox lighting %d\r\n"
             "Free virtual address space: %llu MiB\r\nVerbose game log: %s\r\n",
             ep->ExceptionRecord->ExceptionCode, ep->ExceptionRecord->ExceptionAddress, GetCurrentThreadId(),
@@ -3291,7 +3331,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         load_settings();
         if (cfg.log)
             log_file = fopen(log_path, "w");
-        logm("CoCHD.asi 0.4.3 - %s", ini_path);
+        logm("CoCHD.asi 0.4.4 - %s", ini_path);
         if (cfg.single_core) {
             DWORD_PTR process_mask, system_mask;
             BOOL applied = GetProcessAffinityMask(GetCurrentProcess(), &process_mask, &system_mask) &&
@@ -3317,6 +3357,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         if (cfg.save_notice_placement)
             patch_save_notice();
         patch_camera_aspect();
+        patch_player_fov();
         real_SHGetValueA = (SHGetValueA_t)patch_iat("SHLWAPI.dll", "SHGetValueA", Hook_SHGetValueA);
         real_Direct3DCreate9 = (Direct3DCreate9_t)patch_iat("d3d9.dll", "Direct3DCreate9", Hook_Direct3DCreate9);
         if (cfg.save_time_24h)

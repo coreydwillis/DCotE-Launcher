@@ -5,7 +5,7 @@ namespace CoCHD
 {
     static class Version
     {
-        public const string Text = "0.4.3";
+        public const string Text = "0.4.4";
     }
 
     /// <summary>The product's name and its web pages.</summary>
@@ -119,21 +119,21 @@ namespace CoCHD
             { "cheat_InfiniteAmmo", new[] { "Unendlich Munition", "Infinite ammo" } },
             { "cheat_InfiniteAmmo_desc", new[] { "Beim Schießen wird keine Munition verbraucht.", "Firing keeps your ammo count the same." } },
             { "cheat_GiveAllWeapons", new[] { "Alle Waffen", "All weapons" } },
-            { "cheat_GiveAllWeapons_desc", new[] { "Gibt dir zu Levelbeginn Waffen und Munition. Skriptszenen können dein Inventar ändern.", "Grants weapons and ammo when a level starts. Reloads and scripted scenes may still change your inventory." } },
+            { "cheat_GiveAllWeapons_desc", new[] { "Gibt dir zu Levelbeginn Waffen und Munition. Waffen, die in diesem Level nicht vorgesehen sind, können bei geskripteten Aktionen einen Absturz verursachen.", "Grants weapons and ammo at level start. Carrying a gun the level does not normally give you can crash the game during scripted character actions." } },
             { "cheat_DoubleEscapeTime", new[] { "Doppelte Fluchtzeit", "Double escape time" } },
             { "cheat_DoubleEscapeTime_desc", new[] { "Verdoppelt die Zeit für jeden Abschnitt der Flucht durch die Lufttunnel.", "Doubles each timed stage in the air-filled tunnels." } },
             { "cheat_Unlocks", new[] { "Freischaltungen", "Unlocks" } },
             { "cheat_UnlockDifficulty", new[] { "Schwierigkeitsgrade freischalten", "Unlock difficulties" } },
             { "cheat_UnlockDifficulty_desc", new[] { "Starte einmal ein neues Spiel, um alle Schwierigkeitsgrade freizuschalten.", "Start a new game once to unlock all difficulty levels." } },
             { "cheat_UnlockCinematics", new[] { "Filmsequenzen freischalten", "Unlock cinematics" } },
-            { "cheat_UnlockCinematics_desc", new[] { "Starte einmal ein neues Spiel, um die Filmgalerie freizuschalten.", "Start a new game once to unlock the cinematics gallery." } },
+            { "cheat_UnlockCinematics_desc", new[] { "Starte einmal ein neues Spiel, um die Filmgalerie im Menü freizuschalten.", "Start a new game once to unlock the cinematics gallery in the main menu." } },
             { "cheat_UnlockAllContent", new[] { "Bonusinhalte freischalten", "Unlock bonus content" } },
             { "cheat_UnlockAllContent_desc", new[] { "Öffnet die Bonusinhalte unabhängig vom Spielfortschritt.", "Opens the bonus content menu without the usual progression requirements." } },
             { "cheat_ExtendedEndMovie", new[] { "Immer das erweiterte Ende zeigen", "Always show the extended ending" } },
             { "cheat_ExtendedEndMovie_desc", new[] { "Zeigt das erweiterte Ende unabhängig von der Abschlusswertung.", "Plays the extended ending regardless of completion score." } },
             { "cheat_Presentation", new[] { "Zwischensequenzen", "Cutscenes" } },
             { "cheat_NoFilmEffects", new[] { "Filmfilter in Zwischensequenzen ausblenden", "Hide in-engine cutscene overlays" } },
-            { "cheat_NoFilmEffects_desc", new[] { "Entfernt Filmkorn und Balken in Zwischensequenzen der Spiel-Engine.", "Hides film grain and letterboxing in in-engine cutscenes." } },
+            { "cheat_NoFilmEffects_desc", new[] { "Entfernt Filmkorn und Balken in Echtzeit-Zwischensequenzen. Das 4:3-Format vorgerenderter Videos stellst du unter Grafik ein.", "Hides film grain and letterboxing in real-time cutscenes. Use Graphics to set the 4:3 format of prerecorded videos." } },
             { "cheat_Developer", new[] { "Entwickleroptionen", "Developer options" } },
             { "cheat_DebugMenu", new[] { "Debug-Menü", "Debug menu" } },
             { "cheat_DebugMenu_desc", new[] { "Öffne das Menü mit F1. Navigiere mit W und X und bestätige mit Enter.", "Open with F1. Use W and X to navigate, and Enter to select." } },

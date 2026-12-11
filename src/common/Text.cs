@@ -5,7 +5,7 @@ namespace CoCHD
 {
     static class Version
     {
-        public const string Text = "0.4.4";
+        public const string Text = "0.4.5";
     }
 
     /// <summary>The product's name and its web pages.</summary>
@@ -192,9 +192,11 @@ namespace CoCHD
             { "spk_71", new[] { "7.1 Surround", "7.1 surround" } },
             { "au_open", new[] { "Windows-Sound", "Windows sound" } },
             { "au_windows_desc", new[] { "In Windows eingestellt: {0}.", "Set in Windows: {0}." } },
-            { "au_output", new[] { "Lautsprecherausgabe", "Speaker output" } },
-            { "au_output_default", new[] { "Spielstandard", "Game default" } },
-            { "au_output_desc", new[] { "5.1 nur mit Surround-Lautsprechern. Gilt ab dem nächsten Spielstart.", "Use 5.1 with surround speakers. Applies on the next game launch." } },
+            { "au_output", new[] { "Audioprofil", "Audio profile" } },
+            { "au_output_default", new[] { "Lautsprecher (Standard)", "Speakers (default)" } },
+            { "au_headphones", new[] { "Kopfhörer (Stereo)", "Headphones (stereo)" } },
+            { "au_output_desc", new[] { "Gilt ab dem nächsten Spielstart.", "Applies on the next game launch." } },
+            { "au_surround_note", new[] { "5.1 ist für Surround-Lautsprecher vorgesehen. Bei Stereo können laute Effekte verzerren und Dialoge ausfallen.", "5.1 requires physical surround speakers. On stereo devices, loud effects may distort and dialogue may drop out." } },
             { "au_subtitles", new[] { "Untertitel", "Subtitles" } },
             { "au_note", new[] { "Das Spiel mischt seinen Ton selbst (FMOD Ex, ohne EAX). Lautstärken stellst du im Spiel ein.", "The game mixes its own sound (FMOD Ex, without EAX). Set the volume levels in the game." } },
 

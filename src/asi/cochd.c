@@ -110,7 +110,7 @@ static struct {
     int character_lighting; /* 0 follows the preset, 1 PC, 2 Xbox */
     UINT character_specular;
     double fov_scale, cursor_scale;
-    BOOL log, audio_surround, audio_trace, crash_report, crash_dump;
+    BOOL log, audio_headphones, audio_surround, audio_trace, crash_report, crash_dump;
 } cfg;
 
 /* film grain on/off ([Display] FilmGrain), read by the naked grain_wrap */
@@ -225,7 +225,8 @@ static void load_settings(void)
     if (cfg.pad_curve < 1.0 || cfg.pad_curve > 4.0) cfg.pad_curve = 2.0;
 
     cfg.log = GetPrivateProfileIntA("Debug", "Log", 0, ini_path) != 0;
-    cfg.audio_surround = GetPrivateProfileIntA("Audio", "Surround", 0, ini_path) == 1;
+    cfg.audio_headphones = GetPrivateProfileIntA("Audio", "Headphones", 0, ini_path) == 1;
+    cfg.audio_surround = !cfg.audio_headphones && GetPrivateProfileIntA("Audio", "Surround", 0, ini_path) == 1;
     cfg.audio_trace = GetPrivateProfileIntA("Debug", "AudioTrace", 0, ini_path) != 0;
     cfg.crash_report = GetPrivateProfileIntA("Debug", "CrashReport", 1, ini_path) != 0;
     cfg.crash_dump = GetPrivateProfileIntA("Debug", "CrashDump", 0, ini_path) != 0;
@@ -2630,7 +2631,7 @@ static unsigned sound_modes_seen;
 
 /* Adapted from CoCFix (Peter Lockett, MIT). Only change the verified main
  * mixer call. A rejected or non-six-channel configuration retries in stereo. */
-static int init_audio_51(void *sys, int channels, unsigned flags, void *extra, HMODULE fm,
+static int init_audio_profile(void *sys, int channels, unsigned flags, void *extra, HMODULE fm,
                          FMOD_GetSoftwareFormat_t format, const void *caller)
 {
     static const BYTE site[] = { 0xA1,0x20,0x49,0x6F,0x00,0x6A,0x00,0x68,0x00,0x09,0x00,0x00,
@@ -2649,7 +2650,7 @@ static int init_audio_51(void *sys, int channels, unsigned flags, void *extra, H
 
     if (caller != (const void *)0x438567)
         return real_FMOD_System_Init(sys, channels, flags, extra);
-    if (!fm || !format || !sys || IsBadReadPtr((void *)0x438553, sizeof(site)) ||
+    if (!fm || !sys || IsBadReadPtr((void *)0x438553, sizeof(site)) ||
         IsBadReadPtr((void *)0x43857F, sizeof(reload)) || IsBadReadPtr((void *)0x43961C, sizeof(thunk)) ||
         IsBadReadPtr((void *)0x6F4920, sizeof(void *)) ||
         memcmp((void *)0x438553, site, sizeof(site)) || memcmp((void *)0x43857F, reload, sizeof(reload)) ||
@@ -2661,10 +2662,20 @@ static int init_audio_51(void *sys, int channels, unsigned flags, void *extra, H
     set_mode = (SetMode)GetProcAddress(fm, "FMOD_System_SetSpeakerMode");
     get_version = (GetVersion)GetProcAddress(fm, "FMOD_System_GetVersion");
     close_audio = (CloseAudio)GetProcAddress(fm, "FMOD_System_Close");
-    if (!set_mode || !get_version || !close_audio || get_version(sys, &version) || version != 0x00040105) {
+    if (!set_mode || !get_version || (cfg.audio_surround && (!format || !close_audio)) ||
+        get_version(sys, &version) || version != 0x00040105) {
         logm("audio: unrecognized FMOD API; using game default");
         return real_FMOD_System_Init(sys, channels, flags, extra);
     }
+    if (cfg.audio_headphones) {
+        code = set_mode(sys, 2); /* FMOD_SPEAKERMODE_STEREO */
+        if (code)
+            logm("audio: headphone stereo mode rejected (%d); using game default", code);
+        else
+            logm("audio: stereo requested for headphones");
+        return real_FMOD_System_Init(sys, channels, flags, extra);
+    }
+
     code = set_mode(sys, 4); /* FMOD_SPEAKERMODE_5POINT1 */
     if (code) {
         logm("audio: 5.1 mode rejected (%d); using game default", code);
@@ -2701,8 +2712,9 @@ static int WINAPI Hook_FMOD_System_Init(void *sys, int channels, unsigned flags,
     FMOD_GetSoftwareFormat_t fmt = fm ? (FMOD_GetSoftwareFormat_t)GetProcAddress(fm, "FMOD_System_GetSoftwareFormat") : NULL;
     FMOD_GetHardwareChannels_t hw = fm ? (FMOD_GetHardwareChannels_t)GetProcAddress(fm, "FMOD_System_GetHardwareChannels") : NULL;
     int sm = -1, out = -1, rate = 0, f = 0, och = 0, ich = 0, res = 0, bits = 0, h2 = 0, h3 = 0, ht = 0;
-    int r = cfg.audio_surround ? init_audio_51(sys, channels, flags, extra, fm, fmt, _ReturnAddress()) :
-                                 real_FMOD_System_Init(sys, channels, flags, extra);
+    int r = (cfg.audio_headphones || cfg.audio_surround)
+        ? init_audio_profile(sys, channels, flags, extra, fm, fmt, _ReturnAddress())
+        : real_FMOD_System_Init(sys, channels, flags, extra);
 
     if (!log_file)
         return r;
@@ -3187,7 +3199,7 @@ static void write_crash_files(EXCEPTION_POINTERS *ep)
     if (file != INVALID_HANDLE_VALUE) {
         GlobalMemoryStatusEx(&mem);
         len = _snprintf_s(text, sizeof(text), _TRUNCATE,
-            "CoCHD 0.4.4\r\nException %08lX at %p, thread %lu\r\n"
+            "CoCHD 0.4.5\r\nException %08lX at %p, thread %lu\r\n"
             "Backbuffer %lux%lu, display mode %d, MSAA %u, refresh %lu Hz, Xbox lighting %d\r\n"
             "Free virtual address space: %llu MiB\r\nVerbose game log: %s\r\n",
             ep->ExceptionRecord->ExceptionCode, ep->ExceptionRecord->ExceptionAddress, GetCurrentThreadId(),
@@ -3331,7 +3343,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         load_settings();
         if (cfg.log)
             log_file = fopen(log_path, "w");
-        logm("CoCHD.asi 0.4.4 - %s", ini_path);
+        logm("CoCHD.asi 0.4.5 - %s", ini_path);
         if (cfg.single_core) {
             DWORD_PTR process_mask, system_mask;
             BOOL applied = GetProcessAffinityMask(GetCurrentProcess(), &process_mask, &system_mask) &&
@@ -3386,7 +3398,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         }
         if (cfg.log || cfg.pad)
             real_DirectInput8Create = (DirectInput8Create_t)patch_iat("DINPUT8.dll", "DirectInput8Create", Hook_DirectInput8Create);
-        if (cfg.log || cfg.audio_surround)
+        if (cfg.log || cfg.audio_headphones || cfg.audio_surround)
             real_FMOD_System_Init = (FMOD_System_Init_t)patch_iat("fmodex.dll", "FMOD_System_Init", Hook_FMOD_System_Init);
         if (cfg.log || mods_on)
             real_FMOD_CreateSound = (FMOD_CreateSound_t)patch_iat("fmodex.dll", "FMOD_System_CreateSound", Hook_FMOD_CreateSound);

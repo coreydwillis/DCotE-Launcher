@@ -1,4 +1,4 @@
-﻿Dark Corners of the Earth Launcher 0.4.4: third-party components
+﻿Dark Corners of the Earth Launcher 0.4.5: third-party components
 ==========================================================================
 
 Ultimate ASI Loader 7.7.0  (Engine\dinput8.dll)

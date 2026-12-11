@@ -72,16 +72,18 @@ several shader packs instead, enable them under **Mods**.
 
 ![Sound](images/launcher-sound-light.png)
 
-The game mixes its audio in software with FMOD Ex. Use **Game default** for stereo speakers or headphones.
+The game mixes its audio in software with FMOD Ex. Audio profile changes take effect on the next game launch.
 
 | Setting | What it does |
 |---|---|
 | **Speakers** | Shows the Windows speaker setup. **Windows sound** opens the Windows settings to change it |
-| **Speaker output** | **Game default** keeps the original mixer setup. **5.1 surround** requests six-channel output on the next game launch |
+| **Audio profile** | **Speakers (default)** keeps the original mix. **Headphones (stereo)** requests stereo. **5.1 surround** requests six-channel output |
 | **Subtitles** | Turns subtitles on or off |
 
-Choose **5.1 surround** with a physical surround speaker setup. Headphones and stereo speakers may lose dialogue
-or crackle even if Windows reports surround output. If FMOD cannot start a six-channel mix, the launcher retries in stereo.
+Use **5.1 surround** only with physical surround speakers. On stereo speakers or headphones, loud effects such as
+gunshots may distort and dialogue may drop out, even if Windows reports surround support. If you hear these symptoms,
+choose **Speakers (default)** or **Headphones (stereo)** as appropriate, then restart the game. If FMOD cannot start
+a six-channel mix, the launcher retries in stereo.
 Set volume levels in the game's own menu.
 
 ## Mouse & Keyboard

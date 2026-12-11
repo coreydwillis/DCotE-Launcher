@@ -1,4 +1,4 @@
-Dark Corners of the Earth Launcher 0.4.4
+Dark Corners of the Earth Launcher 0.4.5
 ==================================================
 
 A launcher and fix pack for Call of Cthulhu: Dark Corners of the Earth (GOG release) on
@@ -104,8 +104,11 @@ Controller
 
 Sound
 -----
-  The Sound tab offers optional 5.1 surround with a physical surround speaker setup.
-  It takes effect on the next game launch. Use Game default on headphones or stereo speakers.
+  The Sound tab offers Speakers (default game mix), Headphones (stereo), and 5.1 Surround.
+  Use 5.1 Surround only with physical surround speakers. On stereo speakers or headphones,
+  loud effects such as gunshots may distort and dialogue may drop out, even if Windows reports
+  surround support. Select Speakers (default) or Headphones (stereo) as appropriate, then
+  restart the game.
   Set volume levels in the game's own menu.
 
 Mods
@@ -125,6 +128,7 @@ Notes
 
 Versions
 --------
+  0.4.5  Stereo headphone profile and 5.1 compatibility guidance.
   0.4.4  Keep gameplay FOV through camera rebuilds and extend its range to 50-160%.
   0.4.3  Vertical field-of-view slider with 1% steps and a live percentage.
   0.4.2  Optional Cheats tab for gameplay, unlocks and developer options.

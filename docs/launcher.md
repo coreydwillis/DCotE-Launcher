@@ -143,8 +143,9 @@ difficulty levels or the cinematics gallery, then return to the menu. Unlocks ca
 | **Cutscenes** | Hide the overlay in in-engine cutscenes |
 | **Developer options** | Debug menu (F1), developer continue, fly mode, reach arm, and the new-game map picker |
 
-Enable the **Debug menu** along with **Start in fly mode** so you can return to normal movement. Script cheats
-apply to the original GOG level archives. A mod that replaces an archive takes priority for that level.
+Enable the **Debug menu** along with **Start in fly mode** so you can return to normal movement.
+**All weapons** also works with rebuilt GOG level bundles when they retain the verified
+`GeneralPreLevelSetup` script. The other script cheats use stock GOG level archives.
 
 **All weapons** can crash the game during a scripted character action if you carry a gun the level normally
 does not give you. Turn off the cheat and reload from before you received the extra weapons if this happens.

@@ -1,6 +1,8 @@
 /* DCoTEPatch script offsets described by CoCFix (MIT, see CREDITS.md).
  * Level archives share three adjacent integer literals in generalprelevelsetup.
- * Offsets are for the stock GOG archives. Mods retain their own compiled layouts. */
+ * Offsets are for stock GOG archives. Rebuilt archives can move the shared weapon switch. */
+
+#include "weapon_switch.h"
 
 enum Cheat {
     CHEAT_GodMode = 1 << 0, CHEAT_InfiniteAmmo = 1 << 1,
@@ -142,6 +144,28 @@ static void stage_script_cheats(HANDLE file, const CheatScript *script, ScriptEd
     }
 }
 
+static void stage_rebuilt_weapons(HANDLE file, const char *name, LONGLONG size, ScriptEdits *changes)
+{
+    static const BYTE enabled = 1;
+    BYTE *archive;
+    DWORD offset;
+    BOOL found;
+
+    /* The original level bundles are under 2 MiB. Bound reads of unknown mod files. */
+    if (!(cheats & CHEAT_GiveAllWeapons) || size <= 0 || size > 64 * 1024 * 1024)
+        return;
+    archive = HeapAlloc(GetProcessHeap(), 0, (SIZE_T)size);
+    if (!archive)
+        return;
+    found = read_script_at(file, 0, archive, (DWORD)size) &&
+            find_rebuilt_weapon_switch(archive, (DWORD)size, &offset);
+    if (found && archive[offset] != enabled)
+        stage_script_edit(changes, offset, &enabled, sizeof(enabled));
+    HeapFree(GetProcessHeap(), 0, archive);
+    logm("cheats: GiveAllWeapons %s for %s", found ? "verified in rebuilt script" :
+         "skipped (rebuilt script differs)", name);
+}
+
 static void apply_cheat_read(const ScriptEdits *changes, BYTE *bytes, DWORD offset, DWORD length)
 {
     unsigned i;
@@ -188,13 +212,18 @@ static void track_cheat_script(HANDLE handle, const char *name, BOOL redirected)
         ScriptEdits edits = { 0 };
         if (!(cheats & (LEVEL_SWITCHES | script->extra)) || _stricmp(base, script->filename))
             continue;
-        if (redirected || !GetFileSizeEx(handle, &size) || size.QuadPart != script->size) {
-            logm("cheats: script changes skipped for %s (%s)", base, redirected ? "mod replacement" : "size differs");
+        if (!GetFileSizeEx(handle, &size))
             return;
+        if (!redirected && size.QuadPart == script->size) {
+            stage_script_cheats(handle, script, &edits);
+        } else {
+            if (cheats & ((LEVEL_SWITCHES & ~CHEAT_GiveAllWeapons) | script->extra))
+                logm("cheats: stock-only script changes skipped for %s (%s)", base,
+                     redirected ? "mod replacement" : "size differs");
+            stage_rebuilt_weapons(handle, base, size.QuadPart, &edits);
         }
         /* This is a newly opened synchronous handle. Restore its initial read
          * position before handing it to the CRT. */
-        stage_script_cheats(handle, script, &edits);
         if (!SetFilePointerEx(handle, zero, NULL, FILE_BEGIN) || !edits.count)
             return;
         AcquireSRWLockExclusive(&cheat_files_lock);

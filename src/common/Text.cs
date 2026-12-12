@@ -1,11 +1,11 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Globalization;
 
 namespace CoCHD
 {
     static class Version
     {
-        public const string Text = "0.4.5";
+        public const string Text = "0.4.6";
     }
 
     /// <summary>The product's name and its web pages.</summary>

@@ -147,6 +147,7 @@ Versions
          start with the Modern (WASD) keys. Saved key bindings don't change.
          Adds your downloads of Sharp Corners of the Earth (Graphics) and ReShade (new page),
          with switches for both.
+         Messages and questions match the launcher's design.
   0.4.10 Guards one cause of crashes when skipping an in-game cutscene. The About page links
          to every credited project.
   0.4.9  Bodies After Death for combat and scripted deaths. All Weapons supports

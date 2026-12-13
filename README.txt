@@ -1,4 +1,4 @@
-Dark Corners of the Earth Launcher 0.4.5
+Dark Corners of the Earth Launcher
 ==================================================
 
 A launcher and fix pack for Call of Cthulhu: Dark Corners of the Earth (GOG release) on
@@ -6,6 +6,13 @@ Windows 10 and 11. It fixes the game's known problems, runs it at your monitor's
 and adds controller and mod pack support.
 
 Online guide: https://github.com/coreydwillis/DCotE-Launcher/tree/main/docs
+
+Bodies After Death
+------------------
+  In Game > Gameplay, choose how long bodies remain visible after combat or scripted
+  deaths. The default is 5 minutes. Choose 1 minute, 15 minutes, Never Fade, or Game
+  Original. Never Fade keeps supported bodies until the level unloads. An explicit
+  setting in an applied Mod Studio project or mod pack overrides the launcher.
 
 Install
 -------
@@ -128,6 +135,8 @@ Notes
 
 Versions
 --------
+  0.4.9  Bodies After Death for combat and scripted deaths. All Weapons supports
+         verified level bundles rebuilt by Mod Studio.
   0.4.5  Stereo headphone profile and 5.1 compatibility guidance.
   0.4.4  Keep gameplay FOV through camera rebuilds and extend its range to 50-160%.
   0.4.3  Vertical field-of-view slider with 1% steps and a live percentage.

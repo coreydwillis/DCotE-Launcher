@@ -22,6 +22,14 @@
 
 The launcher replaces the game's original launcher. It fixes the problems the PC version is known for, runs the game at your monitor's resolution, and adds controller and mod pack support. Uninstalling it puts the game folder back exactly as it was.
 
+### Feature spotlight — Bodies After Death
+
+Keep bodies visible after a fight. **Game > Bodies After Death** gives combat and scripted deaths **five minutes**
+by default. Choose **Stay 1 Minute** for a shorter wait, **Stay 15 Minutes** for longer scenes, **Never Fade** to keep
+supported bodies until the level unloads, or **Game Original** for the original timing.
+
+[Bodies After Death guide](docs/launcher.md#bodies-after-death)
+
 The launcher includes:
 
 - **Fixes** - No crash on Alt+Tab, a 60 fps cap that avoids the stairs and bookcase bugs, and working brightness and screen flashes.
@@ -32,7 +40,6 @@ The launcher includes:
 - **Mouse and Keyboard** - Smooth mouse look at any frame rate and key bindings you can change before you play.
 - **Controllers** - Xbox, DualShock 4, and DualSense controllers with the original Xbox layout.
 - **Cheats** - Optional DCoTEPatch and CoCFix gameplay cheats, unlocks, and developer options for the GOG game.
-- **Bodies After Death** - In the Game tab, choose when combat and scripted deaths fade. The default is Stay 5 Minutes. Game Original restores the game's timing, and Never Fade holds bodies until the level unloads. An applied Mod Studio project or mod pack can override this choice.
 - **Mod Packs** - Import and play packs made with [DCoTE Mod Studio](https://github.com/coreydwillis/DCoTE-mods).
 
 The launcher matches your Windows settings, including light or dark mode and your accent color.

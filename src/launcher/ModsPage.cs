@@ -208,7 +208,7 @@ namespace CoCHD
                     var lib = mods ?? new ModLibrary(dir);
                     bool exists;
                     string id = lib.ZipPackId(d.FileName, out exists);
-                    if (exists && MessageBox.Show(this, T.Get("mods_replace", id), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                    if (exists && !MessageDialog.Ask(this, Text, T.Get("mods_replace", id), Severity.Info, T.Get("mods_replace_yes")))
                         return;
                     bool wasOn = lib.IsEnabled(id);
                     id = lib.ImportZip(d.FileName);
@@ -220,7 +220,7 @@ namespace CoCHD
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(this, T.Get("mods_importfail", ex.Message), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageDialog.Show(this, Text, T.Get("mods_importfail", ex.Message), Severity.Warning);
                 }
             }
         }
@@ -441,8 +441,7 @@ namespace CoCHD
             }
             if (errors.Count == 0)
                 return true;
-            return MessageBox.Show(this, T.Get("err_mods", string.Join("\n", errors.ToArray())), Text,
-                                   MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes;
+            return MessageDialog.Ask(this, Text, T.Get("err_mods", string.Join("\n", errors.ToArray())), Severity.Warning, T.Get("btn_play"));
         }
 
         // dcotemod mods apply, without a window; its errors are the lines that start with "ERROR: "

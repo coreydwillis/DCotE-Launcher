@@ -16,7 +16,7 @@ namespace CoCHD
                     dir = Game.DemoDir = System.IO.Path.GetFullPath(a.Substring(6).Trim('"'));
             if (dir == null)
             {
-                MessageBox.Show(T.Get("err_nogame"), Product.Name, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageDialog.Show(null, Product.Name, T.Get("err_nogame"), Severity.Error);
                 return 1;
             }
             T.LoadLanguage(dir);

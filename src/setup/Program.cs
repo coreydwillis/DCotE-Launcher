@@ -89,17 +89,17 @@ namespace CoCHD
             if (uninstall && dir != null)
             {
                 // Apps & Features / launcher: ask, then run like the button in the window
-                if (MessageBox.Show(T.Get("su_uninstall_confirm"), T.Get("su_title"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                if (!MessageDialog.Ask(null, T.Get("su_title"), T.Get("su_uninstall_confirm"), Severity.Info, T.Get("su_uninstall")))
                     return 0;
                 try
                 {
                     new Installer(_ => { }).Uninstall(dir);
-                    MessageBox.Show(T.Get("su_removed"), T.Get("su_title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageDialog.Show(null, T.Get("su_title"), T.Get("su_removed"), Severity.Success);
                     return 0;
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(ex.Message, T.Get("su_title"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    MessageDialog.Show(null, T.Get("su_title"), ex.Message, Severity.Error);
                     return 1;
                 }
             }
@@ -135,11 +135,11 @@ namespace CoCHD
             try
             {
                 new Installer(_ => { }).Install(dir, Options(args, dir));
-                MessageBox.Show(form, T.Get("su_success"), form.Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageDialog.Show(form, form.Text, T.Get("su_success"), Severity.Success);
             }
             catch (Exception ex)
             {
-                MessageBox.Show(form, ex.Message, form.Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageDialog.Show(form, form.Text, ex.Message, Severity.Error);
             }
             form.Close();
         }

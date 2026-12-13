@@ -84,7 +84,7 @@ Invoke-Checked 'launcher' { & $csc @cscBase "/out:$launcher" "/resource:$payload
 
 Write-Host '== GOG Settings forwarder'
 $gogLauncher = Join-Path $obj 'CoCDCoTELauncher.exe'
-Invoke-Checked 'GOG Settings forwarder' { & $csc @cscBase "/out:$gogLauncher" "$src\compat\GogLauncher.cs" }
+Invoke-Checked 'GOG Settings forwarder' { & $csc @cscBase /nowarn:0649 "/out:$gogLauncher" @common "$src\compat\GogLauncher.cs" }
 
 Write-Host '== DCotELauncher_Setup.exe'
 # payload\Engine\... is installed into the game folder as is; the asi and launcher come from the build

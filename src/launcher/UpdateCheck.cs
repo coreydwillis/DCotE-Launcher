@@ -96,7 +96,7 @@ namespace CoCHD
             if (found == null)
             {
                 if (manual)
-                    MessageBox.Show(owner, T.Get("upd_failed"), Product.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageDialog.Show(owner, Product.Name, T.Get("upd_failed"), Severity.Warning);
                 return;     // not marked as done today: try again next start
             }
             string latest = found[0].TrimStart('v', 'V');
@@ -115,15 +115,14 @@ namespace CoCHD
             }
             if (newer && (manual || !told || Forced))
             {
-                if (MessageBox.Show(owner, T.Get("upd_available", latest, Version.Text), Product.Name,
-                                    MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+                if (MessageDialog.Ask(owner, Product.Name, T.Get("upd_available", latest, Version.Text), Severity.Info, T.Get("upd_open")))
                 {
                     try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(found[1]) { UseShellExecute = true }); }
                     catch (Exception) { }
                 }
             }
             else if (manual)
-                MessageBox.Show(owner, T.Get("upd_current", Version.Text), Product.Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageDialog.Show(owner, Product.Name, T.Get("upd_current", Version.Text), Severity.Success);
         }
 
         /// <summary>True when version a (such as 0.3.11) is later than b. Parts that aren't numbers count as 0.</summary>

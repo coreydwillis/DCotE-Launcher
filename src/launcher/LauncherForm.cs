@@ -738,7 +738,7 @@ namespace CoCHD
         /// <summary>Shows the defaults on every page. Like any other change, they're saved by Apply or Play.</summary>
         void ResetSettings()
         {
-            if (MessageBox.Show(this, T.Get("reset_confirm"), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+            if (!MessageDialog.Ask(this, Text, T.Get("reset_confirm"), Severity.Warning, T.Get("reset_button")))
                 return;
             LoadDefaults();
             SetStatus(T.Get("reset_done"), Ink.Good);
@@ -1097,7 +1097,7 @@ namespace CoCHD
             }
             catch (Exception) { }
             try { Process.Start(new ProcessStartInfo(found) { UseShellExecute = true }); }
-            catch (Exception ex) { MessageBox.Show(this, ex.Message, T.Get("info_manual")); }
+            catch (Exception ex) { MessageDialog.Show(this, T.Get("info_manual"), ex.Message, Severity.Error); }
         }
 
         // ---- values --------------------------------------------------------------------------------
@@ -1483,7 +1483,7 @@ namespace CoCHD
         {
             if (Game.IsRunning())
             {
-                MessageBox.Show(this, T.Get("err_running"), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageDialog.Show(this, Text, T.Get("err_running"), Severity.Warning);
                 return false;
             }
             try
@@ -1496,7 +1496,7 @@ namespace CoCHD
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, T.Get("err_save", ex.Message), Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageDialog.Show(this, Text, T.Get("err_save", ex.Message), Severity.Error);
                 return false;
             }
         }
@@ -1531,7 +1531,7 @@ namespace CoCHD
             {
                 Show();
                 padTimer.Start();
-                MessageBox.Show(this, T.Get("err_start", ex.Message), Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageDialog.Show(this, Text, T.Get("err_start", ex.Message), Severity.Error);
             }
         }
 

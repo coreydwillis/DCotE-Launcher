@@ -22,7 +22,8 @@ static class GogLauncher
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "Dark Corners of the Earth Launcher", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Application.SetCompatibleTextRenderingDefault(false);
+            CoCHD.MessageDialog.Show(null, "Dark Corners of the Earth Launcher", ex.Message, CoCHD.Severity.Error);
             return 1;
         }
     }

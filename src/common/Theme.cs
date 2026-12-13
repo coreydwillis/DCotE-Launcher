@@ -328,7 +328,8 @@ namespace CoCHD
             GlyphSpeed = "", GlyphSwap = "", GlyphFilm = "", GlyphPhoto = "", GlyphResize = "",
             GlyphSync = "", GlyphFilter = "", GlyphClock = "", GlyphSkip = "", GlyphLink = "",
             GlyphCode = "", GlyphHelp = "", GlyphMemory = "", GlyphAccess = "\uE776", GlyphColor = "\uE790",
-            GlyphFontSize = "\uE8E9", GlyphShake = "\uE877", GlyphBright = "\uE706", GlyphEye = "\uE7B3";
+            GlyphFontSize = "\uE8E9", GlyphShake = "\uE877", GlyphBright = "\uE706", GlyphEye = "\uE7B3",
+            GlyphPerson = "\uE77B", GlyphShine = "\uE734", GlyphLamp = "\uEA80", GlyphSliders = "\uE9E9";
 
         // ---- shapes and sizes -----------------------------------------------------------------------------
 

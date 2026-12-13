@@ -4,14 +4,16 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
 namespace CoCHD
 {
-    /// <summary>Locating and validating the GOG installation of Call of Cthulhu: Dark Corners of the Earth.</summary>
+    /// <summary>Locating and validating the GOG or Steam installation of Call of Cthulhu: Dark Corners of the Earth.</summary>
     static class Game
     {
         public const string GogId = "1189711155";
+        const int BuildTime = 0x43F60CAC;       // when 1.0(A) was linked
         public const string EngineDir = "Engine";
         public const string Exe = @"Engine\CoCMainWin32.exe";
         public const string LauncherExe = @"Engine\DCotELauncher.exe";
@@ -66,6 +68,23 @@ namespace CoCHD
             return null;
         }
 
+        /// <summary>The Steam version next to the GOG version, or the other way around. Null without a second copy.</summary>
+        public static GameCopy OtherCopy(string dir)
+        {
+            bool steam = IsSteam(dir);
+            foreach (var candidate in Candidates().Where(c => !string.IsNullOrEmpty(c)))
+            {
+                try
+                {
+                    var other = Path.GetFullPath(candidate.Trim().TrimEnd('\\', '"'));
+                    if (File.Exists(Path.Combine(other, Exe)) && IsSteam(other) != steam)
+                        return new GameCopy { Dir = other, Steam = !steam };
+                }
+                catch (Exception) { }       // a broken path in the registry
+            }
+            return null;
+        }
+
         static IEnumerable<string> Candidates()
         {
             // the folder this program runs from: Engine (replaced launcher) or _HDPatch (uninstaller copy)
@@ -85,6 +104,27 @@ namespace CoCHD
                     }
                 }
             }
+            foreach (var library in SteamLibraries())
+                yield return Path.Combine(library, @"steamapps\common\Call of Cthulhu");
+        }
+
+        static IEnumerable<string> SteamLibraries()
+        {
+            string steam;
+            using (var root = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Default))
+                steam = ReadValue(root, @"Software\Valve\Steam", "SteamPath");
+            if (string.IsNullOrEmpty(steam))
+                return new string[0];
+            steam = steam.Replace('/', '\\');
+            var all = new List<string>();
+            try
+            {
+                foreach (Match m in Regex.Matches(File.ReadAllText(Path.Combine(steam, @"steamapps\libraryfolders.vdf")), "\"path\"\\s+\"([^\"]+)\""))
+                    all.Add(m.Groups[1].Value.Replace(@"\\", @"\"));
+            }
+            catch (Exception) { }
+            all.Add(steam);     // last: the registry has it in lower case
+            return all;
         }
 
         static string ReadValue(RegistryKey root, string path, string name)
@@ -134,6 +174,24 @@ namespace CoCHD
         }
 
         /// <summary>Steam's copy protection adds a .bind section and encrypts the code until the game runs.</summary>
+        public static bool IsSteam(string dir)
+        {
+            try
+            {
+                return IsSteamBuild(Header(dir));
+            }
+            catch (Exception) { return false; }
+        }
+
+        /// <summary>The start of the game's exe: enough for its flags and the list of its sections.</summary>
+        public static byte[] Header(string dir)
+        {
+            var head = new byte[4096];
+            using (var f = File.Open(Path.Combine(dir, Exe), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                f.Read(head, 0, head.Length);
+            return head;
+        }
+
         static bool IsSteamBuild(byte[] exe)
         {
             if (exe.Length < 0x40)
@@ -177,8 +235,16 @@ namespace CoCHD
             var b = File.ReadAllBytes(exe);
             if (IsSteamBuild(b))
             {
-                c.Problems.Add(T.Get("chk_steam"));
-                c.Version = "CoCMainWin32.exe (Steam)";
+                // Steam keeps the code encrypted until the game runs, so only the build's date tells which one it is.
+                // CoCHD.asi compares the code itself before it changes anything.
+                c.Steam = true;
+                bool known = BitConverter.ToInt32(b, BitConverter.ToInt32(b, 0x3C) + 8) == BuildTime;
+                c.Version = "CoCMainWin32.exe Steam" + (known ? " 1.0(A)" : "");
+                if (!known)
+                    c.Problems.Add(T.Get("chk_sig", "Steam"));
+                if (!File.Exists(Path.Combine(dir, @"Engine\fmodex.dll")))
+                    c.Problems.Add(T.Get("chk_missing", @"Engine\fmodex.dll"));
+                c.Ok = c.Problems.Count == 0;
                 return c;
             }
             if (Signatures.Find(b, Signatures.Resolution) < 0)
@@ -196,8 +262,15 @@ namespace CoCHD
         }
     }
 
+    class GameCopy
+    {
+        public string Dir;
+        public bool Steam;
+    }
+
     class GameCheck
     {
+        public bool Steam;
         public bool Ok;
         public bool Tested;
         public bool LargeAddressAware;
@@ -217,9 +290,13 @@ namespace CoCHD
 
         public static int Find(byte[] b, int?[] pat, int start = 0)
         {
+            byte first = (byte)pat[0].Value;
             for (int i = start; i + pat.Length <= b.Length; i++)
             {
-                int j = 0;
+                i = Array.IndexOf(b, first, i, b.Length - pat.Length + 1 - i);
+                if (i < 0)
+                    return -1;
+                int j = 1;
                 while (j < pat.Length && (pat[j] == null || b[i + j] == pat[j]))
                     j++;
                 if (j == pat.Length)

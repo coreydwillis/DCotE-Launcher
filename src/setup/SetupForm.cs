@@ -46,6 +46,15 @@ namespace CoCHD
             var l = Theme.Label(T.Get("su_folder"), Theme.BodyStrong);
             l.Location = new Point(M, y);
             Controls.Add(l);
+            // both versions installed: choose one
+            var other = initialDir == null || Game.DemoDir != null ? null : Game.OtherCopy(initialDir);
+            if (other != null)
+            {
+                var edition = new Segments("GOG", "Steam") { Selected = other.Steam ? 0 : 1, AccessibleName = T.Get("ed_choice"), Height = 28 };
+                edition.Location = new Point(W - M - edition.Width, y - 8);
+                edition.Chosen += (o, e) => path.Text = (edition.Selected == 1) == other.Steam ? other.Dir : initialDir;
+                Controls.Add(edition);
+            }
             path.Bounds = new Rectangle(M, y + 26, W - 2 * M - 128, 32);
             path.Text = Game.Display(initialDir) ?? "";
             path.Box.TextChanged += (o, e) => Revalidate();
@@ -160,8 +169,8 @@ namespace CoCHD
             }
             else
             {
-                checkBar.Severity = c.Tested ? Severity.Success : Severity.Warning;
-                checkBar.Text = (c.Tested ? T.Get("su_ok_tested") : T.Get("su_ok_untested")) + "\n" + c.Version;
+                checkBar.Severity = c.Tested ? Severity.Success : c.Steam ? Severity.Info : Severity.Warning;
+                checkBar.Text = T.Get(c.Steam ? "su_ok_steam" : c.Tested ? "su_ok_tested" : "su_ok_untested") + "\n" + c.Version;
             }
             Relayout();
             bool installed = Installer.IsInstalled(Dir);

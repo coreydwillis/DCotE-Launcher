@@ -58,6 +58,7 @@ namespace CoCHD
                     }
                     else
                     {
+                        Archive.CheckZipSpace(source, game);
                         using (var zip = ZipFile.OpenRead(source))
                         {
                             int done = 0;

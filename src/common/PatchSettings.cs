@@ -41,11 +41,13 @@ namespace CoCHD
         public string Resolution = "auto";      // auto | WxH
         public string Mode = "fullscreen";      // fullscreen | borderless | windowed
         public bool VSync = true;
+        public int FrameRate = 60;
+        public const int MaxFrameRate = 240;
         public int Anisotropy = 16;
         public int Msaa = 4;                     // D3DMULTISAMPLE_TYPE: 0, 2, 4, 8
         public bool FilmGrain = true;
         public bool LampGlow = true;
-        public bool XboxLighting, XboxBrightness, SingleCore, TexturePack;
+        public bool XboxLighting, XboxBrightness, SingleCore;
         public string CharacterLighting = "Follow";
         public int CharacterSpecular = 100;
         public bool CrashReport = true, CrashDump;
@@ -104,6 +106,13 @@ namespace CoCHD
         List<string[]> shown;
         public void MarkShown() { shown = IniValues(); }
 
+        /// <summary>Everything Save writes, as one text: tells whether something was changed.</summary>
+        public string State()
+        {
+            return string.Join("\n", IniValues().Select(v => v[2]).Concat(new[] { Msaa.ToString(Inv), Subtitles.ToString(), Language, LargeAddressAware.ToString() })
+                .Concat(SkippedIntros.OrderBy(i => i, StringComparer.Ordinal)));
+        }
+
         /// <summary>What a new install sets. The game's language stays, since the setup picks it from Windows.</summary>
         public static PatchSettings Defaults(string dir, string language, string[] shippedIni)
         {
@@ -123,6 +132,7 @@ namespace CoCHD
             s.Resolution = hd.Get("Display", "Resolution", s.Resolution);
             s.Mode = hd.Get("Display", "Mode", s.Mode).ToLowerInvariant();
             s.VSync = ParseInt(hd.Get("Display", "VSync"), 1) != 0;
+            s.FrameRate = CheckFrameRate(ParseInt(hd.Get("Display", "FPSLimit"), 60));
             s.Anisotropy = ParseInt(hd.Get("Display", "Anisotropy"), s.Anisotropy);
             s.FilmGrain = ParseInt(hd.Get("Display", "FilmGrain"), 1) != 0;
             s.PillarboxVideos = ParseInt(hd.Get("Display", "PillarboxVideos"), 1) != 0;
@@ -136,7 +146,6 @@ namespace CoCHD
             s.CrashDump = ParseInt(hd.Get("Debug", "CrashDump"), 0) != 0;
             s.XboxBrightness = string.Equals(hd.Get("Enhancements", "Brightness", "PC"), "Xbox", StringComparison.OrdinalIgnoreCase);
             s.SingleCore = ParseInt(hd.Get("Enhancements", "SingleCore"), 0) != 0;
-            s.TexturePack = ParseInt(hd.Get("Enhancements", "TexturePack"), 0) != 0;
             s.FovScale = hd.Get("Enhancements", "FovScale", s.FovScale);
             s.CursorScale = hd.Get("Enhancements", "CursorScale", s.CursorScale);
             s.ModernMouse = !string.Equals(hd.Get("Mouse", "Mode", "sens"), "off", StringComparison.OrdinalIgnoreCase);
@@ -178,7 +187,7 @@ namespace CoCHD
             }
             s.Subtitles = SubtitlesOn(GameOptions.Load().Subtitles);
             s.SkippedIntros = HiddenIntros(dir);
-            try { s.LargeAddressAware = Game.IsLargeAddressAware(File.ReadAllBytes(Path.Combine(dir, Game.Exe))); }
+            try { s.LargeAddressAware = Game.IsLargeAddressAware(Game.Header(dir)); }
             catch (Exception) { }
             return s;
         }
@@ -191,6 +200,7 @@ namespace CoCHD
             set("Display", "Resolution", Resolution);
             set("Display", "Mode", Mode);
             set("Display", "VSync", VSync ? "1" : "0");
+            set("Display", "FPSLimit", FrameRate.ToString(CultureInfo.InvariantCulture));
             set("Display", "Anisotropy", Anisotropy.ToString(Inv));
             set("Display", "FilmGrain", FilmGrain ? "1" : "0");
             set("Display", "PillarboxVideos", PillarboxVideos ? "1" : "0");
@@ -204,7 +214,6 @@ namespace CoCHD
             set("Enhancements", "FovScale", FovScale);
             set("Enhancements", "CursorScale", CursorScale);
             set("Enhancements", "SingleCore", SingleCore ? "1" : "0");
-            set("Enhancements", "TexturePack", TexturePack ? "1" : "0");
             set("Mouse", "Mode", ModernMouse ? "sens" : "off");
             set("Mouse", "Sens", Sens.ToString("0.00", Inv));
             set("Mouse", "FrameIndependent", ModernMouse ? "1" : "0");
@@ -255,19 +264,26 @@ namespace CoCHD
             if (shown != null && ModernMouse && values.First(v => v[1] == "Sens")[2] != shown.First(v => v[1] == "Sens")[2])
                 hd.Set("Mouse", "Mode", "sens");
             int fps = ParseInt(hd.Get("Display", "FPSLimit"), 0);
-            if (fps < 1 || fps > 60)
-                hd.Set("Display", "FPSLimit", "60");
+            if (fps != CheckFrameRate(fps))
+                hd.Set("Display", "FPSLimit", CheckFrameRate(fps).ToString(CultureInfo.InvariantCulture));
             hd.Save();
             resetIni = null;
             shown = values;
         }
 
+        static int CheckFrameRate(int fps)
+        {
+            return fps < 1 ? 60 : Math.Min(fps, MaxFrameRate);
+        }
+
         /// <summary>Turns the exe's Large Address Aware bit on or off; nothing is written when it's already right.</summary>
         public static void SetLargeAddressAware(string dir, bool on)
         {
+            if (Game.IsSteam(dir) || Game.IsLargeAddressAware(Game.Header(dir)) == on)
+                return;
             var exe = Path.Combine(dir, Game.Exe);
             var bytes = File.ReadAllBytes(exe);
-            if (Game.IsLargeAddressAware(bytes) != on && Game.SetLargeAddressAware(bytes, on))
+            if (Game.SetLargeAddressAware(bytes, on))
                 FileUtil.WriteAtomic(exe, bytes);
         }
 

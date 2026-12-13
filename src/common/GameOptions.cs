@@ -272,6 +272,8 @@ namespace CoCHD
             }
         }
 
+        public string State() { return data == null ? "" : Convert.ToBase64String(data); }
+
         /// <summary>Save writes every value of the launcher, also unchanged ones (Reset all settings).</summary>
         public void WriteAll() { read = null; }
 

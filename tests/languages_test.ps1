@@ -37,7 +37,7 @@ if ($now.Entries -ne $now.Texts.Count + $now.Twice.Count) { Fail "$($now.Entries
 foreach ($key in $now.Twice) { Fail "$key is there twice" }
 
 # names, a version line, and a shortcut that Windows can't always save with a Japanese name
-$sameAsEnglish = 'kiss_caption', 'tex_title', 'hero_launcher', 'su_hero', 'lnk_uninstall'
+$sameAsEnglish = 'kiss_caption', 'hero_launcher', 'su_hero', 'lnk_uninstall'
 foreach ($key in $now.Texts.Keys) {
     $t = $now.Texts[$key]
     if ($t.Count -ne $now.Codes.Count) { Fail "$key has $($t.Count) texts, but there are $($now.Codes.Count) languages: $($now.Codes -join ', ')"; continue }

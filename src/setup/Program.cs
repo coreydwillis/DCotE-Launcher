@@ -7,7 +7,7 @@ using System.Windows.Forms;
 namespace CoCHD
 {
     /// <summary>
-    /// DCotELauncher_Setup.exe [/install | /uninstall] [/dir="..."] [/silent] [/nodesktop] [/nostartmenu] [/nolaa] [/intros] [/theme=light|dark] [/demo="..."] [/snapshot="..."]
+    /// DCotELauncher_Setup.exe [/install | /uninstall] [/dir="..."] [/silent] [/nodesktop] [/nostartmenu] [/nolaa] [/intros] [/open] [/theme=light|dark] [/demo="..."] [/snapshot="..."]
     /// Without /install or /uninstall the setup window opens.
     /// </summary>
     static class Program
@@ -23,13 +23,27 @@ namespace CoCHD
             {
                 // the temporary uninstaller copy removes itself once it has exited
                 if (Has(args, "/fromtemp"))
-                    Process.Start(new ProcessStartInfo("cmd.exe", "/c ping 127.0.0.1 -n 3 >nul & del \"" + Application.ExecutablePath + "\"")
-                    {
-                        CreateNoWindow = true,
-                        WindowStyle = ProcessWindowStyle.Hidden,
-                        UseShellExecute = false,
-                    });
+                    RemoveTemporaryCopy();
             }
+        }
+
+        const string TempName = "DCotELauncher_Uninstall.exe", TempFolder = "DCotELauncher-";
+
+        static void RemoveTemporaryCopy()
+        {
+            string folder = Path.GetDirectoryName(Application.ExecutablePath);
+            if (!Path.GetFileName(folder).StartsWith(TempFolder, StringComparison.OrdinalIgnoreCase))
+                return;
+            // the path goes in a variable, so no character in it can end the command and start another
+            var psi = new ProcessStartInfo(WindowsFiles.System("cmd.exe"), "/v:off /c ping 127.0.0.1 -n 3 >nul & del \"%DCOTE_TMP%\\" + TempName + "\" & rmdir \"%DCOTE_TMP%\"")
+            {
+                CreateNoWindow = true,
+                WindowStyle = ProcessWindowStyle.Hidden,
+                UseShellExecute = false,
+                WorkingDirectory = Environment.SystemDirectory,
+            };
+            psi.EnvironmentVariables["DCOTE_TMP"] = folder;
+            using (Process.Start(psi)) { }
         }
 
         static int Run(string[] args)
@@ -58,8 +72,10 @@ namespace CoCHD
             if (uninstall && dir != null && !Has(args, "/fromtemp") &&
                 string.Equals(Path.GetFileName(exeDir), Game.PatchDir, StringComparison.OrdinalIgnoreCase))
             {
-                var tmp = Path.Combine(Path.GetTempPath(), "DCotELauncher_Uninstall.exe");
-                File.Copy(Application.ExecutablePath, tmp, true);
+                // a new folder each time: in one with a known name, another program could leave files for the copy to load
+                var tmp = Path.Combine(Path.GetTempPath(), TempFolder + Guid.NewGuid().ToString("N"), TempName);
+                Directory.CreateDirectory(Path.GetDirectoryName(tmp));
+                File.Copy(Application.ExecutablePath, tmp);
                 var rest = string.Join(" ", args.Select(Quote)) + " /fromtemp /dir=\"" + dir + "\"";
                 Process.Start(new ProcessStartInfo(tmp, rest) { UseShellExecute = false });
                 return 0;
@@ -107,6 +123,14 @@ namespace CoCHD
                 }
             }
 
+            // from the launcher, for the other version of the game: the folder may need admin rights
+            if (install && dir != null && !Installer.CanWrite(dir) && !Installer.IsElevated())
+            {
+                try { Process.Start(new ProcessStartInfo(Application.ExecutablePath, string.Join(" ", args.Select(Quote))) { Verb = "runas", UseShellExecute = true }); }
+                catch (System.ComponentModel.Win32Exception) { }        // the user declined the UAC prompt
+                return 0;
+            }
+
             var form = new SetupForm(dir);
             if (install && dir != null)
                 form.Shown += (o, e) => form.BeginInvoke(new Action(() => AutoInstall(form, args)));
@@ -138,7 +162,13 @@ namespace CoCHD
             try
             {
                 new Installer(_ => { }).Install(dir, Options(args, dir));
-                MessageDialog.Show(form, form.Text, T.Get("su_success"), Severity.Success);
+                if (Has(args, "/open"))
+                {
+                    // Explorer starts it, so it doesn't inherit admin rights from the setup
+                    using (Process.Start(new ProcessStartInfo(WindowsFiles.Explorer, "\"" + Path.Combine(dir, Game.LauncherExe) + "\"") { UseShellExecute = false })) { }
+                }
+                else
+                    MessageDialog.Show(form, form.Text, T.Get("su_success"), Severity.Success);
             }
             catch (Exception ex)
             {
@@ -190,7 +220,8 @@ namespace CoCHD
 
         static string Quote(string a)
         {
-            return a.Contains(" ") ? "\"" + a + "\"" : a;
+            // a backslash at the end would take the closing quote with it
+            return a.Contains(" ") ? "\"" + a + (a.EndsWith("\\") ? "\\" : "") + "\"" : a;
         }
     }
 }

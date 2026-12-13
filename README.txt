@@ -1,7 +1,7 @@
 Dark Corners of the Earth Launcher
 ==================================================
 
-A launcher and fix pack for Call of Cthulhu: Dark Corners of the Earth (GOG release) on
+A launcher and fix pack for Call of Cthulhu: Dark Corners of the Earth (GOG or Steam) on
 Windows 10 and 11. It fixes the game's known problems, runs it at your monitor's resolution,
 and adds controller and mod pack support.
 
@@ -9,7 +9,7 @@ Online guide: https://github.com/coreydwillis/DCotE-Launcher/tree/main/docs
 
 Install
 -------
-  Run DCotELauncher_Setup.exe. It finds the game through GOG, checks the game files and installs.
+  Run DCotELauncher_Setup.exe. It looks for GOG and Steam installs, checks the game files and installs.
   Then start the game from "Dark Corners of the Earth Launcher" (desktop or Start
   menu), or from GOG Galaxy as usual. The fixes are active either way.
   DCotELauncher.exe is installed in Engine. GOG Galaxy's "Settings" entry opens it through
@@ -34,20 +34,17 @@ Display
   * The Display page has a vertical field-of-view slider from 50% to 160%.
     Set it to 100% for the original field of view.
   * Display mode: fullscreen, borderless window or window, all safe with Alt+Tab. The
-    original crashes on Alt+Tab in fullscreen, because it resets the graphics device without
-    releasing its resources. "Fullscreen" is therefore a borderless window over the whole
-    monitor, and the monitor runs at 60 Hz while you play (back to the desktop rate on exit).
-  * Frame rate locked to 60 fps. Above that, the game is unstable: crashes, hanging scripts,
-    and the known stairs and bookcase bugs. VSync at 60 Hz in fullscreen, otherwise a precise
-    frame limiter.
+    launcher uses a windowed Direct3D device in all modes. Fullscreen may change the display
+    refresh rate for the selected cap and restores the desktop rate on exit.
+  * The default cap is 60 FPS. Higher options are experimental and may still cause crashes
+    or prevent progress. VSync waits for the display refresh to reduce tearing. The frame-rate
+    cap also applies with VSync off.
 
 Graphics
 --------
   * MSAA anti-aliasing and up to 16x anisotropic texture filtering.
   * A glow around lamps, which the PC version leaves out. Can be turned off.
   * Xbox lighting and brightness presets, and 4:3 framing for prerecorded videos.
-  * Sharp Corners of the Earth (HD textures by Ridiculous Death): download it from Nexus Mods
-    and choose the files on the Graphics page. The game's own files aren't replaced.
   * ReShade, with qUINT or the Nostalgy preset: download them and choose the files on the
     ReShade page, which also has an on/off switch and the most useful settings.
   * The in-game brightness option and screen flashes work again. The game sets both with a
@@ -143,6 +140,8 @@ Notes
 
 Versions
 --------
+  0.4.23 Experimental frame-rate caps up to 240 FPS, fixes for long-running game clocks
+         and loose-object push damping, and updated fullscreen and VSync labels.
   0.4.22 Loading Screens on the Game page keeps the hints up long enough to read. Fixed a crash at
          start with shortened mod settings, and one when a script changes a missing character.
          Blue and red lamps glow in their color. Subtitles can be as small as 50%, and their

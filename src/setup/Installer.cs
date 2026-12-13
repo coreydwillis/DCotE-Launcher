@@ -22,10 +22,14 @@ namespace CoCHD
     {
         const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\CoCDCotEHDPatch";
         public const string ShortcutName = Product.Name + ".lnk";
+        // both versions can be installed, so the Steam version's shortcuts and Apps & Features entry have their own names
+        const string SteamSuffix = " (Steam)";
+        static string ShortcutFor(bool steam) { return steam ? Product.Name + SteamSuffix + ".lnk" : ShortcutName; }
+        static string UninstallKeyFor(bool steam) { return steam ? UninstallKey + "Steam" : UninstallKey; }
         // the shortcut's earlier names (HD Patch 1.3.4 and earlier, Complete Launcher 1.4.0): removed on update and uninstall
         static readonly string[] OldShortcutNames = { "Call of Cthulhu - HD Launcher.lnk", "Dark Corners of the Earth Complete Launcher.lnk" };
         // start menu entries that run the uninstaller (every language, old and new names, so any of them is removed again)
-        static readonly string[] UninstallShortcuts = T.All("lnk_uninstall").Select(n => n + ".lnk").Concat(new[]
+        static readonly string[] UninstallShortcuts = T.All("lnk_uninstall").SelectMany(n => new[] { n + ".lnk", n + SteamSuffix + ".lnk" }).Concat(new[]
         {
             "Dark Corners of the Earth Complete Launcher entfernen.lnk", "Uninstall Dark Corners of the Earth Complete Launcher.lnk",
             "Call of Cthulhu – HD Patch entfernen.lnk", "Call of Cthulhu - Remove HD Patch.lnk",
@@ -33,13 +37,13 @@ namespace CoCHD
         const string Resource = "payload/";
         static readonly string[] LegacySetupFiles = { "CoCLauncher_Setup.exe", "CoCHD_Setup.exe" };
 
-        // files of the GOG release the patch replaces or changes; backed up before the first install
+        // files of the game the patch replaces or changes; backed up before the first install
         static readonly string[] Replaced = { Game.GogLauncherExe, Game.Exe, @"Engine\dinput8.dll" };
         // files the patch adds (removed again on uninstall, unless restored from the backup)
         static readonly string[] Added =
         {
             @"Engine\dinput8.dll", @"Engine\scripts\CoCHD.asi", @"Engine\scripts\CoCHD.ini", @"Engine\scripts\CoCHD.log",
-            Game.LauncherExe, ShortcutName,
+            Game.LauncherExe, ShortcutName, ShortcutFor(true),
             "Call of Cthulhu - HD Launcher.lnk", "Dark Corners of the Earth Complete Launcher.lnk",
         };
         // settings files a reinstall/update must not reset
@@ -71,7 +75,8 @@ namespace CoCHD
             {
                 if (!File.Exists(Path.Combine(dir, Game.GogLauncherExe)))
                     throw new FileNotFoundException(T.Get("chk_missing", Game.GogLauncherExe));
-                foreach (var name in Replaced)
+                // Steam's exe is never changed, and Steam may replace it: no copy of it
+                foreach (var name in Replaced.Where(n => !check.Steam || n != Game.Exe))
                     BackUp(dir, backup, name);
                 log(T.Get("log_backup", backup));
             }
@@ -119,7 +124,7 @@ namespace CoCHD
             // 3. Large Address Aware: one header bit of the exe (the original is in the backup)
             var exe = Path.Combine(dir, Game.Exe);
             var bytes = File.ReadAllBytes(exe);
-            if (o.LargeAddressAware != Game.IsLargeAddressAware(bytes) && Game.SetLargeAddressAware(bytes, o.LargeAddressAware))
+            if (!check.Steam && o.LargeAddressAware != Game.IsLargeAddressAware(bytes) && Game.SetLargeAddressAware(bytes, o.LargeAddressAware))
             {
                 FileUtil.WriteAtomic(exe, bytes);
                 if (o.LargeAddressAware)
@@ -176,21 +181,21 @@ namespace CoCHD
             }
             foreach (var name in UninstallShortcuts)
                 DeleteShortcut(Path.Combine(StartMenuDir(), name), dir);
-            Shortcut.Create(Path.Combine(dir, ShortcutName), launcher, engine, icon);
+            Shortcut.Create(Path.Combine(dir, ShortcutFor(check.Steam)), launcher, engine, icon);
             if (o.StartMenuShortcut)
             {
-                Shortcut.Create(Path.Combine(StartMenuDir(), ShortcutName), launcher, engine, icon);
-                Shortcut.Create(Path.Combine(StartMenuDir(), T.Get("lnk_uninstall") + ".lnk"), copy, dir, icon, "/uninstall");
+                Shortcut.Create(Path.Combine(StartMenuDir(), ShortcutFor(check.Steam)), launcher, engine, icon);
+                Shortcut.Create(Path.Combine(StartMenuDir(), T.Get("lnk_uninstall") + (check.Steam ? SteamSuffix : "") + ".lnk"), copy, dir, icon, "/uninstall");
             }
             else
-                DeleteShortcut(Path.Combine(StartMenuDir(), ShortcutName), dir);
-            var desktopLink = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), ShortcutName);
+                DeleteShortcut(Path.Combine(StartMenuDir(), ShortcutFor(check.Steam)), dir);
+            var desktopLink = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), ShortcutFor(check.Steam));
             if (o.DesktopShortcut)
                 Shortcut.Create(desktopLink, launcher, engine, icon);
             else
                 DeleteShortcut(desktopLink, dir);
             log(T.Get("log_shortcuts"));
-            Register(dir);
+            Register(dir, check.Steam);
             RemoveLegacyLauncher(dir);
             foreach (var name in LegacySetupFiles)
             {
@@ -249,11 +254,11 @@ namespace CoCHD
             return Environment.GetFolderPath(Environment.SpecialFolder.Programs);
         }
 
-        static void Register(string dir)
+        static void Register(string dir, bool steam)
         {
-            using (var k = Registry.CurrentUser.CreateSubKey(UninstallKey))
+            using (var k = Registry.CurrentUser.CreateSubKey(UninstallKeyFor(steam)))
             {
-                k.SetValue("DisplayName", Product.Name);
+                k.SetValue("DisplayName", Product.Name + (steam ? SteamSuffix : ""));
                 k.SetValue("DisplayVersion", Version.Text);
                 k.SetValue("Publisher", "Corey Willis");
                 k.SetValue("InstallLocation", dir);
@@ -297,9 +302,9 @@ namespace CoCHD
             RemoveLegacyLauncher(dir);
             RemoveLegacyWidescreenPlugin(dir);
             RemoveModPacks(dir);
-            // the launcher's copies of the Czech dub and the texture pack, and the ReShade files it added (its list is in _HDPatch)
+            // the launcher's copies of the Czech dub and (up to 0.4.22) of a texture pack, and the ReShade files it added (its list is in _HDPatch)
             Trees.Delete(Path.Combine(dir, @"mods\.VoicePacks"));
-            new TexturePack(dir).Remove();
+            Trees.Delete(Path.Combine(dir, @"mods\.TexturePacks"));
             new ReShade(dir).Uninstall();
             foreach (var name in Replaced)
             {
@@ -314,7 +319,7 @@ namespace CoCHD
             if (Directory.Exists(scripts) && !Directory.EnumerateFileSystemEntries(scripts).Any())
                 Directory.Delete(scripts);
             // shortcuts and the Apps & Features entry are shared by name: only remove them when they belong to this folder
-            foreach (var lnk in new[] { ShortcutName }.Concat(OldShortcutNames))
+            foreach (var lnk in new[] { ShortcutName, ShortcutFor(true) }.Concat(OldShortcutNames))
             {
                 DeleteShortcut(Path.Combine(StartMenuDir(), lnk), dir);
                 DeleteShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), lnk), dir);
@@ -333,8 +338,13 @@ namespace CoCHD
                 // only the folder of a still-running uninstaller copy can be locked; the game is clean
                 log(T.Get("log_leftover", patch, ex.Message));
             }
-            if (RegisteredFor(dir))
-                Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, false);
+            foreach (var key in new[] { UninstallKeyFor(false), UninstallKeyFor(true) })
+                if (RegisteredFor(key, dir))
+                    Registry.CurrentUser.DeleteSubKeyTree(key, false);
+            // what the launcher keeps for itself (quotes, start profile), unless it's still installed for the other version
+            if (!new[] { UninstallKeyFor(false), UninstallKeyFor(true) }.Any(key => { using (var k = Registry.CurrentUser.OpenSubKey(key)) return k != null; }))
+                try { Trees.Delete(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DCoTE Launcher")); }
+                catch (Exception) { }
             log(T.Get("log_uninstalled"));
         }
 
@@ -363,9 +373,9 @@ namespace CoCHD
                 Delete(lnk);
         }
 
-        static bool RegisteredFor(string dir)
+        static bool RegisteredFor(string key, string dir)
         {
-            using (var k = Registry.CurrentUser.OpenSubKey(UninstallKey))
+            using (var k = Registry.CurrentUser.OpenSubKey(key))
                 return k != null && IsInside(k.GetValue("InstallLocation") as string, dir);
         }
 

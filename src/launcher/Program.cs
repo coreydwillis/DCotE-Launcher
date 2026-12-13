@@ -5,11 +5,20 @@ namespace CoCHD
 {
     static class Program
     {
-        public static bool Simple, Scrolled;      // /kiss: open in the simple view (screenshots)
+        public static bool Simple, Scrolled, Editions;      // /kiss: open in the simple view (screenshots)
 
         [STAThread]
         static int Main(string[] args)
         {
+            // .NET notes which code a start needs, and prepares it on a second core at the next start
+            try
+            {
+                string profile = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DCoTE Launcher");
+                System.IO.Directory.CreateDirectory(profile);
+                System.Runtime.ProfileOptimization.SetProfileRoot(profile);
+                System.Runtime.ProfileOptimization.StartProfile("start.profile");
+            }
+            catch (Exception) { }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             var dir = Game.FindInstallDir();
@@ -27,6 +36,8 @@ namespace CoCHD
             {
                 if (a.Equals("/kiss", StringComparison.OrdinalIgnoreCase))
                     Simple = true;
+                if (a.Equals("/editions", StringComparison.OrdinalIgnoreCase))      // screenshots: as if both versions were installed
+                    Editions = true;
                 if (a.Equals("/scrolled", StringComparison.OrdinalIgnoreCase))      // for /snapshot: the end of each page
                     Scrolled = true;
                 if (a.StartsWith("/pages=", StringComparison.OrdinalIgnoreCase))    // for /snapshot: only these pages
@@ -58,6 +69,7 @@ namespace CoCHD
                 if (a.Equals("/update-check", StringComparison.OrdinalIgnoreCase))
                     UpdateCheck.Forced = true;
             form.Shown += (o, e) => UpdateCheck.OnStart(form, dir);
+            form.Shown += (o, e) => form.BeginInvoke(new Action(form.ContinueFromSteam));
             // /snapshot=<folder>: show every page for a moment and save it as a PNG (documentation, tests)
             foreach (var a in args)
             {

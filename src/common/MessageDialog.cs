@@ -28,7 +28,17 @@ namespace CoCHD
                 return d.ShowDialog(owner) == DialogResult.OK;
         }
 
-        MessageDialog(string title, string text, Severity severity, string action, bool alone)
+        /// <summary>Asks whether to save before leaving: Yes, No, or Cancel to stay.</summary>
+        public static DialogResult AskSave(IWin32Window owner, string title)
+        {
+            using (var d = new MessageDialog(title, T.Get("save_ask"), Severity.Info, T.Get("save_yes"), owner == null, T.Get("save_no")))
+            {
+                var answer = d.ShowDialog(owner);
+                return answer == DialogResult.OK ? DialogResult.Yes : answer;
+            }
+        }
+
+        MessageDialog(string title, string text, Severity severity, string action, bool alone, string no = null)
         {
             message = text;
             Text = title;
@@ -61,7 +71,8 @@ namespace CoCHD
             int top = pad + Math.Max(shown, icon.PreferredHeight) + Theme.S(24), right = width - pad;
             var ok = AddButton(action ?? T.Get("btn_ok"), true, DialogResult.OK);
             FluentButton cancel = action != null ? AddButton(T.Get("btn_cancel"), false, DialogResult.Cancel) : null;
-            foreach (var b in new[] { cancel, ok })
+            FluentButton other = no != null ? AddButton(no, false, DialogResult.No) : null;
+            foreach (var b in new[] { cancel, other, ok })
             {
                 if (b == null) continue;
                 b.Location = new Point(right - b.Width, top);

@@ -36,8 +36,8 @@ Links go to the issue that tracks each item. Plans can change, and there are no 
 | **Controllers** - Button prompts that match your controller, other layouts, and remapping for each button | [#55](https://github.com/coreydwillis/DCotE-Launcher/issues/55) |
 | **Graphics** - In-game brightness and shader preview, an FPS overlay, and an optional Xbox menu background | [#55](https://github.com/coreydwillis/DCotE-Launcher/issues/55) |
 | **Mods** - Pack updates and conflicts on the **Mods** page, and one source for the code shared with DCoTE Mod Studio | [#56](https://github.com/coreydwillis/DCotE-Launcher/issues/56) |
-| **Other releases** - Steam, whose exe is encrypted until the game runs, and retail copies | [#54](https://github.com/coreydwillis/DCotE-Launcher/issues/54) |
-| **Frame rates above 60 fps** - Find where physics, scripts, and timers depend on the frame rate. The cap stays until that's solved | [#53](https://github.com/coreydwillis/DCotE-Launcher/issues/53) |
+| **Other releases** - Verify Steam in-game and investigate retail copies | [#54](https://github.com/coreydwillis/DCotE-Launcher/issues/54) |
+| **Frame rates above 60 fps** - Experimental caps are available. Clock drift and push damping have engine-level fixes. Verify gameplay and investigate remaining collision and script cases. | [#53](https://github.com/coreydwillis/DCotE-Launcher/issues/53) |
 | **Languages** - Translations for the macOS and Linux previews | |
 
 ## Accessibility

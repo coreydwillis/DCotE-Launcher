@@ -104,7 +104,7 @@ try {
     Check ((Get-FileHash "$GameCopy\_HDPatch_Backup\Engine\CoCMainWin32.exe" -Algorithm SHA1).Hash -eq $exeBefore) 'backup still holds the original exe'
     Check ((Get-FileHash "$GameCopy\_HDPatch_Backup\Engine\CoCDCoTELauncher.exe" -Algorithm SHA1).Hash -eq 'B890A414C525FB44DC0E24223F43849AE5AEBB8A') 'backup still holds the original launcher'
 
-    # what the launcher adds for the Czech dub, Sharp Corners and ReShade (made up here) has to go with it
+    # what the launcher adds for the Czech dub and ReShade, and older versions for a texture pack (made up here), has to go with it
     New-Item -ItemType Directory -Force "$GameCopy\mods\.VoicePacks\Czech\Pc Sound\Voice" | Out-Null
     'x' | Set-Content "$GameCopy\mods\.VoicePacks\Czech\Pc Sound\Voice\a.ogg"
     New-Item -ItemType Directory -Force "$GameCopy\mods\.TexturePacks\SharpCorners\MainMenu", "$GameCopy\Engine\reshade-shaders\Shaders" | Out-Null
@@ -125,7 +125,7 @@ try {
     Check (-not (Test-Path "$GameCopy\mods\.TexturePacks") -and -not (Test-Path "$GameCopy\Engine\reshade-shaders")) 'texture pack and ReShade files removed'
     Check (-not (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\CoCDCotEHDPatch')) 'Apps & Features entry removed'
     Start-Sleep 4
-    Check (-not (Test-Path (Join-Path $env:TEMP 'DCotELauncher_Uninstall.exe'))) 'temporary uninstaller removed itself'
+    Check (-not (Test-Path (Join-Path $env:TEMP 'DCotELauncher-*'))) 'temporary uninstaller removed itself'
 }
 finally {
     # reg.exe reports success on stderr: run it through cmd so PowerShell does not treat that as an error

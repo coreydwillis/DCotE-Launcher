@@ -240,6 +240,100 @@ static void test_loading(void)
     check(TRUE, "no loading screen, no waiting");
 }
 
+/* ---- frame rate ---- */
+
+typedef void (__fastcall *ClockTick_t)(GameClock *, void *, float);
+
+/* runs a clock that already stands at `hours` for ten minutes: how far off it is, in percent */
+static double clock_error(double hours, int fps)
+{
+    GameClock c = { 0.0f, (float)(hours * 3600.0), 1.0f, 0, { 0 }, 1.0f };
+    float from = c.elapsed;
+    int i, frames = fps * 600;
+    for (i = 0; i < frames; i++)
+        ((ClockTick_t)0x4D00F0)(&c, NULL, 1.0f / fps);
+    return ((double)c.elapsed - from) / 600.0 * 100.0 - 100.0;
+}
+
+/* How much of a push a loose object gets in two seconds: the sum of force * time over the game's own steps. The collision
+   that follows isn't run. */
+static __declspec(naked) void s_body_end(void) { __asm { pop edi } __asm { pop esi } __asm { add esp, 50h } __asm { ret 4 } }
+static double push(int fps)
+{
+    static BYTE body[0x600];
+    double sum = 0;
+    int i;
+    memset(body, 0, sizeof(body));
+    *(float *)(body + 0x4A0) = 100000.0f;
+    for (i = 0; i < fps * 2; i++) {
+        sum += *(float *)(body + 0x4A0) / fps;
+        ((BodyStep_t)0x444C80)(body, NULL, 1.0f / fps);
+    }
+    return sum;
+}
+
+static void test_frame_rate(void)
+{
+    static const int rates[] = { 60, 120, 144, 165, 240 };
+    GameClock c = { 5.0f, 100.0f, 1.0f, 1, { 0 }, 1.0f };
+    double before = 0, after = 0, base, e;
+    float rest;
+    int i, h;
+
+    stub(0x450480, s_ret4);
+    stub(0x443A20, s_ret4);
+    stub(0x444EDC, s_body_end);
+    for (h = 1; h <= 20; h++)
+        for (i = 0; i < 5; i++) {
+            e = fabs(clock_error(h, rates[i]));
+            if (e > before) before = e;
+        }
+    printf("      the game's clocks are off by up to %.1f%%\n", before);
+    check(before > 5, "the game's own clocks run wrong late in a playthrough");
+    base = push(60);
+    e = push(120) / base;
+    printf("      a push at 120 fps: %.2f of the one at 60\n", e);
+    check(e < 0.6, "the game's own loose objects get about half of a push at 120 fps");
+
+    init_frame_rate();
+    cfg.fps = 60;
+    for (h = 1; h <= 20; h++)
+        for (i = 0; i < 5; i++) {
+            e = fabs(clock_error(h, rates[i]));
+            if (e > after) after = e;
+        }
+    printf("      with the fix: up to %.4f%%\n", after);
+    check(after < 0.01, "with the fix the clocks are right at every rate");
+    ((ClockTick_t)0x4D00F0)(&c, NULL, 0.01f);
+    check(c.delta == 0.0f && c.elapsed == 100.0f, "a paused clock stands still");
+    c.paused = 0, c.scale = 0.5f;
+    ((ClockTick_t)0x4D00F0)(&c, NULL, 0.5f);
+    check(c.delta == 0.25f && c.elapsed == 100.25f, "a slowed clock runs slower");
+    c.elapsed = 65536.0f, c.scale = 1.0f;
+    ((ClockTick_t)0x4D00F0)(&c, NULL, 0.001f);      /* leaves a rest */
+    c.elapsed = 10.0f;
+    ((ClockTick_t)0x4D00F0)(&c, NULL, 0.25f);
+    rest = c.elapsed;
+    check(rest == 10.25f, "a clock set by a savegame starts exactly there");
+    check(fabs(push(60) / base - 1) < 0.001, "a push at 60 fps is the game's own");
+    cfg.fps = 120;
+    for (i = 1; i < 5; i++) {
+        e = push(rates[i]) / base;
+        printf("      a push at %d fps: %.3f\n", rates[i], e);
+        check(fabs(e - 1) < 0.03, "a push is the same as at 60");
+    }
+    {
+        static BYTE body[0x600];
+        float *force = (float *)(body + 0x4A0);
+        *force = 100000.0f;
+        for (i = 0; i < 12; i++)
+            ((BodyStep_t)0x444C80)(body, NULL, (i & 1) ? 1.0f / 40.0f : 1.0f / 120.0f);
+        check(fabs(*force / 100000.0 - pow(PUSH_FADE, 12.0)) < 0.00001,
+              "a push decays by elapsed time across fast frames and slow frames");
+    }
+    cfg.fps = 60;
+}
+
 int main(int argc, char **argv)
 {
     char ini[MAX_PATH];
@@ -263,6 +357,7 @@ int main(int argc, char **argv)
     test_settings();
     test_scripts();
     test_loading();
+    test_frame_rate();
     puts(fails ? "FAILED" : "all passed");
     return fails;
 }

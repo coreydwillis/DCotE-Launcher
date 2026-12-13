@@ -94,7 +94,7 @@ namespace CoCHD
             {
                 var d = Path.Combine(dir, ModLibrary.PacksFolder);
                 Directory.CreateDirectory(d);
-                Process.Start("explorer.exe", "\"" + d + "\"");
+                WindowsFiles.OpenFolder(d);
             };
             var refresh = Theme.Button(T.Get("mods_refresh"), false, Theme.GlyphRefresh);
             refresh.Click += (o, e) => LoadMods();
@@ -210,6 +210,7 @@ namespace CoCHD
                     string id = lib.ZipPackId(d.FileName, out exists);
                     if (exists && !MessageDialog.Ask(this, Text, T.Get("mods_replace", id), Severity.Info, T.Get("mods_replace_yes")))
                         return;
+                    Archive.CheckZipSpace(d.FileName, dir);
                     bool wasOn = lib.IsEnabled(id);
                     id = lib.ImportZip(d.FileName);
                     LoadMods();
@@ -400,7 +401,10 @@ namespace CoCHD
         string ModTool()
         {
             var candidates = new List<string>();
-            if (mods != null && !string.IsNullOrEmpty(mods.Tool)) candidates.Add(mods.Tool);
+            // the path is from a file in the mods folder, which may be someone else's: only dcotemod, and only from this PC
+            if (mods != null && !string.IsNullOrEmpty(mods.Tool) && !mods.Tool.StartsWith(@"\\") && !mods.Tool.StartsWith("//") &&
+                mods.Tool.Replace('/', '\\').EndsWith(@"\dcotemod.exe", StringComparison.OrdinalIgnoreCase))
+                candidates.Add(mods.Tool);
             candidates.Add(Path.Combine(dir, @"_HDPatch\DCoTE-mods\dcotemod.exe"));
             candidates.Add(Path.Combine(dir, @"Engine\dcotemod.exe"));
             candidates.Add(Path.Combine(dir, ModLibrary.PacksFolder, "dcotemod.exe"));

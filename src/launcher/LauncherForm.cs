@@ -38,7 +38,7 @@ namespace CoCHD
         bool snapshot;
 
         // display
-        FluentCombo cbResolution, cbMode;
+        FluentCombo cbResolution, cbMode, cbFrameRate;
         FluentSlider slFov;
         decimal fovScale;
         TextField tbResolution;
@@ -98,6 +98,7 @@ namespace CoCHD
             // what the controls make of the settings: rounding there isn't a change
             TakeValues();
             s.MarkShown();
+            MarkSaved();
             ShowPage(0);
             UpdateStatus();
             Theme.ScaleToDpi(this);
@@ -155,6 +156,16 @@ namespace CoCHD
             Invalidate(true);
         }
 
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if (keyData == (Keys.Control | Keys.S))
+            {
+                Apply();
+                return true;
+            }
+            return base.ProcessCmdKey(ref msg, keyData);
+        }
+
         protected override bool ProcessDialogKey(Keys keyData)
         {
             if ((keyData & Keys.KeyCode) == Keys.Tab && !Theme.FocusVisible)
@@ -176,6 +187,7 @@ namespace CoCHD
             hero.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             hero.Paint += (o, e) => Banner.Paint(e.Graphics, hero.ClientRectangle, Theme.Window, T.Get("hero_launcher", Version.Text));
             BuildSimpleSwitch();
+            BuildEditionChoice();
             Controls.Add(hero);
 
             int mainY = Gap + HeroH + Gap, mainH = H - mainY - BottomH;
@@ -249,7 +261,7 @@ namespace CoCHD
             play.Click += (o, e) => Play();
             var apply = Theme.Button(T.Get("btn_apply"), false, Theme.GlyphSave).Fit(120);
             apply.Location = new Point(play.Left - 8 - apply.Width, 16);
-            apply.Click += (o, e) => { if (SaveAll()) SetStatus(T.Get("st_saved"), Ink.Good); };
+            apply.Click += (o, e) => Apply();
             var closeButton = Theme.Button(T.Get("btn_close")).Fit(120);
             closeButton.Location = new Point(apply.Left - 8 - closeButton.Width, 16);
             closeButton.Click += (o, e) => Close();
@@ -679,6 +691,11 @@ namespace CoCHD
                     tbResolution.Box.Focus();
             };
             cbMode = ComboRow(p, ref y, Theme.GlyphDisplay, T.Get("gfx_mode"), Options("fullscreen", T.Get("gfx_mode_fs"), "borderless", T.Get("gfx_mode_bl"), "windowed", T.Get("gfx_mode_win")));
+            cbFrameRate = ComboRow(p, ref y, Theme.GlyphSpeed, T.Get("gfx_fps"), Options("60", "60 fps",
+                "90", T.Get("gfx_fps_experimental", 90), "120", T.Get("gfx_fps_experimental", 120),
+                "144", T.Get("gfx_fps_experimental", 144), "165", T.Get("gfx_fps_experimental", 165),
+                "240", T.Get("gfx_fps_experimental", 240)),
+                T.Get("gfx_fps_desc"));
             slFov = Slider(p, ref y, Theme.GlyphResize, T.Get("enh_fov"), 50, 160, out lblFov,
                 T.Get("enh_fov_desc"));
             slFov.ValueChanged += (o, e) =>
@@ -702,23 +719,22 @@ namespace CoCHD
                 T.Get("gfx_msaa_desc"));
             cbAniso = ComboRow(p, ref y, Theme.GlyphFilter, T.Get("gfx_af"), Options("0", T.Get("gfx_af_off"), "4", T.Get("gfx_af_x", 4), "8", T.Get("gfx_af_x", 8), "16", T.Get("gfx_af_x", 16)));
             SubHead(p, ref y, T.Get("gfx_effects"), null);
-            cbLighting = ComboRow(p, ref y, Theme.GlyphFilter, T.Get("enh_lighting"),
+            cbLighting = ComboRow(p, ref y, Theme.GlyphBright, T.Get("enh_lighting"),
                 Options("PC", "PC", "Xbox", "Xbox"), T.Get("enh_lighting_desc"));
-            cbCharacterLighting = ComboRow(p, ref y, Theme.GlyphFilter, T.Get("enh_characters"),
+            cbCharacterLighting = ComboRow(p, ref y, Theme.GlyphPerson, T.Get("enh_characters"),
                 Options("Follow", T.Get("enh_characters_follow"), "PC", "PC", "Xbox", "Xbox"), T.Get("enh_characters_desc"));
-            cbCharacterSpecular = ComboRow(p, ref y, Theme.GlyphFilter, T.Get("enh_specular"),
+            cbCharacterSpecular = ComboRow(p, ref y, Theme.GlyphShine, T.Get("enh_specular"),
                 Options("0", "0%", "25", "25%", "50", "50%", "75", "75%", "100", "100%"), T.Get("enh_specular_desc"));
             cbLighting.SelectedIndexChanged += (o, e) => UpdateSpecularAvailability();
             cbCharacterLighting.SelectedIndexChanged += (o, e) => UpdateSpecularAvailability();
-            chkLampGlow = Toggle(p, ref y, Theme.GlyphFilter, T.Get("enh_glow"), T.Get("enh_glow_desc"));
+            chkLampGlow = Toggle(p, ref y, Theme.GlyphLamp, T.Get("enh_glow"), T.Get("enh_glow_desc"));
             cbBrightness = ComboRow(p, ref y, Theme.GlyphDisplay, T.Get("enh_brightness"),
                 Options("PC", "PC", "Xbox", "Xbox"), T.Get("enh_brightness_desc"));
-            shaderProfile = ComboRow(p, ref y, Theme.GlyphFilter, T.Get("gfx_shader_profile"),
+            shaderProfile = ComboRow(p, ref y, Theme.GlyphSliders, T.Get("gfx_shader_profile"),
                 Options("", T.Get("gfx_shader_none")), T.Get("gfx_shader_desc"));
             shaderProfile.SelectedIndexChanged += (o, e) => SelectShaderProfile();
             chkGrain = Toggle(p, ref y, Theme.GlyphFilm, T.Get("gfx_grain"));
             chkPillarboxVideos = Toggle(p, ref y, Theme.GlyphFilm, T.Get("gfx_videos"), T.Get("gfx_videos_desc"));
-            BuildTextureCards(p, ref y);
             return p;
         }
 
@@ -745,7 +761,8 @@ namespace CoCHD
         {
             int y;
             var p = NewPage(T.Get("nav_compatibility"), out y);
-            chkLaa = Toggle(p, ref y, Theme.GlyphMemory, T.Get("ga_laa"), T.Get("ga_laa_desc"));
+            chkLaa = Toggle(p, ref y, Theme.GlyphMemory, T.Get("ga_laa"), T.Get(check.Steam ? "ga_laa_steam" : "ga_laa_desc"));
+            chkLaa.Enabled = !check.Steam;
             chkSingleCore = Toggle(p, ref y, Theme.GlyphSpeed, T.Get("enh_core"), T.Get("enh_core_desc"));
             Note(p, ref y, T.Get("enh_restart"));
             return p;
@@ -785,7 +802,7 @@ namespace CoCHD
             var p = NewPage(T.Get("nav_audio"), out y);
             var spk = Speakers.Config();
             var open = Theme.Button(T.Get("au_open"), false, Theme.GlyphOpen).Fit(140);
-            open.Click += (o, e) => { try { Process.Start("control.exe", "mmsys.cpl"); } catch (Exception) { } };
+            open.Click += (o, e) => { try { Process.Start(WindowsFiles.System("control.exe"), "mmsys.cpl"); } catch (Exception) { } };
             Optional(p, ref y, (ref int at) =>
             {
                 Card(p, ref at, Theme.GlyphSpeaker, T.Get("au_windows"), T.Get("au_windows_desc", spk == null ? T.Get("spk_unknown") : T.Get(spk)), open);
@@ -911,7 +928,7 @@ namespace CoCHD
             var download = Theme.Button(T.Get("dub_download"), false, Theme.GlyphLanguage);
             var zip = Theme.Button(T.Get("dub_zip"), false, Theme.GlyphFolder);
             var folder = Theme.Button(T.Get("dub_folder"), false, Theme.GlyphFolder);
-            download.Click += (o, e) => Process.Start(CzechDub.Download);
+            download.Click += (o, e) => OpenUrl(CzechDub.Download);
             zip.Click += (o, e) =>
             {
                 using (var dialog = new OpenFileDialog { Filter = "ZIP (*.zip)|*.zip", Title = T.Get("dub_zip") })
@@ -977,7 +994,7 @@ namespace CoCHD
                 saves.Click += (o, e) =>
                 {
                     if (Directory.Exists(savesDir))
-                        Process.Start("explorer.exe", "\"" + savesDir + "\"");
+                        WindowsFiles.OpenFolder(savesDir);
                 };
                 Card(p, ref at, "", T.Get("ga_saves"), Game.DemoDir != null ? @"C:\Users\Player\Documents\Bethesda\Call of Cthulhu" : savesDir, saves);
             });
@@ -1113,6 +1130,7 @@ namespace CoCHD
                 if (!File.Exists(u))
                     return;
                 Process.Start(new ProcessStartInfo(u, "/uninstall") { WorkingDirectory = dir });
+                leaving = true;
                 Close();
             };
             Card(p, ref y, Theme.GlyphDelete, T.Get("set_uninstall"), T.Get("set_uninstall_desc"), remove);
@@ -1128,7 +1146,7 @@ namespace CoCHD
             readme.Click += (o, e) =>
             {
                 var r = Path.Combine(dir, @"_HDPatch\README.txt");
-                if (File.Exists(r)) Process.Start("notepad.exe", "\"" + r + "\"");
+                if (File.Exists(r)) Process.Start(WindowsFiles.System("notepad.exe"), "\"" + r + "\"");
             };
             AppCard(p, ref y, "launcher.png", Product.Name, T.Get("info_version", Version.Text), Product.Repo, readme);
             AppCard(p, ref y, "mod-studio.png", "DCoTE Mod Studio", T.Get("info_studio_desc"), Product.ModStudio);
@@ -1136,7 +1154,7 @@ namespace CoCHD
             var manual = Theme.Button(T.Get("info_manual"), false, Theme.GlyphBook).Fit(120);
             manual.Click += (o, e) => OpenManual();
             var folder = Theme.Button(T.Get("info_open"), false, Theme.GlyphFolder).Fit(120);
-            folder.Click += (o, e) => Process.Start("explorer.exe", "\"" + dir + "\"");
+            folder.Click += (o, e) => WindowsFiles.OpenFolder(dir);
             string state = !check.Ok ? T.Get("info_problems") + " " + string.Join(" | ", check.Problems)
                          : check.Tested ? T.Get("info_tested") : T.Get("info_untested");
             InkLabel gameDesc;
@@ -1189,7 +1207,7 @@ namespace CoCHD
             string ini = Path.Combine(dir, PatchSettings.CocHdIni);
             string found = null;
             try { found = IniDoc.Load(ini).Get("Launcher", "Manual", ""); } catch (Exception) { }
-            if (string.IsNullOrEmpty(found) || !File.Exists(found))
+            if (string.IsNullOrEmpty(found) || !found.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) || !File.Exists(found))
             {
                 found = null;
                 var places = new List<string> { dir, Path.Combine(dir, "_HDPatch") };
@@ -1255,6 +1273,10 @@ namespace CoCHD
             Select(cbMsaa, s.Msaa.ToString(Inv));
             Select(cbAniso, s.Anisotropy <= 1 ? "0" : s.Anisotropy.ToString(Inv));
             chkVSync.Checked = s.VSync;
+            var rate = s.FrameRate.ToString(Inv);
+            if (!cbFrameRate.Items.Cast<Choice>().Any(c => c.Value == rate))
+                cbFrameRate.Items.Add(new Choice(rate, rate + " fps"));     // set by hand in the ini
+            Select(cbFrameRate, rate);
             chkGrain.Checked = s.FilmGrain;
             chkLampGlow.Checked = s.LampGlow;
             Select(cbLighting, s.XboxLighting ? "Xbox" : "PC");
@@ -1305,8 +1327,6 @@ namespace CoCHD
             foreach (var check in cheatChecks)
                 check.Value.Checked = s.EnabledCheats.Contains(check.Key);
             chkLaa.Checked = s.LargeAddressAware;
-            chkTextures.Checked = s.TexturePack;
-            ShowTextures();
             ShowReShade();
             UpdateMouseUi();
             UpdatePadUi();
@@ -1330,6 +1350,7 @@ namespace CoCHD
             s.Msaa = int.Parse(Value(cbMsaa), Inv);
             s.Anisotropy = int.Parse(Value(cbAniso), Inv);
             s.VSync = chkVSync.Checked;
+            s.FrameRate = int.Parse(Value(cbFrameRate), Inv);
             s.FilmGrain = chkGrain.Checked;
             s.LampGlow = chkLampGlow.Checked;
             s.XboxLighting = Value(cbLighting) == "Xbox";
@@ -1371,7 +1392,6 @@ namespace CoCHD
                 if (check.Value.Checked)
                     s.EnabledCheats.Add(check.Key);
             s.LargeAddressAware = chkLaa.Checked;
-            s.TexturePack = chkTextures.Checked;
         }
 
         void UpdateMouseUi()
@@ -1618,6 +1638,40 @@ namespace CoCHD
 
         // ---- actions -------------------------------------------------------------------------------
 
+        void Apply()
+        {
+            if (SaveAll())
+                SetStatus(T.Get("st_saved"), Ink.Good);
+        }
+
+        string savedState;
+        bool leaving;
+
+        string State() { return s.State() + options.State() + ReShadeState() + (chkCustomRes.Checked ? tbResolution.Text : ""); }
+        void MarkSaved() { savedState = State(); }
+
+        /// <summary>Asks about changes that weren't applied. False: the player wants to stay.</summary>
+        bool LeaveChanges()
+        {
+            if (leaving)
+                return true;
+            TakeValues();
+            if (State() != savedState)
+            {
+                var answer = MessageDialog.AskSave(this, Text);
+                if (answer == DialogResult.Cancel || answer == DialogResult.Yes && !SaveAll())
+                    return false;
+            }
+            return leaving = true;
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (e.CloseReason == CloseReason.UserClosing && Visible && Game.DemoDir == null && !LeaveChanges())
+                e.Cancel = true;
+            base.OnFormClosing(e);
+        }
+
         bool SaveAll()
         {
             if (Game.IsRunning())
@@ -1644,6 +1698,7 @@ namespace CoCHD
                 chkInvert.Checked = options.InvertMouse;
                 FillKeys();
                 SaveReShade();
+                MarkSaved();
                 return true;
             }
             catch (Exception ex)
@@ -1660,10 +1715,15 @@ namespace CoCHD
             try
             {
                 padTimer.Stop();
+                if (check.Steam && !FromSteam)
+                {
+                    AskSteamToPlay();
+                    return;
+                }
                 // The game needs the foreground at startup. Let it take it, and only close once its
                 // window is in front - closing earlier hands the focus to whatever window was before.
                 NativeMethods.AllowSetForegroundWindow(-1);
-                var game = Process.Start(new ProcessStartInfo(Path.Combine(dir, Game.Exe)) { WorkingDirectory = Path.Combine(dir, Game.EngineDir), UseShellExecute = true });
+                var game = Process.Start(new ProcessStartInfo(Path.Combine(dir, Game.Exe)) { WorkingDirectory = Path.Combine(dir, Game.EngineDir), UseShellExecute = !check.Steam });
                 Hide();
                 var until = DateTime.Now.AddSeconds(20);
                 while (game != null && !game.HasExited && DateTime.Now < until)

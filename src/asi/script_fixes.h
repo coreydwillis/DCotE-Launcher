@@ -62,6 +62,6 @@ static void init_script_fixes(void)
 {
     BYTE *base = (BYTE *)GetModuleHandleA(NULL);
     IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(base + ((IMAGE_DOS_HEADER *)base)->e_lfanew);
-    if (nt->FileHeader.TimeDateStamp == 0x43F60CAC && nt->OptionalHeader.SizeOfImage == 0x4E4FB0)
+    if (known_game(nt))
         patch_script_fixes(base, nt->OptionalHeader.SizeOfImage);
 }

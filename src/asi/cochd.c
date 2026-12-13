@@ -20,7 +20,7 @@
  *    (the game shrinks it to the back buffer otherwise), Direct3D scales the back buffer up.
  *    Unsupported MSAA levels are dropped instead of letting device creation fail.
  *
- * 3. 60 fps: physics and scripts break above 60 fps (crashes, stuck doors). Fullscreen at 60 Hz
+ * 3. 60 fps by default: more is experimental (crashes, stuck doors). Fullscreen at 60 Hz
  *    paces through vsync; everything else goes through a precise frame limiter (high
  *    resolution waitable timer + short spin) before Present.
  *
@@ -79,6 +79,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include "sony_pad.h"
+#include "game_build.h"
 
 /* DirectInput's mouse state (dinput.h is not needed for anything else) */
 typedef struct { LONG lX, lY, lZ; BYTE rgbButtons[4]; } DIMOUSESTATE;
@@ -107,7 +108,7 @@ static struct {
     BOOL save_time_24h;       /* save names always with a 24-hour time (12-hour breaks overwriting) */
     BOOL allow_legal_skip, save_notice_placement;
     int loading_time;         /* seconds a loading screen with hints stays up; 0 = as in the game, -1 = until a button */
-    BOOL xbox_lighting, xbox_brightness, single_core, texture_pack, lamp_glow;
+    BOOL xbox_lighting, xbox_brightness, single_core, lamp_glow;
     int character_lighting; /* 0 follows the preset, 1 PC, 2 Xbox */
     UINT character_specular;
     double fov_scale, cursor_scale;
@@ -170,8 +171,9 @@ static void load_settings(void)
     cfg.vsync = GetPrivateProfileIntA("Display", "VSync", 1, ini_path) != 0;
     cfg.pillarbox_videos = GetPrivateProfileIntA("Display", "PillarboxVideos", 1, ini_path) != 0;
     cfg.fps = GetPrivateProfileIntA("Display", "FPSLimit", 60, ini_path);
-    if (cfg.fps < 0 || cfg.fps > 60)
-        cfg.fps = 60; /* the game is not stable above 60 */
+    if (cfg.fps <= 0)
+        cfg.fps = 60;
+    cfg.fps = min(cfg.fps, 240);    /* above 60 is experimental */
     cfg.anisotropy = GetPrivateProfileIntA("Display", "Anisotropy", 16, ini_path);
     grain_on = GetPrivateProfileIntA("Display", "FilmGrain", 1, ini_path) != 0;
     cfg.game_gamma = GetPrivateProfileIntA("Display", "GameGamma", 1, ini_path) != 0;
@@ -186,7 +188,6 @@ static void load_settings(void)
     GetPrivateProfileStringA("Enhancements", "Brightness", "PC", buf, sizeof(buf), ini_path);
     cfg.xbox_brightness = lstrcmpiA(buf, "Xbox") == 0;
     cfg.single_core = GetPrivateProfileIntA("Enhancements", "SingleCore", 0, ini_path) != 0;
-    cfg.texture_pack = GetPrivateProfileIntA("Enhancements", "TexturePack", 0, ini_path) != 0;
     cfg.lamp_glow = GetPrivateProfileIntA("Enhancements", "LampGlow", 1, ini_path) != 0;
     cfg.fov_scale = ini_double("Enhancements", "FovScale", 1.0);
     if (!(cfg.fov_scale >= 0.50 && cfg.fov_scale <= 1.60))
@@ -416,6 +417,21 @@ static void choose_mode(void)
         static const DWORD prefer[] = { 60, 120, 180, 240, 0 };
         if (cfg.refresh && mode_exists(mon_w, mon_h, cfg.refresh))
             game_hz = cfg.refresh;
+        /* above 60 fps the monitor has to keep up: its own rate, or the lowest one that does */
+        if (!game_hz && (cfg.fps > 60)) {
+            DEVMODEA dm;
+            DWORD m;
+            if (mon_hz + 1 >= (DWORD)cfg.fps)
+                game_hz = mon_hz;
+            ZeroMemory(&dm, sizeof(dm));
+            dm.dmSize = sizeof(dm);
+            for (m = 0; mon_hz + 1 < (DWORD)cfg.fps && EnumDisplaySettingsA(NULL, m, &dm); m++)
+                if (dm.dmPelsWidth == mon_w && dm.dmPelsHeight == mon_h && dm.dmDisplayFrequency + 1 >= (DWORD)cfg.fps &&
+                    (!game_hz || dm.dmDisplayFrequency < game_hz))
+                    game_hz = dm.dmDisplayFrequency;
+            if (!game_hz)
+                game_hz = mon_hz;
+        }
         for (i = 0; !game_hz && prefer[i]; i++)
             if (mode_exists(mon_w, mon_h, prefer[i]))
                 game_hz = prefer[i];
@@ -928,7 +944,7 @@ static void set_display_refresh(BOOL on)
         r = ChangeDisplaySettingsExA(NULL, NULL, NULL, 0, NULL);
     }
     active = on && r == DISP_CHANGE_SUCCESSFUL;
-    logm("display refresh %s -> %ld", on ? "60 Hz mode" : "desktop", r);
+    logm("display refresh %s -> %ld", on ? "game" : "desktop", r);
 }
 
 /* ---- registry: resolution the game asks for ------------------------------------------------ */
@@ -1382,9 +1398,14 @@ static void load_bindings(void)
         }
         for (i = 0; modern_defaults && i < MODERN_KEYS; i++)
             bind_code[modern_keys[i][0]] = modern_keys[i][2];
-        if (FAILED(SHGetFolderPathA(NULL, CSIDL_PERSONAL, NULL, 0, options_path)))
+        static const char file[] = "\\Bethesda\\Call of Cthulhu\\Options\\Configuration.Data";
+
+        if (FAILED(SHGetFolderPathA(NULL, CSIDL_PERSONAL, NULL, 0, options_path)) ||
+            strlen(options_path) + sizeof(file) > sizeof(options_path)) {
+            options_path[0] = 0;
             return;
-        lstrcatA(options_path, "\\Bethesda\\Call of Cthulhu\\Options\\Configuration.Data");
+        }
+        lstrcatA(options_path, file);
     }
     if (!GetFileAttributesExA(options_path, GetFileExInfoStandard, &a) || CompareFileTime(&a.ftLastWriteTime, &options_time) == 0)
         return;
@@ -2450,8 +2471,8 @@ static void update_limiter(void)
     dm.dmSize = sizeof(dm);
     if (!EnumDisplaySettingsA(NULL, ENUM_CURRENT_SETTINGS, &dm))
         dm.dmDisplayFrequency = 0;
-    limiter_on = !(cfg.mode == MODE_FULLSCREEN && cfg.vsync && cfg.fps == 60 &&
-                   (dm.dmDisplayFrequency == 60 || dm.dmDisplayFrequency == 59));
+    limiter_on = !(cfg.mode == MODE_FULLSCREEN && cfg.vsync && cfg.fps > 0 &&
+                   ((int)dm.dmDisplayFrequency == cfg.fps || (int)dm.dmDisplayFrequency == cfg.fps - 1));
     if (limiter_on != was)
         next_frame = 0;
     logm("monitor at %lu Hz, limiter %s", dm.dmDisplayFrequency, limiter_on ? "on" : "off (vsync)");
@@ -2910,7 +2931,6 @@ static int WINAPI Hook_FMOD_Channel_Stop(void *channel)
 
 static char mods_dir[MAX_PATH]; /* "<game>\mods\" */
 static char czech_audio_dir[MAX_PATH];
-static char textures_dir[MAX_PATH]; /* "<game>\mods\.TexturePacks\SharpCorners\" with [Enhancements] TexturePack=1, else "" */
 static BOOL mods_on;
 static volatile LONG mods_redirects;
 
@@ -2938,7 +2958,7 @@ static BOOL file_below(const char *dir, const char *rel, char *out, size_t n)
     return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
 }
 
-/* The file to use for <game>\X: a mod pack's first, then the texture pack's. */
+/* The file to use for <game>\X: a mod's first, then the Czech dub's. */
 static BOOL overlay_file(const char *rel, char *out, size_t n)
 {
     size_t len = strlen(rel);
@@ -2946,8 +2966,7 @@ static BOOL overlay_file(const char *rel, char *out, size_t n)
            (czech_audio_dir[0] && !_strnicmp(rel, "Pc Sound", 8) &&
             (rel[8] == '\\' || rel[8] == '/') && len > 12 &&
             !_stricmp(rel + len - 4, ".ogg") && !strstr(rel, "..") &&
-            file_below(czech_audio_dir, rel, out, n)) ||
-           file_below(textures_dir, rel, out, n);
+            file_below(czech_audio_dir, rel, out, n));
 }
 
 /* <game>\mods\X for a game path "..\X", if that file exists. */
@@ -3288,14 +3307,6 @@ static void init_mods(void)
         return;
     mods_on = TRUE;
     logm("mods: %s", mods_dir);
-    if (cfg.texture_pack && _snprintf(textures_dir, sizeof(textures_dir), "%s.TexturePacks\\SharpCorners\\", mods_dir) > 0) {
-        textures_dir[sizeof(textures_dir) - 1] = 0;
-        a = GetFileAttributesA(textures_dir);
-        if (a == INVALID_FILE_ATTRIBUTES || !(a & FILE_ATTRIBUTE_DIRECTORY))
-            textures_dir[0] = 0;
-        logm("texture pack: %s", textures_dir[0] ? textures_dir : "not installed");
-    } else
-        textures_dir[0] = 0;
     if (czech_dub) {
         char marker[MAX_PATH];
         int length = _snprintf(czech_audio_dir, ARRAYSIZE(czech_audio_dir), "%s.VoicePacks\\Czech\\", mods_dir);
@@ -3319,6 +3330,7 @@ static void init_mods(void)
 #include "body_fade.h"
 #include "script_fixes.h"
 #include "loading_screens.h"
+#include "frame_rate.h"
 
 static void init_file_tracking(void)
 {
@@ -3397,7 +3409,7 @@ static void write_crash_files(EXCEPTION_POINTERS *ep)
     if (file != INVALID_HANDLE_VALUE) {
         GlobalMemoryStatusEx(&mem);
         len = _snprintf_s(text, sizeof(text), _TRUNCATE,
-            "CoCHD 0.4.22\r\nException %08lX at %p, thread %lu\r\n"
+            "CoCHD 0.4.23\r\nException %08lX at %p, thread %lu\r\n"
             "Backbuffer %lux%lu, display mode %d, MSAA %u, refresh %lu Hz, Xbox lighting %d\r\n"
             "Free virtual address space: %llu MiB\r\nVerbose game log: %s\r\n",
             ep->ExceptionRecord->ExceptionCode, ep->ExceptionRecord->ExceptionAddress, GetCurrentThreadId(),
@@ -3525,6 +3537,123 @@ static void init_trace(void)
 
 /* ---- entry --------------------------------------------------------------------------------- */
 
+/* Everything that reads or changes the game's code or imports. */
+static void start_fixes(void)
+{
+    init_mods();
+    if (cfg.allow_legal_skip)
+        patch_legal_skip();
+    init_cheats();
+    init_frame_rate();
+    init_body_fade();
+    init_script_fixes();
+    if (cfg.loading_time)
+        patch_loading_screens();
+    init_file_tracking();
+    choose_mode();
+    patch_default_keys();
+    patch_ui_layout();
+    if (cfg.save_notice_placement)
+        patch_save_notice();
+    patch_camera_aspect();
+    patch_player_fov();
+    real_SHGetValueA = (SHGetValueA_t)patch_iat("SHLWAPI.dll", "SHGetValueA", Hook_SHGetValueA);
+    real_Direct3DCreate9 = (Direct3DCreate9_t)patch_iat("d3d9.dll", "Direct3DCreate9", Hook_Direct3DCreate9);
+    if (cfg.save_time_24h)
+        real_GetTimeFormatA = (GetTimeFormatA_t)patch_iat("KERNEL32.dll", "GetTimeFormatA", Hook_GetTimeFormatA);
+    if (cfg.log || cfg.crash_report)
+        init_trace();
+    if (cfg.log) {
+        real_RemoveDirectoryA = (PathOp_t)patch_iat("KERNEL32.dll", "RemoveDirectoryA", Hook_RemoveDirectoryA);
+        real_DeleteFileA = (PathOp_t)patch_iat("KERNEL32.dll", "DeleteFileA", Hook_DeleteFileA);
+        real_CreateDirectoryA = (CreateDirectoryA_t)patch_iat("KERNEL32.dll", "CreateDirectoryA", Hook_CreateDirectoryA);
+    }
+    if (cfg.pad) {
+        HMODULE x = LoadLibraryA("xinput1_4.dll");
+        if (!x) x = LoadLibraryA("xinput1_3.dll");
+        if (!x) x = LoadLibraryA("xinput9_1_0.dll");
+        xinput_get = x ? (XInputGetState_t)GetProcAddress(x, "XInputGetState") : NULL;
+        if (xinput_get)
+            rumble_install(x);
+        {
+            HANDLE t;
+            InitializeCriticalSection(&sony_lock);
+            t = CreateThread(NULL, 0, sony_watcher, NULL, 0, NULL);
+            if (t)
+                CloseHandle(t);
+        }
+    }
+    if (cfg.log || cfg.pad)
+        real_DirectInput8Create = (DirectInput8Create_t)patch_iat("DINPUT8.dll", "DirectInput8Create", Hook_DirectInput8Create);
+    if (cfg.log || cfg.audio_headphones || cfg.audio_surround)
+        real_FMOD_System_Init = (FMOD_System_Init_t)patch_iat("fmodex.dll", "FMOD_System_Init", Hook_FMOD_System_Init);
+    if (cfg.log || mods_on)
+        real_FMOD_CreateSound = (FMOD_CreateSound_t)patch_iat("fmodex.dll", "FMOD_System_CreateSound", Hook_FMOD_CreateSound);
+    if (cfg.log && cfg.audio_trace) {
+        real_FMOD_PlaySound = (FMOD_PlaySound_t)patch_iat("fmodex.dll", "FMOD_System_PlaySound", Hook_FMOD_PlaySound);
+        real_FMOD_Channel_Stop = (FMOD_Channel_Stop_t)patch_iat("fmodex.dll", "FMOD_Channel_Stop", Hook_FMOD_Channel_Stop);
+        logm("audio: trace hooks load=%d play=%d stop=%d", real_FMOD_CreateSound != NULL,
+             real_FMOD_PlaySound != NULL, real_FMOD_Channel_Stop != NULL);
+    }
+    logm("hooks: SHGetValueA %p, Direct3DCreate9 %p, DirectInput8Create %p, XInput %p, GetTimeFormatA %p",
+         (void *)real_SHGetValueA, (void *)real_Direct3DCreate9, (void *)real_DirectInput8Create, (void *)xinput_get,
+         (void *)real_GetTimeFormatA);
+    patch_mouse();
+    if (cfg.pad && cfg.pad_analog)
+        patch_walk_direction();
+    if (cfg.pad)
+        patch_pad_lean();
+    logm("walk direction %s", walk_dir_patched ? "analog" : "8-way");
+    patch_film_grain();
+    if (cfg.lamp_glow)
+        patch_lamp_glow();
+    if (accessibility_changed() || cfg.log)
+        patch_accessibility();
+    if (cfg.log)
+        hook_post_effects();
+    logm("film grain %s (%s)", grain_on ? "on" : "off", grain_patched ? "switchable" : "draw call not found");
+}
+
+/* Steam's exe: see game_build.h. The first call from the game's own code starts the fixes. */
+static volatile LONG code_waiting;
+typedef BOOL (WINAPI *GetVersionExA_t)(LPOSVERSIONINFOA);
+typedef void (WINAPI *GetStartupInfoA_t)(LPSTARTUPINFOA);
+static GetVersionExA_t real_GetVersionExA;
+static GetStartupInfoA_t real_GetStartupInfoA;
+
+static void code_ready(DWORD caller)
+{
+    const BYTE *base = (const BYTE *)GetModuleHandleA(NULL);
+    const IMAGE_NT_HEADERS *nt = (const IMAGE_NT_HEADERS *)(base + ((const IMAGE_DOS_HEADER *)base)->e_lfanew);
+    const IMAGE_SECTION_HEADER *text = game_section(nt, ".text");
+
+    if (!text || caller - (DWORD)base - text->VirtualAddress >= text->Misc.VirtualSize || !InterlockedExchange(&code_waiting, 0))
+        return;
+    same_code = check_code(base, nt);
+    logm("Steam: the game has started, its code is %s", same_code ? "the same as GOG 1.0(A)" : "a build this version doesn't know");
+    start_fixes();
+}
+
+static BOOL WINAPI Hook_GetVersionExA(LPOSVERSIONINFOA info)
+{
+    code_ready((DWORD)_ReturnAddress());
+    return real_GetVersionExA(info);
+}
+
+static void WINAPI Hook_GetStartupInfoA(LPSTARTUPINFOA info)
+{
+    code_ready((DWORD)_ReturnAddress());
+    real_GetStartupInfoA(info);
+}
+
+static void wait_for_code(void)
+{
+    code_waiting = 1;
+    real_GetVersionExA = (GetVersionExA_t)patch_iat("KERNEL32.dll", "GetVersionExA", Hook_GetVersionExA);
+    real_GetStartupInfoA = (GetStartupInfoA_t)patch_iat("KERNEL32.dll", "GetStartupInfoA", Hook_GetStartupInfoA);
+    logm("Steam: waiting for the game to start (%s)", real_GetVersionExA && real_GetStartupInfoA ? "ready" : "imports not found");
+}
+
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 {
     if (reason == DLL_PROCESS_ATTACH) {
@@ -3541,7 +3670,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         load_settings();
         if (cfg.log)
             log_file = fopen(log_path, "w");
-        logm("CoCHD.asi 0.4.22 - %s", ini_path);
+        logm("CoCHD.asi 0.4.23 - %s", ini_path);
         if (cfg.single_core) {
             DWORD_PTR process_mask, system_mask;
             BOOL applied = GetProcessAffinityMask(GetCurrentProcess(), &process_mask, &system_mask) &&
@@ -3557,77 +3686,13 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         if (!wait_timer)
             wait_timer = CreateWaitableTimerA(NULL, TRUE, NULL);
 
-        init_mods();
-        if (cfg.allow_legal_skip)
-            patch_legal_skip();
-        init_cheats();
-        init_body_fade();
-        init_script_fixes();
-        if (cfg.loading_time)
-            patch_loading_screens();
-        init_file_tracking();
-        choose_mode();
-        patch_default_keys();
-        patch_ui_layout();
-        if (cfg.save_notice_placement)
-            patch_save_notice();
-        patch_camera_aspect();
-        patch_player_fov();
-        real_SHGetValueA = (SHGetValueA_t)patch_iat("SHLWAPI.dll", "SHGetValueA", Hook_SHGetValueA);
-        real_Direct3DCreate9 = (Direct3DCreate9_t)patch_iat("d3d9.dll", "Direct3DCreate9", Hook_Direct3DCreate9);
-        if (cfg.save_time_24h)
-            real_GetTimeFormatA = (GetTimeFormatA_t)patch_iat("KERNEL32.dll", "GetTimeFormatA", Hook_GetTimeFormatA);
-        if (cfg.log || cfg.crash_report)
-            init_trace();
-        if (cfg.log) {
-            real_RemoveDirectoryA = (PathOp_t)patch_iat("KERNEL32.dll", "RemoveDirectoryA", Hook_RemoveDirectoryA);
-            real_DeleteFileA = (PathOp_t)patch_iat("KERNEL32.dll", "DeleteFileA", Hook_DeleteFileA);
-            real_CreateDirectoryA = (CreateDirectoryA_t)patch_iat("KERNEL32.dll", "CreateDirectoryA", Hook_CreateDirectoryA);
+        {
+            const BYTE *base = (const BYTE *)GetModuleHandleA(NULL);
+            if (code_locked((const IMAGE_NT_HEADERS *)(base + ((const IMAGE_DOS_HEADER *)base)->e_lfanew)))
+                wait_for_code();
+            else
+                start_fixes();
         }
-        if (cfg.pad) {
-            HMODULE x = LoadLibraryA("xinput1_4.dll");
-            if (!x) x = LoadLibraryA("xinput1_3.dll");
-            if (!x) x = LoadLibraryA("xinput9_1_0.dll");
-            xinput_get = x ? (XInputGetState_t)GetProcAddress(x, "XInputGetState") : NULL;
-            if (xinput_get)
-                rumble_install(x);
-            {
-                HANDLE t;
-                InitializeCriticalSection(&sony_lock);
-                t = CreateThread(NULL, 0, sony_watcher, NULL, 0, NULL);
-                if (t)
-                    CloseHandle(t);
-            }
-        }
-        if (cfg.log || cfg.pad)
-            real_DirectInput8Create = (DirectInput8Create_t)patch_iat("DINPUT8.dll", "DirectInput8Create", Hook_DirectInput8Create);
-        if (cfg.log || cfg.audio_headphones || cfg.audio_surround)
-            real_FMOD_System_Init = (FMOD_System_Init_t)patch_iat("fmodex.dll", "FMOD_System_Init", Hook_FMOD_System_Init);
-        if (cfg.log || mods_on)
-            real_FMOD_CreateSound = (FMOD_CreateSound_t)patch_iat("fmodex.dll", "FMOD_System_CreateSound", Hook_FMOD_CreateSound);
-        if (cfg.log && cfg.audio_trace) {
-            real_FMOD_PlaySound = (FMOD_PlaySound_t)patch_iat("fmodex.dll", "FMOD_System_PlaySound", Hook_FMOD_PlaySound);
-            real_FMOD_Channel_Stop = (FMOD_Channel_Stop_t)patch_iat("fmodex.dll", "FMOD_Channel_Stop", Hook_FMOD_Channel_Stop);
-            logm("audio: trace hooks load=%d play=%d stop=%d", real_FMOD_CreateSound != NULL,
-                 real_FMOD_PlaySound != NULL, real_FMOD_Channel_Stop != NULL);
-        }
-        logm("hooks: SHGetValueA %p, Direct3DCreate9 %p, DirectInput8Create %p, XInput %p, GetTimeFormatA %p",
-             (void *)real_SHGetValueA, (void *)real_Direct3DCreate9, (void *)real_DirectInput8Create, (void *)xinput_get,
-             (void *)real_GetTimeFormatA);
-        patch_mouse();
-        if (cfg.pad && cfg.pad_analog)
-            patch_walk_direction();
-        if (cfg.pad)
-            patch_pad_lean();
-        logm("walk direction %s", walk_dir_patched ? "analog" : "8-way");
-        patch_film_grain();
-        if (cfg.lamp_glow)
-            patch_lamp_glow();
-        if (accessibility_changed() || cfg.log)
-            patch_accessibility();
-        if (cfg.log)
-            hook_post_effects();
-        logm("film grain %s (%s)", grain_on ? "on" : "off", grain_patched ? "switchable" : "draw call not found");
     } else if (reason == DLL_PROCESS_DETACH) {
         if (!reserved)
             rumble_frame(FALSE);

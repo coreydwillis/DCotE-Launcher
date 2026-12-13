@@ -21,7 +21,7 @@ namespace CoCHD
 
         public static bool Available(string game) { return File.Exists(Path.Combine(Root(game), Ready)); }
 
-        public static bool Import(string game, string source)
+        public static bool Import(string game, string source, Job job)
         {
             string root = Root(game);
             Directory.CreateDirectory(Path.GetDirectoryName(root));
@@ -48,6 +48,7 @@ namespace CoCHD
                             if (Directory.Exists(folder))
                                 foreach (string file in Directory.EnumerateFiles(folder, "*.ogg", SearchOption.AllDirectories))
                                 {
+                                    job.Check();
                                     string relative = file.Substring(sounds.Length + 1).Replace('\\', '/');
                                     if (Audio.IsMatch(relative))
                                         using (var input = File.OpenRead(file))
@@ -58,8 +59,12 @@ namespace CoCHD
                     else
                     {
                         using (var zip = ZipFile.OpenRead(source))
+                        {
+                            int done = 0;
                             foreach (var entry in zip.Entries)
                             {
+                                job.Check();
+                                job.Percent = 100 * done++ / zip.Entries.Count;
                                 string name = entry.FullName.Replace('\\', '/');
                                 if (!name.StartsWith(Sound + "/", StringComparison.OrdinalIgnoreCase))
                                     continue;
@@ -68,6 +73,7 @@ namespace CoCHD
                                     using (var input = entry.Open())
                                         Copy(staged, files, relative, input);
                             }
+                        }
                     }
 
                     // The game expects the same voice IDs as its original audio. Require samples

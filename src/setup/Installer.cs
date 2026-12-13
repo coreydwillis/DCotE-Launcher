@@ -297,7 +297,8 @@ namespace CoCHD
             RemoveLegacyLauncher(dir);
             RemoveLegacyWidescreenPlugin(dir);
             RemoveModPacks(dir);
-            // the launcher's copy of the texture pack and the ReShade files it added (its list is in _HDPatch)
+            // the launcher's copies of the Czech dub and the texture pack, and the ReShade files it added (its list is in _HDPatch)
+            Trees.Delete(Path.Combine(dir, @"mods\.VoicePacks"));
             new TexturePack(dir).Remove();
             new ReShade(dir).Uninstall();
             foreach (var name in Replaced)

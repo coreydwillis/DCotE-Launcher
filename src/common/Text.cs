@@ -2194,13 +2194,13 @@ namespace CoCHD
                 "Doublage tchèque ajouté. Sélectionnez Appliquer ou Jouer pour enregistrer le choix.",
                 "チェコ語吹き替えを追加しました。適用またはプレイで選択を保存します。",
                 "Český dabing byl přidán. Volbu uložte tlačítkem Použít nebo Hrát." } },
-            { "dub_error", new[] {
-                "Der tschechische Dub konnte nicht hinzugefügt werden.\n\n{0}",
-                "Could not add the Czech dub.\n\n{0}",
-                "No se pudo añadir el doblaje checo.\n\n{0}",
-                "Impossible de charger le doublage tchèque.\n\n{0}",
-                "チェコ語吹き替えを追加できませんでした。\n\n{0}",
-                "Český dabing se nepodařilo přidat.\n\n{0}" } },
+            { "dub_working", new[] {
+                "Dub wird hinzugefügt...",
+                "Adding the dub...",
+                "Añadiendo el doblaje...",
+                "Ajout du doublage...",
+                "吹き替えを追加しています...",
+                "Přidává se dabing..." } },
             { "ga_lang", new[] {
                 "Spielsprache",
                 "Game language",

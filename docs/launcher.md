@@ -238,7 +238,8 @@ The launcher can play the Czech fan dub by Vodníčkové:
 2. Select **Choose ZIP** or **Choose folder** and pick your download.
 3. Set **Game voices** to **Čeština (dabing)**, then select **Apply** or **Play**.
 
-The original voice files aren't replaced. **Original voices** switches back. If a mod changes the same sound, the mod's is
+The original voice files aren't replaced. **Original voices** switches back, and uninstalling the launcher removes the
+dub. If a mod changes the same sound, the mod's is
 used. Menus and subtitles follow **Game language**. The dub's optional prerecorded videos aren't imported.
 
 ## Cheats

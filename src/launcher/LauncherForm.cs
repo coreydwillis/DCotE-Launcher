@@ -930,28 +930,17 @@ namespace CoCHD
 
         void ImportCzechDub(string source)
         {
-            if (Game.IsRunning())
+            bool found = false;
+            if (!RunJob(T.Get("dub_working"), job => found = CzechDub.Import(dir, source, job)))
+                return;
+            if (!found)
             {
-                MessageDialog.Show(this, Text, T.Get("err_running"), Severity.Warning);
+                MessageDialog.Show(this, Text, T.Get("dub_invalid"), Severity.Warning);
                 return;
             }
-            try
-            {
-                UseWaitCursor = true;
-                if (!CzechDub.Import(dir, source))
-                {
-                    MessageDialog.Show(this, Text, T.Get("dub_invalid"), Severity.Warning);
-                    return;
-                }
-                EnableCzechDubOption();
-                Select(cbVoiceLanguage, "cs");
-                SetStatus(T.Get("dub_ready"), Ink.Good);
-            }
-            catch (Exception ex)
-            {
-                MessageDialog.Show(this, Text, T.Get("dub_error", ex.Message), Severity.Error);
-            }
-            finally { UseWaitCursor = false; }
+            EnableCzechDubOption();
+            Select(cbVoiceLanguage, "cs");
+            SetStatus(T.Get("dub_ready"), Ink.Good);
         }
 
         Control BuildGamePage()

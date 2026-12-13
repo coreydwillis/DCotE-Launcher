@@ -142,7 +142,8 @@ Notes
 Versions
 --------
   0.4.20 Window mode can be moved and fits the screen. Options changed in the game and settings
-         edited in CoCHD.ini are kept. Invert mouse no longer affects the controller.
+         edited in CoCHD.ini are kept. Invert mouse no longer affects the controller. Importing
+         the Czech dub shows its progress, and uninstalling removes it.
   0.4.19 Lamps glow. Czech dub support and Czech launcher. New default controller buttons, with
          the inventory on View.
   0.4.18 New Settings page with language, updates, crash reports, reset and uninstall.

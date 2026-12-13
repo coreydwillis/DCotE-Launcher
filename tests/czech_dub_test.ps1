@@ -7,7 +7,8 @@ Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $asm = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes("$root\out\obj\DCotELauncher.exe"))
 $dub = $asm.GetType('CoCHD.CzechDub')
 $any = [Reflection.BindingFlags]'Static,Public,NonPublic'
-function Import([string]$game, [string]$source) { $dub.GetMethod('Import', $any).Invoke($null, @($game, $source)) }
+function New-Job { [Activator]::CreateInstance($asm.GetType('CoCHD.Job'), $true) }
+function Import([string]$game, [string]$source, $job = (New-Job)) { $dub.GetMethod('Import', $any).Invoke($null, @($game, $source, $job)) }
 function Available([string]$game) { $dub.GetMethod('Available', $any).Invoke($null, @($game)) }
 function Fails([scriptblock]$what) { try { & $what | Out-Null; $false } catch { $true } }
 function New-Zip([string]$path, [hashtable]$files) {
@@ -36,6 +37,9 @@ try {
 
     New-Zip "$tmp\fake.zip" ($good + @{ 'Pc Sound/Voice/GLOBAL/000003.ogg' = 'not a sound' })
     Check ((Fails { Import $game "$tmp\fake.zip" }) -and (Available $game) -and (Test-Path "$voices\GLOBAL\000001.ogg")) 'a broken ZIP fails and keeps the dub that was there'
+
+    $cancelled = New-Job; $cancelled.Cancel()
+    Check ((Fails { Import $game "$tmp\good.zip" $cancelled }) -and (Test-Path "$voices\GLOBAL\000001.ogg")) 'a cancelled import keeps the dub that was there'
 
     New-Item -ItemType Directory "$tmp\folder\Voice\GLOBAL", "$tmp\folder\Voice\01_HOUSE" | Out-Null
     [IO.File]::WriteAllText("$tmp\folder\Voice\GLOBAL\000009.ogg", 'OggS new')

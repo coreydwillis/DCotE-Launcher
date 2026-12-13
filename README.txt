@@ -18,7 +18,7 @@ Install
   Update: run the new version's setup and select Update. Your settings are kept.
 
   Uninstall: Windows Settings > Apps, the Start menu entry "Uninstall Dark Corners of the
-  Earth Launcher", About > Uninstall in the launcher, or the setup. Every original
+  Earth Launcher", Settings > Uninstall in the launcher, or the setup. Every original
   file is restored. Saved games, key bindings and your mod packs are kept.
 
 Using the launcher with a controller
@@ -141,6 +141,7 @@ Notes
 
 Versions
 --------
+  0.4.18 New Settings page with language, updates, crash reports, reset and uninstall.
   0.4.17 Switches slide, as in Windows 11.
   0.4.16 The launcher and setup are also in Spanish, French and Japanese.
   0.4.15 Moves the volume note on the Sound page to the audio profile.

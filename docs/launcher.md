@@ -66,7 +66,7 @@ Reports and dumps stay on your PC.
 **Reset** loads the defaults of a new install on every page. Nothing is saved until you select **Apply** or **Play**, so
 you can check the result first, or select **Close** to keep your settings.
 
-- **Reset** - All launcher settings, key bindings, cheats, and values edited by hand in `CoCHD.ini`.
+- **Reset** - All launcher settings, key bindings (to **Modern (WASD)**), cheats, and values edited by hand in `CoCHD.ini`.
 - **Kept** - Your game language, mods, saved games, and the launcher's own language and update settings.
 
 ## Sound
@@ -96,8 +96,20 @@ Set the volume levels in the game's own menu.
 | **Menu cursor size** | **Automatic** scales the cursor above 720p. **100%** is the original size |
 | **Key bindings** | Double-click a binding, or select **Change**, then press a key, mouse button, or wheel. Esc cancels. Hold Del to clear it |
 
-**Original** and **Modern (WASD)** load a complete key layout. Bindings are saved in the game's own options, so they
-appear after you start the game once.
+**Modern (WASD)** and **Original** load a complete key layout. **Modern (WASD)** is the default for new players and for
+**Reset all settings**. Updating doesn't change key bindings you already have.
+
+| Action | Modern (WASD) | Original |
+|---|---|---|
+| Backwards | S | X |
+| Action | F | S |
+| Look strafe | V | F |
+| Inventory | Tab | I |
+| Hide or show weapon | X | Z |
+
+All other keys are the same. Letters are for a US keyboard. Resetting the options in the game also loads the modern keys.
+
+Bindings are saved in the game's own options, so they appear in the launcher after you start the game once.
 
 ## Controller
 

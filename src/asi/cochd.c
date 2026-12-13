@@ -1308,6 +1308,29 @@ static const struct { WORD button; int text; } pad_buttons[] = {
 
 #include "key_bindings.h"
 
+static BOOL modern_defaults;     /* the game's built-in keys are the Modern layout */
+
+/* a new player starts with the Modern layout; DllMain, before the game copies the table */
+static void patch_default_keys(void)
+{
+    enum { TABLE_RVA = 0x242298, TABLE_SIZE = 29 * BIND_RECORD };
+    BYTE *base = (BYTE *)GetModuleHandleA(NULL);
+    IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(base + ((IMAGE_DOS_HEADER *)base)->e_lfanew);
+    BYTE table[TABLE_SIZE];
+    DWORD old;
+
+    if (nt->OptionalHeader.SizeOfImage >= TABLE_RVA + TABLE_SIZE) {
+        memcpy(table, base + TABLE_RVA, sizeof(table));
+        if (make_modern_defaults(table, sizeof(table)) &&
+            VirtualProtect(base + TABLE_RVA, sizeof(table), PAGE_READWRITE, &old)) {
+            memcpy(base + TABLE_RVA, table, sizeof(table));
+            VirtualProtect(base + TABLE_RVA, sizeof(table), old, &old);
+            modern_defaults = TRUE;
+        }
+    }
+    logm("default keys: %s", modern_defaults ? "Modern" : "the game's own (unknown table)");
+}
+
 static void load_bindings(void)
 {
     WIN32_FILE_ATTRIBUTE_DATA a;
@@ -1322,6 +1345,8 @@ static void load_bindings(void)
             bind_dev[default_binds[i][0]] = (signed char)default_binds[i][1];
             bind_code[default_binds[i][0]] = default_binds[i][2];
         }
+        for (i = 0; modern_defaults && i < MODERN_KEYS; i++)
+            bind_code[modern_keys[i][0]] = modern_keys[i][2];
         if (FAILED(SHGetFolderPathA(NULL, CSIDL_PERSONAL, NULL, 0, options_path)))
             return;
         lstrcatA(options_path, "\\Bethesda\\Call of Cthulhu\\Options\\Configuration.Data");
@@ -3371,6 +3396,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         init_script_fixes();
         init_file_tracking();
         choose_mode();
+        patch_default_keys();
         patch_ui_layout();
         if (cfg.save_notice_placement)
             patch_save_notice();

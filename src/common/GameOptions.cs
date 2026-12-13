@@ -120,7 +120,8 @@ namespace CoCHD
             };
         }
 
-        /// <summary>Today's shooter layout: WASD, F acts, Tab opens the inventory, X holsters, V looks around.</summary>
+        /// <summary>The default, today's shooter layout: WASD, F acts, Tab opens the inventory, X holsters, V looks around.
+        /// src/asi/key_bindings.h (modern_keys) gives new players the same keys from the first start.</summary>
         public static Dictionary<string, GameKey> ModernLayout()
         {
             var m = OriginalLayout();

@@ -88,7 +88,7 @@ Mouse and keyboard
   Measured in the game: with sensitivity 2.0, 1000 counts turn exactly 44.00 degrees at both
   60 and 30 fps.
   Key bindings and invert mouse can be set in the launcher, with "Original" and
-  "Modern (WASD)" presets. Hold Del to clear a binding. They are saved in the game's own
+  "Modern (WASD)" presets. New players start with Modern (WASD). Hold Del to clear a binding. They are saved in the game's own
   options (Documents\Bethesda\Call of Cthulhu\Options\Configuration.Data), which the game
   creates the first time it runs.
 
@@ -139,7 +139,8 @@ Versions
 --------
   0.4.11 Controller buttons follow changed key bindings. Subtitles can be turned off in
          the launcher, and the switch shows what the game is set to. "Reset all settings" on
-         the Compatibility page returns every page to its defaults.
+         the Compatibility page returns every page to its defaults. New players
+         start with the Modern (WASD) keys. Saved key bindings don't change.
   0.4.10 Guards one cause of crashes when skipping an in-game cutscene. The About page links
          to every credited project.
   0.4.9  Bodies After Death for combat and scripted deaths. All Weapons supports

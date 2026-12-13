@@ -148,6 +148,10 @@ record has a `u32` index, a `u8` device (0 mouse, 1 keyboard), a `u32` DirectInp
 text id. Invert mouse is the `u32` at `0x35`, and subtitles the `u32` at `0x45` (1 is on). The launcher
 changes only these two settings and the device and code of a binding.
 
+The game's default bindings are a table of 29 such records at `0x642298`. The game copies it into its options at the start
+and when the player resets them, then loads the saved ones. The hook changes five keys in that table, so new players
+start with the Modern layout. A table it doesn't know is left alone.
+
 ## Registry
 
 The launcher writes `VideoModeSet`, `ScreenWidth`, `ScreenHeight`, `RefreshRate`, `MultisampleMode`,

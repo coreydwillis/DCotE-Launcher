@@ -792,7 +792,6 @@ namespace CoCHD
                         "surround", T.Get("spk_51")), T.Get("au_output_desc"));
             Note(p, ref y, T.Get("au_surround_note"));
             chkSubtitles = Toggle(p, ref y, Theme.GlyphCaptions, T.Get("au_subtitles"));
-            Note(p, ref y, T.Get("au_note"));
             return p;
         }
 

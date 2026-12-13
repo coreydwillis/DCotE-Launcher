@@ -2,19 +2,19 @@
 
 > Play with an Xbox or PlayStation controller, with the Xbox version's layout.
 
-The PC version only knows keyboard and mouse. The launcher's fixes turn a controller into the keys and mouse buttons
-of your key bindings, so a change to your bindings applies to the pad too. Mouse and keyboard keep working at the same
-time, and you can plug the pad in or out at any time.
+The PC version only supports keyboard and mouse. The launcher turns controller input into your key bindings, so a change
+to your bindings applies to the controller too. Mouse and keyboard keep working, and you can connect or disconnect the
+controller at any time.
 
-## Supported controllers
+## Supported Controllers
 
-| Controller | How it is read |
+| Controller | Connection |
 |---|---|
-| Xbox One, Xbox Series and other XInput pads | XInput |
-| DualShock 4 (PS4) | Directly, over USB or Bluetooth |
-| DualSense and DualSense Edge (PS5) | Directly, over USB or Bluetooth |
+| Xbox One, Xbox Series, and other XInput controllers | Any that Windows supports |
+| DualShock 4 (PS4) | USB or Bluetooth |
+| DualSense and DualSense Edge (PS5) | USB or Bluetooth |
 
-PlayStation controllers need no Steam Input or DS4Windows. If an XInput pad is connected, it is used first.
+PlayStation controllers don't need Steam Input or DS4Windows. If an XInput controller is also connected, it's used first.
 
 ## Layout
 
@@ -25,31 +25,33 @@ The default layout follows the Xbox version's manual (**Controller Configuration
 | Left stick | Move (speed follows the tilt) | LB / L1 | Quick heal |
 | Right stick | Look | RB / R1 | Inventory |
 | RT / R2 | Fire | Right stick click | Sneak |
-| LT / L2 | Aim | View / Share | Skip scene |
+| LT / L2 | Aim | View / Share / Create | Skip scene |
 | A / Cross | Action | Start / Options | Menu |
 | B / Circle | Crouch | D-pad up | Next weapon |
 | X / Square | Jump | D-pad down | Show or hide weapon |
 | Y / Triangle | Reload | D-pad left and right | Lean left or right |
 
-The Xbox version leaned with the stick in sneak mode. The PC version has its own lean keys, so the d-pad leans.
+In menus, the d-pad selects entries, either stick moves the pointer, A or Cross confirms, and Start or Options goes back.
 
-In menus, the d-pad selects entries like the arrow keys, the stick moves the pointer, A confirms and Start goes back.
-B only ever crouches.
+## Analog Walking
 
-## Analog walking
+Walking speed follows how far you tilt the stick, as on the Xbox. A light tilt creeps, and a full tilt moves at normal
+speed.
 
-Like on the Xbox, the walking speed follows how far you tilt the stick: a light tilt sneaks, a full tilt walks at
-normal speed. Measured in the game, 100, 58 and 40 percent tilt give 100, 56 and 37 percent speed.
+You can walk in any direction. Within 15 degrees of straight ahead or sideways, you walk exactly straight, so you don't
+have to hold the stick perfectly.
 
-You walk in any direction, not only eight. Within 15 degrees of straight ahead you walk exactly straight, so the stick
-doesn't have to be held perfectly.
+## Analog Lean
+
+The d-pad leans left and right. To lean with the stick instead, turn on **Analog lean** on the **Controller** page. Click
+the left stick to switch leaning on or off, then tilt it left or right. The tilt sets how far you lean.
 
 ## Settings
 
-The launcher's **Controller** page turns support on or off, and sets the camera speed and vertical inversion. See
-[Using the launcher](launcher.md#controller).
+The launcher's **Controller** page has the camera speed, vertical inversion, vibration, and analog lean settings.
+Vibration works with XInput controllers only. See [Using the Launcher](launcher.md#controller).
 
 ## Related
 
-- [Using the launcher](launcher.md#use-the-launcher-with-a-controller): control the launcher itself with a pad.
-- [Technical notes](technical-notes.md#controller): how the pad is mapped onto the game.
+- [Use the Launcher With a Controller](launcher.md#use-the-launcher-with-a-controller)
+- [Technical Notes](technical-notes.md#controller)

@@ -4,7 +4,7 @@ The people and projects the launcher is built on, and the licenses that apply to
 
 ## Corey Willis
 
-[Corey Willis](https://github.com/coreydwillis) maintains DCotE Launcher and develops its launcher features and fixes.
+[Corey Willis](https://github.com/coreydwillis) maintains the Dark Corners of the Earth Launcher and develops its features and fixes.
 
 ## BockwurstWilly
 
@@ -18,6 +18,8 @@ Required Notice: Copyright 2026 BockwurstWilly (https://github.com/BockwurstWill
 
 ## ThirteenAG
 
+[ThirteenAG](https://github.com/ThirteenAG) makes the loader that brings the fixes into the game.
+
 | Project | License | Used For |
 |---|---|---|
 | [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader) 7.7.0 | MIT | `Engine\dinput8.dll`, unchanged. Loads the fixes into the game. |
@@ -29,18 +31,16 @@ Required Notice: Copyright 2026 BockwurstWilly (https://github.com/BockwurstWill
 - `dcotemod.exe`, which applies mod packs that change level scripts
 - `src/common/ModPacks.cs` and `MiniJson.cs`, the mod pack reader
 
-`dcotemod.exe` includes sucklead's DCoTETools, the .NET runtime and Roslyn, and the NAudio, NVorbis, OggVorbisEncoder, and libvorbis audio libraries. Their licenses are listed in the [third-party notices](https://github.com/coreydwillis/DCotE-Launcher/blob/main/THIRD-PARTY.txt). See [DCoTE Mod Studio's credits](https://github.com/coreydwillis/DCoTE-mods/blob/main/CREDITS.md) for details.
+`dcotemod.exe` includes [DCoTETools](https://github.com/sucklead/DCoTETools) by [sucklead](https://github.com/sucklead), the [.NET runtime](https://github.com/dotnet/runtime) and [Roslyn](https://github.com/dotnet/roslyn), and the audio libraries [NAudio](https://github.com/naudio/NAudio), [NVorbis](https://github.com/NVorbis/NVorbis), [OggVorbisEncoder](https://github.com/SteveLillis/.NET-Ogg-Vorbis-Encoder), and [libvorbis](https://xiph.org/vorbis/). Their licenses are listed in the [third-party notices](https://github.com/coreydwillis/DCotE-Launcher/blob/main/THIRD-PARTY.txt). See [DCoTE Mod Studio's credits](https://github.com/coreydwillis/DCoTE-mods/blob/main/CREDITS.md) for details.
 
 ## CoCFix
 
-[CoCFix](https://github.com/cerwym/CoCFix) by [cerwym](https://github.com/cerwym) is an MIT-licensed reference for
-the high-resolution fixes. Its centered 4:3 UI coordinate remapping, text scaling, cursor/video quad handling,
-camera aspect hook, and inventory overflow analysis informed the port in `src/asi/cochd.c`. The optional
-Xbox lighting preset adapts its shader sources and vertex lighting adjustment, and the brightness option
-uses its Xbox brightness curve. Optional 5.1 output and audio tracing adapt its FMOD work. Its controller rumble,
-analog lean, legal video and save notice fixes also informed this project. The Cheats tab uses CoCFix’s research on
-GOG script offsets and executable changes. The CoCFix MIT license notice is installed at
-`_HDPatch/licenses/CoCFix-MIT.txt`.
+[CoCFix](https://github.com/cerwym/CoCFix) by [cerwym](https://github.com/cerwym) is licensed under MIT. The launcher uses its work in these areas:
+
+- **Adapted code** - The Xbox lighting shaders and vertex lighting, the Xbox brightness curve, 5.1 output, and audio tracing.
+- **Research and reference** - The centered 4:3 UI, text scaling, camera aspect, and inventory fixes in `src/asi/cochd.c`, controller rumble, analog lean, the skippable legal video, the save notice, and the script offsets behind the **Cheats** page.
+
+Its license notice is installed at `_HDPatch\licenses\CoCFix-MIT.txt`.
 
 ## sucklead
 
@@ -54,9 +54,9 @@ GOG script offsets and executable changes. The CoCFix MIT license notice is inst
 
 ## References
 
-- [PCGamingWiki](https://www.pcgamingwiki.com/wiki/Call_of_Cthulhu:_Dark_Corners_of_the_Earth) - Notes on Alt+Tab, the frame rate, and known bugs.
+- The [PCGamingWiki](https://www.pcgamingwiki.com/wiki/Call_of_Cthulhu:_Dark_Corners_of_the_Earth) community - Notes on Alt+Tab, the frame rate, and known bugs.
 - The original Xbox manual, on the [Internet Archive](https://archive.org) - The default controller layout.
 
 ## The Game
 
-Call of Cthulhu: Dark Corners of the Earth was developed by Headfirst Productions and published by Bethesda Softworks in 2005. Call of Cthulhu is a registered trademark of Chaosium Inc. This project contains no game files. It works with the copy you own.
+Call of Cthulhu: Dark Corners of the Earth was developed by Headfirst Productions and published by Bethesda Softworks. Call of Cthulhu is a registered trademark of Chaosium Inc. This project contains no game files. It works with the copy you own.

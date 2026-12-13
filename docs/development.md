@@ -2,15 +2,15 @@
 
 > Build the launcher from source, run the tests, and find your way around the repository.
 
-## Build from source
+## Build From Source
 
-**Before you begin**, install:
+You need:
 
-- Windows 10 or 11, with Windows PowerShell 5.1;
-- Visual Studio 2022 Build Tools with **Desktop development with C++** (MSVC x86, for `CoCHD.asi`);
-- .NET Framework 4.x, which is part of Windows (its `csc.exe` builds the C# 7.3 code);
-- a build of [DCoTE Mod Studio](https://github.com/coreydwillis/DCoTE-mods) (its `build.ps1`), whose `dist` folder is
-  bundled. It is found in `..\DCoTE-mods\dist`. Pass `-DCoTEMod <dist folder>` if it is elsewhere.
+- Windows 10 or 11, with Windows PowerShell 5.1
+- Visual Studio 2022 Build Tools with **Desktop development with C++** (MSVC x86 and the C# compiler)
+- .NET Framework 4.x, which is part of Windows
+- A build of [DCoTE Mod Studio](https://github.com/coreydwillis/DCoTE-mods) (run its `build.ps1`). The build
+  looks for it in `..\DCoTE-mods\dist`. If it's elsewhere, pass `-DCoTEMod <dist folder>`.
 
 Then run:
 
@@ -20,11 +20,12 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 
 | Output | What it is |
 |---|---|
-| `out\DCotELauncher_Setup.exe` | One setup with everything embedded: launcher, fixes, guide and licenses |
-| `out\obj\DCotELauncher.exe` | Windows launcher embedded in setup |
+| `out\DCotELauncher_Setup.exe` | The setup, with everything embedded |
+| `out\obj\DCotELauncher.exe` | The launcher on its own |
 | `out\release\DCoTE_Launcher_<version>.zip` | The release package |
 
-The version is in `src\common\Text.cs` (`Version.Text`), both `AssemblyInfo.cs` files and `src\asi\cochd.rc`.
+The version is in `src\common\Text.cs` (`Version.Text`), both `AssemblyInfo.cs` files, `src\asi\cochd.rc`, and two
+strings in `src\asi\cochd.c`. The macOS and Linux previews read theirs from `platforms\shared\product.json`.
 
 `src\common\ModPacks.cs` and `MiniJson.cs` are copied from DCoTE Mod Studio's `src/shared`. Change them there and copy
 them here, so the launcher and `dcotemod.exe` read mod packs the same way.
@@ -36,11 +37,23 @@ Use `v<version> · DCoTE Launcher` for the GitHub release title so the version a
 ## Test
 
 ```powershell
-# install, update (settings kept), uninstall, then a byte comparison with the starting state
-powershell -ExecutionPolicy Bypass -File tests\e2e.ps1 -GameCopy "<copy: original Engine, Development\pcvideo>"
-# PlayStation report parser, offline
+# Install, update, and uninstall, then compare every file with the starting state
+powershell -ExecutionPolicy Bypass -File tests\e2e.ps1 -GameCopy "<clean copy of the game folder>"
+# PlayStation controller reports (no controller needed)
 powershell -ExecutionPolicy Bypass -File tests\sony_parse_test.ps1
 ```
+
+The copy needs at least `Engine`, `Development\pcvideo`, and `MainMenu` from a game without the launcher installed.
+
+`tests\body_fade_test.c` checks the body timer and the cutscene crash guard. Build and run it from the **x86 Native Tools
+Command Prompt**, after a build has created `out`:
+
+```bat
+cl /O1 /MT /D_CRT_SECURE_NO_WARNINGS tests\body_fade_test.c /Fo:out\ /Fe:out\body_fade_test.exe user32.lib
+out\body_fade_test.exe
+```
+
+`tests\weapon_switch_test.c` checks the **All weapons** script search against a script from your own copy of the game.
 
 > [!WARNING]
 > The in-game tests take over the mouse and keyboard. Run them only when the PC is free.
@@ -50,12 +63,12 @@ powershell -ExecutionPolicy Bypass -File tests\sony_parse_test.ps1
 | `tools\build-tools.ps1` | Builds the test helpers into `tools\bin` (once) |
 | `tools\live\restart.ps1`, `toGame.ps1` | Starts the game and clicks into it |
 | `tools\live\measure.ps1` | Feeds mouse counts and reads the turned angle from the log |
-| `tools\live\alttab.ps1`, `gamma.ps1`, `grain.ps1` | Tests Alt+Tab, the gamma ramp and film grain |
-| `tools\fakepad\padsession.ps1 -Scenario speed\|direction`, `menunav.ps1` | Controller tests with a simulated pad. Its test `xinput1_4.dll` is removed afterwards |
+| `tools\live\alttab.ps1`, `gamma.ps1`, `grain.ps1` | Tests Alt+Tab, the gamma ramp, and film grain |
+| `tools\fakepad\padsession.ps1 -Scenario speed\|direction`, `menunav.ps1` | Controller tests with a simulated controller. The test `xinput1_4.dll` is removed afterwards |
 
 `CoCHD.asi` writes its measurements to `Engine\scripts\CoCHD.log` when `[Debug] Log=1` is set.
 
-### Command-line switches
+### Command-Line Switches
 
 | Program | Switch | What it does |
 |---|---|---|
@@ -69,60 +82,54 @@ powershell -ExecutionPolicy Bypass -File tests\sony_parse_test.ps1
 | Setup | `/install /silent /dir="<game folder>"` | Installs without a window. Add `/nodesktop`, `/nostartmenu`, `/nolaa` or `/intros` to change the options. An update keeps the Large Address Aware and intro video settings from the launcher unless you pass `/nolaa` or `/intros` |
 | Setup | `/uninstall /silent` | Uninstalls without a window |
 
-To update the screenshots in `docs/images`, build, then run:
+Update the screenshots in `docs/images` when pages are added or change a lot. Build first, then run:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\screenshots.ps1
 ```
 
-It takes every picture in light and dark mode from a clean copy of the game, made in `out\demo-game` and removed
-afterwards. The copy has default settings but no mod packs, and the windows show it as
-`C:\GOG Games\Call of Cthulhu - DCotE`, so the pictures carry no personal folders or mods. The launcher and setup open
-it with `/demo=<folder>`, which is meant only for screenshots.
+The pictures show default settings, no mod packs, and a neutral folder name. The windows open on screen for a few seconds
+each.
 
-## User interface
+## User Interface
 
 The launcher and setup are WinForms on .NET Framework 4, styled after Microsoft's Fluent guidance for Windows 11 and
-Windows 10. `src\common\Theme.cs` holds the design tokens and the custom-drawn controls.
+Windows 10. They follow the light, dark, and high contrast modes and the accent color in Windows.
 
-- **Light, dark and high contrast** come from the Windows settings, and the windows change with them while open.
-- **The accent color** is read from Windows and used for the main button, switches, selection and links.
-- **On Windows 11**, the windows use Segoe UI Variable, Segoe Fluent Icons, rounded corners and a themed title bar.
-  **On Windows 10**, they use Segoe UI, Segoe MDL2 Assets and square corners.
-- **Layout** is written at 96 DPI and scaled to the monitor's DPI.
+- `src\common\Theme.cs` holds the colors, fonts, and controls.
+- `src\common\Text.cs` holds the texts, in German and English.
+- For a new page or setting, use the `Card`, `Toggle`, `ComboRow`, and `Slider` helpers in `LauncherForm.cs`.
+- Layout is written at 96 DPI and scaled to the monitor.
 
-When you add a page or setting, use the `Card`, `Toggle`, `ComboRow` and `Slider` helpers in `LauncherForm.cs` so it
-matches the rest.
-
-## Repository layout
+## Repository Layout
 
 | Path | Contents |
 |---|---|
-| `src/asi/` | `CoCHD.asi`: resolution, fullscreen, frame rate, mouse, controller, gamma, film grain and the `mods` folder (C, MSVC x86). `sony_pad.h` reads DualShock 4 and DualSense reports |
-| `src/common/` | Shared by the launcher and setup: game detection, settings, key bindings, texts (English and German), theme, mod packs |
+| `src/asi/` | `CoCHD.asi`, the fixes that run inside the game (C, x86) |
+| `src/common/` | Shared by the launcher and setup: game detection, settings, key bindings, texts, theme, and mod packs |
 | `src/launcher/` | `DCotELauncher.exe`, the launcher |
-| `src/compat/` | GOG Settings forwarder shipped as `CoCDCoTELauncher.exe` |
-| `src/setup/` | `DCotELauncher_Setup.exe` for install, update and uninstall |
-| `src/res/` | Logos |
-| `payload/` | Third-party files for the game folder (unchanged) and their licenses |
-| `tests/` | The end-to-end test and the PlayStation parser test |
-| `tools/` | In-game tests and the simulated pad |
+| `src/compat/` | `CoCDCoTELauncher.exe`, which opens the launcher from GOG Galaxy's **Settings** entry |
+| `src/setup/` | `DCotELauncher_Setup.exe`, which installs, updates, and uninstalls |
+| `assets/` | The icon |
+| `platforms/` | The macOS and Linux previews |
+| `payload/` | The ASI loader, the default `CoCHD.ini`, and licenses |
+| `tests/` | The end-to-end test and offline tests |
+| `tools/` | In-game tests, the simulated controller, and the screenshot and icon scripts |
 | `docs/` | This documentation and its screenshots |
 
 Game files are **not** part of the repository. `reference/` and `out/` are in `.gitignore`.
 
-The setup uses the existing `_HDPatch` and `_HDPatch_Backup` folders and the Apps entry `CoCDCotEHDPatch`
-to update older installs. Setup migrates the saved uninstaller from either `CoCHD_Setup.exe` or
-`CoCLauncher_Setup.exe` to `DCotELauncher_Setup.exe` and removes the previous `CoCLauncher.exe` when present.
+The setup keeps the `_HDPatch` and `_HDPatch_Backup` folders and the Apps entry `CoCDCotEHDPatch` from the original HD
+Patch, so it can update older installs. It removes launcher and setup files left under earlier names.
 
 ## macOS and Linux
 
-The macOS and Linux previews are in `platforms/`. See [platforms/README.md](../platforms/README.md) to build, test and
+The macOS and Linux previews are in `platforms/`. See [platforms/README.md](../platforms/README.md) to build, test, and
 install them. The [macOS and Linux workflow](../.github/workflows/platforms.yml) builds and tests both on every pull
 request that changes them.
 
 ## Related
 
 - [Contributing](../CONTRIBUTING.md)
-- [Technical notes](technical-notes.md)
+- [Technical Notes](technical-notes.md)
 - [Roadmap](roadmap.md)

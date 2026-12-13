@@ -1,0 +1,68 @@
+name: Bug report
+description: Report a problem with the launcher, its setup, or the game fixes.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check [Troubleshooting](https://github.com/coreydwillis/DCotE-Launcher/blob/main/docs/troubleshooting.md) and the [open issues](https://github.com/coreydwillis/DCotE-Launcher/issues) first. Please don't attach files from the game.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Describe the problem and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: For a problem in the game, include the level or scene. If it doesn't happen every time, say how often.
+      placeholder: |
+        1. Open the launcher and...
+        2. Select...
+    validations:
+      required: true
+  - type: input
+    id: launcher-version
+    attributes:
+      label: Launcher version
+      description: Shown at the top of the launcher and on the About page.
+      placeholder: 0.4.9
+    validations:
+      required: true
+  - type: dropdown
+    id: game
+    attributes:
+      label: Game release
+      options:
+        - GOG
+        - Steam
+        - Retail disc
+        - Other or not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Operating system
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux
+        - macOS
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Settings and hardware
+      description: |
+        Optional. Include only what could matter, such as your resolution and display mode, graphics card, controller, or the mods and cheats you have turned on.
+  - type: textarea
+    id: files
+    attributes:
+      label: Crash report, log, or screenshots
+      description: |
+        Optional. Drag files here. For a crash, attach the newest `.txt` file from `Engine\crashes` in the game folder. Look through files before you share them, because issues are public.

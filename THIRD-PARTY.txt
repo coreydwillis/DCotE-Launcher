@@ -1,8 +1,8 @@
-﻿Dark Corners of the Earth Launcher 0.4.5: third-party components
+﻿Dark Corners of the Earth Launcher: third-party components
 ==========================================================================
 
 Ultimate ASI Loader 7.7.0  (Engine\dinput8.dll)
-  (c) ThirteenAG - MIT License (UltimateASILoader-License.txt)
+  (c) ThirteenAG (https://github.com/ThirteenAG) - MIT License (UltimateASILoader-License.txt)
   unmodified binary
   https://github.com/ThirteenAG/Ultimate-ASI-Loader
 
@@ -48,9 +48,6 @@ DCoTEHook  (the idea and layout of the mods folder, and the addresses of the set
 CoCMainWin32.exe, used by CoCHD.asi; no code copied)
   (c) 2021 sucklead - MIT License (DCoTEHook-License.txt)
   https://github.com/sucklead/DCoTEHook
-
-Not included, used from the GOG installation: the game files and the main menu artwork the
-launcher shows (decoded at runtime from MainMenu\ENGAGINGSCREENS).
 
 Call of Cthulhu: Dark Corners of the Earth (c) 2005 Bethesda Softworks LLC, a ZeniMax Media
 company. Developed by Headfirst Productions. Call of Cthulhu is a registered trademark of

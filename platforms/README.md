@@ -1,20 +1,19 @@
 # macOS and Linux Launchers
 
 Previews of the Dark Corners of the Earth Launcher for macOS and Linux. They use each system's own interface: SwiftUI
-on macOS, and GTK 4 with libadwaita on Linux. The pages follow the Windows launcher's layout.
+on macOS, and GTK 4 with libadwaita on Linux. The design follows the Windows launcher.
 
 ## What the Previews Do
 
-- **Find the game** - Search CrossOver, Whisky, Heroic and Wine on macOS, and Wine prefixes, Heroic, Lutris, Bottles
+- **Find the game** - Search CrossOver, Whisky, Heroic, and Wine on macOS, and Wine prefixes, Heroic, Lutris, Bottles,
   and Steam on Linux. You can also choose the folder yourself.
 - **Check the game** - Tell the tested GOG release apart from compatible and unknown versions, the same way the
   Windows setup does.
-- **Show the pages** - Graphics, Sound, Mouse and Keyboard, Controller and Game show the settings as they will look.
-  They can't be changed yet.
+- **Show the pages** - Graphics, Sound, Mouse & Keyboard, Controller, and Game show an earlier set of the Windows
+  launcher's settings. They can't be changed yet.
 - **Mods** - List the game's mod packs with their details.
 
-Installing the fixes, changing settings and starting the game come later, once the decompilation and recompilation
-work for the game has been evaluated. See the [Roadmap](../docs/roadmap.md#macos-and-linux).
+Installing the fixes, changing settings, and starting the game come later. See the [Roadmap](../docs/roadmap.md#macos-and-linux).
 
 ## Requirements
 
@@ -82,7 +81,7 @@ cd platforms/macos && swift test
 Set `DCOTE_GAME` to a game folder to also check a real copy. Both apps take `--theme light|dark`,
 `--demo <folder>` and `--snapshot <folder>` to save a picture of every page.
 
-## Related Articles
+## Related
 
 - [Roadmap](../docs/roadmap.md) - What's planned for macOS and Linux.
 - [Development](../docs/development.md) - Build the Windows launcher.

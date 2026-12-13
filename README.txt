@@ -7,13 +7,6 @@ and adds controller and mod pack support.
 
 Online guide: https://github.com/coreydwillis/DCotE-Launcher/tree/main/docs
 
-Bodies After Death
-------------------
-  In Game > Gameplay, choose how long bodies remain visible after combat or scripted
-  deaths. The default is 5 minutes. Choose 1 minute, 15 minutes, Never Fade, or Game
-  Original. Never Fade keeps supported bodies until the level unloads. An explicit
-  setting in an applied Mod Studio project or mod pack overrides the launcher.
-
 Install
 -------
   Run DCotELauncher_Setup.exe. It finds the game through GOG, checks the game files and installs.
@@ -26,7 +19,7 @@ Install
 
   Uninstall: Windows Settings > Apps, the Start menu entry "Uninstall Dark Corners of the
   Earth Launcher", About > Uninstall in the launcher, or the setup. Every original
-  file is restored. Saved games and settings are kept.
+  file is restored. Saved games, key bindings and your mod packs are kept.
 
 Using the launcher with a controller
   D-pad or stick selects and changes, A switches, LB and RB change the page, Y applies and
@@ -37,8 +30,8 @@ Display
   * Automatic uses the monitor's full resolution on every start, including from GOG Galaxy.
     Set a custom resolution in the launcher if needed.
   * The 3D camera uses the render aspect ratio. Menus, HUD and text on wide displays are
-    centered in a 4:3 area. CoCFix by cerwym informed these fixes.
-  * The Display tab has a vertical field-of-view slider from 50% to 160%.
+    centered in a 4:3 area. Based on research from CoCFix by cerwym (https://github.com/cerwym/CoCFix).
+  * The Display page has a vertical field-of-view slider from 50% to 160%.
     Set it to 100% for the original field of view.
   * Display mode: fullscreen, borderless window or window, all safe with Alt+Tab. The
     original crashes on Alt+Tab in fullscreen, because it resets the graphics device without
@@ -54,10 +47,18 @@ Graphics
   * Xbox lighting and brightness presets, and 4:3 framing for prerecorded videos.
   * The in-game brightness option and screen flashes work again. The game sets both with a
     gamma ramp, which Windows ignores in borderless fullscreen, so the launcher's fixes apply
-    it to the picture themselves. Tip against the grey haze in fog: lower the brightness a
+    it to the picture themselves. Tip against the gray haze in fog: lower the brightness a
     little in the game's menu.
   * Film grain and scratches can be turned off (launcher > Graphics). On by default, as in
     the original.
+
+Game
+----
+  * Bodies After Death sets how long bodies stay after combat or scripted deaths: 1, 5 or 15
+    minutes, Never Fade (until the level unloads) or Game Original. The default is 5 minutes.
+    A mod pack or Mod Studio project can set its own time, which replaces this setting.
+  * Intro videos: play all, skip the recommended ones, skip all, or pick each one.
+  * 24-hour time in save names, so the game can overwrite full save slots.
 
 Cheats
 ------
@@ -73,7 +74,7 @@ Compatibility
 
 Mouse and keyboard
 ------------------
-  Menu cursor size is adjusted on this tab.
+  Menu cursor size is set on this page.
   The original turns the view 0.35 degrees per mouse count at the middle of its slider,
   which was made for 400 DPI mice: with today's mice even the slowest setting is far too
   fast. It also multiplies mouse movement by the frame time, so the same hand movement turns
@@ -111,7 +112,7 @@ Controller
 
 Sound
 -----
-  The Sound tab offers Speakers (default game mix), Headphones (stereo), and 5.1 Surround.
+  The Sound page offers Speakers (default game mix), Headphones (stereo), and 5.1 Surround.
   Use 5.1 Surround only with physical surround speakers. On stereo speakers or headphones,
   loud effects such as gunshots may distort and dialogue may drop out, even if Windows reports
   surround support. Select Speakers (default) or Headphones (stereo) as appropriate, then
@@ -131,10 +132,13 @@ Notes
     again and select Update.
   * Known bugs of the original remain: Hoggs' bookcase in chapter 3, and the newspaper
     office (avoid the room with the hanged man). Saves made above 60 fps can carry bugs.
-  * Diagnostics: set Log=1 under [Debug] in Engine\scripts\CoCHD.ini to get CoCHD.log.
+  * Crash reports are in Engine\crashes. For a log, set Log=1 under [Debug] in
+    Engine\scripts\CoCHD.ini. The log is Engine\scripts\CoCHD.log.
 
 Versions
 --------
+  0.4.10 Guards one cause of crashes when skipping an in-game cutscene. The About page links
+         to every credited project.
   0.4.9  Bodies After Death for combat and scripted deaths. All Weapons supports
          verified level bundles rebuilt by Mod Studio.
   0.4.5  Stereo headphone profile and 5.1 compatibility guidance.
@@ -189,7 +193,7 @@ Versions
 
 Technical details
 -----------------
-  * Engine\dinput8.dll: Ultimate ASI Loader 7.7.0 (ThirteenAG), loads Engine\scripts\*.asi
+  * Engine\dinput8.dll: Ultimate ASI Loader 7.7.0 by ThirteenAG, loads Engine\scripts\*.asi
   * Engine\scripts\CoCHD.asi/.ini: the launcher's fixes (resolution, fullscreen, frame rate,
     gamma, film grain, mouse, controller, mods folder). How they work:
     https://github.com/coreydwillis/DCotE-Launcher/blob/main/docs/technical-notes.md
@@ -199,14 +203,18 @@ Technical details
   * Development\pcvideo: logo videos moved to _HDPatch_Backup\pcvideo when skipped
   * _HDPatch\DCoTE-mods\dcotemod.exe: applies mod packs that rebuild level scripts
   * Registry (HKCU\Software\Bethesda Softworks\Call Of Cthulhu DCoTE\Settings):
-    MultisampleMode, ActivateSubtitles, Language, ScreenWidth and ScreenHeight, the same
-    values the original launcher writes
+    the game's own display, subtitle and language settings
 
 Credits and license
 -------------------
-  Maintained by Corey Willis. Copyright 2026 Corey Willis for his launcher contributions.
+  Maintained by Corey Willis (https://github.com/coreydwillis). Copyright 2026 Corey Willis for his launcher contributions.
   Based on the CoC DCotE HD Patch by BockwurstWilly:
   https://github.com/BockwurstWilly/CoC-DCotE-HD-Patch
+  Builds on work by:
+    cerwym        https://github.com/cerwym
+    ThirteenAG    https://github.com/ThirteenAG
+    sucklead      https://github.com/sucklead
+    PCGamingWiki  https://www.pcgamingwiki.com/wiki/Call_of_Cthulhu:_Dark_Corners_of_the_Earth
   Use, modify and share for noncommercial purposes under PolyForm Noncommercial 1.0.0.
   See Licenses\License.txt for the short notice and Licenses\PolyForm-Noncommercial-1.0.0.txt
   for the full terms. See CREDITS.md and THIRD-PARTY.txt for other contributors and licenses.

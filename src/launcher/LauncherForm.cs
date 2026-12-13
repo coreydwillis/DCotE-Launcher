@@ -65,6 +65,7 @@ namespace CoCHD
         InkLabel lblPadLook, lblPadStatus;
         // game
         FluentCombo cbLanguage;
+        FluentCombo cbBodyFade;
         CheckBox chkSaveTime, chkLegalSkip;
         readonly Dictionary<string, CheckBox> cheatChecks = new Dictionary<string, CheckBox>();
         FluentCombo cbIntro;
@@ -852,6 +853,10 @@ namespace CoCHD
             cbLanguage = ComboRow(p, ref y, Theme.GlyphLanguage, T.Get("ga_lang"), Options("English", "English", "Deutsch", "Deutsch", "Francais", "Français"));
             BuildIntroCards(p, ref y);
             chkLegalSkip = Toggle(p, ref y, Theme.GlyphSkip, T.Get("ga_legal_skip"), T.Get("ga_legal_skip_desc"));
+            SubHead(p, ref y, T.Get("ga_gameplay_group"), null);
+            cbBodyFade = ComboRow(p, ref y, Theme.GlyphClock, T.Get("ga_body_fade"), Options(
+                "-1", T.Get("ga_body_original"), "60", T.Get("ga_body_one"), "300", T.Get("ga_body_five"),
+                "900", T.Get("ga_body_fifteen"), "0", T.Get("ga_body_never")), T.Get("ga_body_fade_desc"));
             SubHead(p, ref y, T.Get("ga_saves_group"), null);
             chkSaveTime = Toggle(p, ref y, Theme.GlyphClock, T.Get("ga_savetime"), T.Get("ga_savetime_note"));
             var savesDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), @"Bethesda\Call of Cthulhu");
@@ -1128,6 +1133,7 @@ namespace CoCHD
             UpdateIntroUi();
             chkSaveTime.Checked = s.SaveTime24h;
             chkLegalSkip.Checked = s.AllowLegalSkip;
+            Select(cbBodyFade, s.BodyFadeSeconds.ToString(Inv));
             foreach (var check in cheatChecks)
                 check.Value.Checked = s.EnabledCheats.Contains(check.Key);
             chkLaa.Checked = s.LargeAddressAware;
@@ -1183,6 +1189,7 @@ namespace CoCHD
             s.SkippedIntros = new HashSet<string>(introChecks.Where(kv => kv.Value.Checked).Select(kv => kv.Key));
             s.SaveTime24h = chkSaveTime.Checked;
             s.AllowLegalSkip = chkLegalSkip.Checked;
+            s.BodyFadeSeconds = int.Parse(Value(cbBodyFade), Inv);
             s.EnabledCheats.Clear();
             foreach (var check in cheatChecks)
                 if (check.Value.Checked)

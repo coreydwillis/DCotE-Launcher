@@ -204,8 +204,7 @@ static void patch_lamp_glow(void)
     static const BYTE apply_code[] = { 0x8B, 0x44, 0x24, 0x08, 0x8B, 0x4C, 0x24, 0x04 };
     static const BYTE site_code[] = { 0xE8, 0x6D, 0x17, 0xFF, 0xFF, 0x83, 0xC4, 0x1C };
 
-    if ((DWORD)base == 0x400000 && nt->FileHeader.TimeDateStamp == 0x43F60CAC &&
-        nt->OptionalHeader.SizeOfImage == 0x4E4FB0 && memcmp(site, site_code, sizeof(site_code)) == 0 &&
+    if ((DWORD)base == 0x400000 && known_game(nt) && memcmp(site, site_code, sizeof(site_code)) == 0 &&
         (corona_init_context = TlsAlloc()) != TLS_OUT_OF_INDEXES) {
         original_corona_apply = (CoronaApply_t)install_detour(0x51E560, apply_code, sizeof(apply_code), lamp_corona_apply);
         if (original_corona_apply)

@@ -79,6 +79,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include "sony_pad.h"
+#include "game_build.h"
 
 /* DirectInput's mouse state (dinput.h is not needed for anything else) */
 typedef struct { LONG lX, lY, lZ; BYTE rgbButtons[4]; } DIMOUSESTATE;
@@ -3514,6 +3515,122 @@ static void init_trace(void)
 
 /* ---- entry --------------------------------------------------------------------------------- */
 
+/* Everything that reads or changes the game's code or imports. */
+static void start_fixes(void)
+{
+    init_mods();
+    if (cfg.allow_legal_skip)
+        patch_legal_skip();
+    init_cheats();
+    init_body_fade();
+    init_script_fixes();
+    if (cfg.loading_time)
+        patch_loading_screens();
+    init_file_tracking();
+    choose_mode();
+    patch_default_keys();
+    patch_ui_layout();
+    if (cfg.save_notice_placement)
+        patch_save_notice();
+    patch_camera_aspect();
+    patch_player_fov();
+    real_SHGetValueA = (SHGetValueA_t)patch_iat("SHLWAPI.dll", "SHGetValueA", Hook_SHGetValueA);
+    real_Direct3DCreate9 = (Direct3DCreate9_t)patch_iat("d3d9.dll", "Direct3DCreate9", Hook_Direct3DCreate9);
+    if (cfg.save_time_24h)
+        real_GetTimeFormatA = (GetTimeFormatA_t)patch_iat("KERNEL32.dll", "GetTimeFormatA", Hook_GetTimeFormatA);
+    if (cfg.log || cfg.crash_report)
+        init_trace();
+    if (cfg.log) {
+        real_RemoveDirectoryA = (PathOp_t)patch_iat("KERNEL32.dll", "RemoveDirectoryA", Hook_RemoveDirectoryA);
+        real_DeleteFileA = (PathOp_t)patch_iat("KERNEL32.dll", "DeleteFileA", Hook_DeleteFileA);
+        real_CreateDirectoryA = (CreateDirectoryA_t)patch_iat("KERNEL32.dll", "CreateDirectoryA", Hook_CreateDirectoryA);
+    }
+    if (cfg.pad) {
+        HMODULE x = LoadLibraryA("xinput1_4.dll");
+        if (!x) x = LoadLibraryA("xinput1_3.dll");
+        if (!x) x = LoadLibraryA("xinput9_1_0.dll");
+        xinput_get = x ? (XInputGetState_t)GetProcAddress(x, "XInputGetState") : NULL;
+        if (xinput_get)
+            rumble_install(x);
+        {
+            HANDLE t;
+            InitializeCriticalSection(&sony_lock);
+            t = CreateThread(NULL, 0, sony_watcher, NULL, 0, NULL);
+            if (t)
+                CloseHandle(t);
+        }
+    }
+    if (cfg.log || cfg.pad)
+        real_DirectInput8Create = (DirectInput8Create_t)patch_iat("DINPUT8.dll", "DirectInput8Create", Hook_DirectInput8Create);
+    if (cfg.log || cfg.audio_headphones || cfg.audio_surround)
+        real_FMOD_System_Init = (FMOD_System_Init_t)patch_iat("fmodex.dll", "FMOD_System_Init", Hook_FMOD_System_Init);
+    if (cfg.log || mods_on)
+        real_FMOD_CreateSound = (FMOD_CreateSound_t)patch_iat("fmodex.dll", "FMOD_System_CreateSound", Hook_FMOD_CreateSound);
+    if (cfg.log && cfg.audio_trace) {
+        real_FMOD_PlaySound = (FMOD_PlaySound_t)patch_iat("fmodex.dll", "FMOD_System_PlaySound", Hook_FMOD_PlaySound);
+        real_FMOD_Channel_Stop = (FMOD_Channel_Stop_t)patch_iat("fmodex.dll", "FMOD_Channel_Stop", Hook_FMOD_Channel_Stop);
+        logm("audio: trace hooks load=%d play=%d stop=%d", real_FMOD_CreateSound != NULL,
+             real_FMOD_PlaySound != NULL, real_FMOD_Channel_Stop != NULL);
+    }
+    logm("hooks: SHGetValueA %p, Direct3DCreate9 %p, DirectInput8Create %p, XInput %p, GetTimeFormatA %p",
+         (void *)real_SHGetValueA, (void *)real_Direct3DCreate9, (void *)real_DirectInput8Create, (void *)xinput_get,
+         (void *)real_GetTimeFormatA);
+    patch_mouse();
+    if (cfg.pad && cfg.pad_analog)
+        patch_walk_direction();
+    if (cfg.pad)
+        patch_pad_lean();
+    logm("walk direction %s", walk_dir_patched ? "analog" : "8-way");
+    patch_film_grain();
+    if (cfg.lamp_glow)
+        patch_lamp_glow();
+    if (accessibility_changed() || cfg.log)
+        patch_accessibility();
+    if (cfg.log)
+        hook_post_effects();
+    logm("film grain %s (%s)", grain_on ? "on" : "off", grain_patched ? "switchable" : "draw call not found");
+}
+
+/* Steam's exe: see game_build.h. The first call from the game's own code starts the fixes. */
+static volatile LONG code_waiting;
+typedef BOOL (WINAPI *GetVersionExA_t)(LPOSVERSIONINFOA);
+typedef void (WINAPI *GetStartupInfoA_t)(LPSTARTUPINFOA);
+static GetVersionExA_t real_GetVersionExA;
+static GetStartupInfoA_t real_GetStartupInfoA;
+
+static void code_ready(DWORD caller)
+{
+    const BYTE *base = (const BYTE *)GetModuleHandleA(NULL);
+    const IMAGE_NT_HEADERS *nt = (const IMAGE_NT_HEADERS *)(base + ((const IMAGE_DOS_HEADER *)base)->e_lfanew);
+    const IMAGE_SECTION_HEADER *text = game_section(nt, ".text");
+
+    if (!text || caller - (DWORD)base - text->VirtualAddress >= text->Misc.VirtualSize || !InterlockedExchange(&code_waiting, 0))
+        return;
+    same_code = check_code(base, nt);
+    logm("Steam: the game has started, its code is %s", same_code ? "the same as GOG 1.0(A)" : "a build this version doesn't know");
+    start_fixes();
+}
+
+static BOOL WINAPI Hook_GetVersionExA(LPOSVERSIONINFOA info)
+{
+    code_ready((DWORD)_ReturnAddress());
+    return real_GetVersionExA(info);
+}
+
+static void WINAPI Hook_GetStartupInfoA(LPSTARTUPINFOA info)
+{
+    code_ready((DWORD)_ReturnAddress());
+    real_GetStartupInfoA(info);
+}
+
+static void wait_for_code(void)
+{
+    code_waiting = 1;
+    real_GetVersionExA = (GetVersionExA_t)patch_iat("KERNEL32.dll", "GetVersionExA", Hook_GetVersionExA);
+    real_GetStartupInfoA = (GetStartupInfoA_t)patch_iat("KERNEL32.dll", "GetStartupInfoA", Hook_GetStartupInfoA);
+    logm("Steam: waiting for the game to start (%s)", real_GetVersionExA && real_GetStartupInfoA ? "ready" : "imports not found");
+}
+
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 {
     if (reason == DLL_PROCESS_ATTACH) {
@@ -3546,77 +3663,13 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         if (!wait_timer)
             wait_timer = CreateWaitableTimerA(NULL, TRUE, NULL);
 
-        init_mods();
-        if (cfg.allow_legal_skip)
-            patch_legal_skip();
-        init_cheats();
-        init_body_fade();
-        init_script_fixes();
-        if (cfg.loading_time)
-            patch_loading_screens();
-        init_file_tracking();
-        choose_mode();
-        patch_default_keys();
-        patch_ui_layout();
-        if (cfg.save_notice_placement)
-            patch_save_notice();
-        patch_camera_aspect();
-        patch_player_fov();
-        real_SHGetValueA = (SHGetValueA_t)patch_iat("SHLWAPI.dll", "SHGetValueA", Hook_SHGetValueA);
-        real_Direct3DCreate9 = (Direct3DCreate9_t)patch_iat("d3d9.dll", "Direct3DCreate9", Hook_Direct3DCreate9);
-        if (cfg.save_time_24h)
-            real_GetTimeFormatA = (GetTimeFormatA_t)patch_iat("KERNEL32.dll", "GetTimeFormatA", Hook_GetTimeFormatA);
-        if (cfg.log || cfg.crash_report)
-            init_trace();
-        if (cfg.log) {
-            real_RemoveDirectoryA = (PathOp_t)patch_iat("KERNEL32.dll", "RemoveDirectoryA", Hook_RemoveDirectoryA);
-            real_DeleteFileA = (PathOp_t)patch_iat("KERNEL32.dll", "DeleteFileA", Hook_DeleteFileA);
-            real_CreateDirectoryA = (CreateDirectoryA_t)patch_iat("KERNEL32.dll", "CreateDirectoryA", Hook_CreateDirectoryA);
+        {
+            const BYTE *base = (const BYTE *)GetModuleHandleA(NULL);
+            if (code_locked((const IMAGE_NT_HEADERS *)(base + ((const IMAGE_DOS_HEADER *)base)->e_lfanew)))
+                wait_for_code();
+            else
+                start_fixes();
         }
-        if (cfg.pad) {
-            HMODULE x = LoadLibraryA("xinput1_4.dll");
-            if (!x) x = LoadLibraryA("xinput1_3.dll");
-            if (!x) x = LoadLibraryA("xinput9_1_0.dll");
-            xinput_get = x ? (XInputGetState_t)GetProcAddress(x, "XInputGetState") : NULL;
-            if (xinput_get)
-                rumble_install(x);
-            {
-                HANDLE t;
-                InitializeCriticalSection(&sony_lock);
-                t = CreateThread(NULL, 0, sony_watcher, NULL, 0, NULL);
-                if (t)
-                    CloseHandle(t);
-            }
-        }
-        if (cfg.log || cfg.pad)
-            real_DirectInput8Create = (DirectInput8Create_t)patch_iat("DINPUT8.dll", "DirectInput8Create", Hook_DirectInput8Create);
-        if (cfg.log || cfg.audio_headphones || cfg.audio_surround)
-            real_FMOD_System_Init = (FMOD_System_Init_t)patch_iat("fmodex.dll", "FMOD_System_Init", Hook_FMOD_System_Init);
-        if (cfg.log || mods_on)
-            real_FMOD_CreateSound = (FMOD_CreateSound_t)patch_iat("fmodex.dll", "FMOD_System_CreateSound", Hook_FMOD_CreateSound);
-        if (cfg.log && cfg.audio_trace) {
-            real_FMOD_PlaySound = (FMOD_PlaySound_t)patch_iat("fmodex.dll", "FMOD_System_PlaySound", Hook_FMOD_PlaySound);
-            real_FMOD_Channel_Stop = (FMOD_Channel_Stop_t)patch_iat("fmodex.dll", "FMOD_Channel_Stop", Hook_FMOD_Channel_Stop);
-            logm("audio: trace hooks load=%d play=%d stop=%d", real_FMOD_CreateSound != NULL,
-                 real_FMOD_PlaySound != NULL, real_FMOD_Channel_Stop != NULL);
-        }
-        logm("hooks: SHGetValueA %p, Direct3DCreate9 %p, DirectInput8Create %p, XInput %p, GetTimeFormatA %p",
-             (void *)real_SHGetValueA, (void *)real_Direct3DCreate9, (void *)real_DirectInput8Create, (void *)xinput_get,
-             (void *)real_GetTimeFormatA);
-        patch_mouse();
-        if (cfg.pad && cfg.pad_analog)
-            patch_walk_direction();
-        if (cfg.pad)
-            patch_pad_lean();
-        logm("walk direction %s", walk_dir_patched ? "analog" : "8-way");
-        patch_film_grain();
-        if (cfg.lamp_glow)
-            patch_lamp_glow();
-        if (accessibility_changed() || cfg.log)
-            patch_accessibility();
-        if (cfg.log)
-            hook_post_effects();
-        logm("film grain %s (%s)", grain_on ? "on" : "off", grain_patched ? "switchable" : "draw call not found");
     } else if (reason == DLL_PROCESS_DETACH) {
         if (!reserved)
             rumble_frame(FALSE);

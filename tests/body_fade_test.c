@@ -18,6 +18,7 @@ static void put_call(BYTE *at, void *target, int nops)
     assert(!"offline test must not patch code");
 }
 
+#include "../src/asi/game_build.h"
 #include "../src/asi/body_fade.h"
 #include "../src/asi/script_fixes.h"
 

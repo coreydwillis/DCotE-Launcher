@@ -95,7 +95,7 @@ static void patch_loading_screens(void)
     const BYTE *base = (const BYTE *)GetModuleHandleA(NULL);
     const IMAGE_NT_HEADERS *nt = (const IMAGE_NT_HEADERS *)(base + ((const IMAGE_DOS_HEADER *)base)->e_lfanew);
 
-    if ((DWORD)base == 0x400000 && nt->FileHeader.TimeDateStamp == 0x43F60CAC && nt->OptionalHeader.SizeOfImage == 0x4E4FB0 &&
+    if ((DWORD)base == 0x400000 && known_game(nt) &&
         memcmp((const void *)0x4B6D2A, time, sizeof(time)) == 0)
         real_loading_done = (LoadingDone_t)install_detour(0x4B4C80, done, sizeof(done), Hook_LoadingDone);
     logm("loading screens: %s", !real_loading_done ? "unavailable (unknown game version)" :

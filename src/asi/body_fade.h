@@ -234,7 +234,7 @@ static void init_body_fade(void)
     body_hold = configured_body_fade();
     if (body_hold == -1)
         return;
-    if (nt->FileHeader.TimeDateStamp != 0x43F60CAC || nt->OptionalHeader.SizeOfImage != 0x4E4FB0) {
+    if (!known_game(nt)) {
         logm("bodies: native timing unavailable for this game executable");
         return;
     }

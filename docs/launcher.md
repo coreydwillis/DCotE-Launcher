@@ -271,12 +271,13 @@ Lists your mod packs and applies the ticked ones when you select **Play**. See [
 
 ![About](images/launcher-about-light.png)
 
-Shows the launcher's version, your game folder, and the game's version. From here you can:
+Shows the launcher's version, your game folder, and whether the launcher was tested with your game version. From here you can:
 
 - Change the launcher's language. **Automatic** follows Windows. English and German are available.
-- Open the project page, the game folder, the readme, or DCoTE Mod Studio's page.
+- Open the project pages of the launcher and DCoTE Mod Studio, the game folder, or the readme.
 - Open your own copy of the game manual. The launcher asks where the PDF is the first time.
 - Check for updates, or uninstall the launcher.
+- See who the launcher builds on. [Credits](../CREDITS.md) has the full list with links.
 
 **Check for updates on start** asks GitHub for a newer version at most once a day. Nothing is downloaded or installed.
 

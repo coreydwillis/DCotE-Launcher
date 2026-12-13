@@ -1011,17 +1011,18 @@ namespace CoCHD
             int y;
             var p = NewPage(T.Get("nav_info"), out y);
 
-            var site = Theme.Button(T.Get("info_site"), false, Theme.GlyphOpen).Fit(160);
-            site.Click += (o, e) => OpenUrl(Product.Repo);
-            Card(p, ref y, Theme.GlyphInfo, Product.Name, T.Get("info_version", Version.Text), site);
+            AppCard(p, ref y, "launcher.png", Product.Name, T.Get("info_version", Version.Text), Product.Repo);
+            AppCard(p, ref y, "mod-studio.png", "DCoTE Mod Studio", T.Get("info_studio_desc"), Product.ModStudio);
 
-            var folder = Theme.Button(T.Get("info_open"), false, Theme.GlyphFolder).Fit(160);
+            var manual = Theme.Button(T.Get("info_manual"), false, Theme.GlyphBook).Fit(120);
+            manual.Click += (o, e) => OpenManual();
+            var folder = Theme.Button(T.Get("info_open"), false, Theme.GlyphFolder).Fit(120);
             folder.Click += (o, e) => Process.Start("explorer.exe", "\"" + dir + "\"");
             string state = !check.Ok ? T.Get("info_problems") + " " + string.Join(" | ", check.Problems)
                          : check.Tested ? T.Get("info_tested") : T.Get("info_untested");
             InkLabel gameDesc;
             Card(p, ref y, Theme.GlyphGamepad, T.Get("info_gamecard"),
-                 Game.Display(dir) + "\n" + check.Version + (check.LargeAddressAware ? "  ·  Large Address Aware" : "") + "\n" + state, folder, out gameDesc);
+                 Game.Display(dir) + "\n" + state, Side(manual, folder), out gameDesc);
             if (!check.Ok)
                 gameDesc.Ink = Ink.Warn;
 
@@ -1041,23 +1042,24 @@ namespace CoCHD
             };
 
             // updates: optional, saved at once (not with the game settings)
-            var chkUpdates = Toggle(p, ref y, Theme.GlyphRefresh, T.Get("info_updates"), T.Get("info_updates_desc"));
+            var checkNow = Theme.Button(T.Get("info_check_now"), false, Theme.GlyphSync).Fit(120);
+            checkNow.Click += (o, e) => UpdateCheck.Now(this, dir);
+            var chkUpdates = new ToggleSwitch { AccessibleName = T.Get("info_updates") };
+            Card(p, ref y, Theme.GlyphRefresh, T.Get("info_updates"), T.Get("info_updates_desc"), Side(checkNow, chkUpdates));
             chkUpdates.Checked = UpdateCheck.Enabled(dir);
             chkUpdates.CheckedChanged += (o, e) => UpdateCheck.SetEnabled(dir, chkUpdates.Checked);
 
-            y += 8;
-            var checkNow = Theme.Button(T.Get("info_check_now"), false, Theme.GlyphSync);
-            checkNow.Click += (o, e) => UpdateCheck.Now(this, dir);
+            SubHead(p, ref y, T.Get("info_credits"), null);
+            CreditsCard(p, ref y, "Corey Willis", T.Get("info_by_maintainer"), "BockwurstWilly", T.Get("info_by_original"),
+                "cerwym", "CoCFix", "ThirteenAG", "Ultimate ASI Loader", "sucklead", T.Get("info_by_tools"), "PCGamingWiki", T.Get("info_by_wiki"));
+            Note(p, ref y, T.Get("info_license"));
+
             var readme = Theme.Button(T.Get("info_readme"), false, Theme.GlyphDocument);
             readme.Click += (o, e) =>
             {
                 var r = Path.Combine(dir, @"_HDPatch\README.txt");
                 if (File.Exists(r)) Process.Start("notepad.exe", "\"" + r + "\"");
             };
-            var manual = Theme.Button(T.Get("info_manual"), false, Theme.GlyphBook);
-            manual.Click += (o, e) => OpenManual();
-            var studio = Theme.Button(T.Get("info_studio"), false, Theme.GlyphPuzzle);
-            studio.Click += (o, e) => OpenUrl(Product.ModStudio);
             var remove = Theme.Button(T.Get("info_uninstall"), false, Theme.GlyphDelete);
             remove.Click += (o, e) =>
             {
@@ -1068,21 +1070,37 @@ namespace CoCHD
                 Process.Start(new ProcessStartInfo(u, "/uninstall") { WorkingDirectory = dir });
                 Close();
             };
-            ButtonRow(p, y, checkNow, readme, manual, studio, remove);
-            y += 32;
-
-            SubHead(p, ref y, T.Get("info_credits"), null);
-            Note(p, ref y, T.Get("info_components"));
-            var links = new FlowLayoutPanel { BackColor = Color.Transparent, AutoSize = true, WrapContents = true, Location = new Point(0, y), MaximumSize = new Size(PageW, 0) };
-            links.Controls.Add(new Link(T.Get("info_link_original"), Product.Original) { Margin = new Padding(0, 0, 20, 4) });
-            links.Controls.Add(new Link("DCoTE Mod Studio", Product.ModStudio) { Margin = new Padding(0, 0, 20, 4) });
-            links.Controls.Add(new Link("CoCFix by cerwym", "https://github.com/cerwym/CoCFix") { Margin = new Padding(0, 0, 20, 4) });
-            links.Controls.Add(new Link("ThirteenAG", "https://github.com/ThirteenAG") { Margin = new Padding(0, 0, 20, 4) });
-            links.Controls.Add(new Link("sucklead", "https://github.com/sucklead") { Margin = new Padding(0, 0, 20, 4) });
-            links.Controls.Add(new Link("PCGamingWiki", "https://www.pcgamingwiki.com/wiki/Call_of_Cthulhu:_Dark_Corners_of_the_Earth") { Margin = new Padding(0, 0, 20, 4) });
-            links.Controls.Add(new Link(T.Get("info_link_license"), "https://polyformproject.org/licenses/noncommercial/1.0.0") { Margin = new Padding(0, 0, 20, 4) });
-            p.Controls.Add(links);
+            ButtonRow(p, y, readme, remove);
             return p;
+        }
+
+        /// <summary>One of the project's apps: logo, name and a link to its page.</summary>
+        void AppCard(Panel p, ref int y, string logo, string name, string text, string url)
+        {
+            var page = Theme.Button(T.Get("info_site"), false, Theme.GlyphOpen).Fit(120);
+            page.AccessibleName = page.Text + ": " + name;
+            page.Click += (o, e) => OpenUrl(url);
+            using (var stream = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream(logo))
+                Card(p, ref y, "", name, text, page).Picture = new Bitmap(stream);
+        }
+
+        /// <summary>Who made what, in columns: pairs of a name and their part.</summary>
+        void CreditsCard(Panel p, ref int y, params string[] pairs)
+        {
+            const int Top = 14, Row = 44, Columns = 3;
+            int col = (PageW - 32) / Columns, rows = (pairs.Length / 2 + Columns - 1) / Columns;
+            var card = Stretch(new Surface { IsCard = true, Bounds = new Rectangle(0, y, PageW, 2 * Top + rows * Row - 4) });
+            for (int i = 0; i < pairs.Length / 2; i++)
+            {
+                var name = Theme.Label(pairs[2 * i], Theme.BodyStrong);
+                name.Location = new Point(16 + i % Columns * col, Top + i / Columns * Row);
+                var part = Theme.Label(pairs[2 * i + 1], Theme.Caption, Ink.Secondary);
+                part.Location = new Point(name.Left, name.Top + Theme.Unscaled(name.PreferredHeight));
+                card.Controls.Add(name);
+                card.Controls.Add(part);
+            }
+            p.Controls.Add(card);
+            y += card.Height + 10;
         }
 
         /// <summary>Opens the player's own copy of the game manual (a PDF that GOG gives owners as a separate

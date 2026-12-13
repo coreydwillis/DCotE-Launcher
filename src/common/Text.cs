@@ -5,7 +5,7 @@ namespace CoCHD
 {
     static class Version
     {
-        public const string Text = "0.4.13";
+        public const string Text = "0.4.14";
     }
 
     /// <summary>The product's name and its web pages.</summary>
@@ -366,9 +366,12 @@ namespace CoCHD
 
             // info
             { "info_game", new[] { "Spiel: {0}", "Game: {0}" } },
-            { "info_studio", new[] { "Mod Studio", "Mod Studio" } },
-            { "info_link_license", new[] { "Lizenz (PolyForm Noncommercial)", "License (PolyForm Noncommercial)" } },
-            { "info_link_original", new[] { "HD Patch von BockwurstWilly", "HD Patch by BockwurstWilly" } },
+            { "info_studio_desc", new[] { "Mods für dieses Spiel erstellen und bearbeiten.", "Create and edit mods for this game." } },
+            { "info_by_maintainer", new[] { "Launcher und Mod Studio", "Launcher and Mod Studio" } },
+            { "info_by_original", new[] { "Ursprünglicher HD Patch", "Original HD Patch" } },
+            { "info_by_tools", new[] { "DCoTETools und Forschung", "DCoTETools and research" } },
+            { "info_by_wiki", new[] { "Hinweise zum Spiel", "Notes on the game" } },
+            { "info_license", new[] { "Lizenz: PolyForm Noncommercial 1.0.0. Alle Danksagungen und Lizenzen liegen im Spielordner unter _HDPatch.", "License: PolyForm Noncommercial 1.0.0. Full credits and licenses are in the game folder, under _HDPatch." } },
             { "info_credits", new[] { "Danksagung", "Credits" } },
             { "info_site", new[] { "Projektseite", "Project page" } },
             { "info_version", new[] { "Version {0}", "Version {0}" } },
@@ -376,7 +379,6 @@ namespace CoCHD
             { "info_problems", new[] { "Probleme:", "Problems:" } },
             { "info_tested", new[] { "Getestete Spielversion.", "Tested game version." } },
             { "info_untested", new[] { "Kompatible, nicht getestete Spielversion.", "Compatible, untested game version." } },
-            { "info_components", new[] { "Betreut von Corey Willis. Basiert auf dem CoC DCotE HD Patch von BockwurstWilly und nutzt Beiträge von cerwym, ThirteenAG und sucklead. Der Launcher steht unter der PolyForm Noncommercial License 1.0.0.", "Maintained by Corey Willis. Built on BockwurstWilly’s CoC DCotE HD Patch, with work by cerwym, ThirteenAG and sucklead. The launcher uses PolyForm Noncommercial 1.0.0." } },
             { "info_lang", new[] { "Sprache / Language", "Language / Sprache" } },
             { "lang_auto", new[] { "Automatisch (Windows-Sprache)", "Automatic (Windows language)" } },
             { "info_open", new[] { "Spielordner", "Game folder" } },

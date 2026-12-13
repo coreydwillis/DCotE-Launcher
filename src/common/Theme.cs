@@ -581,6 +581,8 @@ namespace CoCHD
         public bool IsCard { get; set; }
         /// <summary>The icon a setting card shows at its left.</summary>
         public string Glyph { get; set; }
+        /// <summary>A logo in place of the icon.</summary>
+        public Image Picture { get; set; }
         bool lit;
 
         public Surface()
@@ -623,12 +625,20 @@ namespace CoCHD
                 Theme.Surface(g, ClientRectangle, Theme.OverlayRadius > 0 ? Theme.ControlRadius : 0, lit ? Theme.CardLit : Theme.Card, Theme.CardStroke);
             if (IsCard && Glyph != null)
                 Theme.Glyph(g, Glyph, Theme.Icon16, new Rectangle(Theme.S(16), 0, Theme.S(24), Height), Enabled ? Theme.Text : Theme.TextDisabled);
+            if (Picture != null)
+            {
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                int side = Theme.S(32);
+                g.DrawImage(Picture, Theme.S(12), (Height - side) / 2, side, side);
+            }
             base.OnPaint(e);
         }
 
         protected override void Dispose(bool disposing)
         {
             Theme.Changed -= Restyle;
+            if (disposing && Picture != null) Picture.Dispose();
             base.Dispose(disposing);
         }
     }
@@ -1313,36 +1323,6 @@ namespace CoCHD
             Theme.Glyph(g, glyph, Theme.Icon16, new Rectangle(Theme.S(16), Theme.S(14), Theme.S(18), Theme.S(20)), icon);
             TextRenderer.DrawText(g, Text, Font, new Rectangle(Theme.S(46), Theme.S(14), Width - Theme.S(56), Height - Theme.S(20)),
                 Theme.Text, TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
-        }
-    }
-
-    /// <summary>A text link in the accent colour (WinUI HyperlinkButton).</summary>
-    class Link : LinkLabel
-    {
-        public Link(string text, string url)
-        {
-            Text = text;
-            AutoSize = true;
-            Font = Theme.Body;
-            BackColor = Color.Transparent;
-            LinkBehavior = LinkBehavior.HoverUnderline;
-            UseMnemonic = false;
-            Tag = url;
-            LinkClicked += (o, e) =>
-            {
-                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
-                catch (Exception) { }
-            };
-            Theme.Changed += Restyle;
-            Restyle();
-        }
-
-        void Restyle() { LinkColor = ActiveLinkColor = VisitedLinkColor = Theme.AccentText; }
-
-        protected override void Dispose(bool disposing)
-        {
-            Theme.Changed -= Restyle;
-            base.Dispose(disposing);
         }
     }
 

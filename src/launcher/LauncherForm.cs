@@ -213,6 +213,7 @@ namespace CoCHD
 
             AddPage("nav_display", Theme.GlyphDisplay, "display", BuildDisplayPage());
             AddPage("nav_gfx", Theme.GlyphFilter, "graphics", BuildGraphicsPage());
+            AddPage("nav_reshade", Theme.GlyphPhoto, "reshade", BuildReShadePage());
             AddPage("nav_compatibility", Theme.GlyphSettings, "compatibility", BuildCompatibilityPage());
             AddPage("nav_audio", Theme.GlyphVolume, "sound", BuildAudioPage());
             AddPage("nav_mouse", Theme.GlyphKeyboard, "mouse-keyboard", BuildMousePage());
@@ -693,6 +694,7 @@ namespace CoCHD
             shaderProfile.SelectedIndexChanged += (o, e) => SelectShaderProfile();
             chkGrain = Toggle(p, ref y, Theme.GlyphFilm, T.Get("gfx_grain"));
             chkPillarboxVideos = Toggle(p, ref y, Theme.GlyphFilm, T.Get("gfx_videos"), T.Get("gfx_videos_desc"));
+            BuildTextureCards(p, ref y);
             return p;
         }
 
@@ -749,6 +751,7 @@ namespace CoCHD
             options.InvertMouse = false;
             tbResolution.Text = "";
             LoadValues();
+            chkReShade.Checked = false;
         }
 
         static string[] ShippedIni()
@@ -1168,6 +1171,9 @@ namespace CoCHD
             foreach (var check in cheatChecks)
                 check.Value.Checked = s.EnabledCheats.Contains(check.Key);
             chkLaa.Checked = s.LargeAddressAware;
+            chkTextures.Checked = s.TexturePack;
+            ShowTextures();
+            ShowReShade();
             UpdateMouseUi();
             UpdatePadUi();
         }
@@ -1227,6 +1233,7 @@ namespace CoCHD
                 if (check.Value.Checked)
                     s.EnabledCheats.Add(check.Key);
             s.LargeAddressAware = chkLaa.Checked;
+            s.TexturePack = chkTextures.Checked;
         }
 
         void UpdateMouseUi()
@@ -1484,6 +1491,7 @@ namespace CoCHD
                 TakeValues();
                 s.Save();
                 options.Save();
+                SaveReShade();
                 return true;
             }
             catch (Exception ex)

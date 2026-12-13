@@ -43,6 +43,8 @@ powershell -ExecutionPolicy Bypass -File tests\e2e.ps1 -GameCopy "<clean copy of
 powershell -ExecutionPolicy Bypass -File tests\sony_parse_test.ps1
 # Key bindings, subtitles, and the default settings (build first)
 powershell -ExecutionPolicy Bypass -File tests\options_test.ps1
+# Sharp Corners and ReShade, with made-up files (build first)
+powershell -ExecutionPolicy Bypass -File tests\addons_test.ps1
 ```
 
 The copy needs at least `Engine`, `Development\pcvideo`, and `MainMenu` from a game without the launcher installed.

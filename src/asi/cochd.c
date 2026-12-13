@@ -106,7 +106,7 @@ static struct {
     BOOL game_gamma;          /* apply the game's gamma ramp ourselves (windowed devices ignore it) */
     BOOL save_time_24h;       /* save names always with a 24-hour time (12-hour breaks overwriting) */
     BOOL allow_legal_skip, save_notice_placement;
-    BOOL xbox_lighting, xbox_brightness, single_core;
+    BOOL xbox_lighting, xbox_brightness, single_core, texture_pack;
     int character_lighting; /* 0 follows the preset, 1 PC, 2 Xbox */
     UINT character_specular;
     double fov_scale, cursor_scale;
@@ -182,6 +182,7 @@ static void load_settings(void)
     GetPrivateProfileStringA("Enhancements", "Brightness", "PC", buf, sizeof(buf), ini_path);
     cfg.xbox_brightness = lstrcmpiA(buf, "Xbox") == 0;
     cfg.single_core = GetPrivateProfileIntA("Enhancements", "SingleCore", 0, ini_path) != 0;
+    cfg.texture_pack = GetPrivateProfileIntA("Enhancements", "TexturePack", 0, ini_path) != 0;
     cfg.fov_scale = ini_double("Enhancements", "FovScale", 1.0);
     if (!(cfg.fov_scale >= 0.50 && cfg.fov_scale <= 1.60))
         cfg.fov_scale = 1.0;
@@ -2805,6 +2806,7 @@ static int WINAPI Hook_FMOD_Channel_Stop(void *channel)
  *     original; a shorter one is padded with spaces. */
 
 static char mods_dir[MAX_PATH]; /* "<game>\mods\" */
+static char textures_dir[MAX_PATH]; /* "<game>\mods\.TexturePacks\SharpCorners\" with [Enhancements] TexturePack=1, else "" */
 static BOOL mods_on;
 static volatile LONG mods_redirects;
 
@@ -2818,18 +2820,32 @@ static GetFileAttributesA_t real_GetFileAttributesA;
 static BOOL script_cheats_on;
 static void track_cheat_script(HANDLE handle, const char *name, BOOL redirected);
 
+static BOOL file_below(const char *dir, const char *rel, char *out, size_t n)
+{
+    DWORD a;
+    char *c;
+
+    if (!dir[0] || _snprintf(out, n, "%s%s", dir, rel) < 0)
+        return FALSE;
+    out[n - 1] = 0;
+    for (c = out; *c; c++)
+        if (*c == '/') *c = '\\';
+    a = real_GetFileAttributesA ? real_GetFileAttributesA(out) : GetFileAttributesA(out);
+    return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+/* The file to use for <game>\X: a mod pack's first, then the texture pack's. */
+static BOOL overlay_file(const char *rel, char *out, size_t n)
+{
+    return file_below(mods_dir, rel, out, n) || file_below(textures_dir, rel, out, n);
+}
+
 /* <game>\mods\X for a game path "..\X", if that file exists. */
 static BOOL mod_path(LPCSTR path, char *out, size_t n)
 {
-    DWORD a;
-
     if (!mods_on || !path || path[0] != '.' || path[1] != '.' || (path[2] != '\\' && path[2] != '/'))
         return FALSE;
-    if (_snprintf(out, n, "%s%s", mods_dir, path + 3) < 0)
-        return FALSE;
-    out[n - 1] = 0;
-    a = real_GetFileAttributesA ? real_GetFileAttributesA(out) : GetFileAttributesA(out);
-    return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
+    return overlay_file(path + 3, out, n);
 }
 
 static HANDLE WINAPI Hook_CreateFileA(LPCSTR name, DWORD access, DWORD share, LPSECURITY_ATTRIBUTES sa,
@@ -2932,20 +2948,11 @@ static D3DXFromFileExA_t real_D3DXFromFileExA;
  * mods\X for both, with '/' read as '\'. Logs the first pictures it sees, to find the names the game uses. */
 static BOOL mod_picture(LPCSTR name, char *buf, size_t n)
 {
-    char *c;
-    DWORD a;
-
     if (mod_path(name, buf, n))
         return TRUE;
     if (!mods_on || !name || !name[0] || name[0] == '.' || name[0] == '\\' || name[0] == '/' || name[1] == ':')
         return FALSE;
-    if (_snprintf(buf, n, "%s%s", mods_dir, name) < 0)
-        return FALSE;
-    buf[n - 1] = 0;
-    for (c = buf; *c; c++)
-        if (*c == '/') *c = '\\';
-    a = real_GetFileAttributesA ? real_GetFileAttributesA(buf) : GetFileAttributesA(buf);
-    return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
+    return overlay_file(name, buf, n);
 }
 
 static LPCSTR mod_or(LPCSTR name, char *buf, size_t n)
@@ -3136,6 +3143,14 @@ static void init_mods(void)
         return;
     mods_on = TRUE;
     logm("mods: %s", mods_dir);
+    if (cfg.texture_pack && _snprintf(textures_dir, sizeof(textures_dir), "%s.TexturePacks\\SharpCorners\\", mods_dir) > 0) {
+        textures_dir[sizeof(textures_dir) - 1] = 0;
+        a = GetFileAttributesA(textures_dir);
+        if (a == INVALID_FILE_ATTRIBUTES || !(a & FILE_ATTRIBUTE_DIRECTORY))
+            textures_dir[0] = 0;
+        logm("texture pack: %s", textures_dir[0] ? textures_dir : "not installed");
+    } else
+        textures_dir[0] = 0;
     import_mod_xmls();
     real_GetFileAttributesA = (GetFileAttributesA_t)patch_iat("KERNEL32.dll", "GetFileAttributesA", Hook_GetFileAttributesA);
     real_FindFirstFileA = (FindFirstFileA_t)patch_iat("KERNEL32.dll", "FindFirstFileA", Hook_FindFirstFileA);

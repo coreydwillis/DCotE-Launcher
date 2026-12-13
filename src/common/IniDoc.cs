@@ -7,30 +7,33 @@ namespace CoCHD
 {
     /// <summary>
     /// Minimal INI editor that keeps comments and order, so CoCHD.ini stays readable after the
-    /// launcher touched it.
+    /// launcher touched it. The section "" is the part before the first header, which ReShade's presets use.
     /// </summary>
     class IniDoc
     {
         readonly List<string> lines;
         readonly string path;
+        readonly Encoding encoding;
 
-        IniDoc(string path, List<string> lines)
+        IniDoc(string path, List<string> lines, Encoding encoding)
         {
             this.path = path;
             this.lines = lines;
+            this.encoding = encoding;
         }
 
-        public static IniDoc Load(string path)
+        public static IniDoc Load(string path, Encoding encoding = null)
         {
-            var lines = File.Exists(path) ? new List<string>(File.ReadAllLines(path, Encoding.Default)) : new List<string>();
-            return new IniDoc(path, lines);
+            encoding = encoding ?? Encoding.Default;
+            var lines = File.Exists(path) ? new List<string>(File.ReadAllLines(path, encoding)) : new List<string>();
+            return new IniDoc(path, lines, encoding);
         }
 
         /// <summary>The file at path with other lines, keeping one section of what it has now. Nothing is written until Save.</summary>
         public static IniDoc Replace(string path, IEnumerable<string> newLines, string keepSection)
         {
             var old = Load(path);
-            var doc = new IniDoc(path, new List<string>(newLines));
+            var doc = new IniDoc(path, new List<string>(newLines), old.encoding);
             int from = old.FindSection(keepSection);
             if (from < 0)
                 return doc;
@@ -65,7 +68,7 @@ namespace CoCHD
                 return;
             }
             int sec = FindSection(section);
-            if (sec < 0)
+            if (sec < 0 && section.Length > 0)
             {
                 if (lines.Count > 0 && lines[lines.Count - 1].Trim().Length > 0)
                     lines.Add("");
@@ -78,13 +81,15 @@ namespace CoCHD
                 insert++;
             while (insert > sec + 1 && lines[insert - 1].Trim().Length == 0)
                 insert--;
+            if (insert == 0 && lines.Count > 0)
+                lines.Insert(0, "");
             lines.Insert(insert, key + "=" + value);
         }
 
         public void Save()
         {
             var text = string.Join("\r\n", lines) + "\r\n";
-            FileUtil.WriteAtomic(path, Encoding.Default.GetBytes(text));
+            FileUtil.WriteAtomic(path, encoding.GetBytes(text));
         }
 
         int FindSection(string section)
@@ -102,7 +107,7 @@ namespace CoCHD
         int Find(string section, string key)
         {
             int sec = FindSection(section);
-            if (sec < 0)
+            if (sec < 0 && section.Length > 0)
                 return -1;
             for (int i = sec + 1; i < lines.Count; i++)
             {

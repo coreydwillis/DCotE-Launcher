@@ -45,6 +45,10 @@ Graphics
 --------
   * MSAA anti-aliasing and up to 16x anisotropic texture filtering.
   * Xbox lighting and brightness presets, and 4:3 framing for prerecorded videos.
+  * Sharp Corners of the Earth (HD textures by Ridiculous Death): download it from Nexus Mods
+    and choose the files on the Graphics page. The game's own files aren't replaced.
+  * ReShade, with qUINT or the Nostalgy preset: download them and choose the files on the
+    ReShade page, which also has an on/off switch and the most useful settings.
   * The in-game brightness option and screen flashes work again. The game sets both with a
     gamma ramp, which Windows ignores in borderless fullscreen, so the launcher's fixes apply
     it to the picture themselves. Tip against the gray haze in fog: lower the brightness a
@@ -141,6 +145,8 @@ Versions
          the launcher, and the switch shows what the game is set to. "Reset all settings" on
          the Compatibility page returns every page to its defaults. New players
          start with the Modern (WASD) keys. Saved key bindings don't change.
+         Adds your downloads of Sharp Corners of the Earth (Graphics) and ReShade (new page),
+         with switches for both.
   0.4.10 Guards one cause of crashes when skipping an in-game cutscene. The About page links
          to every credited project.
   0.4.9  Bodies After Death for combat and scripted deaths. All Weapons supports

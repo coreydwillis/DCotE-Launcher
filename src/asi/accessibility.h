@@ -95,10 +95,20 @@ static void __fastcall Hook_DistortStrength(BYTE *effect, void *edx, float stren
     ((SelfFloat_t)0x4649C0)(effect, edx, strength * access_cfg.distort);
 }
 
-/* 0x53E4E0 turns the directions of the player's controls, for dizziness and Control Rotate */
+/* 0x53E4E0 turns the directions of the player's controls, in degrees, for dizziness and Control Rotate. The game calls it
+   every frame, and Control Rotate goes from -360 to 360: it rests at -360, a whole turn. So the distance from straight is
+   scaled, not the angle itself. */
 static void __fastcall Hook_ControlRotate(BYTE *controls, void *edx, float angle, int mode)
 {
-    real_control_rotate(controls, edx, angle * access_cfg.drift, mode);
+    float drift = access_cfg.drift;
+
+    if (drift != 1) {
+        float turn = (float)fmod(fabs(angle), 360);
+        if (turn > 180)
+            turn = 360 - turn;
+        angle = (angle < 0 ? -turn : turn) * drift;
+    }
+    real_control_rotate(controls, edx, angle, mode);
 }
 
 static BOOL code_is(DWORD address, const char *bytes, SIZE_T n)

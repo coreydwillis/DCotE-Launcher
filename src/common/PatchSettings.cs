@@ -152,7 +152,7 @@ namespace CoCHD
                 s.BodyFadeSeconds = bodyFade;
             s.SubtitleColor = hd.Get("Accessibility", "SubtitleColor", GameColor);
             s.SubtitleColor = IsColor(s.SubtitleColor) ? s.SubtitleColor.ToUpperInvariant() : GameColor;
-            s.SubtitleSize = Percent(hd, "SubtitleSize", 100, 100, 200);
+            s.SubtitleSize = Percent(hd, "SubtitleSize", 100, 50, 200);
             s.SubtitleBackground = Percent(hd, "SubtitleBackground", 80, 0, 100);
             s.ScreenShake = Percent(hd, "ScreenShake", 100, 0, 100);
             s.Flashes = Percent(hd, "Flashes", 100, 0, 100);

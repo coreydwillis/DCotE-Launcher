@@ -154,7 +154,10 @@ try {
     $one = $settings.GetMethod('Load', $any).Invoke($null, [object[]]@([string]$acc))
     $got = ('SubtitleColor', 'SubtitleSize', 'SubtitleBackground', 'ScreenShake', 'Flashes', 'ViewDistortion', 'ControlDrift' | ForEach-Object { $settings.GetField($_, $any).GetValue($one) }) -join ' '
     Check ($got -eq 'FFE14D 150 0 40 0 100 100') "accessibility values are read and limited ($got)"
+    $size = $settings.GetField('SubtitleSize', $any)
+    $size.SetValue($one, 60)
     $settings.GetMethod('SaveIni', $any).Invoke($one, @())
+    Check ($size.GetValue($settings.GetMethod('Load', $any).Invoke($null, [object[]]@([string]$acc))) -eq 60) 'subtitles smaller than 100% are kept'
     $text = [IO.File]::ReadAllText("$acc\Engine\scripts\CoCHD.ini")
     Check ($text -match 'SubtitleColor=FFE14D' -and $text -match 'ScreenShake=40' -and $text -match 'ControlDrift=100') 'and written back'
 }

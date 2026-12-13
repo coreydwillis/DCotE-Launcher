@@ -36,7 +36,7 @@ static void load_accessibility(void)
     GetPrivateProfileStringA("Accessibility", "SubtitleColor", "default", buf, sizeof(buf), ini_path);
     rgb = strtoul(buf, &end, 16);
     access_cfg.subtitle_color = end == buf + 6 && !*end ? (int)(rgb & 0xFFFFFF) : -1;
-    access_cfg.subtitle_size = ini_percent("SubtitleSize", 100, 100, 200);
+    access_cfg.subtitle_size = ini_percent("SubtitleSize", 100, 50, 200);
     back = ini_percent("SubtitleBackground", SUBTITLE_BACK_DEFAULT, 0, 100);
     access_cfg.subtitle_back = back == SUBTITLE_BACK_DEFAULT / 100.0f ? -1 : back;
     access_cfg.shake = ini_percent("ScreenShake", 100, 0, 100);

@@ -5,7 +5,7 @@ namespace CoCHD
 {
     static class Version
     {
-        public const string Text = "0.4.21";
+        public const string Text = "0.4.22";
     }
 
     /// <summary>The product's name and its web pages.</summary>
@@ -1746,12 +1746,12 @@ namespace CoCHD
                 "80% が元の設定です。",
                 "80 % odpovídá originálu." } },
             { "acc_preview", new[] {
-                "So sehen die Untertitel im Spiel ungefähr aus.",
-                "This is roughly how subtitles look in the game.",
-                "Así se ven, aproximadamente, los subtítulos en el juego.",
-                "Voici à peu près l'aspect des sous-titres dans le jeu.",
-                "ゲーム内の字幕のおおよその見た目です。",
-                "Takto přibližně vypadají titulky ve hře." } },
+                "So etwa sehen die Untertitel aus.",
+                "Subtitles look roughly like this.",
+                "Así se verán los subtítulos.",
+                "Voici l'aspect des sous-titres.",
+                "字幕はおおよそこのように見えます。",
+                "Takto budou titulky vypadat." } },
             { "acc_effects", new[] {
                 "Bewegung und Effekte",
                 "Motion and Effects",

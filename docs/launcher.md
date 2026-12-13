@@ -256,7 +256,7 @@ The preview on the page shows roughly how a line will look.
 |---|---|
 | **Show subtitles** | Turns subtitles on or off |
 | **Text color** | White, yellow, green, or light blue. These are solid, while the original is white at 60% opacity |
-| **Text size** | 100% to 200% of the original size |
+| **Text size** | 50% to 200% of the original size |
 | **Background opacity** | How solid the dark bar behind the text is. The original is 80% |
 
 For another color, set `SubtitleColor` in the `[Accessibility]` section of `Engine\scripts\CoCHD.ini` to six hex digits,

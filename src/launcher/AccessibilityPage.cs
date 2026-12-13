@@ -24,9 +24,9 @@ namespace CoCHD
             cbSubtitleColor = ComboRow(p, ref y, Theme.GlyphColor, T.Get("acc_color"), Options(
                 PatchSettings.GameColor, T.Get("acc_color_game"), "FFFFFF", T.Get("acc_color_white"), "FFE14D", T.Get("acc_color_yellow"),
                 "7CFC8A", T.Get("acc_color_green"), "66E0FF", T.Get("acc_color_blue")), T.Get("acc_color_desc"));
-            slSubtitleSize = Percent(p, ref y, Theme.GlyphFontSize, T.Get("acc_size"), 100, 200, null);
+            slSubtitleSize = Percent(p, ref y, Theme.GlyphFontSize, T.Get("acc_size"), 50, 200, null);
             slSubtitleBack = Percent(p, ref y, Theme.GlyphCaptions, T.Get("acc_back"), 0, 100, T.Get("acc_back_desc"));
-            subtitlePreview = Stretch(new SubtitlePreview { Bounds = new Rectangle(0, y, PageW, 132), Text = T.Get("acc_preview") });
+            subtitlePreview = Stretch(new SubtitlePreview { Bounds = new Rectangle(0, y, PageW, 208), Text = T.Get("acc_preview") });
             p.Controls.Add(subtitlePreview);
             y += subtitlePreview.Height + CardGap;
             EventHandler show = (o, e) => ShowSubtitlePreview();
@@ -85,6 +85,7 @@ namespace CoCHD
     /// <summary>A line of subtitles over a dim scene, drawn with the chosen color, size and background.</summary>
     class SubtitlePreview : Control
     {
+        const int TextSize = 34;        // at 100%: about as large as the game's text looks in fullscreen
         bool on = true;
         Color color = Color.FromArgb(153, Color.White);
         int size = 100, back = 80;
@@ -114,14 +115,14 @@ namespace CoCHD
             if (!on)
                 return;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
-            using (var font = new Font(Theme.Body.FontFamily, Theme.S(17) * size / 100f, GraphicsUnit.Pixel))
+            using (var font = new Font(Theme.Body.FontFamily, Theme.S(TextSize) * size / 100f, GraphicsUnit.Pixel))
             using (var center = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
             using (var ink = new SolidBrush(color))
             using (var box = new SolidBrush(Color.FromArgb(255 * back / 100, Color.Black)))
             {
                 int width = Width * 3 / 4;      // as wide as the game's lines
                 int h = (int)Math.Ceiling(g.MeasureString(Text, font, width, center).Height) + Theme.S(6);
-                var line = new Rectangle(0, Height - h - Theme.S(12), Width, h);
+                var line = new Rectangle(0, (Height - h) / 2, Width, h);
                 g.FillRectangle(box, line);
                 g.DrawString(Text, font, ink, new RectangleF((Width - width) / 2f, line.Top, width, h), center);
             }

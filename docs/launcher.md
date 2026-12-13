@@ -68,26 +68,6 @@ The game is always capped at 60 fps. Above that, scripts break and the known sta
 
 A shader supplied by a mod takes priority over the **Lighting** setting.
 
-### Textures
-
-[Sharp Corners of the Earth](https://www.nexusmods.com/callofcthulhudarkcornersoftheearth/mods/1) by Ridiculous Death
-replaces the game's textures with versions at four times the resolution. The launcher doesn't include it. You download
-it, and the launcher puts the files in place.
-
-1. Select **Open page** and download the main file and **Patch 1** from Nexus Mods.
-2. Select **Choose archives** and pick both files, in any order. If you already unpacked them, use **Choose folder**.
-3. Select **Apply** or **Play**.
-
-The switch turns the pack on or off. The game's own files are never replaced. **Remove** deletes the pack from the game
-folder and keeps your downloads.
-
-- **Space** - The pack takes about 5.5 GB in the game folder.
-- **Memory** - Keep **Compatibility > Large Address Aware** on.
-- **Mods** - If a mod pack changes the same file, the mod's version is used.
-- **Sharpness** - The game blurs textures. The pack's author recommends sharpening them with qUINT. See [ReShade](#reshade).
-
-If you copied the pack into the game folder yourself, it already works and the launcher can't turn it off.
-
 ## ReShade
 
 ![ReShade](images/launcher-reshade-light.png)

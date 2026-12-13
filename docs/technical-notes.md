@@ -125,13 +125,6 @@ so a file in `<game>\mods\X` is read in place of `<game>\X`. Before the game sta
 `mods\Settings\<name>.xml` over the matching XML in the exe's memory. The folder layout and the settings XML addresses
 follow [DCoTEHook](https://github.com/sucklead/DCoTEHook) by [sucklead](https://github.com/sucklead). No code was copied.
 
-## Texture Pack
-
-Sharp Corners of the Earth is kept in `mods\.TexturePacks\SharpCorners`, laid out like the game folder. With
-`[Enhancements] TexturePack=1`, `CoCHD.asi` looks there after `mods` and before the game's own files. Only textures and
-models that differ from the game's are stored. If two downloads contain the same file, the newer one is kept, so the
-main pack and its patch can be added in any order. Archives are unpacked with the `tar.exe` in Windows, or with 7-Zip.
-
 ## ReShade
 
 ReShade is the 32-bit `Engine\d3d9.dll`, which the game loads instead of the one in Windows. `CoCHD.asi` works on top of

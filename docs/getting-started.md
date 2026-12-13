@@ -50,8 +50,8 @@ Use any of these:
 - **Uninstall** in the setup window
 
 The original files come back from the backup, and changes from mod packs are removed. Your saved games, key bindings, and
-the packs in `mods\ModPacks` are kept. The launcher's own settings, the Sharp Corners textures, and the ReShade files it
-added are removed. Your downloads stay where they are.
+the packs in `mods\ModPacks` are kept. The launcher's own settings and the ReShade files it added are
+removed. Your downloads stay where they are.
 
 ## What the Setup Changes
 

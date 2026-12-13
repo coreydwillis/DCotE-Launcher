@@ -107,7 +107,7 @@ static struct {
     BOOL save_time_24h;       /* save names always with a 24-hour time (12-hour breaks overwriting) */
     BOOL allow_legal_skip, save_notice_placement;
     int loading_time;         /* seconds a loading screen with hints stays up; 0 = as in the game, -1 = until a button */
-    BOOL xbox_lighting, xbox_brightness, single_core, texture_pack, lamp_glow;
+    BOOL xbox_lighting, xbox_brightness, single_core, lamp_glow;
     int character_lighting; /* 0 follows the preset, 1 PC, 2 Xbox */
     UINT character_specular;
     double fov_scale, cursor_scale;
@@ -186,7 +186,6 @@ static void load_settings(void)
     GetPrivateProfileStringA("Enhancements", "Brightness", "PC", buf, sizeof(buf), ini_path);
     cfg.xbox_brightness = lstrcmpiA(buf, "Xbox") == 0;
     cfg.single_core = GetPrivateProfileIntA("Enhancements", "SingleCore", 0, ini_path) != 0;
-    cfg.texture_pack = GetPrivateProfileIntA("Enhancements", "TexturePack", 0, ini_path) != 0;
     cfg.lamp_glow = GetPrivateProfileIntA("Enhancements", "LampGlow", 1, ini_path) != 0;
     cfg.fov_scale = ini_double("Enhancements", "FovScale", 1.0);
     if (!(cfg.fov_scale >= 0.50 && cfg.fov_scale <= 1.60))
@@ -2910,7 +2909,6 @@ static int WINAPI Hook_FMOD_Channel_Stop(void *channel)
 
 static char mods_dir[MAX_PATH]; /* "<game>\mods\" */
 static char czech_audio_dir[MAX_PATH];
-static char textures_dir[MAX_PATH]; /* "<game>\mods\.TexturePacks\SharpCorners\" with [Enhancements] TexturePack=1, else "" */
 static BOOL mods_on;
 static volatile LONG mods_redirects;
 
@@ -2938,7 +2936,7 @@ static BOOL file_below(const char *dir, const char *rel, char *out, size_t n)
     return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
 }
 
-/* The file to use for <game>\X: a mod pack's first, then the texture pack's. */
+/* The file to use for <game>\X: a mod's first, then the Czech dub's. */
 static BOOL overlay_file(const char *rel, char *out, size_t n)
 {
     size_t len = strlen(rel);
@@ -2946,8 +2944,7 @@ static BOOL overlay_file(const char *rel, char *out, size_t n)
            (czech_audio_dir[0] && !_strnicmp(rel, "Pc Sound", 8) &&
             (rel[8] == '\\' || rel[8] == '/') && len > 12 &&
             !_stricmp(rel + len - 4, ".ogg") && !strstr(rel, "..") &&
-            file_below(czech_audio_dir, rel, out, n)) ||
-           file_below(textures_dir, rel, out, n);
+            file_below(czech_audio_dir, rel, out, n));
 }
 
 /* <game>\mods\X for a game path "..\X", if that file exists. */
@@ -3288,14 +3285,6 @@ static void init_mods(void)
         return;
     mods_on = TRUE;
     logm("mods: %s", mods_dir);
-    if (cfg.texture_pack && _snprintf(textures_dir, sizeof(textures_dir), "%s.TexturePacks\\SharpCorners\\", mods_dir) > 0) {
-        textures_dir[sizeof(textures_dir) - 1] = 0;
-        a = GetFileAttributesA(textures_dir);
-        if (a == INVALID_FILE_ATTRIBUTES || !(a & FILE_ATTRIBUTE_DIRECTORY))
-            textures_dir[0] = 0;
-        logm("texture pack: %s", textures_dir[0] ? textures_dir : "not installed");
-    } else
-        textures_dir[0] = 0;
     if (czech_dub) {
         char marker[MAX_PATH];
         int length = _snprintf(czech_audio_dir, ARRAYSIZE(czech_audio_dir), "%s.VoicePacks\\Czech\\", mods_dir);

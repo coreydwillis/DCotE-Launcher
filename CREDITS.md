@@ -56,7 +56,6 @@ Its license notice is installed at `_HDPatch\licenses\CoCFix-MIT.txt`.
 
 The launcher links to these and sets up the copies you download. None of their files are included.
 
-- [Sharp Corners of the Earth](https://www.nexusmods.com/callofcthulhudarkcornersoftheearth/mods/1) by Ridiculous Death - HD texture pack.
 - [ReShade](https://reshade.me) by [crosire](https://github.com/crosire) - Post-processing effects.
 - [qUINT](https://github.com/martymcmodding/qUINT) by Pascal Gilcher - ReShade effects.
 - [Nostalgy ReShade](https://www.nexusmods.com/callofcthulhudarkcornersoftheearth/mods/12) by Losk333 - ReShade preset for this game.

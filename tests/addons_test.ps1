@@ -1,7 +1,7 @@
-# Offline tests: adding and removing Sharp Corners and ReShade files. Every file used here is made up.
-#   addons_test.ps1 [-Game <copy of the game> -Textures <archives or folders> -ReShade <archives or folders>]
+# Offline tests: adding and removing ReShade files. Every file used here is made up.
+#   addons_test.ps1 [-Game <copy of the game> -ReShade <archives or folders>]
 # Build first. With -Game, real downloads are added to the copy as well; they stay there for a look at the launcher.
-param([string]$Game, [string[]]$Textures, [string[]]$ReShade)
+param([string]$Game, [string[]]$ReShade)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $script:fails = 0
@@ -45,39 +45,6 @@ try {
     Put "$dir\Engine\other.ini" "[x]`r`ny=1"
     New-Item -ItemType Directory "$dir\mods" | Out-Null
     $clean = Snap $dir
-
-    '== texture pack'
-    $tex = New-Of 'TexturePack' @($dir)
-    $store = "$dir\mods\.TexturePacks\SharpCorners"
-    Put "$tmp\main\Pack\Resources\Xbox\01_HOUSE.pc.xbd" 'large' 5
-    Put "$tmp\main\Pack\Resources\Xbox\01_HOUSE.xbd" 'level' 5
-    Put "$tmp\main\Pack\MainMenu\a.dds" 'bigger' 5
-    Put "$tmp\main\Pack\MainMenu\new.dds" 'not in the game' 5
-    Put "$tmp\main\Pack\MainMenu\evil.exe" 'no' 5
-    Put "$tmp\main\Pack\Readme.txt" 'read' 5
-    Put "$tmp\patch\Resources\Xbox\01_HOUSE.pc.xbd" 'patched' 9
-    Compress-Archive "$tmp\main\Pack" "$tmp\main.zip"
-    Compress-Archive "$tmp\patch\Resources" "$tmp\patch.zip"
-    Add-To $tex @("$tmp\patch.zip") | Out-Null
-    $n = Add-To $tex @("$tmp\main.zip")
-    $have = @(Get-ChildItem $store -Recurse -File | ForEach-Object Name | Sort-Object)
-    Check ("$have" -eq '01_HOUSE.pc.xbd a.dds') "only changed pictures and models of the game are kept ($have)"
-    Check ((Text "$store\Resources\Xbox\01_HOUSE.pc.xbd") -eq 'patched' -and $n -eq 1) 'the patch stays, also when the main pack is added after it'
-    Check ((Text "$dir\MainMenu\a.dds") -eq 'a') "the game's files aren't touched"
-    Check (-not (Test-Path "$dir\mods\.TexturePacks\.new")) 'nothing temporary is left'
-    Call $tex 'Remove' | Out-Null
-    Check ((Snap $dir) -eq $clean -and (Test-Path "$dir\mods") -and -not (Test-Path "$dir\mods\.TexturePacks")) 'removed without a trace'
-    Add-To $tex @("$tmp\main") | Out-Null
-    Check ((Get-Of $tex 'Installed') -and (Test-Path "$tmp\main\Pack\MainMenu\a.dds")) 'an unpacked folder works and is kept'
-    Call $tex 'Remove' | Out-Null
-    $bytes = [IO.File]::ReadAllBytes("$tmp\main.zip")
-    [IO.File]::WriteAllBytes("$tmp\cut.zip", [byte[]]$bytes[0..([int]($bytes.Length * 0.6))])
-    [IO.File]::WriteAllBytes("$tmp\none.zip", [byte[]]@())
-    Check ((Fails { Add-To $tex @("$tmp\cut.zip") }) -like '*cut.zip*') 'an incomplete download is refused'
-    Check ((Fails { Add-To $tex @("$tmp\none.zip") }) -like '*none.zip*') 'an empty download is refused'
-    $job = New-Of 'Job'; Call $job 'Cancel' | Out-Null
-    Check ($null -ne (Fails { Call $tex 'Add' @([string[]]@("$tmp\main.zip"), $job) })) 'cancel stops the work'
-    Check ((Snap $dir) -eq $clean -and -not (Test-Path "$dir\mods\.TexturePacks")) 'none of them leaves files behind'
 
     '== ReShade'
     $rs = New-Of 'ReShade' @($dir)
@@ -133,7 +100,17 @@ try {
     Add-To $rs @("$tmp\setup.zip", "$tmp\quint.zip") | Out-Null
     Check ((Get-Of $rs 'Preset') -eq 'DCotE-Preset.ini' -and -not (Get-Of $rs 'HasBase') -and (Call $rs 'Read' @('DCotE-Preset.ini'))['sharp'].Key) 'ReShade and qUINT alone get a preset with sharpening, and the missing base is noticed'
     Call $rs 'Uninstall' | Out-Null
+    Put "$tmp\main\MainMenu\a.dds" 'picture'
+    Compress-Archive "$tmp\main\*" "$tmp\main.zip"
     Check ((Fails { Add-To $rs @("$tmp\main.zip") }) -like '*main.zip*') 'an unrelated archive is refused'
+    $bytes = [IO.File]::ReadAllBytes("$tmp\look.zip")
+    [IO.File]::WriteAllBytes("$tmp\cut.zip", [byte[]]$bytes[0..([int]($bytes.Length * 0.6))])
+    [IO.File]::WriteAllBytes("$tmp\none.zip", [byte[]]@())
+    Check ((Fails { Add-To $rs @("$tmp\cut.zip") }) -like '*cut.zip*') 'an incomplete download is refused'
+    Check ((Fails { Add-To $rs @("$tmp\none.zip") }) -like '*none.zip*') 'an empty download is refused'
+    $job = New-Of 'Job'; Call $job 'Cancel' | Out-Null
+    Check ($null -ne (Fails { Call $rs 'Add' @([string[]]@("$tmp\look.zip"), $job) })) 'cancel stops the work'
+    Check ((Snap $dir) -eq $clean) 'none of them leaves files behind'
 
     Copy-Item "$tmp\setup\ReShade32.dll" "$e\d3d9.dll"
     Call $rs 'SetOn' @($false) | Out-Null
@@ -149,13 +126,6 @@ finally { Remove-Item $tmp -Recurse -Force }
 
 if ($Game) {
     '== real downloads'
-    if ($Textures) {
-        $tex = New-Of 'TexturePack' @($Game)
-        $t = [Diagnostics.Stopwatch]::StartNew()
-        $n = Add-To $tex $Textures
-        $files = @(Get-ChildItem "$Game\mods\.TexturePacks\SharpCorners" -Recurse -File)
-        Check ($n -gt 0) ('{0} texture files, {1:N2} GB, {2:N0} s' -f $files.Count, (($files | Measure-Object Length -Sum).Sum / 1e9), $t.Elapsed.TotalSeconds)
-    }
     foreach ($source in $ReShade) {
         $rs = New-Of 'ReShade' @($Game)
         Add-To $rs @($source) | Out-Null

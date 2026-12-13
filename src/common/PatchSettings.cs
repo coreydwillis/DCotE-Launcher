@@ -45,7 +45,7 @@ namespace CoCHD
         public int Msaa = 4;                     // D3DMULTISAMPLE_TYPE: 0, 2, 4, 8
         public bool FilmGrain = true;
         public bool LampGlow = true;
-        public bool XboxLighting, XboxBrightness, SingleCore, TexturePack;
+        public bool XboxLighting, XboxBrightness, SingleCore;
         public string CharacterLighting = "Follow";
         public int CharacterSpecular = 100;
         public bool CrashReport = true, CrashDump;
@@ -136,7 +136,6 @@ namespace CoCHD
             s.CrashDump = ParseInt(hd.Get("Debug", "CrashDump"), 0) != 0;
             s.XboxBrightness = string.Equals(hd.Get("Enhancements", "Brightness", "PC"), "Xbox", StringComparison.OrdinalIgnoreCase);
             s.SingleCore = ParseInt(hd.Get("Enhancements", "SingleCore"), 0) != 0;
-            s.TexturePack = ParseInt(hd.Get("Enhancements", "TexturePack"), 0) != 0;
             s.FovScale = hd.Get("Enhancements", "FovScale", s.FovScale);
             s.CursorScale = hd.Get("Enhancements", "CursorScale", s.CursorScale);
             s.ModernMouse = !string.Equals(hd.Get("Mouse", "Mode", "sens"), "off", StringComparison.OrdinalIgnoreCase);
@@ -204,7 +203,6 @@ namespace CoCHD
             set("Enhancements", "FovScale", FovScale);
             set("Enhancements", "CursorScale", CursorScale);
             set("Enhancements", "SingleCore", SingleCore ? "1" : "0");
-            set("Enhancements", "TexturePack", TexturePack ? "1" : "0");
             set("Mouse", "Mode", ModernMouse ? "sens" : "off");
             set("Mouse", "Sens", Sens.ToString("0.00", Inv));
             set("Mouse", "FrameIndependent", ModernMouse ? "1" : "0");

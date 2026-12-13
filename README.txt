@@ -46,8 +46,6 @@ Graphics
   * MSAA anti-aliasing and up to 16x anisotropic texture filtering.
   * A glow around lamps, which the PC version leaves out. Can be turned off.
   * Xbox lighting and brightness presets, and 4:3 framing for prerecorded videos.
-  * Sharp Corners of the Earth (HD textures by Ridiculous Death): download it from Nexus Mods
-    and choose the files on the Graphics page. The game's own files aren't replaced.
   * ReShade, with qUINT or the Nostalgy preset: download them and choose the files on the
     ReShade page, which also has an on/off switch and the most useful settings.
   * The in-game brightness option and screen flashes work again. The game sets both with a

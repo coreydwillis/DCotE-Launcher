@@ -718,7 +718,6 @@ namespace CoCHD
             shaderProfile.SelectedIndexChanged += (o, e) => SelectShaderProfile();
             chkGrain = Toggle(p, ref y, Theme.GlyphFilm, T.Get("gfx_grain"));
             chkPillarboxVideos = Toggle(p, ref y, Theme.GlyphFilm, T.Get("gfx_videos"), T.Get("gfx_videos_desc"));
-            BuildTextureCards(p, ref y);
             return p;
         }
 
@@ -1305,8 +1304,6 @@ namespace CoCHD
             foreach (var check in cheatChecks)
                 check.Value.Checked = s.EnabledCheats.Contains(check.Key);
             chkLaa.Checked = s.LargeAddressAware;
-            chkTextures.Checked = s.TexturePack;
-            ShowTextures();
             ShowReShade();
             UpdateMouseUi();
             UpdatePadUi();
@@ -1371,7 +1368,6 @@ namespace CoCHD
                 if (check.Value.Checked)
                     s.EnabledCheats.Add(check.Key);
             s.LargeAddressAware = chkLaa.Checked;
-            s.TexturePack = chkTextures.Checked;
         }
 
         void UpdateMouseUi()

@@ -8,15 +8,10 @@ using System.Windows.Forms;
 
 namespace CoCHD
 {
-    // Sharp Corners of the Earth (on the Graphics page) and the ReShade page. The player downloads both from their
-    // authors' pages and chooses the files here; the launcher puts them in place. Nothing of theirs comes with it.
+    // The ReShade page. The player downloads ReShade and its effects from their authors' pages and chooses the files
+    // here; the launcher puts them in place. Nothing of theirs comes with it.
     partial class LauncherForm
     {
-        TexturePack textures;
-        ToggleSwitch chkTextures;
-        InkLabel lblTextures;
-        FluentButton btnTexturesRemove;
-
         ReShade reshade;
         ToggleSwitch chkReShade;
         InkLabel lblReShade;
@@ -45,27 +40,6 @@ namespace CoCHD
             public InkLabel Value;
         }
 
-        // ---- texture pack ------------------------------------------------------------------------
-
-        void BuildTextureCards(Panel p, ref int y)
-        {
-            textures = new TexturePack(dir);
-            SubHead(p, ref y, T.Get("tex_group"), null);
-            chkTextures = new ToggleSwitch();
-            Card(p, ref y, Theme.GlyphPhoto, T.Get("tex_title"), T.Get("addon_none"), chkTextures, out lblTextures);
-            var open = Theme.Button(T.Get("addon_page"), false, Theme.GlyphOpen).Fit(120);
-            open.Click += (o, e) => OpenUrl(TexturePack.Url);
-            Card(p, ref y, Theme.GlyphImport, T.Get("tex_add"), T.Get("tex_add_desc"), open);
-            y += 4;
-            var archives = FileButton("addon_archives", T.Get("tex_title"), "*.zip;*.rar;*.7z", true, AddTextures);
-            var folder = FolderButton(AddTextures);
-            btnTexturesRemove = Theme.Button(T.Get("addon_remove"), false, Theme.GlyphDelete);
-            ButtonRow(p, y, archives, folder, btnTexturesRemove);
-            y += 44;
-            btnTexturesRemove.Click += (o, e) => RemoveAddOn(T.Get("tex_remove"), () => textures.Remove(), () => chkTextures.Checked = false);
-            Note(p, ref y, T.Get("tex_note"));
-        }
-
         FluentButton FileButton(string text, string title, string types, bool several, Action<string[]> add)
         {
             var files = Theme.Button(T.Get(text), false, Theme.GlyphImport);
@@ -87,29 +61,6 @@ namespace CoCHD
                     add(new[] { selected });
             };
             return folder;
-        }
-
-        void AddTextures(string[] sources)
-        {
-            int added = 0;
-            if (!RunJob(T.Get("tex_working"), job => added = textures.Add(sources, job)))
-                return;
-            chkTextures.Checked = true;
-            ShowTextures();
-            SetStatus(added > 0 ? T.Get("tex_added", added) : T.Get("tex_newer"), added > 0 ? Ink.Good : Ink.Secondary);
-        }
-
-        void ShowTextures()
-        {
-            int files;
-            long size = 0;
-            files = 0;
-            try { size = textures.Size(out files); }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
-            lblTextures.Text = files == 0 ? T.Get("addon_none") : T.Get("tex_installed", files, (size / 1e9).ToString("0.0"));
-            chkTextures.Enabled = btnTexturesRemove.Enabled = files > 0;
-            if (files == 0) chkTextures.Checked = false;
         }
 
         // ---- ReShade -----------------------------------------------------------------------------
@@ -331,7 +282,6 @@ namespace CoCHD
             if (!RunJob(T.Get("addon_removing"), job => remove()))
                 return;
             after();
-            ShowTextures();
             ShowReShade();
             SetStatus(T.Get("addon_removed"), Ink.Good);
         }

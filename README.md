@@ -26,7 +26,7 @@ The launcher replaces the game's original launcher. It fixes the problems the PC
 - **Fixes** - No crash on Alt+Tab, a 60 fps cap that avoids the stairs and bookcase bugs, and working brightness and screen flashes.
 - **Display** - Your monitor's full resolution, with centered 4:3 menus and HUD on wide screens. Fullscreen, borderless, or windowed mode, field of view, and VSync.
 - **Graphics** - Anti-aliasing, texture filtering, Xbox lighting and brightness, film grain, and 4:3 videos.
-- **Texture Pack and ReShade** - Add your downloads of Sharp Corners of the Earth and ReShade, and turn them on or off.
+- **ReShade** - Add your download of ReShade, and turn it on or off.
 - **Mouse and Keyboard** - The same mouse look at any frame rate, and key bindings you can change before you play.
 - **Controllers** - Xbox, DualShock 4, and DualSense controllers with a modern button layout.
 - **Bodies After Death** - Choose how long bodies stay after a fight, from the game's own timing to never fading.

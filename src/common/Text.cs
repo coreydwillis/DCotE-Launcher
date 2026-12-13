@@ -106,12 +106,6 @@ namespace CoCHD
                 "不明なビルド(互換性あり)" } },
 
             // launcher frame
-            { "kiss_caption", new[] {
-                "Keep It Simple Stupid",
-                "Keep It Simple Stupid",
-                "Keep It Simple Stupid",
-                "Keep It Simple Stupid",
-                "Keep It Simple Stupid" } },
             { "kiss_on", new[] {
                 "Ausgeblendete Einstellungen gelten weiter.",
                 "Hidden settings still apply.",

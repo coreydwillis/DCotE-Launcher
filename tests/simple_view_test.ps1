@@ -22,6 +22,8 @@ $was = [IO.File]::ReadAllBytes($ini)
 try {
     $f = New-Form
     $switch = Field $f 'chkSimple'
+    Check ($switch.Word -eq 'KISS') 'the switch label is KISS'
+    Check ((Field $f 'kissTooltip').GetToolTip($switch) -eq 'Keep It Simple Stupid') 'hover text spells out KISS'
     Check (-not $switch.Checked) 'off by default'
     (Field $f 'chkVSync').Checked = -not (Field $f 'chkVSync').Checked
     $vsync = (Field $f 'chkVSync').Checked

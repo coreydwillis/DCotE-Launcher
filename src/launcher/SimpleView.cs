@@ -11,6 +11,8 @@ namespace CoCHD
     partial class LauncherForm
     {
         ToggleSwitch chkSimple;
+        const string KissTooltipText = "Keep It Simple Stupid";
+        ToolTip kissTooltip;
         bool simple;
         static readonly HashSet<string> extraPages = new HashSet<string> { "graphics", "reshade", "cheats", "mods" };
         readonly List<Extra> extras = new List<Extra>();
@@ -40,7 +42,7 @@ namespace CoCHD
             simple = Program.Simple || Game.DemoDir == null && LauncherIni("Simple") == "1";
             chkSimple = new ToggleSwitch
             {
-                Word = "KISS", Checked = simple, Size = new Size(120, 32), AccessibleName = "KISS: " + T.Get("kiss_caption"),
+                Word = "KISS", Checked = simple, Size = new Size(120, 32), AccessibleName = "KISS: " + KissTooltipText,
                 Anchor = AnchorStyles.Top | AnchorStyles.Right,
                 Backdrop = g => Banner.Background(g, new Rectangle(-chkSimple.Left, -chkSimple.Top, hero.Width, hero.Height), Theme.Window),
             };
@@ -60,9 +62,9 @@ namespace CoCHD
                 SetStatus(T.Get(simple ? "kiss_on" : "kiss_off"), Ink.Secondary);
             };
             hero.Controls.Add(chkSimple);
-            hero.Paint += (o, e) => TextRenderer.DrawText(e.Graphics, T.Get("kiss_caption"), Theme.Caption,
-                new Rectangle(hero.Width / 2, chkSimple.Bottom, hero.Width - hero.Width / 2 - Theme.S(24), Theme.S(22)), Banner.Soft,
-                TextFormatFlags.Right | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
+            kissTooltip = new ToolTip();
+            kissTooltip.SetToolTip(chkSimple, KissTooltipText);
+            Disposed += (o, e) => kissTooltip.Dispose();
         }
 
         string LauncherIni(string key)

@@ -93,7 +93,7 @@ namespace CoCHD
         public bool SaveTime24h = true;         // [Game] SaveTime24h: save names with a 24-hour time
         public bool AllowLegalSkip = true;
         public int BodyFadeSeconds = 300;
-        public int LoadingScreenTime;           // [Game] seconds, 0 = as in the game, -1 = until a button is pressed
+        public int LoadingScreenTime = 10;      // [Game] seconds, 0 = as in the game, -1 = until a button is pressed
 
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
@@ -160,8 +160,8 @@ namespace CoCHD
             int bodyFade = ParseInt(hd.Get("Game", "BodyFadeSeconds"), s.BodyFadeSeconds);
             if (bodyFade == -1 || bodyFade == 0 || bodyFade == 60 || bodyFade == 300 || bodyFade == 900)
                 s.BodyFadeSeconds = bodyFade;
-            int loading = ParseInt(hd.Get("Game", "LoadingScreenTime"), 0);
-            if (loading == -1 || loading == 5 || loading == 10 || loading == 20)
+            int loading = ParseInt(hd.Get("Game", "LoadingScreenTime"), s.LoadingScreenTime);
+            if (loading == -1 || loading == 0 || loading == 5 || loading == 10 || loading == 20)
                 s.LoadingScreenTime = loading;
             s.SubtitleColor = hd.Get("Accessibility", "SubtitleColor", GameColor);
             s.SubtitleColor = IsColor(s.SubtitleColor) ? s.SubtitleColor.ToUpperInvariant() : GameColor;

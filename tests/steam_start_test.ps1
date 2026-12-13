@@ -31,7 +31,7 @@ try {
     Copy-Item "$GameCopy\Engine\*.dll" $engine
     Copy-Item "$root\payload\Engine\dinput8.dll" $engine -Force
     Copy-Item "$root\out\obj\CoCHD.asi" "$engine\scripts"
-    $ini = [IO.File]::ReadAllText("$root\payload\Engine\scripts\CoCHD.ini") -replace '(?m)^Log=0', 'Log=1' -replace '(?m)^LoadingScreenTime=0', 'LoadingScreenTime=10' `
+    $ini = [IO.File]::ReadAllText("$root\payload\Engine\scripts\CoCHD.ini") -replace '(?m)^Log=0', 'Log=1' `
         -replace '(?m)^InfiniteAmmo=0', 'InfiniteAmmo=1' -replace '(?m)^ScreenShake=100', 'ScreenShake=50'
     [IO.File]::WriteAllText("$engine\scripts\CoCHD.ini", $ini)
     $exe = [IO.File]::ReadAllBytes("$GameCopy\Engine\CoCMainWin32.exe")

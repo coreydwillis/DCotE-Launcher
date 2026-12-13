@@ -204,12 +204,13 @@ On a fast drive, a level is ready before its first hint appears. This setting ke
 
 | Option | What it does |
 |---|---|
-| **Game Original** | Closes the screen when the level is ready. This is the default |
-| **At Least 5 Seconds**, **At Least 10 Seconds**, **At Least 20 Seconds** | Keeps the screen up for that time, counted from when it appeared |
+| **At Least 10 Seconds** (default) | Keeps the screen up for at least 10 seconds, counted from when it appeared |
+| **At Least 5 Seconds**, **At Least 20 Seconds** | Keeps the screen up for the chosen time |
+| **Game Original** | Closes the screen when the level is ready |
 | **Until I Press a Button** | Keeps the screen up until you continue |
 
 To continue, press **Space**, **Enter**, **Esc**, the left mouse button, **A**, or **Start**. To see the next hint, press the
-right arrow or D-pad right.
+right arrow or D-pad right. Updating the launcher keeps your saved choice.
 
 ### Bodies After Death
 

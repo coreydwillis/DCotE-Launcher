@@ -59,7 +59,8 @@ Game
   * Bodies After Death sets how long bodies stay after combat or scripted deaths: 1, 5 or 15
     minutes, Never Fade (until the level unloads) or Game Original. The default is 5 minutes.
     A mod pack or Mod Studio project can set its own time, which replaces this setting.
-  * Loading Screens keeps the hints up for 5, 10 or 20 seconds, or until you press a button.
+  * Loading Screens keeps the hints up for 10 seconds by default. You can choose a different
+    duration, keep the screen up until you press a button, or use the original game timing.
     Space, Enter or A continues. Right arrow or d-pad right shows the next hint.
   * Intro videos: play all, skip the recommended ones, skip all, or pick each one.
   * 24-hour time in save names, so the game can overwrite full save slots.
@@ -140,6 +141,9 @@ Notes
 
 Versions
 --------
+  0.5.0  Loading cards show their pictures and tips from the first card. New installs default
+         to 10-second loading screens. Added a 30 FPS cap, red and custom subtitle colors,
+         and a preview of loose files that overlap between enabled mod packs.
   0.4.23 Experimental frame-rate caps up to 240 FPS, fixes for long-running game clocks
          and loose-object push damping, and updated fullscreen and VSync labels.
   0.4.22 Loading Screens on the Game page keeps the hints up long enough to read. Fixed a crash at

@@ -146,6 +146,13 @@ try {
     Check ($loaded.FrameRate -eq 30) 'the 30 FPS cap persists after reloading'
     Check ($defaults.FrameRate -eq 60) 'the default remains 60 FPS'
 
+    [IO.File]::WriteAllLines($ini, [string[]]($shipped | Where-Object { $_ -notlike 'LoadingScreenTime=*' }))
+    $loaded = $ps.GetMethod('Load', $any).Invoke($null, [object[]](, $game))
+    Check ($defaults.LoadingScreenTime -eq 10 -and $loaded.LoadingScreenTime -eq 10) 'new and missing loading screen settings default to ten seconds'
+    [IO.File]::WriteAllLines($ini, [string[]]($shipped -replace '^LoadingScreenTime=.*', 'LoadingScreenTime=0'))
+    $loaded = $ps.GetMethod('Load', $any).Invoke($null, [object[]](, $game))
+    Check ($loaded.LoadingScreenTime -eq 0) 'an explicit Game Original loading screen setting is kept'
+
     $stream = $asm.GetManifestResourceStream('CoCHD.ini')
     Check ($stream -and $stream.Length -eq (Get-Item "$root\payload\Engine\scripts\CoCHD.ini").Length) 'the launcher contains the shipped CoCHD.ini'
 } finally { Remove-Item $game -Recurse -Force }

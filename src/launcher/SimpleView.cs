@@ -6,7 +6,7 @@ using System.Windows.Forms;
 
 namespace CoCHD
 {
-    // KISS (Keep It Simple, Stupid): the switch in the header hides every page and card that isn't needed to get the
+    // KISS (Keep It Simple Stupid): the switch in the header hides every page and card that isn't needed to get the
     // game running. It changes only what is shown. Hidden settings keep their values and still apply.
     partial class LauncherForm
     {

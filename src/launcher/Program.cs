@@ -5,6 +5,8 @@ namespace CoCHD
 {
     static class Program
     {
+        public static bool Simple;      // /kiss: open in the simple view (screenshots)
+
         [STAThread]
         static int Main(string[] args)
         {
@@ -20,8 +22,13 @@ namespace CoCHD
                 return 1;
             }
             T.LoadLanguage(dir);
+            string[] only = null;
             foreach (var a in args)
             {
+                if (a.Equals("/kiss", StringComparison.OrdinalIgnoreCase))
+                    Simple = true;
+                if (a.StartsWith("/pages=", StringComparison.OrdinalIgnoreCase))    // for /snapshot: only these pages
+                    only = a.Substring(7).Split(',');
                 if (a.StartsWith("/lang=", StringComparison.OrdinalIgnoreCase))     // tests / screenshots
                     T.SetLanguage(a.Substring(6));
                 if (a.StartsWith("/theme=", StringComparison.OrdinalIgnoreCase))    // screenshots: light | dark
@@ -55,7 +62,7 @@ namespace CoCHD
                 if (a.StartsWith("/snapshot=", StringComparison.OrdinalIgnoreCase))
                 {
                     form.TopMost = true;
-                    form.Shown += (o, e) => form.Snapshot(a.Substring(10).Trim('"'));
+                    form.Shown += (o, e) => form.Snapshot(a.Substring(10).Trim('"'), only);
                 }
             }
             Application.Run(form);

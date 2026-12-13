@@ -45,6 +45,8 @@ powershell -ExecutionPolicy Bypass -File tests\sony_parse_test.ps1
 powershell -ExecutionPolicy Bypass -File tests\options_test.ps1
 # Sharp Corners and ReShade, with made-up files (build first)
 powershell -ExecutionPolicy Bypass -File tests\addons_test.ps1
+# The KISS switch (build first)
+powershell -ExecutionPolicy Bypass -File tests\simple_view_test.ps1 -GameCopy "<copy with the launcher's files>"
 ```
 
 The copy needs at least `Engine`, `Development\pcvideo`, and `MainMenu` from a game without the launcher installed.
@@ -77,6 +79,8 @@ out\body_fade_test.exe
 | Program | Switch | What it does |
 |---|---|---|
 | Launcher | `/snapshot=<folder>` | Saves a picture of every page as `launcher-<page>-<light\|dark>.png`, then exits |
+| Launcher | `/pages=<page>,<page>` | With `/snapshot`, saves only these pages, such as `/pages=display,game` |
+| Launcher | `/kiss` | Opens with the KISS switch on |
 | Setup | `/snapshot=<folder>` | Saves a picture of the window as `setup-<light\|dark>.png`, then exits |
 | Launcher, setup | `/demo=<folder>` | Opens a clean copy of the game and shows it under a neutral path (screenshots) |
 | Launcher, setup | `/theme=light\|dark` | Uses light or dark mode, whatever Windows is set to |

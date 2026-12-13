@@ -11,6 +11,16 @@ namespace CoCHD
         /// <summary>The hero: always dark, so its text is white in light and dark mode alike.</summary>
         public static void Paint(Graphics g, Rectangle r, Color behind, string subtitle)
         {
+            Background(g, r, behind);
+            Words(g, r, subtitle);
+        }
+
+        /// <summary>The color of the small text.</summary>
+        public static Color Soft { get { return Theme.HighContrast ? Theme.Text : Color.FromArgb(214, 214, 214); } }
+
+        /// <summary>The gradient without the text, also for a control that stands on it.</summary>
+        public static void Background(Graphics g, Rectangle r, Color behind)
+        {
             g.Clear(behind);
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
@@ -27,7 +37,10 @@ namespace CoCHD
                     using (var p = new Pen(Theme.Text))
                         g.DrawPath(p, clip);
             }
+        }
 
+        static void Words(Graphics g, Rectangle r, string subtitle)
+        {
             int x = r.X + Theme.S(24);
             var flags = TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis;
             int capH = TextRenderer.MeasureText("Ag", Theme.Caption).Height;
@@ -35,7 +48,7 @@ namespace CoCHD
             int subH = TextRenderer.MeasureText("Ag", Theme.Body).Height;
             int y = r.Y + (r.Height - capH - titleH - subH + Theme.S(4)) / 2;
             var white = Theme.HighContrast ? Theme.Text : Color.White;
-            var soft = Theme.HighContrast ? Theme.Text : Color.FromArgb(214, 214, 214);
+            var soft = Soft;
             TextRenderer.DrawText(g, "CALL OF CTHULHU", Theme.Caption, new Rectangle(x, y, r.Width - x, capH), soft, flags);
             y += capH - Theme.S(2);
             TextRenderer.DrawText(g, "Dark Corners of the Earth", Theme.Title, new Rectangle(x - Theme.S(1), y, r.Width - x, titleH), white, flags);

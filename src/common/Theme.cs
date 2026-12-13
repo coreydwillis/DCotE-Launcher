@@ -786,6 +786,11 @@ namespace CoCHD
     {
         bool hover;
 
+        /// <summary>The text to the left of the switch, in place of On / Off.</summary>
+        public string Word { get; set; }
+        /// <summary>Paints what is behind a switch on the dark header. The switch is then white.</summary>
+        public Action<Graphics> Backdrop { get; set; }
+
         public ToggleSwitch()
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
@@ -821,12 +826,21 @@ namespace CoCHD
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
+            bool dark = Backdrop != null && !Theme.HighContrast;
+            if (Backdrop != null)
+                Backdrop(g);
             g.SmoothingMode = SmoothingMode.AntiAlias;
             float w = Theme.S(40), h = Theme.S(20);
             var track = new RectangleF(Width - w - Theme.S(2), (Height - h) / 2f, w, h);
             float rad = h / 2f;
             Color knob;
-            if (Checked)
+            if (dark)
+            {
+                var white = hover ? Color.White : Color.FromArgb(230, 230, 230);
+                Theme.Surface(g, track, rad, Checked ? white : Color.FromArgb(hover ? 60 : 40, 255, 255, 255), Checked ? (Color?)null : Color.FromArgb(170, 170, 170));
+                knob = Checked ? Color.FromArgb(24, 24, 24) : white;
+            }
+            else if (Checked)
             {
                 var fill = !Enabled ? Theme.AccentDisabled : hover ? Theme.AccentHover : Theme.Accent;
                 Theme.Surface(g, track, rad, fill, null);
@@ -843,9 +857,9 @@ namespace CoCHD
                 g.FillEllipse(b, kx, track.Y + (h - k) / 2f, k, k);
             if (Focused && Theme.FocusVisible)
                 Theme.FocusRing(g, Rectangle.Round(new RectangleF(track.X - Theme.S(3), track.Y - Theme.S(3), w + Theme.S(6), h + Theme.S(6))));
-            var word = Checked ? T.Get("tg_on") : T.Get("tg_off");
+            var word = Word ?? (Checked ? T.Get("tg_on") : T.Get("tg_off"));
             TextRenderer.DrawText(g, word, Font, new Rectangle(0, 0, (int)track.X - Theme.S(12), Height),
-                Enabled ? Theme.Text : Theme.TextDisabled,
+                dark ? Color.White : Enabled ? Theme.Text : Theme.TextDisabled,
                 TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
         }
 

@@ -95,6 +95,9 @@ namespace CoCHD
 
             BuildLayout();
             LoadValues();
+            // what the controls make of the settings: rounding there isn't a change
+            TakeValues();
+            s.MarkShown();
             ShowPage(0);
             UpdateStatus();
             Theme.ScaleToDpi(this);
@@ -756,6 +759,7 @@ namespace CoCHD
             s.CzechDub = Value(cbVoiceLanguage) == "cs";
             options.Apply(GameOptions.ModernLayout());
             options.InvertMouse = false;
+            options.WriteAll();
             tbResolution.Text = "";
             LoadValues();
             chkReShade.Checked = false;
@@ -1074,8 +1078,11 @@ namespace CoCHD
                 var lang = Value(cbLang);
                 if (lang == T.Language)
                     return;
-                if (!Game.IsRunning())
-                    SaveAll();
+                if (!Game.IsRunning() && !SaveAll())
+                {
+                    Select(cbLang, T.Language);
+                    return;
+                }
                 try { T.SaveLanguage(dir, lang); } catch (Exception) { }
                 Application.Restart();
             };
@@ -1316,7 +1323,7 @@ namespace CoCHD
             if (chkCustomRes.Checked)
             {
                 DisplayMode res;
-                // an unreadable custom value falls back to auto rather than writing garbage into the ini
+                // SaveAll refuses an unreadable size
                 s.Resolution = PatchSettings.TryParseCustom(tbResolution.Text, out res) ? res.Width + "x" + res.Height : "auto";
             }
             s.Mode = Value(cbMode);
@@ -1616,11 +1623,24 @@ namespace CoCHD
                 MessageDialog.Show(this, Text, T.Get("err_running"), Severity.Warning);
                 return false;
             }
+            DisplayMode res;
+            if (chkCustomRes.Checked && !PatchSettings.TryParseCustom(tbResolution.Text, out res))
+            {
+                ShowPage(0);
+                tbResolution.Box.Focus();
+                SetStatus(T.Get("gfx_res_custom_bad"), Ink.Warn);
+                return false;
+            }
             try
             {
                 TakeValues();
-                s.Save();
                 options.Save();
+                // the game can have saved its own options since the launcher was opened
+                s.Subtitles = options.Subtitles ?? s.Subtitles;
+                s.Save();
+                chkSubtitles.Checked = s.Subtitles;
+                chkInvert.Checked = options.InvertMouse;
+                FillKeys();
                 SaveReShade();
                 return true;
             }

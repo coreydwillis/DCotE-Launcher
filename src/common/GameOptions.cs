@@ -139,6 +139,7 @@ namespace CoCHD
         }
 
         byte[] data;
+        byte[] read;    // the file as it was read: only what differs from it is written. Null: everything is
         public bool Loaded { get { return data != null; } }
 
         public static GameOptions Load()
@@ -158,6 +159,8 @@ namespace CoCHD
                     o.records = FindRecords(b);
                     if (o.records.Count == 0)
                         o.data = null;
+                    else
+                        o.read = (byte[])b.Clone();
                 }
             }
             catch (Exception)
@@ -269,10 +272,46 @@ namespace CoCHD
             }
         }
 
+        /// <summary>Save writes every value of the launcher, also unchanged ones (Reset all settings).</summary>
+        public void WriteAll() { read = null; }
+
+        /// <summary>The changes since the file was read, applied to what it has now. The game can have saved its own
+        /// options in the meantime, and those stay.</summary>
+        public GameOptions MergeInto(byte[] current)
+        {
+            var now = Parse((byte[])current.Clone());
+            if (data == null || !now.Loaded)
+                return this;
+            var old = read != null ? Parse((byte[])read.Clone()) : null;
+            if (old == null || old.InvertMouse != InvertMouse)
+                now.InvertMouse = InvertMouse;
+            if (old == null || old.Subtitles != Subtitles)
+                now.Subtitles = Subtitles;
+            foreach (var a in Actions)
+            {
+                var k = Get(a);
+                if (k.HasValue && (old == null || !k.Equals(old.Get(a))))
+                    now.Set(a, k.Value);
+            }
+            return now;
+        }
+
         public void Save()
         {
-            if (data != null)
+            if (data == null)
+                return;
+            byte[] current = null;
+            try { current = File.ReadAllBytes(FilePath); }
+            catch (Exception) { }
+            if (current != null)
+            {
+                var merged = MergeInto(current);
+                data = merged.data;
+                records = merged.records;
+            }
+            if (current == null || !current.SequenceEqual(data))
                 FileUtil.WriteAtomic(FilePath, data);
+            read = (byte[])data.Clone();
         }
     }
 }

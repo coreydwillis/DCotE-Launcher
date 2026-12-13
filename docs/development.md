@@ -60,6 +60,14 @@ cl /O1 /MT /D_CRT_SECURE_NO_WARNINGS tests\body_fade_test.c /Fo:out\ /Fe:out\bod
 out\body_fade_test.exe
 ```
 
+`tests\window_mode_test.c` checks Window mode, the 60 fps cap, and the controller's camera direction. It shows a window for
+a moment:
+
+```bat
+cl /O1 /GS- /MT /D_CRT_SECURE_NO_WARNINGS tests\window_mode_test.c /Fo:out\ /Fe:out\window_mode_test.exe winmm.lib user32.lib shell32.lib setupapi.lib hid.lib
+out\window_mode_test.exe
+```
+
 `tests\corona_render_test.c` draws the lamp glow with Direct3D 9 and checks its brightness and depth:
 
 ```bat

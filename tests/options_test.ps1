@@ -56,6 +56,27 @@ $odd = Read-Options (New-OptionsFile 1 -NoBlock)
 $subtitles.SetValue($odd, $false, $null)
 Check ($null -eq $subtitles.GetValue($odd, $null) -and $dataField.GetValue($odd)[0x45] -eq 1) 'a file with an unknown layout is left alone'
 
+# the game saves its options while the launcher is open: only the launcher's own changes are written over them
+$merge = $type.GetMethod('MergeInto', $any)
+function Merge-Options($Options, [byte[]]$Current) { $a = New-Object object[] 1; $a[0] = $Current.PSObject.BaseObject; $merge.Invoke($Options, $a) }
+$invert = $type.GetProperty('InvertMouse', $any)
+$getKey = $type.GetMethod('Get', $any); $setKey = $type.GetMethod('Set', $any)
+$keyType = $asm.GetType('CoCHD.GameKey')
+$fwd, $back = $type.GetField('Actions', $any).GetValue($null)[0, 1]
+$open = Read-Options (New-OptionsFile 1)
+[byte[]]$inGame = New-OptionsFile 0
+$inGame[0x31] = 7                       # a value the launcher doesn't know
+$inGame[0x1AA + 17 + 5] = 0x2D          # Backwards bound in the game
+$setKey.Invoke($open, [object[]]($fwd, $keyType.GetMethod('Key', $any).Invoke($null, [object[]](, 0x11)))) | Out-Null
+$merged = (Merge-Options $open $inGame)
+$bytes = $dataField.GetValue($merged)
+Check ($bytes[0x31] -eq 7 -and $subtitles.GetValue($merged, $null) -eq $false -and $getKey.Invoke($merged, [object[]](, $back)).Code -eq 0x2D) 'options changed in the game stay'
+Check ($getKey.Invoke($merged, [object[]](, $fwd)).Code -eq 0x11) "the launcher's change is added"
+$invert.SetValue($open, $true, $null)
+Check ($invert.GetValue((Merge-Options $open $inGame), $null)) 'a changed switch is written'
+$type.GetMethod('WriteAll', $any).Invoke($open, $null) | Out-Null
+Check ($subtitles.GetValue((Merge-Options $open $inGame), $null) -eq $true) 'a reset writes every value'
+
 # registry value, option in the file -> shown in the launcher
 foreach ($case in @(1, $false, $true), @(2, $true, $true), @(2, $false, $false), @(0, $true, $true), @(2, $null, $false), @($null, $false, $false), @($null, $null, $true)) {
     $got = $on.Invoke($null, [object[]]($case[0], $case[1]))
@@ -96,6 +117,26 @@ try {
     $text = [IO.File]::ReadAllLines($ini)
     Check (($text -contains 'RumbleStrength=1.0') -and ($text -contains 'GodMode=0')) 'values that only the file has are reset'
     Check (($text -contains 'Language=de') -and ($text -contains 'CheckUpdates=0') -and @($text -eq '[Launcher]').Count -eq 1) "the launcher's own section is kept"
+
+    $hand = $shipped -replace '^Mode=sens', 'Mode=cm360' -replace '^Sens=.*', 'Sens=2.37' -replace '^FPSLimit=.*', 'FPSLimit=30' -replace '^FrameIndependent=.*', 'FrameIndependent=0' -replace '^BodyFadeSeconds=.*', 'BodyFadeSeconds=120'
+    $values = $ps.GetMethod('SaveIni', $any)
+    [IO.File]::WriteAllLines($ini, [string[]]$hand)
+    $s = $ps.GetMethod('Load', $any).Invoke($null, [object[]](, $game))
+    $s.Sens = 2.4                       # the slider's rounding
+    $ps.GetMethod('MarkShown', $any).Invoke($s, $null) | Out-Null
+    $s.FilmGrain = $false
+    $values.Invoke($s, $null) | Out-Null
+    $text = [IO.File]::ReadAllLines($ini)
+    $kept = 'Mode=cm360', 'Sens=2.37', 'FPSLimit=30', 'FrameIndependent=0', 'BodyFadeSeconds=120' | Where-Object { $text -notcontains $_ }
+    Check (-not $kept -and $text -contains 'FilmGrain=0') "values edited by hand stay when something else changes $kept"
+    $s.Sens = 3.0
+    $values.Invoke($s, $null) | Out-Null
+    $text = [IO.File]::ReadAllLines($ini)
+    Check ($text -contains 'Sens=3.00' -and $text -contains 'Mode=sens' -and $text -contains 'FPSLimit=30') 'a changed control is written'
+    [IO.File]::WriteAllLines($ini, [string[]]($shipped -replace '^FPSLimit=.*', 'FPSLimit=144' | Where-Object { $_ -notlike 'LampGlow=*' }))
+    $values.Invoke($s, $null) | Out-Null
+    $text = [IO.File]::ReadAllLines($ini)
+    Check ($text -contains 'FPSLimit=60' -and $text -contains 'LampGlow=1') 'missing values are added, and more than 60 fps is corrected'
 
     $stream = $asm.GetManifestResourceStream('CoCHD.ini')
     Check ($stream -and $stream.Length -eq (Get-Item "$root\payload\Engine\scripts\CoCHD.ini").Length) 'the launcher contains the shipped CoCHD.ini'

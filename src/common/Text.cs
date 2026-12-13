@@ -5,7 +5,7 @@ namespace CoCHD
 {
     static class Version
     {
-        public const string Text = "0.4.19";
+        public const string Text = "0.4.20";
     }
 
     /// <summary>The product's name and its web pages.</summary>

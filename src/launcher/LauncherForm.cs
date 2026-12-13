@@ -38,7 +38,7 @@ namespace CoCHD
         bool snapshot;
 
         // display
-        FluentCombo cbResolution, cbMode;
+        FluentCombo cbResolution, cbMode, cbFrameRate;
         FluentSlider slFov;
         decimal fovScale;
         TextField tbResolution;
@@ -691,6 +691,8 @@ namespace CoCHD
                     tbResolution.Box.Focus();
             };
             cbMode = ComboRow(p, ref y, Theme.GlyphDisplay, T.Get("gfx_mode"), Options("fullscreen", T.Get("gfx_mode_fs"), "borderless", T.Get("gfx_mode_bl"), "windowed", T.Get("gfx_mode_win")));
+            cbFrameRate = ComboRow(p, ref y, Theme.GlyphSpeed, T.Get("gfx_fps"), Options("60", "60 fps", "90", "90 fps", "120", "120 fps", "144", "144 fps", "165", "165 fps", "240", "240 fps"),
+                T.Get("gfx_fps_desc"));
             slFov = Slider(p, ref y, Theme.GlyphResize, T.Get("enh_fov"), 50, 160, out lblFov,
                 T.Get("enh_fov_desc"));
             slFov.ValueChanged += (o, e) =>
@@ -1268,6 +1270,10 @@ namespace CoCHD
             Select(cbMsaa, s.Msaa.ToString(Inv));
             Select(cbAniso, s.Anisotropy <= 1 ? "0" : s.Anisotropy.ToString(Inv));
             chkVSync.Checked = s.VSync;
+            var rate = s.FrameRate.ToString(Inv);
+            if (!cbFrameRate.Items.Cast<Choice>().Any(c => c.Value == rate))
+                cbFrameRate.Items.Add(new Choice(rate, rate + " fps"));     // set by hand in the ini
+            Select(cbFrameRate, rate);
             chkGrain.Checked = s.FilmGrain;
             chkLampGlow.Checked = s.LampGlow;
             Select(cbLighting, s.XboxLighting ? "Xbox" : "PC");
@@ -1341,6 +1347,7 @@ namespace CoCHD
             s.Msaa = int.Parse(Value(cbMsaa), Inv);
             s.Anisotropy = int.Parse(Value(cbAniso), Inv);
             s.VSync = chkVSync.Checked;
+            s.FrameRate = int.Parse(Value(cbFrameRate), Inv);
             s.FilmGrain = chkGrain.Checked;
             s.LampGlow = chkLampGlow.Checked;
             s.XboxLighting = Value(cbLighting) == "Xbox";

@@ -133,10 +133,13 @@ try {
     $values.Invoke($s, $null) | Out-Null
     $text = [IO.File]::ReadAllLines($ini)
     Check ($text -contains 'Sens=3.00' -and $text -contains 'Mode=sens' -and $text -contains 'FPSLimit=30') 'a changed control is written'
-    [IO.File]::WriteAllLines($ini, [string[]]($shipped -replace '^FPSLimit=.*', 'FPSLimit=144' | Where-Object { $_ -notlike 'LampGlow=*' }))
+    [IO.File]::WriteAllLines($ini, [string[]]($shipped -replace '^FPSLimit=.*', 'FPSLimit=999' | Where-Object { $_ -notlike 'LampGlow=*' }))
     $values.Invoke($s, $null) | Out-Null
     $text = [IO.File]::ReadAllLines($ini)
-    Check ($text -contains 'FPSLimit=60' -and $text -contains 'LampGlow=1') 'missing values are added, and more than 60 fps is corrected'
+    Check ($text -contains 'FPSLimit=240' -and $text -contains 'LampGlow=1') 'missing values are added, and more than 240 fps is corrected'
+    $s.FrameRate = 120
+    $values.Invoke($s, $null) | Out-Null
+    Check ([IO.File]::ReadAllLines($ini) -contains 'FPSLimit=120') 'a chosen frame rate is written'
 
     $stream = $asm.GetManifestResourceStream('CoCHD.ini')
     Check ($stream -and $stream.Length -eq (Get-Item "$root\payload\Engine\scripts\CoCHD.ini").Length) 'the launcher contains the shipped CoCHD.ini'

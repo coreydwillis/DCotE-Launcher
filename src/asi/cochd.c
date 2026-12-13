@@ -20,7 +20,7 @@
  *    (the game shrinks it to the back buffer otherwise), Direct3D scales the back buffer up.
  *    Unsupported MSAA levels are dropped instead of letting device creation fail.
  *
- * 3. 60 fps: physics and scripts break above 60 fps (crashes, stuck doors). Fullscreen at 60 Hz
+ * 3. 60 fps by default: more is experimental (crashes, stuck doors). Fullscreen at 60 Hz
  *    paces through vsync; everything else goes through a precise frame limiter (high
  *    resolution waitable timer + short spin) before Present.
  *
@@ -171,8 +171,9 @@ static void load_settings(void)
     cfg.vsync = GetPrivateProfileIntA("Display", "VSync", 1, ini_path) != 0;
     cfg.pillarbox_videos = GetPrivateProfileIntA("Display", "PillarboxVideos", 1, ini_path) != 0;
     cfg.fps = GetPrivateProfileIntA("Display", "FPSLimit", 60, ini_path);
-    if (cfg.fps < 0 || cfg.fps > 60)
-        cfg.fps = 60; /* the game is not stable above 60 */
+    if (cfg.fps < 0)
+        cfg.fps = 60;
+    cfg.fps = min(cfg.fps, 240);    /* above 60 is experimental */
     cfg.anisotropy = GetPrivateProfileIntA("Display", "Anisotropy", 16, ini_path);
     grain_on = GetPrivateProfileIntA("Display", "FilmGrain", 1, ini_path) != 0;
     cfg.game_gamma = GetPrivateProfileIntA("Display", "GameGamma", 1, ini_path) != 0;
@@ -416,6 +417,21 @@ static void choose_mode(void)
         static const DWORD prefer[] = { 60, 120, 180, 240, 0 };
         if (cfg.refresh && mode_exists(mon_w, mon_h, cfg.refresh))
             game_hz = cfg.refresh;
+        /* above 60 fps the monitor has to keep up: its own rate, or the lowest one that does */
+        if (!game_hz && (cfg.fps > 60 || cfg.fps == 0)) {
+            DEVMODEA dm;
+            DWORD m;
+            if (cfg.fps == 0 || mon_hz + 1 >= (DWORD)cfg.fps)
+                game_hz = mon_hz;
+            ZeroMemory(&dm, sizeof(dm));
+            dm.dmSize = sizeof(dm);
+            for (m = 0; cfg.fps && mon_hz + 1 < (DWORD)cfg.fps && EnumDisplaySettingsA(NULL, m, &dm); m++)
+                if (dm.dmPelsWidth == mon_w && dm.dmPelsHeight == mon_h && dm.dmDisplayFrequency + 1 >= (DWORD)cfg.fps &&
+                    (!game_hz || dm.dmDisplayFrequency < game_hz))
+                    game_hz = dm.dmDisplayFrequency;
+            if (!game_hz)
+                game_hz = mon_hz;
+        }
         for (i = 0; !game_hz && prefer[i]; i++)
             if (mode_exists(mon_w, mon_h, prefer[i]))
                 game_hz = prefer[i];
@@ -928,7 +944,7 @@ static void set_display_refresh(BOOL on)
         r = ChangeDisplaySettingsExA(NULL, NULL, NULL, 0, NULL);
     }
     active = on && r == DISP_CHANGE_SUCCESSFUL;
-    logm("display refresh %s -> %ld", on ? "60 Hz mode" : "desktop", r);
+    logm("display refresh %s -> %ld", on ? "game" : "desktop", r);
 }
 
 /* ---- registry: resolution the game asks for ------------------------------------------------ */
@@ -2455,8 +2471,8 @@ static void update_limiter(void)
     dm.dmSize = sizeof(dm);
     if (!EnumDisplaySettingsA(NULL, ENUM_CURRENT_SETTINGS, &dm))
         dm.dmDisplayFrequency = 0;
-    limiter_on = !(cfg.mode == MODE_FULLSCREEN && cfg.vsync && cfg.fps == 60 &&
-                   (dm.dmDisplayFrequency == 60 || dm.dmDisplayFrequency == 59));
+    limiter_on = !(cfg.mode == MODE_FULLSCREEN && cfg.vsync && cfg.fps > 0 &&
+                   ((int)dm.dmDisplayFrequency == cfg.fps || (int)dm.dmDisplayFrequency == cfg.fps - 1));
     if (limiter_on != was)
         next_frame = 0;
     logm("monitor at %lu Hz, limiter %s", dm.dmDisplayFrequency, limiter_on ? "on" : "off (vsync)");
@@ -3314,6 +3330,7 @@ static void init_mods(void)
 #include "body_fade.h"
 #include "script_fixes.h"
 #include "loading_screens.h"
+#include "frame_rate.h"
 
 static void init_file_tracking(void)
 {
@@ -3527,6 +3544,7 @@ static void start_fixes(void)
     if (cfg.allow_legal_skip)
         patch_legal_skip();
     init_cheats();
+    init_frame_rate();
     init_body_fade();
     init_script_fixes();
     if (cfg.loading_time)

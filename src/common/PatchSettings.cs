@@ -41,6 +41,8 @@ namespace CoCHD
         public string Resolution = "auto";      // auto | WxH
         public string Mode = "fullscreen";      // fullscreen | borderless | windowed
         public bool VSync = true;
+        public int FrameRate = 60;
+        public const int MaxFrameRate = 240;
         public int Anisotropy = 16;
         public int Msaa = 4;                     // D3DMULTISAMPLE_TYPE: 0, 2, 4, 8
         public bool FilmGrain = true;
@@ -130,6 +132,7 @@ namespace CoCHD
             s.Resolution = hd.Get("Display", "Resolution", s.Resolution);
             s.Mode = hd.Get("Display", "Mode", s.Mode).ToLowerInvariant();
             s.VSync = ParseInt(hd.Get("Display", "VSync"), 1) != 0;
+            s.FrameRate = CheckFrameRate(ParseInt(hd.Get("Display", "FPSLimit"), 60));
             s.Anisotropy = ParseInt(hd.Get("Display", "Anisotropy"), s.Anisotropy);
             s.FilmGrain = ParseInt(hd.Get("Display", "FilmGrain"), 1) != 0;
             s.PillarboxVideos = ParseInt(hd.Get("Display", "PillarboxVideos"), 1) != 0;
@@ -197,6 +200,7 @@ namespace CoCHD
             set("Display", "Resolution", Resolution);
             set("Display", "Mode", Mode);
             set("Display", "VSync", VSync ? "1" : "0");
+            set("Display", "FPSLimit", FrameRate.ToString(CultureInfo.InvariantCulture));
             set("Display", "Anisotropy", Anisotropy.ToString(Inv));
             set("Display", "FilmGrain", FilmGrain ? "1" : "0");
             set("Display", "PillarboxVideos", PillarboxVideos ? "1" : "0");
@@ -260,11 +264,16 @@ namespace CoCHD
             if (shown != null && ModernMouse && values.First(v => v[1] == "Sens")[2] != shown.First(v => v[1] == "Sens")[2])
                 hd.Set("Mouse", "Mode", "sens");
             int fps = ParseInt(hd.Get("Display", "FPSLimit"), 0);
-            if (fps < 1 || fps > 60)
-                hd.Set("Display", "FPSLimit", "60");
+            if (fps != CheckFrameRate(fps))
+                hd.Set("Display", "FPSLimit", CheckFrameRate(fps).ToString(CultureInfo.InvariantCulture));
             hd.Save();
             resetIni = null;
             shown = values;
+        }
+
+        static int CheckFrameRate(int fps)
+        {
+            return fps < 1 ? 60 : Math.Min(fps, MaxFrameRate);
         }
 
         /// <summary>Turns the exe's Large Address Aware bit on or off; nothing is written when it's already right.</summary>

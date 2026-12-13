@@ -1463,6 +1463,20 @@ namespace CoCHD
                 "Anisotrope {0}x",
                 "異方性 {0}x",
                 "{0}x anizotropní" } },
+            { "gfx_fps", new[] {
+                "Bildrate",
+                "Frame rate",
+                "Velocidad de fotogramas",
+                "Fréquence d'images",
+                "フレームレート",
+                "Snímková frekvence" } },
+            { "gfx_fps_desc", new[] {
+                "Das Spiel ist für 60 fps gemacht. Höhere Werte sind experimentell: Türen können klemmen und das Spiel kann abstürzen.",
+                "The game is made for 60 fps. Higher rates are experimental: doors can get stuck and the game can crash.",
+                "El juego está hecho para 60 fps. Los valores más altos son experimentales: las puertas pueden atascarse y el juego puede cerrarse.",
+                "Le jeu est conçu pour 60 fps. Les valeurs plus élevées sont expérimentales : des portes peuvent se bloquer et le jeu peut planter.",
+                "ゲームは60fps用に作られています。それより高い値は実験的で、ドアが動かなくなったり、ゲームが強制終了したりすることがあります。",
+                "Hra je vytvořena pro 60 fps. Vyšší hodnoty jsou experimentální: dveře se mohou zaseknout a hra může spadnout." } },
             { "gfx_vsync", new[] {
                 "VSync",
                 "VSync",

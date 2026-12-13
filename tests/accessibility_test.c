@@ -224,6 +224,9 @@ int main(int argc, char **argv)
     check(near_(*(float *)(subs + 0x988), 0.06f), "150% subtitle size");
     run_subtitles(0);
     check(near_(*(float *)(subs + 0x988), 0.06f), "the size doesn't grow with the next level");
+    access_cfg.subtitle_size = 0.5f;
+    run_subtitles(0);
+    check(near_(*(float *)(subs + 0x988), 0.02f), "50% subtitle size");
     run_subtitles(0.5f);
     check(text_color >> 24 == 127 && (text_color & 0xFFFFFF) == 0xFFE14D, "a colored line still fades out");
     check(run_flash(255, 0) >= 176 && ramp_mid <= 178 && run_flash(0, 0) == 0, "50%: half the white flash, black stays");
@@ -260,6 +263,9 @@ int main(int argc, char **argv)
     load_accessibility();
     check(access_cfg.subtitle_color == 0x66E0FF && access_cfg.subtitle_size == 2 && access_cfg.subtitle_back < 0 &&
           near_(access_cfg.shake, 0.25f) && access_cfg.flash == 0 && access_cfg.distort == 1 && accessibility_changed(), "ini values are read and limited");
+    WritePrivateProfileStringA("Accessibility", "SubtitleSize", "10", ini_path);
+    load_accessibility();
+    check(access_cfg.subtitle_size == 0.5f, "a size under 50% becomes 50%");
     ini = fopen(ini_path, "w");
     fputs("[Accessibility]\nSubtitleColor=blue\n", ini);
     fclose(ini);

@@ -141,6 +141,8 @@ Notes
 
 Versions
 --------
+  0.4.22 Subtitles can be smaller than the original, down to 50%. The preview on the Accessibility
+         page shows their size more accurately.
   0.4.21 New Accessibility page: subtitle color, size and background, and the
          strength of screen shake, white flashes, view distortion and control drift.
   0.4.20 Window mode can be moved and fits the screen. Options changed in the game and settings

@@ -250,12 +250,13 @@ The preview on the page shows roughly how a line will look.
 | Setting | What it does |
 |---|---|
 | **Show subtitles** | Turns subtitles on or off |
-| **Text color** | White, yellow, green, or light blue. These are solid, while the original is white at 60% opacity |
+| **Text color** | Original, white, yellow, green, light blue, or red. **Choose color** opens the color wheel |
 | **Text size** | 50% to 200% of the original size |
 | **Background opacity** | How solid the dark bar behind the text is. The original is 80% |
 
-For another color, set `SubtitleColor` in the `[Accessibility]` section of `Engine\scripts\CoCHD.ini` to six hex digits,
-such as `FFB000`.
+Pick a hue and saturation on the wheel, then set the brightness. For an exact color, enter a six-digit HEX value
+such as FFB000. Left and Right change hue on the wheel, and Up and Down change saturation. Select **OK** to see
+the chosen color in the subtitle preview, then **Apply** to save it. The game’s original white is 60% opaque.
 
 ### Motion and Effects
 

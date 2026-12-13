@@ -52,6 +52,15 @@ Its license notice is installed at `_HDPatch\licenses\CoCFix-MIT.txt`.
 | [DCoTEPatch](https://github.com/sucklead/DCoTEPatch) | Reference | Original cheat options and research on level scripts and executable settings. |
 | [DCoTEHook](https://github.com/sucklead/DCoTEHook) | MIT | Reference only. `CoCHD.asi` uses its `mods` folder layout and its table of settings locations. No code is copied. |
 
+## Works With
+
+The launcher links to these and sets up the copies you download. None of their files are included.
+
+- [Sharp Corners of the Earth](https://www.nexusmods.com/callofcthulhudarkcornersoftheearth/mods/1) by Ridiculous Death - HD texture pack.
+- [ReShade](https://reshade.me) by [crosire](https://github.com/crosire) - Post-processing effects.
+- [qUINT](https://github.com/martymcmodding/qUINT) by Pascal Gilcher - ReShade effects.
+- [Nostalgy ReShade](https://www.nexusmods.com/callofcthulhudarkcornersoftheearth/mods/12) by Losk333 - ReShade preset for this game.
+
 ## References
 
 - The [PCGamingWiki](https://www.pcgamingwiki.com/wiki/Call_of_Cthulhu:_Dark_Corners_of_the_Earth) community - Notes on Alt+Tab, the frame rate, and known bugs.

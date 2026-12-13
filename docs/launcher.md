@@ -47,6 +47,72 @@ The game is always capped at 60 fps. Above that, scripts break and the known sta
 
 A shader supplied by a mod takes priority over the **Lighting** setting.
 
+### Textures
+
+[Sharp Corners of the Earth](https://www.nexusmods.com/callofcthulhudarkcornersoftheearth/mods/1) by Ridiculous Death
+replaces the game's textures with versions at four times the resolution. The launcher doesn't include it. You download
+it, and the launcher puts the files in place.
+
+1. Select **Open page** and download the main file and **Patch 1** from Nexus Mods.
+2. Select **Choose archives** and pick both files, in any order. If you already unpacked them, use **Choose folder**.
+3. Select **Apply** or **Play**.
+
+The switch turns the pack on or off. The game's own files are never replaced. **Remove** deletes the pack from the game
+folder and keeps your downloads.
+
+- **Space** - The pack takes about 5.5 GB in the game folder.
+- **Memory** - Keep **Compatibility > Large Address Aware** on.
+- **Resolution** - Above 2560 x 1440, the pack leaves the main menu and the diary without a background.
+- **Mods** - If a mod pack changes the same file, the mod's version is used.
+- **Sharpness** - The game blurs textures. The pack's author recommends sharpening them with qUINT. See [ReShade](#reshade).
+
+If you copied the pack into the game folder yourself, it already works and the launcher can't turn it off.
+
+## ReShade
+
+![ReShade](images/launcher-reshade-light.png)
+
+[ReShade](https://reshade.me) adds effects such as sharpening and color correction to the finished picture. The launcher
+doesn't include it or any effects. You download what you want, and the launcher sets it up.
+
+### Set Up ReShade
+
+1. Download one or more of these:
+
+   | Download | What it adds |
+   |---|---|
+   | [ReShade](https://reshade.me/#download) by crosire | The current version of ReShade. You don't need to run its setup file |
+   | [Nostalgy ReShade](https://www.nexusmods.com/callofcthulhudarkcornersoftheearth/mods/12) by Losk333 | A finished look for this game, with ReShade 5.3 and effects |
+   | [qUINT](https://github.com/martymcmodding/qUINT) by Pascal Gilcher | Sharpening and more. Select **Code**, then **Download ZIP** |
+   | [Standard effects](https://github.com/crosire/reshade-shaders/tree/slim) | The base files that effects need. Only for a setup without Nostalgy |
+
+2. Select **Choose archives** and pick the files. You can pick several and add more later.
+3. Set the effects the way you like, then select **Apply** or **Play**.
+
+For sharper textures without a new look, use ReShade, qUINT, and the standard effects.
+
+### Settings
+
+| Setting | What it does |
+|---|---|
+| **Use ReShade** | Turns ReShade on or off without removing it |
+| **Preset** | The ReShade preset to use and change |
+| **Sharpening** | Brings back detail that the game blurs. Needs qUINT |
+| **Smooth edges (SMAA)** | Anti-aliasing on the finished picture |
+| **Bloom** | A glow around bright areas. Needs qUINT or Nostalgy |
+| **Film colors** | A Technicolor look |
+| **CRT screen** | Scanlines and curvature |
+| **Color** | Exposure, contrast, and saturation. One switch for all three. Needs qUINT or Nostalgy |
+
+An effect you haven't added is grayed out. The launcher changes only what you change here, so settings you make in
+ReShade's own menu are kept.
+
+In the game, Home opens ReShade's menu with all settings, and Insert turns the effects on or off. If the mouse doesn't
+work in the menu, use Ctrl+Tab, the arrow keys, and Space. Effects that use depth need **Anti-aliasing** off.
+
+**Remove** deletes everything that was added here, including your changes to it. Only add files from sources you trust,
+because ReShade runs inside the game.
+
 ## Compatibility
 
 ![Compatibility](images/launcher-compatibility-light.png)

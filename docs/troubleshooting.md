@@ -48,6 +48,16 @@ This can happen when **5.1 surround** is used without physical surround speakers
 
 The game creates its options file the first time it runs. Start the game once, then open the launcher again.
 
+## Texture Pack and ReShade
+
+- **An archive can't be unpacked.** Check that the download has finished. On Windows 10, the launcher may need
+  [7-Zip](https://www.7-zip.org) for Sharp Corners. Install it, or unpack the archive yourself and use **Choose folder**.
+- **The main menu or diary has no background.** Sharp Corners causes this above 2560 x 1440. Choose a lower resolution.
+- **The game crashes with Sharp Corners.** Check that **Compatibility > Large Address Aware** is on.
+- **An effect is grayed out.** Its file hasn't been added. On the **ReShade** page, add the download that contains it.
+- **Another program's d3d9.dll is in the Engine folder.** Tools such as dgVoodoo and DXVK use the same file name as
+  ReShade. Remove that tool first.
+
 ## Mod Packs
 
 - **A pack has no effect.** Some packs take effect only in a new game or when a level starts. The pack's details say if it

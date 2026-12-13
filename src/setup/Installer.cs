@@ -298,6 +298,9 @@ namespace CoCHD
             RemoveLegacyLauncher(dir);
             RemoveLegacyWidescreenPlugin(dir);
             RemoveModPacks(dir);
+            // the launcher's copy of the texture pack and the ReShade files it added (its list is in _HDPatch)
+            new TexturePack(dir).Remove();
+            new ReShade(dir).Uninstall();
             foreach (var name in Replaced)
             {
                 var b = Path.Combine(backup, name);

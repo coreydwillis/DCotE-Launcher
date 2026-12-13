@@ -141,6 +141,7 @@ Notes
 
 Versions
 --------
+  0.4.12 The KISS switch at the top right shows only the core settings. Off by default.
   0.4.11 Controller buttons follow changed key bindings. Subtitles can be turned off in
          the launcher, and the switch shows what the game is set to. "Reset all settings" on
          the Compatibility page returns every page to its defaults. New players

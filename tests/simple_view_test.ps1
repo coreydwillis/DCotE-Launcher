@@ -1,0 +1,46 @@
+# The KISS switch: what it hides, that switching back restores the pages, and that hidden settings keep their values.
+#   powershell -ExecutionPolicy Bypass -File tests\simple_view_test.ps1 -GameCopy <copy of the game>
+# Build first. The window is built but never shown. Only CoCHD.ini in the copy is written, and put back afterward.
+param([Parameter(Mandatory = $true)][string]$GameCopy)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot
+$script:fails = 0
+function Check($ok, $what) { if ($ok) { "PASS  $what" } else { $script:fails++; "FAIL  $what" } }
+Add-Type -AssemblyName System.Windows.Forms
+$asm = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes("$root\out\obj\DCotELauncher.exe"))
+$any = [Reflection.BindingFlags]'Static,Instance,Public,NonPublic'
+$type = $asm.GetType('CoCHD.LauncherForm')
+function Field($form, [string]$name) { , $type.GetField($name, $any).GetValue($form) }
+function Call($form, [string]$name, [object[]]$with = @()) { , $type.GetMethod($name, $any).Invoke($form, [object[]]@($with | ForEach-Object { $_.psobject.BaseObject })) }
+function New-Form { , [Activator]::CreateInstance($type, $any, $null, @($GameCopy), $null) }
+function Cards($form) { @(foreach ($p in Field $form 'pages') { foreach ($c in $p.Controls) { '{0},{1},{2}' -f $c.Left, $c.Top, $c.Height } }) -join ' ' }
+function Shown($form) { $n = Field $form 'pageSnapshotNames'; @(0..($n.Count - 1) | Where-Object { Call $form 'PageShown' @($_) } | ForEach-Object { $n[$_] }) -join ' ' }
+
+$ini = "$GameCopy\Engine\scripts\CoCHD.ini"
+if (-not (Test-Path $ini)) { throw "$ini is missing. Use a copy with the launcher's files." }
+$was = [IO.File]::ReadAllBytes($ini)
+try {
+    $f = New-Form
+    $switch = Field $f 'chkSimple'
+    Check (-not $switch.Checked) 'off by default'
+    (Field $f 'chkVSync').Checked = -not (Field $f 'chkVSync').Checked
+    $vsync = (Field $f 'chkVSync').Checked
+    $full = Cards $f; $all = Shown $f
+    $switch.Checked = $true
+    Check ((Shown $f) -eq 'display compatibility sound mouse-keyboard controller game about') 'extra pages are hidden'
+    Check ((Cards $f) -ne $full) 'the cards left move together'
+    Check ((Call $f 'PageAfter' @(0, 1)) -eq 3 -and (Call $f 'PageAfter' @(0, -1)) -eq 10) 'a controller skips hidden pages'
+    Check ([IO.File]::ReadAllText($ini) -match '(?m)^Simple=1') 'the choice is saved'
+    $g = New-Form
+    Check ((Field $g 'chkSimple').Checked) 'and remembered'
+    $g.Dispose()
+    $switch.Checked = $false
+    Check ((Cards $f) -eq $full -and (Shown $f) -eq $all) 'switching back restores every page'
+    Check ((Field $f 'chkVSync').Checked -eq $vsync) 'a hidden setting keeps its value'
+    Call $f 'ShowPage' @(9) | Out-Null
+    $switch.Checked = $true
+    Check ((Field $f 'page') -eq 0) 'leaving a hidden page goes to Display'
+    $f.Dispose()
+}
+finally { [IO.File]::WriteAllBytes($ini, $was) }
+if ($script:fails) { "$($script:fails) FAILED"; exit 1 } else { 'all passed' }

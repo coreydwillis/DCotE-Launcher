@@ -8,6 +8,24 @@ without starting the game. **Close** leaves without saving. Changes take effect 
 The launcher follows your Windows settings: light or dark mode, the accent color, high contrast, and the Windows 11 or
 Windows 10 style.
 
+## Show Only the Core Settings
+
+The **KISS** switch at the top right (Keep It Simple, Stupid) hides everything you don't need to get the game running. It's
+off by default, and the launcher remembers your choice.
+
+| Page | What stays |
+|---|---|
+| **Display** | Resolution, display mode, and field of view. A custom resolution stays if you use one |
+| **Compatibility** | Large Address Aware, the single-core option, and **Reset all settings** |
+| **Sound** | Speaker output and subtitles |
+| **Mouse & Keyboard** | Everything except the cursor size |
+| **Controller** | Everything except analog lean |
+| **Game** | Language, intro videos, and **Bodies After Death** |
+| **About** | Everything |
+
+**Graphics**, **ReShade**, **Cheats**, and **Mods** are hidden. Hidden settings keep their values and still apply, so
+cheats and mods you turned on stay on.
+
 ## Display
 
 ![Display](images/launcher-display-light.png)

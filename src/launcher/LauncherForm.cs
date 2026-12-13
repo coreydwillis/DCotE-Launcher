@@ -101,7 +101,7 @@ namespace CoCHD
             nav.Resize += (o, e) => LayoutNavigation();
             navMotto.SizeChanged += (o, e) => LayoutNavigation();
             FitToScreen();
-            LayoutNavigation();
+            RememberFullView();
             Theme.Changed += OnThemeChanged;
             padTimer.Tick += (o, e) => PollPad();
             padTimer.Start();
@@ -172,6 +172,7 @@ namespace CoCHD
             hero.Bounds = new Rectangle(Gap, Gap, W - 2 * Gap, HeroH);
             hero.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             hero.Paint += (o, e) => Banner.Paint(e.Graphics, hero.ClientRectangle, Theme.Window, T.Get("hero_launcher", Version.Text));
+            BuildSimpleSwitch();
             Controls.Add(hero);
 
             int mainY = Gap + HeroH + Gap, mainH = H - mainY - BottomH;
@@ -332,15 +333,20 @@ namespace CoCHD
         void LayoutNavigation()
         {
             // Give the page list the full sidebar when space is tight.
-            int listHeight = navItems.Count * Theme.S(NavRow);
+            int listHeight = Enumerable.Range(0, navItems.Count).Count(PageShown) * Theme.S(NavRow);
             int footerHeight = navMotto.Height + Theme.S(28);
             bool showMotto = nav.ClientSize.Height >= listHeight + footerHeight;
             navMotto.Visible = showMotto;
             navMotto.Top = nav.ClientSize.Height - navMotto.Height - Theme.S(14);
             navButtons.SetBounds(0, 0, nav.ClientSize.Width, Math.Max(0, nav.ClientSize.Height - (showMotto ? footerHeight : 0)));
             int scrollWidth = navButtons.Height < listHeight ? SystemInformation.VerticalScrollBarWidth : 0;
-            foreach (var item in navItems)
-                item.Width = Math.Max(0, navButtons.Width - Theme.S(12) - scrollWidth);
+            int row = 0;
+            for (int i = 0; i < navItems.Count; i++)
+            {
+                navItems[i].Width = Math.Max(0, navButtons.Width - Theme.S(12) - scrollWidth);
+                if (PageShown(i))
+                    navItems[i].Top = row++ * Theme.S(NavRow) + navButtons.AutoScrollPosition.Y;
+            }
         }
 
         void ShowPage(int index)
@@ -650,7 +656,10 @@ namespace CoCHD
             chkCustomRes.Location = new Point(tbResolution.Width + 12, (pair.Height - Theme.Unscaled(chkCustomRes.Height)) / 2);
             pair.Controls.Add(tbResolution);
             pair.Controls.Add(chkCustomRes);
-            Card(p, ref y, Theme.GlyphEdit, T.Get("gfx_res_custom_row"), T.Get("gfx_res_custom_off"), pair, out lblResolution);
+            Optional(p, ref y, (ref int at) =>
+            {
+                Card(p, ref at, Theme.GlyphEdit, T.Get("gfx_res_custom_row"), T.Get("gfx_res_custom_off"), pair, out lblResolution);
+            }, () => chkCustomRes.Checked);
             tbResolution.Box.TextChanged += (o, e) => UpdateResolutionUi();
             chkCustomRes.CheckedChanged += (o, e) =>
             {
@@ -666,7 +675,10 @@ namespace CoCHD
                 fovScale = slFov.Value / 100m;
                 UpdateFovLabel();
             };
-            chkVSync = Toggle(p, ref y, Theme.GlyphSync, T.Get("gfx_vsync"), T.Get("display_vsync_desc"));
+            Optional(p, ref y, (ref int at) =>
+            {
+                chkVSync = Toggle(p, ref at, Theme.GlyphSync, T.Get("gfx_vsync"), T.Get("display_vsync_desc"));
+            });
             return p;
         }
 
@@ -723,9 +735,12 @@ namespace CoCHD
             var p = NewPage(T.Get("nav_compatibility"), out y);
             chkLaa = Toggle(p, ref y, Theme.GlyphMemory, T.Get("ga_laa"), T.Get("ga_laa_desc"));
             chkSingleCore = Toggle(p, ref y, Theme.GlyphSpeed, T.Get("enh_core"), T.Get("enh_core_desc"));
-            SubHead(p, ref y, T.Get("diag_title"), null);
-            chkCrashReport = Toggle(p, ref y, Theme.GlyphDocument, T.Get("diag_report"), T.Get("diag_report_desc"));
-            chkCrashDump = Toggle(p, ref y, Theme.GlyphMemory, T.Get("diag_dump"), T.Get("diag_dump_desc"));
+            Optional(p, ref y, (ref int at) =>
+            {
+                SubHead(p, ref at, T.Get("diag_title"), null);
+                chkCrashReport = Toggle(p, ref at, Theme.GlyphDocument, T.Get("diag_report"), T.Get("diag_report_desc"));
+                chkCrashDump = Toggle(p, ref at, Theme.GlyphMemory, T.Get("diag_dump"), T.Get("diag_dump_desc"));
+            });
             chkCrashReport.CheckedChanged += (o, e) => chkCrashDump.Enabled = chkCrashReport.Checked;
             SubHead(p, ref y, T.Get("reset_title"), null);
             var reset = Theme.Button(T.Get("reset_button"), false, Theme.GlyphRefresh).Fit(120);
@@ -768,7 +783,10 @@ namespace CoCHD
             var spk = Speakers.Config();
             var open = Theme.Button(T.Get("au_open"), false, Theme.GlyphOpen).Fit(140);
             open.Click += (o, e) => { try { Process.Start("control.exe", "mmsys.cpl"); } catch (Exception) { } };
-            Card(p, ref y, Theme.GlyphSpeaker, T.Get("au_windows"), T.Get("au_windows_desc", spk == null ? T.Get("spk_unknown") : T.Get(spk)), open);
+            Optional(p, ref y, (ref int at) =>
+            {
+                Card(p, ref at, Theme.GlyphSpeaker, T.Get("au_windows"), T.Get("au_windows_desc", spk == null ? T.Get("spk_unknown") : T.Get(spk)), open);
+            });
             cbSpeakerOutput = ComboRow(p, ref y, Theme.GlyphSpeaker, T.Get("au_output"),
                 Options("default", T.Get("au_output_default"), "headphones", T.Get("au_headphones"),
                         "surround", T.Get("spk_51")), T.Get("au_output_desc"));
@@ -788,9 +806,12 @@ namespace CoCHD
             slSens.ValueChanged += (o, e) => UpdateMouseUi();
             chkInvert = Toggle(p, ref y, Theme.GlyphSwap, T.Get("mo_invert"));
             chkInvert.Enabled = options.Loaded;
-            cbCursor = ComboRow(p, ref y, Theme.GlyphMouse, T.Get("enh_cursor"),
-                Options("0", T.Get("enh_auto"), "1", "100%", "2", "200%", "3", "300%", "4", "400%"),
-                T.Get("enh_cursor_desc"));
+            Optional(p, ref y, (ref int at) =>
+            {
+                cbCursor = ComboRow(p, ref at, Theme.GlyphMouse, T.Get("enh_cursor"),
+                    Options("0", T.Get("enh_auto"), "1", "100%", "2", "200%", "3", "300%", "4", "400%"),
+                    T.Get("enh_cursor_desc"));
+            });
 
             SubHead(p, ref y, T.Get("keys_title"), options.Loaded ? T.Get("keys_hint") : T.Get("keys_nofile"), options.Loaded ? Ink.Secondary : Ink.Warn);
             grid = Table(4, Half, true);
@@ -833,7 +854,10 @@ namespace CoCHD
             slPadLook.ValueChanged += (o, e) => UpdatePadUi();
             chkPadInvert = Toggle(p, ref y, Theme.GlyphSwap, T.Get("pad_invert"));
             chkRumble = Toggle(p, ref y, Theme.GlyphGamepad, T.Get("pad_rumble"), T.Get("pad_rumble_desc"));
-            chkAnalogLean = Toggle(p, ref y, Theme.GlyphGamepad, T.Get("pad_lean"), T.Get("pad_lean_desc"));
+            Optional(p, ref y, (ref int at) =>
+            {
+                chkAnalogLean = Toggle(p, ref at, Theme.GlyphGamepad, T.Get("pad_lean"), T.Get("pad_lean_desc"));
+            });
 
             SubHead(p, ref y, T.Get("pad_layout"), T.Get("pad_layout_hint"));
             Func<string, string> act = id => GameOptions.Action(id).Name;
@@ -883,21 +907,27 @@ namespace CoCHD
             SubHead(p, ref y, T.Get("ga_startup_group"), null);
             cbLanguage = ComboRow(p, ref y, Theme.GlyphLanguage, T.Get("ga_lang"), Options("English", "English", "Deutsch", "Deutsch", "Francais", "Français"));
             BuildIntroCards(p, ref y);
-            chkLegalSkip = Toggle(p, ref y, Theme.GlyphSkip, T.Get("ga_legal_skip"), T.Get("ga_legal_skip_desc"));
+            Optional(p, ref y, (ref int at) =>
+            {
+                chkLegalSkip = Toggle(p, ref at, Theme.GlyphSkip, T.Get("ga_legal_skip"), T.Get("ga_legal_skip_desc"));
+            });
             SubHead(p, ref y, T.Get("ga_gameplay_group"), null);
             cbBodyFade = ComboRow(p, ref y, Theme.GlyphClock, T.Get("ga_body_fade"), Options(
                 "-1", T.Get("ga_body_original"), "60", T.Get("ga_body_one"), "300", T.Get("ga_body_five"),
                 "900", T.Get("ga_body_fifteen"), "0", T.Get("ga_body_never")), T.Get("ga_body_fade_desc"));
-            SubHead(p, ref y, T.Get("ga_saves_group"), null);
-            chkSaveTime = Toggle(p, ref y, Theme.GlyphClock, T.Get("ga_savetime"), T.Get("ga_savetime_note"));
-            var savesDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), @"Bethesda\Call of Cthulhu");
-            var saves = Theme.Button(T.Get("ga_saves_open"), false, Theme.GlyphFolder).Fit(120);
-            saves.Click += (o, e) =>
+            Optional(p, ref y, (ref int at) =>
             {
-                if (Directory.Exists(savesDir))
-                    Process.Start("explorer.exe", "\"" + savesDir + "\"");
-            };
-            Card(p, ref y, "", T.Get("ga_saves"), Game.DemoDir != null ? @"C:\Users\Player\Documents\Bethesda\Call of Cthulhu" : savesDir, saves);
+                SubHead(p, ref at, T.Get("ga_saves_group"), null);
+                chkSaveTime = Toggle(p, ref at, Theme.GlyphClock, T.Get("ga_savetime"), T.Get("ga_savetime_note"));
+                var savesDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), @"Bethesda\Call of Cthulhu");
+                var saves = Theme.Button(T.Get("ga_saves_open"), false, Theme.GlyphFolder).Fit(120);
+                saves.Click += (o, e) =>
+                {
+                    if (Directory.Exists(savesDir))
+                        Process.Start("explorer.exe", "\"" + savesDir + "\"");
+                };
+                Card(p, ref at, "", T.Get("ga_saves"), Game.DemoDir != null ? @"C:\Users\Player\Documents\Bethesda\Call of Cthulhu" : savesDir, saves);
+            });
             return p;
         }
 
@@ -923,8 +953,11 @@ namespace CoCHD
                 list.Controls.Add(c);
                 introChecks[id] = c;
             }
-            p.Controls.Add(list);
-            y += list.Height + CardGap;
+            Optional(p, ref y, (ref int at) =>
+            {
+                p.Controls.Add(list);
+                at += list.Height + CardGap;
+            }, () => Value(cbIntro) == "custom");
 
             cbIntro.SelectedIndexChanged += (o, e) =>
             {
@@ -970,6 +1003,7 @@ namespace CoCHD
             foreach (var c in introChecks.Values)
                 c.Enabled = mode == "custom";
             lblIntro.Text = T.Get("ga_intro_desc_" + mode);
+            ArrangeExtras((Panel)introChecks.Values.First().Parent.Parent);     // the list is shown with Custom
         }
 
         Control BuildInfoPage()
@@ -1339,8 +1373,8 @@ namespace CoCHD
                     leaf.Invalidate();
             }
             if (pressed(Pads.Start)) { Play(); return; }
-            if (pressed(Pads.LB)) { ShowPage((page + pages.Count - 1) % pages.Count); FocusFirst(); return; }
-            if (pressed(Pads.RB)) { ShowPage((page + 1) % pages.Count); FocusFirst(); return; }
+            if (pressed(Pads.LB)) { ShowPage(PageAfter(page, -1)); FocusFirst(); return; }
+            if (pressed(Pads.RB)) { ShowPage(PageAfter(page, 1)); FocusFirst(); return; }
             if (pressed(Pads.Y)) { if (SaveAll()) SetStatus(T.Get("st_saved"), Ink.Good); return; }
             if (pressed(Pads.A)) { Activate(ActiveLeaf()); return; }
 
@@ -1396,6 +1430,7 @@ namespace CoCHD
             Collect(bottom, buttons);
             buttons.Sort((a, b) => a.Left.CompareTo(b.Left));
             list.AddRange(buttons);
+            list.Add(chkSimple);
             return list;
         }
 
@@ -1570,7 +1605,7 @@ namespace CoCHD
         /// Saves a PNG of the window, title bar included, for every page (documentation). The window is shown on
         /// screen for this, on top, for a few seconds; the controller hints are shown on the Controller page.
         /// </summary>
-        public void Snapshot(string folder)
+        public void Snapshot(string folder, string[] only = null)
         {
             snapshot = true;
             padTimer.Stop();
@@ -1579,9 +1614,11 @@ namespace CoCHD
             Theme.FocusVisible = false;
             for (int i = 0; i < pages.Count; i++)
             {
+                var name = pageSnapshotNames[i];
+                if (!PageShown(i) || only != null && !only.Contains(name))
+                    continue;
                 ShowPage(i);
                 status.Text = "";
-                var name = pageSnapshotNames[i];
                 var demoPad = name == "controller" ? PadKind.Xbox : PadKind.None;
                 ShowPadHints(demoPad);
                 UpdatePadStatus(demoPad);

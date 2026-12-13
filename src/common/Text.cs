@@ -5,7 +5,7 @@ namespace CoCHD
 {
     static class Version
     {
-        public const string Text = "0.4.8";
+        public const string Text = "0.4.9";
     }
 
     /// <summary>The product's name and its web pages.</summary>
@@ -76,6 +76,14 @@ namespace CoCHD
             { "display_vsync_desc", new[] { "Synchronisiert die Ausgabe mit dem Monitor. Das Spiel bleibt auf 60 FPS begrenzt.", "Syncs frames to the display. The game stays capped at 60 FPS." } },
             { "gfx_msaa_desc", new[] { "Glättet Kanten. Mehr Samples benötigen mehr GPU-Leistung.", "Smooths edges. More samples cost GPU time." } },
             { "ga_startup_group", new[] { "Spielstart", "Startup" } },
+            { "ga_gameplay_group", new[] { "Spielverhalten", "Gameplay" } },
+            { "ga_body_fade", new[] { "Körper nach dem Tod", "Bodies After Death" } },
+            { "ga_body_original", new[] { "Originalverhalten", "Game Original" } },
+            { "ga_body_one", new[] { "1 Minute sichtbar", "Stay 1 Minute" } },
+            { "ga_body_five", new[] { "5 Minuten sichtbar", "Stay 5 Minutes" } },
+            { "ga_body_fifteen", new[] { "15 Minuten sichtbar", "Stay 15 Minutes" } },
+            { "ga_body_never", new[] { "Nie ausblenden", "Never Fade" } },
+            { "ga_body_fade_desc", new[] { "Legt fest, wann Körper ausgeblendet werden. Standard: 5 Minuten. Ein aktives Mod-Projekt oder Mod-Paket kann diese Auswahl überschreiben.", "Sets when bodies start fading. The default is 5 minutes. An applied mod project or pack can override this setting." } },
             { "ga_saves_group", new[] { "Spielstände", "Saved games" } },
             { "enh_lighting", new[] { "Beleuchtung", "Lighting" } },
             { "enh_characters", new[] { "Figurenbeleuchtung", "Character lighting" } },

@@ -1,9 +1,11 @@
 #include <windows.h>
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static char mods_dir[MAX_PATH];
+static char ini_path[MAX_PATH];
 static void logm(const char *format, ...) { (void)format; }
 static BOOL cheat_check(BYTE *base, DWORD size, DWORD rva, const void *expected, size_t length)
 {
@@ -97,9 +99,38 @@ static void verify_combat_duration(int seconds)
     assert(actor[0x4C] == 1);
 }
 
+static void verify_body_fade_config(void)
+{
+    char temp[MAX_PATH], folder[MAX_PATH], settings[MAX_PATH], policy[MAX_PATH];
+    DWORD length = GetTempPathA(sizeof(temp), temp);
+    assert(length > 0 && length < sizeof(temp));
+    assert(GetTempFileNameA(temp, "bcf", 0, folder) != 0);
+    assert(DeleteFileA(folder) && CreateDirectoryA(folder, NULL));
+    assert(sprintf_s(ini_path, sizeof(ini_path), "%s\\CoCHD.ini", folder) > 0);
+    assert(sprintf_s(mods_dir, sizeof(mods_dir), "%s\\", folder) > 0);
+    assert(sprintf_s(settings, sizeof(settings), "%sSettings", mods_dir) > 0);
+    assert(CreateDirectoryA(settings, NULL));
+    assert(sprintf_s(policy, sizeof(policy), "%s\\DCoTEBodyFade.ini", settings) > 0);
+
+    assert(configured_body_fade() == 300);
+    assert(WritePrivateProfileStringA("Game", "BodyFadeSeconds", "-1", ini_path));
+    assert(configured_body_fade() == -1);
+    assert(WritePrivateProfileStringA("Bodies", "KeepSeconds", "0", policy));
+    assert(configured_body_fade() == 0);
+    assert(WritePrivateProfileStringA("Game", "BodyFadeSeconds", "900", ini_path));
+    assert(WritePrivateProfileStringA("Bodies", "KeepSeconds", "-1", policy));
+    assert(configured_body_fade() == -1);
+    assert(WritePrivateProfileStringA("Bodies", "KeepSeconds", "invalid", policy));
+    assert(configured_body_fade() == 900);
+    assert(DeleteFileA(policy) && configured_body_fade() == 900);
+    assert(DeleteFileA(ini_path) && RemoveDirectoryA(settings) && RemoveDirectoryA(folder));
+    ini_path[0] = mods_dir[0] = '\0';
+}
+
 int main(void)
 {
-    init_body_fade(); /* With no mods directory the patch is skipped. */
+    verify_body_fade_config();
+    init_body_fade(); /* The fixture executable does not match the GOG build. */
     strcpy_s((char *)actor + 1, sizeof(actor) - 1, "Police6");
     body_clock = &clock_seconds;
     body_lookup = lookup;

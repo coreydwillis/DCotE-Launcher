@@ -195,9 +195,29 @@ static void __fastcall reset_held_bodies(void *controller, void *unused)
     body_reset(controller, NULL);
 }
 
-static void init_body_fade(void)
+static int body_fade_seconds(const char *section, const char *key, const char *path, int fallback)
+{
+    char value[16], *end;
+    long seconds;
+    if (!GetPrivateProfileStringA(section, key, "", value, sizeof(value), path))
+        return fallback;
+    seconds = strtol(value, &end, 10);
+    if (end == value || *end || (seconds != -1 && seconds != 0 && seconds != 60 && seconds != 300 && seconds != 900))
+        return fallback;
+    return (int)seconds;
+}
+
+static int configured_body_fade(void)
 {
     char path[MAX_PATH];
+    int launcher = body_fade_seconds("Game", "BodyFadeSeconds", ini_path, 300);
+    if (!mods_dir[0] || sprintf_s(path, sizeof(path), "%sSettings\\DCoTEBodyFade.ini", mods_dir) < 0)
+        return launcher;
+    return body_fade_seconds("Bodies", "KeepSeconds", path, launcher);
+}
+
+static void init_body_fade(void)
+{
     BYTE *base = (BYTE *)GetModuleHandleA(NULL);
     IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(base + ((IMAGE_DOS_HEADER *)base)->e_lfanew);
     static const struct { DWORD rva; BYTE expected[5]; void *hook; } sites[] = {
@@ -211,10 +231,8 @@ static void init_body_fade(void)
     };
     unsigned i;
 
-    if (!mods_dir[0] || sprintf_s(path, sizeof(path), "%sSettings\\DCoTEBodyFade.ini", mods_dir) < 0)
-        return;
-    body_hold = (int)GetPrivateProfileIntA("Bodies", "KeepSeconds", -1, path);
-    if (body_hold != 0 && body_hold != 60 && body_hold != 300 && body_hold != 900)
+    body_hold = configured_body_fade();
+    if (body_hold == -1)
         return;
     if (nt->FileHeader.TimeDateStamp != 0x43F60CAC || nt->OptionalHeader.SizeOfImage != 0x4E4FB0) {
         logm("bodies: native timing unavailable for this game executable");

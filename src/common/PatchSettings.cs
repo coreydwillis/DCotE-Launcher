@@ -71,6 +71,7 @@ namespace CoCHD
         public bool LargeAddressAware;          // a header bit of the game's exe (the original is in the backup)
         public bool SaveTime24h = true;         // [Game] SaveTime24h: save names with a 24-hour time
         public bool AllowLegalSkip = true;
+        public int BodyFadeSeconds = 300;
 
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
@@ -105,6 +106,9 @@ namespace CoCHD
             s.AnalogLean = ParseInt(hd.Get("Pad", "AnalogLean"), 0) != 0;
             s.SaveTime24h = ParseInt(hd.Get("Game", "SaveTime24h"), 1) != 0;
             s.AllowLegalSkip = ParseInt(hd.Get("Game", "AllowLegalSkip"), 1) != 0;
+            int bodyFade = ParseInt(hd.Get("Game", "BodyFadeSeconds"), s.BodyFadeSeconds);
+            if (bodyFade == -1 || bodyFade == 0 || bodyFade == 60 || bodyFade == 300 || bodyFade == 900)
+                s.BodyFadeSeconds = bodyFade;
             s.Headphones = ParseInt(hd.Get("Audio", "Headphones"), 0) == 1;
             s.Surround = !s.Headphones && ParseInt(hd.Get("Audio", "Surround"), 0) == 1;
             foreach (string key in CheatGroups.SelectMany(group => group))
@@ -155,6 +159,7 @@ namespace CoCHD
             hd.Set("Pad", "AnalogLean", AnalogLean ? "1" : "0");
             hd.Set("Game", "SaveTime24h", SaveTime24h ? "1" : "0");
             hd.Set("Game", "AllowLegalSkip", AllowLegalSkip ? "1" : "0");
+            hd.Set("Game", "BodyFadeSeconds", BodyFadeSeconds.ToString(Inv));
             foreach (string key in CheatGroups.SelectMany(group => group))
                 hd.Set("Cheats", key, EnabledCheats.Contains(key) ? "1" : "0");
             hd.Set("Audio", "Headphones", Headphones ? "1" : "0");

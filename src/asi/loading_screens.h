@@ -13,6 +13,27 @@
 
 typedef void (__fastcall *LoadingDone_t)(void *, void *, int);
 static LoadingDone_t real_loading_done;
+static volatile LONG loading_reading;
+
+/* The render thread builds and updates the localized Saving/Loading label
+ * before this call. Its last argument only suppresses the tip and chapter
+ * text during a save. Keep the actual save flag and its status intact. */
+static void __cdecl draw_loading_screen(void *renderer, float elapsed, int page, int saving)
+{
+    typedef void (__cdecl *DrawLoading_t)(void *, float, int, int);
+    const DrawLoading_t draw = (DrawLoading_t)0x4B6500;
+    draw(renderer, elapsed, page, loading_reading ? 0 : saving);
+}
+
+static BOOL patch_loading_draw(void)
+{
+    BYTE *site = (BYTE *)0x4B7633;
+    static const BYTE expected[] = { 0xE8, 0xC8, 0xEE, 0xFF, 0xFF, 0x83, 0xC4, 0x10 };
+    if (memcmp(site, expected, sizeof(expected)) != 0)
+        return FALSE;
+    put_call(site, draw_loading_screen, 0);
+    return TRUE;
+}
 
 enum { LOAD_KEY_CONTINUE = 1, LOAD_KEY_NEXT = 2 };
 
@@ -57,6 +78,7 @@ static void hold_loading_screen(void)
     float from = LOAD_TIME;
     int keys, before = LOAD_KEY_CONTINUE | LOAD_KEY_NEXT;   /* a key that is already down doesn't count */
 
+    InterlockedExchange(&loading_reading, 1);
     while (LOAD_VISIBLE) {
         DWORD waited = GetTickCount() - start;
         if (cfg.loading_time > 0 && (LOAD_TIME >= cfg.loading_time - 0.1f || waited >= (DWORD)cfg.loading_time * 1000))
@@ -78,6 +100,7 @@ static void hold_loading_screen(void)
     /* the player has seen enough: the game doesn't have to add its own shortest time */
     LOAD_STOP = 1;
     LOAD_MIN_TIME = 0;
+    InterlockedExchange(&loading_reading, 0);
     logm("loading screen: %.1f s, held for %lu ms", LOAD_TIME, GetTickCount() - start);
 }
 
@@ -98,6 +121,8 @@ static void patch_loading_screens(void)
     if ((DWORD)base == 0x400000 && known_game(nt) &&
         memcmp((const void *)0x4B6D2A, time, sizeof(time)) == 0)
         real_loading_done = (LoadingDone_t)install_detour(0x4B4C80, done, sizeof(done), Hook_LoadingDone);
+    if (real_loading_done)
+        logm("loading screen tips during save: %s", patch_loading_draw() ? "enabled during hold" : "unavailable");
     logm("loading screens: %s", !real_loading_done ? "unavailable (unknown game version)" :
          cfg.loading_time > 0 ? "held for the chosen time" : "held until a button is pressed");
 }

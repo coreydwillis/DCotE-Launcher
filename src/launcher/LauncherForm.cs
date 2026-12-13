@@ -215,13 +215,14 @@ namespace CoCHD
             AddPage("nav_display", Theme.GlyphDisplay, "display", BuildDisplayPage());
             AddPage("nav_gfx", Theme.GlyphFilter, "graphics", BuildGraphicsPage());
             AddPage("nav_reshade", Theme.GlyphPhoto, "reshade", BuildReShadePage());
-            AddPage("nav_compatibility", Theme.GlyphSettings, "compatibility", BuildCompatibilityPage());
+            AddPage("nav_compatibility", Theme.GlyphMemory, "compatibility", BuildCompatibilityPage());
             AddPage("nav_audio", Theme.GlyphVolume, "sound", BuildAudioPage());
             AddPage("nav_mouse", Theme.GlyphKeyboard, "mouse-keyboard", BuildMousePage());
             AddPage("nav_pad", Theme.GlyphGamepad, "controller", BuildPadPage());
             AddPage("nav_game", Theme.GlyphFilm, "game", BuildGamePage());
             AddPage("nav_cheats", Theme.GlyphCode, "cheats", BuildCheatsPage());
             AddPage("nav_mods", Theme.GlyphPuzzle, "mods", BuildModsPage());
+            AddPage("nav_settings", Theme.GlyphSettings, "settings", BuildSettingsPage());
             AddPage("nav_info", Theme.GlyphInfo, "about", BuildInfoPage());
             foreach (var p in pages)
             {
@@ -735,17 +736,6 @@ namespace CoCHD
             var p = NewPage(T.Get("nav_compatibility"), out y);
             chkLaa = Toggle(p, ref y, Theme.GlyphMemory, T.Get("ga_laa"), T.Get("ga_laa_desc"));
             chkSingleCore = Toggle(p, ref y, Theme.GlyphSpeed, T.Get("enh_core"), T.Get("enh_core_desc"));
-            Optional(p, ref y, (ref int at) =>
-            {
-                SubHead(p, ref at, T.Get("diag_title"), null);
-                chkCrashReport = Toggle(p, ref at, Theme.GlyphDocument, T.Get("diag_report"), T.Get("diag_report_desc"));
-                chkCrashDump = Toggle(p, ref at, Theme.GlyphMemory, T.Get("diag_dump"), T.Get("diag_dump_desc"));
-            });
-            chkCrashReport.CheckedChanged += (o, e) => chkCrashDump.Enabled = chkCrashReport.Checked;
-            SubHead(p, ref y, T.Get("reset_title"), null);
-            var reset = Theme.Button(T.Get("reset_button"), false, Theme.GlyphRefresh).Fit(120);
-            reset.Click += (o, e) => ResetSettings();
-            Card(p, ref y, Theme.GlyphSettings, T.Get("reset_all"), T.Get("reset_desc"), reset);
             Note(p, ref y, T.Get("enh_restart"));
             return p;
         }
@@ -1005,25 +995,11 @@ namespace CoCHD
             ArrangeExtras((Panel)introChecks.Values.First().Parent.Parent);     // the list is shown with Custom
         }
 
-        Control BuildInfoPage()
+        /// <summary>The launcher's own settings, and what applies to all of it.</summary>
+        Control BuildSettingsPage()
         {
             int y;
-            var p = NewPage(T.Get("nav_info"), out y);
-
-            AppCard(p, ref y, "launcher.png", Product.Name, T.Get("info_version", Version.Text), Product.Repo);
-            AppCard(p, ref y, "mod-studio.png", "DCoTE Mod Studio", T.Get("info_studio_desc"), Product.ModStudio);
-
-            var manual = Theme.Button(T.Get("info_manual"), false, Theme.GlyphBook).Fit(120);
-            manual.Click += (o, e) => OpenManual();
-            var folder = Theme.Button(T.Get("info_open"), false, Theme.GlyphFolder).Fit(120);
-            folder.Click += (o, e) => Process.Start("explorer.exe", "\"" + dir + "\"");
-            string state = !check.Ok ? T.Get("info_problems") + " " + string.Join(" | ", check.Problems)
-                         : check.Tested ? T.Get("info_tested") : T.Get("info_untested");
-            InkLabel gameDesc;
-            Card(p, ref y, Theme.GlyphGamepad, T.Get("info_gamecard"),
-                 Game.Display(dir) + "\n" + state, Side(manual, folder), out gameDesc);
-            if (!check.Ok)
-                gameDesc.Ink = Ink.Warn;
+            var p = NewPage(T.Get("nav_settings"), out y);
 
             // language: the window is rebuilt in the new language (settings are saved first)
             var langs = new List<string> { "auto", T.Get("lang_auto") };
@@ -1050,18 +1026,19 @@ namespace CoCHD
             chkUpdates.Checked = UpdateCheck.Enabled(dir);
             chkUpdates.CheckedChanged += (o, e) => UpdateCheck.SetEnabled(dir, chkUpdates.Checked);
 
-            SubHead(p, ref y, T.Get("info_credits"), null);
-            CreditsCard(p, ref y, "Corey Willis", T.Get("info_by_maintainer"), "BockwurstWilly", T.Get("info_by_original"),
-                "cerwym", "CoCFix", "ThirteenAG", "Ultimate ASI Loader", "sucklead", T.Get("info_by_tools"), "PCGamingWiki", T.Get("info_by_wiki"));
-            Note(p, ref y, T.Get("info_license"));
-
-            var readme = Theme.Button(T.Get("info_readme"), false, Theme.GlyphDocument);
-            readme.Click += (o, e) =>
+            Optional(p, ref y, (ref int at) =>
             {
-                var r = Path.Combine(dir, @"_HDPatch\README.txt");
-                if (File.Exists(r)) Process.Start("notepad.exe", "\"" + r + "\"");
-            };
-            var remove = Theme.Button(T.Get("info_uninstall"), false, Theme.GlyphDelete);
+                SubHead(p, ref at, T.Get("diag_title"), null);
+                chkCrashReport = Toggle(p, ref at, Theme.GlyphDocument, T.Get("diag_report"), T.Get("diag_report_desc"));
+                chkCrashDump = Toggle(p, ref at, Theme.GlyphMemory, T.Get("diag_dump"), T.Get("diag_dump_desc"));
+            });
+            chkCrashReport.CheckedChanged += (o, e) => chkCrashDump.Enabled = chkCrashReport.Checked;
+
+            SubHead(p, ref y, T.Get("set_reset"), null);
+            var reset = Theme.Button(T.Get("reset_button"), false, Theme.GlyphRefresh).Fit(120);
+            reset.Click += (o, e) => ResetSettings();
+            Card(p, ref y, Theme.GlyphRefresh, T.Get("reset_all"), T.Get("reset_desc"), reset);
+            var remove = Theme.Button(T.Get("info_uninstall"), false, Theme.GlyphDelete).Fit(120);
             remove.Click += (o, e) =>
             {
                 // The uninstaller removes this executable after the launcher closes.
@@ -1071,18 +1048,51 @@ namespace CoCHD
                 Process.Start(new ProcessStartInfo(u, "/uninstall") { WorkingDirectory = dir });
                 Close();
             };
-            ButtonRow(p, y, readme, remove);
+            Card(p, ref y, Theme.GlyphDelete, T.Get("set_uninstall"), T.Get("set_uninstall_desc"), remove);
+            return p;
+        }
+
+        Control BuildInfoPage()
+        {
+            int y;
+            var p = NewPage(T.Get("nav_info"), out y);
+
+            var readme = Theme.Button(T.Get("info_readme"), false, Theme.GlyphDocument).Fit(120);
+            readme.Click += (o, e) =>
+            {
+                var r = Path.Combine(dir, @"_HDPatch\README.txt");
+                if (File.Exists(r)) Process.Start("notepad.exe", "\"" + r + "\"");
+            };
+            AppCard(p, ref y, "launcher.png", Product.Name, T.Get("info_version", Version.Text), Product.Repo, readme);
+            AppCard(p, ref y, "mod-studio.png", "DCoTE Mod Studio", T.Get("info_studio_desc"), Product.ModStudio);
+
+            var manual = Theme.Button(T.Get("info_manual"), false, Theme.GlyphBook).Fit(120);
+            manual.Click += (o, e) => OpenManual();
+            var folder = Theme.Button(T.Get("info_open"), false, Theme.GlyphFolder).Fit(120);
+            folder.Click += (o, e) => Process.Start("explorer.exe", "\"" + dir + "\"");
+            string state = !check.Ok ? T.Get("info_problems") + " " + string.Join(" | ", check.Problems)
+                         : check.Tested ? T.Get("info_tested") : T.Get("info_untested");
+            InkLabel gameDesc;
+            Card(p, ref y, Theme.GlyphGamepad, T.Get("info_gamecard"),
+                 Game.Display(dir) + "\n" + state, Side(manual, folder), out gameDesc);
+            if (!check.Ok)
+                gameDesc.Ink = Ink.Warn;
+
+            SubHead(p, ref y, T.Get("info_credits"), null);
+            CreditsCard(p, ref y, "Corey Willis", T.Get("info_by_maintainer"), "BockwurstWilly", T.Get("info_by_original"),
+                "cerwym", "CoCFix", "ThirteenAG", "Ultimate ASI Loader", "sucklead", T.Get("info_by_tools"), "PCGamingWiki", T.Get("info_by_wiki"));
+            Note(p, ref y, T.Get("info_license"));
             return p;
         }
 
         /// <summary>One of the project's apps: logo, name and a link to its page.</summary>
-        void AppCard(Panel p, ref int y, string logo, string name, string text, string url)
+        void AppCard(Panel p, ref int y, string logo, string name, string text, string url, Control extra = null)
         {
             var page = Theme.Button(T.Get("info_site"), false, Theme.GlyphOpen).Fit(120);
             page.AccessibleName = page.Text + ": " + name;
             page.Click += (o, e) => OpenUrl(url);
             using (var stream = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream(logo))
-                Card(p, ref y, "", name, text, page).Picture = new Bitmap(stream);
+                Card(p, ref y, "", name, text, extra == null ? (Control)page : Side(extra, page)).Picture = new Bitmap(stream);
         }
 
         /// <summary>Who made what, in columns: pairs of a name and their part.</summary>

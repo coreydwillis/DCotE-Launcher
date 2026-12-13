@@ -67,7 +67,7 @@ The game creates its options file the first time it runs. Start the game once, t
 ## Find Crash Reports and Logs
 
 When the game crashes, the launcher writes a report to `Engine\crashes` in the game folder. The setting is
-**Compatibility > Crash reports**, and it's on by default.
+**Settings > Crash reports**, and it's on by default.
 
 For other problems in the game, turn on the log:
 

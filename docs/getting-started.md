@@ -46,7 +46,7 @@ Use any of these:
 
 - **Settings > Apps > Installed apps** in Windows (**Apps & features** on Windows 10)
 - **Uninstall Dark Corners of the Earth Launcher** in the Start menu
-- **About > Uninstall** in the launcher
+- **Settings > Uninstall** in the launcher
 - **Uninstall** in the setup window
 
 The original files come back from the backup, and changes from mod packs are removed. Your saved games, key bindings, and

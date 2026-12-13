@@ -16,11 +16,12 @@ off by default, and the launcher remembers your choice.
 | Page | What stays |
 |---|---|
 | **Display** | Resolution, display mode, and field of view. A custom resolution stays if you use one |
-| **Compatibility** | Large Address Aware, the single-core option, and **Reset all settings** |
+| **Compatibility** | Large Address Aware and the single-core option |
 | **Sound** | Speaker output and subtitles |
 | **Mouse & Keyboard** | Everything except the cursor size |
 | **Controller** | Everything except analog lean |
 | **Game** | Language, intro videos, and **Bodies After Death** |
+| **Settings** | Everything except crash reports |
 | **About** | Everything |
 
 **Graphics**, **ReShade**, **Cheats**, and **Mods** are hidden. Hidden settings keep their values and still apply, so
@@ -142,19 +143,6 @@ because ReShade runs inside the game.
 |---|---|
 | **Large Address Aware** | Lets the 32-bit game use 4 GB of memory instead of 2 GB, for large textures and mods. New installs turn it on |
 | **Single CPU core** | Try this for repeated crashes. It can reduce performance. Off by default |
-| **Crash reports** | Writes a text report to `Engine\crashes` when the game crashes. On by default |
-| **Crash minidumps** | Saves a small memory dump with the crash report. Off by default |
-| **Reset all settings** | Returns every page to its defaults |
-
-Reports and dumps stay on your PC.
-
-### Reset All Settings
-
-**Reset** loads the defaults of a new install on every page. Nothing is saved until you select **Apply** or **Play**, so
-you can check the result first, or select **Close** to keep your settings.
-
-- **Reset** - All launcher settings, key bindings (to **Modern (WASD)**), cheats, and values edited by hand in `CoCHD.ini`.
-- **Kept** - Your game language, mods, saved games, and the launcher's own language and update settings.
 
 ## Sound
 
@@ -267,19 +255,38 @@ All cheats are off by default. They work with the tested GOG release.
 
 Lists your mod packs and applies the ticked ones when you select **Play**. See [Mods](mods.md).
 
+## Settings
+
+![Settings](images/launcher-settings-light.png)
+
+| Setting | What it does |
+|---|---|
+| **Language** | The launcher's language: English, German, Spanish, French, or Japanese. **Automatic** follows Windows. The game's own language is on the **Game** page |
+| **Check for updates on start** | Asks GitHub for a newer version at most once a day. Nothing is downloaded or installed. **Check now** asks right away |
+| **Crash reports** | Writes a text report to `Engine\crashes` when the game crashes. On by default |
+| **Crash minidumps** | Saves a small memory dump with the crash report. Off by default |
+| **Reset all settings** | Returns every page to its defaults |
+| **Uninstall the launcher** | Restores the game's original files. Your saved games stay |
+
+Crash reports and minidumps stay on your PC.
+
+### Reset All Settings
+
+**Reset** loads the defaults of a new install on every page. Nothing is saved until you select **Apply** or **Play**, so
+you can check the result first, or select **Close** to keep your settings.
+
+- **Reset** - All launcher settings, key bindings (to **Modern (WASD)**), cheats, and values edited by hand in `CoCHD.ini`.
+- **Kept** - Your game language, mods, saved games, and the launcher's own language and update settings.
+
 ## About
 
 ![About](images/launcher-about-light.png)
 
 Shows the launcher's version, your game folder, and whether the launcher was tested with your game version. From here you can:
 
-- Change the launcher's language. **Automatic** follows Windows. English, German, Spanish, French, and Japanese are available. The game itself has English, German, and French text. Choose that on the **Game** page.
 - Open the project pages of the launcher and DCoTE Mod Studio, the game folder, or the readme.
 - Open your own copy of the game manual. The launcher asks where the PDF is the first time.
-- Check for updates, or uninstall the launcher.
 - See who the launcher builds on. [Credits](../CREDITS.md) has the full list with links.
-
-**Check for updates on start** asks GitHub for a newer version at most once a day. Nothing is downloaded or installed.
 
 ## Quotes
 

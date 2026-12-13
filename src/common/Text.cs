@@ -5,7 +5,7 @@ namespace CoCHD
 {
     static class Version
     {
-        public const string Text = "0.4.17";
+        public const string Text = "0.4.18";
     }
 
     /// <summary>The product's name and its web pages.</summary>
@@ -832,12 +832,6 @@ namespace CoCHD
                 "Pruébalo si el juego falla a menudo. Puede reducir el rendimiento.",
                 "À essayer en cas de plantages répétés. Peut réduire les performances.",
                 "クラッシュが続く場合に試してください。パフォーマンスが下がることがあります。" } },
-            { "reset_title", new[] {
-                "Zurücksetzen",
-                "Reset",
-                "Restablecer",
-                "Réinitialisation",
-                "リセット" } },
             { "reset_all", new[] {
                 "Alle Einstellungen zurücksetzen",
                 "Reset all settings",
@@ -1108,6 +1102,30 @@ namespace CoCHD
                 "Mods",
                 "Mods",
                 "MOD" } },
+            { "nav_settings", new[] {
+                "Einstellungen",
+                "Settings",
+                "Ajustes",
+                "Paramètres",
+                "設定" } },
+            { "set_reset", new[] {
+                "Zurücksetzen und entfernen",
+                "Reset and uninstall",
+                "Restablecer y desinstalar",
+                "Réinitialiser et désinstaller",
+                "リセットとアンインストール" } },
+            { "set_uninstall", new[] {
+                "Launcher entfernen",
+                "Uninstall the launcher",
+                "Desinstalar el launcher",
+                "Désinstaller le launcher",
+                "ランチャーをアンインストール" } },
+            { "set_uninstall_desc", new[] {
+                "Stellt die Originaldateien des Spiels wieder her. Spielstände bleiben.",
+                "Restores the game's original files. Your saved games stay.",
+                "Restaura los archivos originales del juego. Tus partidas guardadas se conservan.",
+                "Restaure les fichiers d'origine du jeu. Vos sauvegardes sont conservées.",
+                "ゲームの元のファイルを復元します。セーブデータは残ります。" } },
             { "nav_info", new[] {
                 "Info",
                 "About",

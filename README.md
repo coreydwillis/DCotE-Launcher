@@ -68,6 +68,10 @@ Versions of the launcher for macOS and Linux are in development. They can find y
 
 Bug reports and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## About AI
+
+The launcher was written with the help of AI coding assistants, under the maintainer's direction and review. Mod packs are made by their own authors: the scripts, sounds, recordings, textures, and text in a pack are meant to be the author's own work. If you used AI to make any of your mod pack's content, please say so in its description.
+
 ## Credits
 
 [Corey Willis](https://github.com/coreydwillis) maintains the launcher. It builds on BockwurstWilly’s [CoC DCotE HD Patch](https://github.com/BockwurstWilly/CoC-DCotE-HD-Patch) and work by cerwym, ThirteenAG, sucklead, and the PCGamingWiki community. See [CREDITS.md](CREDITS.md) for details.

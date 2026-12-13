@@ -11,6 +11,14 @@ Launcher issues that are still being worked on:
 - **Xbox lighting can look the same as PC lighting.** ([#65](https://github.com/coreydwillis/DCotE-Launcher/issues/65))
 - **Loading screens can pass too quickly to read.** ([#61](https://github.com/coreydwillis/DCotE-Launcher/issues/61))
 
+- **Controller buttons ignore changed key bindings.** Use the **Original** layout on **Mouse & Keyboard** with a controller.
+  ([#70](https://github.com/coreydwillis/DCotE-Launcher/issues/70))
+- **Turning off subtitles in the launcher has no effect.** Turn them off in the game's options instead.
+  ([#71](https://github.com/coreydwillis/DCotE-Launcher/issues/71))
+- **Invert mouse also inverts the controller camera.** ([#72](https://github.com/coreydwillis/DCotE-Launcher/issues/72))
+- **The game window can't be moved in Window mode.** Choose a resolution smaller than your monitor to see its title bar.
+  ([#73](https://github.com/coreydwillis/DCotE-Launcher/issues/73))
+
 Bugs in the original game that can still crash it or stop your progress:
 
 - **Chapter 3** - Hoggs' bookcase.

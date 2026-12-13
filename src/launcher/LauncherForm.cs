@@ -637,11 +637,10 @@ namespace CoCHD
             var p = NewPage(T.Get("nav_display"), out y);
             // the list offers the monitor's modes; "custom" takes any valid WxH
             var auto = Display.Auto();
-            var cur = Display.Current();
             cbResolution = Options("auto", T.Get("gfx_res_auto", auto.Width, auto.Height));
             foreach (var m in Display.Modes())
                 cbResolution.Items.Add(new Choice(m.Width + "x" + m.Height, m.ToString()));
-            ComboRow(p, ref y, Theme.GlyphResize, T.Get("gfx_res"), cbResolution, T.Get("gfx_res_hint", cur.Width, cur.Height));
+            ComboRow(p, ref y, Theme.GlyphResize, T.Get("gfx_res"), cbResolution, T.Get("gfx_res_hint"));
             // the check box shows the field and takes over from the list
             chkCustomRes = new FluentCheck();
             tbResolution = new TextField { Width = 160 };

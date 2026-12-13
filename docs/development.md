@@ -28,7 +28,7 @@ The version is in `src\common\Text.cs` (`Version.Text`), both `AssemblyInfo.cs` 
 strings in `src\asi\cochd.c`. The macOS and Linux previews read theirs from `platforms\shared\product.json`.
 
 `src\common\ModPacks.cs` and `MiniJson.cs` are copied from DCoTE Mod Studio's `src/shared`. Change them there and copy
-them here, so the launcher and `dcotemod.exe` read mod packs the same way.
+them here, so the launcher and `dcotemod.exe` read mod packs the same way. `tests\shared_sources_test.ps1` compares them.
 
 ## Releases
 
@@ -74,6 +74,13 @@ copy of the game, and doesn't start it:
 ```bat
 cl /O1 /GS- /MT /D_CRT_SECURE_NO_WARNINGS tests\accessibility_test.c /Fo:out\ /Fe:out\accessibility_test.exe winmm.lib user32.lib shell32.lib setupapi.lib hid.lib /link /BASE:0x20000000 /DYNAMICBASE:NO /FIXED
 out\accessibility_test.exe "<game>\Engine\CoCMainWin32.exe"
+```
+
+`tests\game_fixes_test.c` checks settings XMLs, the script guards, and loading screens in the same way:
+
+```bat
+cl /O1 /GS- /MT /D_CRT_SECURE_NO_WARNINGS tests\game_fixes_test.c /Fo:out\ /Fe:out\game_fixes_test.exe winmm.lib user32.lib shell32.lib setupapi.lib hid.lib /link /BASE:0x20000000 /DYNAMICBASE:NO /FIXED
+out\game_fixes_test.exe "<game>\Engine\CoCMainWin32.exe"
 ```
 
 `tests\corona_render_test.c` draws the lamp glow with Direct3D 9 and checks its brightness and depth:

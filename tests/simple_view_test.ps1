@@ -42,6 +42,14 @@ try {
     Call $f 'ShowPage' @(9) | Out-Null
     $switch.Checked = $true
     Check ((Field $f 'page') -eq 0) 'leaving a hidden page goes to Display'
+    $switch.Checked = $false
+    # Apply with a custom size that can't be read
+    Call $f 'ShowPage' @(5) | Out-Null
+    (Field $f 'chkCustomRes').Checked = $true
+    (Field $f 'tbResolution').Text = '19 by 10'
+    $before = [IO.File]::ReadAllText($ini)
+    Check (-not (Call $f 'SaveAll')[0] -and [IO.File]::ReadAllText($ini) -ceq $before) "an unreadable custom resolution isn't saved"
+    Check ((Field $f 'page') -eq 0) 'and the Display page opens'
     $f.Dispose()
 }
 finally { [IO.File]::WriteAllBytes($ini, $was) }

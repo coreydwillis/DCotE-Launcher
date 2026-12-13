@@ -16,7 +16,7 @@ Links go to the issue that tracks each item. Plans can change, and there are no 
 - Xbox, DualShock 4, and DualSense controllers, with analog walking and lean
 - Subtitle color, size, and background, and weaker shakes and flashes
 - Stereo headphone and 5.1 audio profiles
-- Bodies After Death, intro video choices, and cheats
+- Bodies After Death, loading screen time, intro video choices, and cheats
 - Mod packs from DCoTE Mod Studio, including packs that rebuild level scripts
 - Crash reports
 
@@ -24,10 +24,9 @@ Links go to the issue that tracks each item. Plans can change, and there are no 
 
 | Item | Issue |
 |---|---|
-| Xbox lighting that looks the same as PC lighting | [#65](https://github.com/coreydwillis/DCotE-Launcher/issues/65) |
-| Lamps and other light sources without a visible glow | [#66](https://github.com/coreydwillis/DCotE-Launcher/issues/66) |
+| Comparing Xbox and PC lighting on characters and props | [#65](https://github.com/coreydwillis/DCotE-Launcher/issues/65) |
+| In-game checks of the lamp glow | [#66](https://github.com/coreydwillis/DCotE-Launcher/issues/66) |
 | A crash when skipping some in-game cutscenes | [#63](https://github.com/coreydwillis/DCotE-Launcher/issues/63) |
-| Loading screens that pass too quickly to read | [#61](https://github.com/coreydwillis/DCotE-Launcher/issues/61) |
 | Previews of the launcher for macOS and Linux | [#57](https://github.com/coreydwillis/DCotE-Launcher/issues/57) |
 
 ## Planned
@@ -36,8 +35,8 @@ Links go to the issue that tracks each item. Plans can change, and there are no 
 |---|---|
 | **Controllers** - Button prompts that match your controller, other layouts, and remapping for each button | [#55](https://github.com/coreydwillis/DCotE-Launcher/issues/55) |
 | **Graphics** - In-game brightness and shader preview, an FPS overlay, and an optional Xbox menu background | [#55](https://github.com/coreydwillis/DCotE-Launcher/issues/55) |
-| **Mods** - Pack updates and conflicts on the **Mods** page, and code shared with DCoTE Mod Studio instead of copied by hand | [#56](https://github.com/coreydwillis/DCotE-Launcher/issues/56) |
-| **Other releases** - Steam and retail copies, once each is checked with a real install | [#54](https://github.com/coreydwillis/DCotE-Launcher/issues/54) |
+| **Mods** - Pack updates and conflicts on the **Mods** page, and one source for the code shared with DCoTE Mod Studio | [#56](https://github.com/coreydwillis/DCotE-Launcher/issues/56) |
+| **Other releases** - Steam, whose exe is encrypted until the game runs, and retail copies | [#54](https://github.com/coreydwillis/DCotE-Launcher/issues/54) |
 | **Frame rates above 60 fps** - Find where physics, scripts, and timers depend on the frame rate. The cap stays until that's solved | [#53](https://github.com/coreydwillis/DCotE-Launcher/issues/53) |
 | **Languages** - Translations for the macOS and Linux previews | |
 

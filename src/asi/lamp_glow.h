@@ -21,6 +21,7 @@ typedef struct {
     const BYTE *group;
     const void *scene_object;
     float size, range;
+    int tint;
     DWORD rendered_frame;
 } CoronaGroup;
 static CoronaGroup corona_groups[CORONA_GROUP_SLOTS];
@@ -29,6 +30,28 @@ static UINT corona_group_count;
 static IDirect3DTexture9 *corona_sprite;
 static LONG corona_sprites_drawn, corona_cores_drawn;
 static HRESULT corona_draw_error;
+
+/* The glow of a lamp has no color of its own, and its name is gone by the time the level runs. The levels call these lamps
+ * BLUE_LIGHT_* and *_RED_*. Node, size and range together belong to no other lamp in the game. Three red ones of 08_BOAT
+ * (31516, 32332 and 34351) share theirs with a plain lamp of another level and stay white. */
+static int corona_tint(DWORD node, float size, float range)
+{
+    static const struct { WORD node; BYTE size, range, tint; } lamps[] = {   /* range in 1000 cm */
+        { 30942, 5, 4, CORONA_BLUE }, { 30943, 5, 4, CORONA_BLUE }, { 30944, 5, 4, CORONA_BLUE }, { 30945, 5, 4, CORONA_BLUE },
+        { 31411, 3, 4, CORONA_BLUE }, { 31412, 3, 4, CORONA_BLUE }, { 31413, 3, 4, CORONA_BLUE }, { 31414, 3, 4, CORONA_BLUE },
+        { 31868, 3, 4, CORONA_BLUE }, { 31869, 3, 4, CORONA_BLUE }, { 31870, 3, 4, CORONA_BLUE }, { 31871, 3, 4, CORONA_BLUE },
+        { 32263, 3, 4, CORONA_BLUE }, { 32264, 3, 4, CORONA_BLUE }, { 32265, 3, 4, CORONA_BLUE }, { 32266, 3, 4, CORONA_BLUE },
+        { 30676, 6, 6, CORONA_RED }, { 30680, 6, 6, CORONA_RED }, { 31037, 6, 6, CORONA_RED }, { 31039, 6, 6, CORONA_RED },
+        { 31412, 6, 6, CORONA_RED }, { 31950, 6, 6, CORONA_RED }, { 32037, 6, 6, CORONA_RED }, { 32275, 6, 6, CORONA_RED },
+        { 32334, 6, 6, CORONA_RED }, { 32740, 6, 6, CORONA_RED }, { 32945, 6, 6, CORONA_RED }, { 33199, 6, 6, CORONA_RED },
+        { 33201, 6, 6, CORONA_RED }, { 33957, 6, 6, CORONA_RED }, { 34349, 6, 6, CORONA_RED },
+    };
+    UINT i;
+    for (i = 0; i < ARRAYSIZE(lamps); i++)
+        if (lamps[i].node == node && lamps[i].size == size && lamps[i].range * 1000 == range)
+            return lamps[i].tint;
+    return CORONA_WARM;
+}
 
 static CoronaGroup *find_corona_group(const BYTE *group, const BYTE *corona)
 {
@@ -48,12 +71,14 @@ static CoronaGroup *find_corona_group(const BYTE *group, const BYTE *corona)
         if (corona) {
             const BYTE *size = *(const BYTE * const *)(corona + 0x2C);
             const BYTE *range = *(const BYTE * const *)(corona + 0x30);
+            const BYTE *node = *(const BYTE * const *)(corona + 0x40);
             if (!entry->group)
                 corona_group_count++;
             entry->group = group;
             entry->scene_object = scene_object;
             entry->size = size ? *(const float *)(size + 8) : 0;
             entry->range = range ? *(const float *)(range + 8) : 0;
+            entry->tint = node ? corona_tint(*(const DWORD *)(node + 8), entry->size, entry->range) : CORONA_WARM;
             entry->rendered_frame = 0;
         }
         return entry->group && entry->scene_object == scene_object ? entry : NULL;
@@ -103,7 +128,7 @@ static void draw_registered_corona(const BYTE *renderer, CoronaGroup *entry, UIN
      * at +5, which the native bounds getter at 0x46E100 returns. */
     if (vtable[1] == 0x46DF80)
         memcpy(&bounds_radius, entry->group + 0x11, sizeof(bounds_radius));
-    if (!corona_vertices(&vp, view_projection, position, entry->size, entry->range, bounds_radius, intensity, &sprite))
+    if (!corona_vertices(&vp, view_projection, position, entry->size, entry->range, bounds_radius, intensity, entry->tint, &sprite))
         return;
     if (!corona_sprite) {
         corona_draw_error = corona_texture(dev, &corona_sprite);

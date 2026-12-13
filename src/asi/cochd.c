@@ -106,6 +106,7 @@ static struct {
     BOOL game_gamma;          /* apply the game's gamma ramp ourselves (windowed devices ignore it) */
     BOOL save_time_24h;       /* save names always with a 24-hour time (12-hour breaks overwriting) */
     BOOL allow_legal_skip, save_notice_placement;
+    int loading_time;         /* seconds a loading screen with hints stays up; 0 = as in the game, -1 = until a button */
     BOOL xbox_lighting, xbox_brightness, single_core, texture_pack, lamp_glow;
     int character_lighting; /* 0 follows the preset, 1 PC, 2 Xbox */
     UINT character_specular;
@@ -211,6 +212,8 @@ static void load_settings(void)
 
     cfg.save_time_24h = GetPrivateProfileIntA("Game", "SaveTime24h", 1, ini_path) != 0;
     cfg.allow_legal_skip = GetPrivateProfileIntA("Game", "AllowLegalSkip", 1, ini_path) != 0;
+    cfg.loading_time = (int)GetPrivateProfileIntA("Game", "LoadingScreenTime", 0, ini_path);
+    cfg.loading_time = max(-1, min(cfg.loading_time, 60));
     cfg.save_notice_placement = GetPrivateProfileIntA("Game", "SaveNoticePlacement", 1, ini_path) != 0;
 
     cfg.pad = GetPrivateProfileIntA("Pad", "Enabled", 1, ini_path) != 0;
@@ -3154,6 +3157,37 @@ static BOOL xml_root_is(const char *t, DWORD n, const char *root)
     return FALSE;
 }
 
+/* The game reads its settings line by line into 1024 bytes, without a check, and stops at the first line without any
+ * character. Make the text as long as the game's own (len) with lines of spaces, and give empty lines a space. */
+static BOOL xml_fit(char *t, DWORD size, DWORD len)
+{
+    DWORD i, line = 0;
+
+    while (size && strchr(" \t\r\n", t[size - 1]))
+        size--;
+    for (i = size; i < len; i++)
+        t[i] = (i - size) % 100 == 99 ? '\n' : ' ';
+    for (i = 0; i < len; i++) {
+        if (t[i] == '\n' && i == line) {
+            if (!i) {
+                t[i] = ' ';
+                continue;
+            }
+            t[i - 1] = ' ';   /* "a\n\n" becomes "a \n" */
+            line = i + 1;
+        } else if (t[i] == '\n') {
+            line = i + 1;
+        }
+    }
+    for (i = line = 0; i < len; i++) {
+        if (t[i] == '\n')
+            line = i + 1;
+        else if (i - line >= 1022)
+            return FALSE;
+    }
+    return TRUE;
+}
+
 static void import_mod_xmls(void)
 {
     BYTE *base = (BYTE *)GetModuleHandleA(NULL);
@@ -3194,7 +3228,11 @@ static void import_mod_xmls(void)
             free(buf);
             continue;
         }
-        memset(buf + size, ' ', len - size);
+        if (!xml_fit(buf, size, len)) {
+            logm("mods: %s.xml skipped: it has a line of more than 1022 characters, which crashes the game", mod_xmls[i].name);
+            free(buf);
+            continue;
+        }
         if (VirtualProtect(at, len, PAGE_READWRITE, &old)) {
             memcpy(at, buf, len);
             VirtualProtect(at, len, old, &old);
@@ -3280,6 +3318,7 @@ static void init_mods(void)
 #include "cheats.h"
 #include "body_fade.h"
 #include "script_fixes.h"
+#include "loading_screens.h"
 
 static void init_file_tracking(void)
 {
@@ -3524,6 +3563,8 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         init_cheats();
         init_body_fade();
         init_script_fixes();
+        if (cfg.loading_time)
+            patch_loading_screens();
         init_file_tracking();
         choose_mode();
         patch_default_keys();

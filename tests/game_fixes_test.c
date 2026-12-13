@@ -1,0 +1,268 @@
+/* Settings XMLs, the script guards and loading screens, checked on the game's own code: the exe is mapped from your copy
+   of the game, and its functions run with stand-ins for the engine around them. The game isn't started.
+   game_fixes_test.exe <CoCMainWin32.exe>. Build and run: see docs/development.md. */
+#include "../src/asi/cochd.c"
+
+static int fails;
+
+static void check(BOOL ok, const char *what)
+{
+    printf("%s  %s\n", ok ? "PASS" : "FAIL", what);
+    if (!ok)
+        fails++;
+}
+
+#define GAME_SIZE 0x600000              /* more than the exe's image */
+
+/* Windows can put a heap at 0x400000 before main runs: start again, with the game's addresses set aside first. */
+static int run_again(const char *path)
+{
+    char exe[MAX_PATH], cmd[2 * MAX_PATH + 16];
+    STARTUPINFOA si = { sizeof(si) };
+    PROCESS_INFORMATION pi;
+    DWORD code = 1;
+
+    GetModuleFileNameA(NULL, exe, MAX_PATH);
+    sprintf(cmd, "\"%s\" \"%s\" again", exe, path);
+    if (!CreateProcessA(exe, cmd, NULL, NULL, TRUE, CREATE_SUSPENDED, NULL, NULL, &si, &pi))
+        return 1;
+    VirtualAllocEx(pi.hProcess, (void *)0x400000, GAME_SIZE, MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    ResumeThread(pi.hThread);
+    WaitForSingleObject(pi.hProcess, INFINITE);
+    GetExitCodeProcess(pi.hProcess, &code);
+    return (int)code;
+}
+
+static BOOL map_exe(const char *path)
+{
+    HANDLE f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    DWORD size, got;
+    BYTE *file;
+    IMAGE_NT_HEADERS *nt;
+    IMAGE_SECTION_HEADER *sec;
+    int i;
+
+    if (f == INVALID_HANDLE_VALUE)
+        return FALSE;
+    size = GetFileSize(f, NULL);
+    file = (BYTE *)malloc(size);
+    ReadFile(f, file, size, &got, NULL);
+    CloseHandle(f);
+    nt = (IMAGE_NT_HEADERS *)(file + ((IMAGE_DOS_HEADER *)file)->e_lfanew);
+    if (nt->OptionalHeader.SizeOfImage > GAME_SIZE ||
+        !VirtualAlloc((void *)0x400000, GAME_SIZE, MEM_COMMIT, PAGE_EXECUTE_READWRITE))
+        return FALSE;
+    sec = IMAGE_FIRST_SECTION(nt);
+    for (i = 0; i < nt->FileHeader.NumberOfSections; i++)
+        memcpy((BYTE *)0x400000 + sec[i].VirtualAddress, file + sec[i].PointerToRawData,
+               min(sec[i].SizeOfRawData, sec[i].Misc.VirtualSize));
+    free(file);
+    return TRUE;
+}
+
+static void stub(DWORD at, void *to)
+{
+    *(BYTE *)at = 0xE9;
+    *(LONG *)(at + 1) = (LONG)to - (LONG)(at + 5);
+}
+
+static __declspec(naked) void s_ret(void) { __asm { ret } }
+static __declspec(naked) void s_ret4(void) { __asm { ret 4 } }
+
+/* ---- settings ---- */
+
+typedef char *(__fastcall *ReadLine_t)(void *, void *, char *, int, char *);
+
+/* Reads a text with the game's own line reader. Returns the number of bytes it got through, or -1 if a line is too long. */
+static int read_lines(char *text)
+{
+    static char line[0x8000];
+    char *p = text, *next;
+    while ((next = ((ReadLine_t)0x421A70)(NULL, NULL, line, 0x400, p)) != NULL) {
+        if (strlen(line) >= 0x400)
+            return -1;
+        if (next > text + strlen(text))     /* the last line has no line break */
+            return (int)strlen(text);
+        p = next;
+    }
+    return (int)(p - text);
+}
+
+static void test_settings(void)
+{
+    static char t[0x8000], stock[19290];
+    DWORD i;
+
+    memset(t, 0, sizeof(t));
+    strcpy(t, "<DCoTESettings>\r\n</DCoTESettings>\r\n");
+    memset(t + strlen(t), ' ', 4352);
+    check(read_lines(t) == -1, "a run of 4352 spaces is too long for the game's line buffer");
+
+    memset(t, 0, sizeof(t));
+    strcpy(t, "\n<DCoTESettings>\n\n\n<A>1</A>\n\n</DCoTESettings>\n\n   ");
+    check(read_lines(t) < 10, "the game stops reading at an empty line");
+    check(xml_fit(t, (DWORD)strlen(t), 6000) && strlen(t) == 6000, "the text gets the length of the game's own");
+    check(read_lines(t) == 6000 && strstr(t, "<DCoTESettings>") && strstr(t, "<A>1</A>") && strstr(t, "</DCoTESettings>"),
+          "then the game reads all of it, whatever the padding and empty lines");
+
+    memcpy(stock, (void *)(0x400000 + mod_xmls[0].start), sizeof(stock));
+    memset(t, 0, sizeof(t));
+    memcpy(t, stock, sizeof(stock));
+    check(xml_fit(t, sizeof(stock), sizeof(stock)), "the game's own settings pass");
+    for (i = sizeof(stock); i-- > 0 && strchr(" \t\r\n", stock[i]);)
+        ;
+    check(memcmp(t, stock, i + 1) == 0 && read_lines(t) == sizeof(stock), "and are read unchanged");
+    memset(t, 'x', 1500);
+    check(!xml_fit(t, 1500, 1600), "a line that is too long is refused");
+}
+
+/* ---- scripts ---- */
+
+static BYTE vm_value[16], vm_result[16];
+static void *__fastcall s_pop(void *a, void *b) { return vm_value; }
+static void *__fastcall s_missing(void *a, void *b, int c) { return NULL; }
+static void *__fastcall s_result(void *a, void *b) { return vm_result; }
+
+static BOOL run_script(DWORD at)
+{
+    static BYTE vm[64];
+    memset(vm_result, 0xCC, sizeof(vm_result));
+    __try {
+        ((void *(__cdecl *)(void *))at)(vm);
+        return TRUE;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return FALSE;
+    }
+}
+
+static void test_scripts(void)
+{
+    stub(0x5B19E0, s_pop); stub(0x5B1F80, s_ret); stub(0x5B35B0, s_ret); stub(0x5B0DF0, s_missing);
+    stub(0x5AE060, s_result); stub(0x5AE0F0, s_ret4);
+    check(!run_script(0x5B6090) && !run_script(0x5BBEA0), "both script functions crash without their character");
+    patch_script_fixes((BYTE *)0x400000, 0x4E4FB0);
+    check(run_script(0x5B6090) && *(float *)(vm_result + 1) == 0, "GetExperienceFloat returns 0.0");
+    check(run_script(0x5BBEA0) && vm_result[0] == 2 && *(int *)(vm_result + 1) == 0, "SetVisibility returns 0");
+}
+
+/* ---- loading screens ---- */
+
+static BYTE config[0x40];
+static void *__cdecl s_config(void) { return config; }
+static volatile DWORD slept;
+static volatile LONG drawing;
+static void WINAPI s_sleep(DWORD ms) { slept = ms; }
+static LONG WINAPI s_exchange(volatile LONG *p, LONG v) { return InterlockedExchange(p, v); }
+#define PAGE (*(volatile int *)0x6BA3C4)
+
+/* the loading screen's thread: the clock runs 20 times as fast, and the game's own code changes the hints */
+static DWORD WINAPI draw(void *unused)
+{
+    while (drawing) {
+        LOAD_TIME = LOAD_TIME + 0.04f;
+        if (!LOAD_STOP)
+            ((void (__cdecl *)(void))0x4B6D50)();
+        Sleep(2);
+    }
+    return 0;
+}
+
+static float load(int keep, float ready)
+{
+    static BYTE pages[0x200];
+    HANDLE t;
+
+    LOAD_TIME = LOAD_NEXT_PAGE = LOAD_MIN_TIME = 0;
+    LOAD_STOP = 0;
+    LOAD_PAGES = 3;
+    *(void **)0x79CCA8 = pages;
+    PAGE = -2;
+    *(LONG *)0x79CCB8 = 0;
+    LOAD_VISIBLE = 1;
+    slept = 0;
+    drawing = 1;
+    t = CreateThread(NULL, 0, draw, NULL, 0, NULL);
+    while (LOAD_TIME < ready)
+        Sleep(1);
+    ((LoadingDone_t)0x4B4C80)(NULL, NULL, keep);
+    drawing = 0;
+    WaitForSingleObject(t, INFINITE);
+    CloseHandle(t);
+    return LOAD_TIME;
+}
+
+static float press_at;
+static int press_key;
+static int s_press(void) { return LOAD_TIME >= press_at && LOAD_TIME < press_at + 1 ? press_key : 0; }
+
+static void test_loading(void)
+{
+    static const BYTE done[] = { 0x51, 0x80, 0x7C, 0x24, 0x08, 0x00 };
+    float t;
+
+    *(float *)(config + 0x10) = 8.5f;
+    stub(0x4B1B80, s_config); stub(0x47C58D, s_ret); stub(0x47B268, s_ret);
+    *(void **)0x6280EC = s_sleep;
+    *(void **)0x6281A4 = s_exchange;
+    loading_input = s_press;
+
+    t = load(0, 0.5f);
+    check(PAGE < 0 && t < 2, "the game's own code: a level that is ready after half a second shows no hint");
+    check(*(LONG *)0x79CCB8 == 1, "and the screen is closed");
+
+    real_loading_done = (LoadingDone_t)install_detour(0x4B4C80, done, sizeof(done), Hook_LoadingDone);
+    cfg.loading_time = 10;
+    t = load(0, 0.5f);
+    check(t > 9.8f && t < 11 && PAGE == 0 && slept == 0, "10 seconds: the first hint stays until then");
+    check(*(LONG *)0x79CCB8 == 1 && *(float *)0x79CC9C <= t, "and the screen closes without more waiting");
+    t = load(0, 12);
+    check(t < 13, "a level that takes longer isn't held");
+    t = load(1, 0.5f);
+    check(t < 2 && *(LONG *)0x79CCB8 == 0, "a screen the game keeps up itself is left alone");
+
+    press_key = LOAD_KEY_CONTINUE, press_at = 4;
+    t = load(0, 0.5f);
+    check(t >= 4 && t < 6.5f, "a button continues");
+    press_at = 0;
+    t = load(0, 0.5f);
+    check(t > 9.8f, "a button that was already down doesn't");
+    press_key = LOAD_KEY_NEXT, press_at = 4;
+    t = load(0, 0.5f);
+    check(t > 9.8f && PAGE == 1, "right shows the next hint");
+    cfg.loading_time = -1;
+    press_key = LOAD_KEY_CONTINUE, press_at = 25;
+    t = load(0, 0.5f);
+    check(t >= 25 && t < 28 && PAGE >= 1, "until a button: hints change until one is pressed");
+    LOAD_PAGES = 0;
+    press_at = 1000;
+    LOAD_VISIBLE = 0;
+    ((LoadingDone_t)0x4B4C80)(NULL, NULL, 0);
+    check(TRUE, "no loading screen, no waiting");
+}
+
+int main(int argc, char **argv)
+{
+    char ini[MAX_PATH];
+
+    if (argc < 2) {
+        puts("usage: game_fixes_test.exe <CoCMainWin32.exe>");
+        return 2;
+    }
+    if (argc < 3)
+        return run_again(argv[1]);
+    if (!map_exe(argv[1])) {
+        puts("the game's exe couldn't be read");
+        return 2;
+    }
+    stub(0x53CBA0, s_ret);      /* the game's asserts do nothing in the release build */
+    GetTempPathA(MAX_PATH, ini);
+    strcat(ini, "cochd-fixes-test.ini");
+    WritePrivateProfileStringA("Game", "LoadingScreenTime", "-1", ini);
+    check((int)GetPrivateProfileIntA("Game", "LoadingScreenTime", 0, ini) == -1, "-1 is read from the ini");
+    DeleteFileA(ini);
+    test_settings();
+    test_scripts();
+    test_loading();
+    puts(fails ? "FAILED" : "all passed");
+    return fails;
+}

@@ -40,10 +40,22 @@ their offsets from the image base. For example, `settings` is at `0x6425F0`.
 
 To replace one, write over it in memory before the game starts:
 
-- The game stores each text's length after it. Your text can't be longer than the original. Fill the rest with spaces.
+- The game stores each text's length after it. Your text can't be longer than the original. Fill the rest with lines of
+  spaces, with a line break at least every 1,000 characters.
+- Never leave a line without any character. A line with only a space or a carriage return is fine.
 - Check the stored length and the name of the first element before you write. If they don't match, it's another build.
 
-With the launcher, put the file in `mods\Settings\<name>.xml`. No code is needed.
+With the launcher, put the file in `mods\Settings\<name>.xml`. No code is needed. The launcher
+takes care of the line breaks.
+
+### Why Line Breaks Matter
+
+The line reader at `0x421A70` copies each line into 1024 bytes on the stack. It only checks the length with an assert, which
+does nothing in the released game. One long run of spaces overwrites the stack, and the game closes at start with
+`0xC0000409` at `0x47C695`. A line without any character returns the same result as the end of the text, so the game skips
+the rest of the settings.
+
+`tests/game_fixes_test.c` shows both with the game's own reader.
 
 ## Cheats
 

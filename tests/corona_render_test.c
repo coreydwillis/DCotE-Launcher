@@ -60,9 +60,9 @@ int main(void)
           D3DCREATE_HARDWARE_VERTEXPROCESSING | D3DCREATE_PUREDEVICE, &pp, &dev), "create pure hardware D3D9 device");
     check(IDirect3DDevice9_GetViewport(dev, &vp), "read viewport");
     check(corona_texture(dev, &texture), "build generated halo texture");
-    if (corona_vertices(&vp, matrix, p, 6, 6000, 24, 0, &sprite) ||
-        corona_vertices(&vp, matrix, p, 6, 100, 24, 128, &sprite) ||
-        !corona_vertices(&vp, matrix, p, 6, 6000, 24, 128, &sprite) ||
+    if (corona_vertices(&vp, matrix, p, 6, 6000, 24, 0, CORONA_WARM, &sprite) ||
+        corona_vertices(&vp, matrix, p, 6, 100, 24, 128, CORONA_WARM, &sprite) ||
+        !corona_vertices(&vp, matrix, p, 6, 6000, 24, 128, CORONA_WARM, &sprite) ||
         !sprite.has_core || !(sprite.core[0].z < sprite.halo[0].z))
         return 2;
     depths[0] = 1.0f;
@@ -93,7 +93,7 @@ int main(void)
         static const float sizes[] = { 6, 2.5f };
         DWORD center[2];
         for (i = 0; i < 2; i++) {
-            if (!corona_vertices(&vp, matrix, p, sizes[i], 6000, 24, 252, &sprite))
+            if (!corona_vertices(&vp, matrix, p, sizes[i], 6000, 24, 252, CORONA_WARM, &sprite))
                 return 5;
             check(IDirect3DDevice9_Clear(dev, 0, NULL, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER,
                   D3DCOLOR_XRGB(64,64,64), 1.0f, 0), "clear target and depth");
@@ -105,6 +105,20 @@ int main(void)
         }
         if (center[1] >= center[0] || center[1] > 215 || center[1] < 100)
             return 6;
+    }
+    /* blue and red lamps */
+    for (i = CORONA_WARM; i <= CORONA_RED; i++) {
+        DWORD c;
+        if (!corona_vertices(&vp, matrix, p, 6, 6000, 24, 128, i, &sprite))
+            return 7;
+        check(IDirect3DDevice9_Clear(dev, 0, NULL, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER, 0, 1.0f, 0), "clear target and depth");
+        check(IDirect3DDevice9_BeginScene(dev), "begin scene");
+        check(corona_draw(dev, texture, &sprite), "draw colored lamp");
+        check(IDirect3DDevice9_EndScene(dev), "end scene");
+        c = pixel(dev, 77);
+        printf("tint %u: rim=%06lx\n", i, c);
+        if (i == CORONA_BLUE ? (c & 0xFF) <= c >> 16 : c >> 16 <= (c & 0xFF))
+            return 8;
     }
     IDirect3DVertexBuffer9_Release(stream);
     IDirect3DTexture9_Release(texture);

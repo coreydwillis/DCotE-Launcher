@@ -20,7 +20,7 @@ off by default, and the launcher remembers your choice.
 | **Sound** | Speaker output |
 | **Mouse & Keyboard** | Everything except the cursor size |
 | **Controller** | Everything except analog lean |
-| **Game** | Language, intro videos, and **Bodies After Death** |
+| **Game** | Language, intro videos, **Bodies After Death**, and **Loading Screens** |
 | **Accessibility** | Everything |
 | **Settings** | Everything except crash reports |
 | **About** | Everything |
@@ -57,7 +57,7 @@ The game is always capped at 60 fps. Above that, scripts break and the known sta
 
 | Setting | What it does |
 |---|---|
-| **Lighting** | **PC** uses the game's own shaders. **Xbox** uses lighting for scenery, characters, and props adapted from [CoCFix](https://github.com/cerwym/CoCFix) |
+| **Lighting** | **PC** uses the game's own shaders. **Xbox** uses lighting adapted from [CoCFix](https://github.com/cerwym/CoCFix). It shows on characters and props. Scenery looks almost the same |
 | **Character lighting** | Matches the **Lighting** setting by default. Choose **PC** or **Xbox** to light characters separately from the scenery |
 | **Character highlights** | Sets how strongly characters shine with Xbox character lighting |
 | **Lamp glow** | Shows the glow around lamps, which the PC version leaves out. Small lamps glow less than large ones. On by default |
@@ -213,8 +213,22 @@ See [Controllers](controller.md) for the full layout.
 | **Intro videos** | Which intro videos play at startup. **Skip recommended** skips the copyright notice and the Bethesda logo. **Custom** lets you pick each video. Story videos always play |
 | **Allow skipping the legal notice** | Lets you dismiss the copyright notice with a button press when it plays. On by default |
 | **Bodies After Death** | How long bodies stay. See [Bodies After Death](#bodies-after-death) |
+| **Loading Screens** | How long hints stay up while a level loads. See [Loading Screens](#loading-screens) |
 | **24-hour time in save names** | With a 12-hour (AM/PM) Windows time format, the game can't overwrite full save slots. This fixes it, for the game only |
 | **Saved games** | **Open** shows the folder with your saves |
+
+### Loading Screens
+
+On a fast drive, a level is ready before its first hint appears. This setting keeps the screen up.
+
+| Option | What it does |
+|---|---|
+| **Game Original** | Closes the screen when the level is ready. This is the default |
+| **At Least 5 Seconds**, **At Least 10 Seconds**, **At Least 20 Seconds** | Keeps the screen up for that time, counted from when it appeared |
+| **Until I Press a Button** | Keeps the screen up until you continue |
+
+To continue, press **Space**, **Enter**, **Esc**, the left mouse button, **A**, or **Start**. To see the next hint, press the
+right arrow or D-pad right.
 
 ### Bodies After Death
 

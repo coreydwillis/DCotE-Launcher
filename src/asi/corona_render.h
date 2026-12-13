@@ -11,9 +11,12 @@ typedef struct {
     BOOL has_core;
 } CoronaSprite;
 
+enum { CORONA_WARM, CORONA_BLUE, CORONA_RED };
+
 static BOOL corona_vertices(const D3DVIEWPORT9 *vp, const float *matrix, const float *position,
-                            float size, float range, float bounds_radius, UINT intensity, CoronaSprite *sprite)
+                            float size, float range, float bounds_radius, UINT intensity, int tint, CoronaSprite *sprite)
 {
+    static const DWORD halo_colors[] = { 0xFFE8C4, 0x96BEFF, 0xFF6048 }, core_colors[] = { 0xFFF3DA, 0xCDE1FF, 0xFF9C84 };
     float clip[4], x, y, depth, radius, fade, forward_length_squared, depth_per_unit, pull, core_depth, strength;
     UINT i, alpha;
     for (i = 0; i < 4; i++)
@@ -58,12 +61,12 @@ static BOOL corona_vertices(const D3DVIEWPORT9 *vp, const float *matrix, const f
         halo->y = y + (2 * halo->v - 1) * radius - 0.5f;
         halo->z = vp->MinZ + depth * (vp->MaxZ - vp->MinZ);
         halo->rhw = 1;
-        halo->color = D3DCOLOR_ARGB(alpha * 3 / 8, 255, 232, 196);
+        halo->color = (alpha * 3 / 8) << 24 | halo_colors[tint];
         *core = *halo;
         core->x = x + (halo->x - x + 0.5f) * 0.65f - 0.5f;
         core->y = y + (halo->y - y + 0.5f) * 0.65f - 0.5f;
         core->z = vp->MinZ + core_depth * (vp->MaxZ - vp->MinZ);
-        core->color = D3DCOLOR_ARGB(alpha * 7 / 8, 255, 243, 218);
+        core->color = (alpha * 7 / 8) << 24 | core_colors[tint];
     }
     return TRUE;
 }

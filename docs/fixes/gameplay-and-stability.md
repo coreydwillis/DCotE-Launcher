@@ -1,6 +1,6 @@
 # Fix Guide: Gameplay and Stability
 
-> Bodies after death, the cutscene crash, save names, the legal video, save notices, memory, and crash reports.
+> Bodies after death, the cutscene crash, loading screens, save names, the legal video, save notices, memory, and crash reports.
 
 Addresses are for the [GOG build](README.md#the-game-build).
 
@@ -156,7 +156,61 @@ The jump skips the two `push` instructions and the call that removes them, so th
 ### Status
 
 `tests/body_fade_test.c` checks all three cases. The scene from the crash report isn't known, so the fix isn't confirmed
-in the game yet. Other script functions may have the same missing check.
+in the game yet.
+
+### SetVisibility
+
+`SetVisibility` at `0x5BBEA0` has the same mistake, and crashed at `0x5BBF1E`:
+
+```
+5BBF19  E8 D2 4E FF FF        call 5B0DF0           ; find the character, 0 if it's missing
+5BBF1E  80 78 41 00           cmp  byte [eax+41h],0 ; crashes when eax is 0
+5BBF22  75 15                 jne  5BBF39           ; change its visibility
+5BBF24  ...                                         ; return 0 to the script
+```
+
+Replace the six bytes at `0x5BBF1E` with a `call` and a `nop`. Continue at `0x5BBF24` if the character is missing or the
+byte is 0, and at `0x5BBF39` otherwise.
+
+Most other script functions that look up a character don't check it either. Fix one when a crash report points to it, and
+only if the function has a way to return nothing.
+
+## Loading Screens
+
+**Source:** [`src/asi/loading_screens.h`](../../src/asi/loading_screens.h). **Setting:** `[Game] LoadingScreenTime`.
+**Test:** `tests/game_fixes_test.c`.
+
+### The Problem
+
+On a fast drive, the hints on loading screens disappear before you can read them
+([#61](https://github.com/coreydwillis/DCotE-Launcher/issues/61)).
+
+### The Cause
+
+The loading screen draws on its own thread. `0x4B6D50` shows the first hint after 1.5 seconds, then the next one every
+`EngagingScreenDisplayTime` seconds (8.5 in `settings.xml`). The game keeps a hint up for at least half that time, but only
+after one has appeared. A level that loads in less than 1.5 seconds never shows any.
+
+| Address | What It Is |
+|---|---|
+| `0x79CCB4` | 1 while the screen is up |
+| `0x79CCAC` | The number of hint pages |
+| `0x79CC98` | Seconds since the screen appeared |
+| `0x79CCA0` | When the next hint is due |
+| `0x79CCA4` | The earliest time the screen can close |
+| `0x79CC94` | 1 = no more hints |
+
+### The Fix
+
+Detour `0x4B4C80`, which the game calls when the level is ready. If its argument is 0 and the screen has hints, wait there
+until the chosen time has passed or the player presses a button. The other thread keeps drawing. Set `0x79CCA0` to 0 to show
+the next hint. Before you call the original, set `0x79CC94` to 1 and `0x79CCA4` to 0, so it doesn't add its own wait.
+
+### Look Out For
+
+- If the argument is 1 and there are hints, the game leaves the screen up and calls the function again. Don't wait then.
+- Look at the window's messages while you wait. After five seconds without that, Windows shows the game as not responding.
+- Drop the keys pressed during the wait. They could skip the cutscene that follows.
 
 ## Save Slots That Don't Overwrite
 

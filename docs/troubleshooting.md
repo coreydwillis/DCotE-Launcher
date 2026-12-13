@@ -8,11 +8,8 @@ Launcher issues that are still being worked on:
 
 - **Skipping an in-game cutscene can crash the game.** Version 0.4.10 adds a fix for one cause.
   ([#63](https://github.com/coreydwillis/DCotE-Launcher/issues/63))
-- **Xbox lighting can look the same as PC lighting.** ([#65](https://github.com/coreydwillis/DCotE-Launcher/issues/65))
-- **Loading screens can pass too quickly to read.** ([#61](https://github.com/coreydwillis/DCotE-Launcher/issues/61))
-- **Invert mouse also inverts the controller camera.** ([#72](https://github.com/coreydwillis/DCotE-Launcher/issues/72))
-- **The game window can't be moved in Window mode.** Choose a resolution smaller than your monitor to see its title bar.
-  ([#73](https://github.com/coreydwillis/DCotE-Launcher/issues/73))
+- **Xbox lighting barely changes the scenery.** The game's own settings make the difference 3% at most. Look at characters
+  and props instead. ([#65](https://github.com/coreydwillis/DCotE-Launcher/issues/65))
 
 Bugs in the original game that can still crash it or stop your progress:
 

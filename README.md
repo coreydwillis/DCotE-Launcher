@@ -23,8 +23,8 @@ The launcher replaces the game's original launcher. It fixes the problems the PC
 
 ## Features
 
-- **Fixes** - No crash on Alt+Tab, a 60 fps cap that avoids the stairs and bookcase bugs, and working brightness and screen flashes.
-- **Display** - Your monitor's full resolution, with centered 4:3 menus and HUD on wide screens. Fullscreen, borderless, or windowed mode, field of view, and VSync.
+- **Fixes** - No crash on Alt+Tab, a default 60 FPS cap for game compatibility, and working brightness and screen flashes.
+- **Display** - Your monitor's full resolution, with centered 4:3 menus and HUD on wide screens. Fullscreen, borderless, or windowed mode, field of view, VSync, and experimental caps up to 240 FPS.
 - **Graphics** - Anti-aliasing, texture filtering, Xbox lighting and brightness, film grain, and 4:3 videos.
 - **ReShade** - Add your download of ReShade, and turn it on or off.
 - **Mouse and Keyboard** - The same mouse look at any frame rate, and key bindings you can change before you play.
@@ -38,7 +38,7 @@ See [Using the Launcher](docs/launcher.md) for every page and setting.
 ## Requirements
 
 - Windows 10 or 11
-- The GOG release of the game. The launcher is tested with version 1.0(A).
+- The GOG or Steam release of the game. GOG 1.0(A) is the current in-game testing baseline.
 
 ## Install
 

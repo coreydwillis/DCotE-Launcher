@@ -36,11 +36,12 @@ cheats and mods you turned on stay on.
 |---|---|
 | **Resolution** | **Automatic** uses your monitor's native resolution. In a window, it uses the largest size that fits the screen. You can also choose another resolution it supports. On wide screens, menus and the HUD stay in a centered 4:3 area while the 3D view fills the screen |
 | **Custom resolution** | Select the check box to enter a size that isn't in the list, such as `2560x1440` (1440p). A width alone, such as `2560`, gives 16:9 |
-| **Display mode** | **Fullscreen (60 Hz)**, **Borderless window**, or **Window**, which you can drag by its title bar. All three survive Alt+Tab |
+| **Display mode** | **Fullscreen**, **Borderless window**, or **Window**, which you can drag by its title bar. All three survive Alt+Tab |
 | **Vertical field of view** | Widens or narrows the gameplay camera, from 50% to 160%. 100% is the original view |
-| **VSync** | Syncs frames to the display. With it off, a frame limiter keeps the game at 60 fps |
+| **Frame rate** | 60 FPS by default. 90, 120, 144, 165, and 240 FPS are experimental |
+| **VSync** | Waits for the display refresh to reduce tearing. Your refresh rate can lower the achieved FPS. The selected cap also applies with VSync off |
 
-The game is always capped at 60 fps. Above that, scripts break and the known stairs and bookcase bugs appear.
+Use 60 FPS for normal play. To compare higher rates, use the [in-game verification checklist](troubleshooting.md#testing-experimental-frame-rates).
 
 ## Graphics
 

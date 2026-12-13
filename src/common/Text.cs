@@ -5,7 +5,7 @@ namespace CoCHD
 {
     static class Version
     {
-        public const string Text = "0.4.22";
+        public const string Text = "0.4.23";
     }
 
     /// <summary>The product's name and its web pages.</summary>
@@ -573,12 +573,12 @@ namespace CoCHD
                 "シェーダーのみのパックは「MOD」でインポートします。次回のゲーム起動時に適用されます。",
                 "Balíčky obsahující pouze shadery importujte na stránce Mody. Projeví se při příštím spuštění hry." } },
             { "display_vsync_desc", new[] {
-                "Synchronisiert die Ausgabe mit dem Monitor. Das Spiel bleibt auf 60 FPS begrenzt.",
-                "Syncs frames to the display. The game stays capped at 60 FPS.",
-                "Sincroniza los fotogramas con la pantalla. El juego sigue limitado a 60 FPS.",
-                "Synchronise les images avec l'écran. Le jeu reste limité à 60 FPS.",
-                "フレームを画面に同期します。ゲームの上限は 60 FPS のままです。",
-                "Synchronizuje snímky s monitorem. Hra zůstává omezena na 60 FPS." } },
+                "Wartet auf die Bildwiederholung des Monitors, um Bildrisse zu vermeiden. Die Monitorfrequenz kann die Bildrate weiter begrenzen. Das gewählte FPS-Limit gilt auch ohne VSync.",
+                "Waits for the display refresh to reduce screen tearing. Your refresh rate can lower the achieved FPS. The selected frame-rate cap also applies with VSync off.",
+                "Espera a que se actualice la pantalla para reducir el desgarro de imagen. La frecuencia del monitor puede reducir los FPS efectivos. El límite de FPS seleccionado también se aplica con VSync desactivado.",
+                "Attend le rafraîchissement de l’écran pour réduire les déchirures de l’image. La fréquence de l’écran peut limiter les FPS réels. La limite choisie s’applique aussi sans VSync.",
+                "画面の更新を待ってティアリングを抑えます。実際の FPS は画面のリフレッシュレートで制限される場合があります。垂直同期をオフにしても、選択した FPS 上限は適用されます。",
+                "Čeká na obnovení obrazovky a omezuje trhání obrazu. Obnovovací frekvence může snížit dosažené FPS. Zvolený limit FPS platí i při vypnuté synchronizaci." } },
             { "gfx_msaa_desc", new[] {
                 "Glättet Kanten. Mehr Samples benötigen mehr GPU-Leistung.",
                 "Smooths edges. More samples cost GPU time.",
@@ -1408,12 +1408,12 @@ namespace CoCHD
                 "表示モード",
                 "Režim zobrazení" } },
             { "gfx_mode_fs", new[] {
-                "Vollbild (60 Hz)",
-                "Fullscreen (60 Hz)",
-                "Pantalla completa (60 Hz)",
-                "Plein écran (60 Hz)",
-                "フルスクリーン(60 Hz)",
-                "Celá obrazovka (60 Hz)" } },
+                "Vollbild",
+                "Fullscreen",
+                "Pantalla completa",
+                "Plein écran",
+                "フルスクリーン",
+                "Celá obrazovka" } },
             { "gfx_mode_bl", new[] {
                 "Randloses Fenster",
                 "Borderless window",
@@ -1470,6 +1470,13 @@ namespace CoCHD
                 "Fréquence d'images",
                 "フレームレート",
                 "Snímková frekvence" } },
+            { "gfx_fps_experimental", new[] {
+                "{0} fps (experimentell)",
+                "{0} fps (experimental)",
+                "{0} fps (experimental)",
+                "{0} ips (expérimental)",
+                "{0} fps (実験的)",
+                "{0} fps (experimentální)" } },
             { "gfx_fps_desc", new[] {
                 "Das Spiel ist für 60 fps gemacht. Höhere Werte sind experimentell: Türen können klemmen und das Spiel kann abstürzen.",
                 "The game is made for 60 fps. Higher rates are experimental: doors can get stuck and the game can crash.",

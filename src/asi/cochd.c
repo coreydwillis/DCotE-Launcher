@@ -171,7 +171,7 @@ static void load_settings(void)
     cfg.vsync = GetPrivateProfileIntA("Display", "VSync", 1, ini_path) != 0;
     cfg.pillarbox_videos = GetPrivateProfileIntA("Display", "PillarboxVideos", 1, ini_path) != 0;
     cfg.fps = GetPrivateProfileIntA("Display", "FPSLimit", 60, ini_path);
-    if (cfg.fps < 0)
+    if (cfg.fps <= 0)
         cfg.fps = 60;
     cfg.fps = min(cfg.fps, 240);    /* above 60 is experimental */
     cfg.anisotropy = GetPrivateProfileIntA("Display", "Anisotropy", 16, ini_path);
@@ -418,14 +418,14 @@ static void choose_mode(void)
         if (cfg.refresh && mode_exists(mon_w, mon_h, cfg.refresh))
             game_hz = cfg.refresh;
         /* above 60 fps the monitor has to keep up: its own rate, or the lowest one that does */
-        if (!game_hz && (cfg.fps > 60 || cfg.fps == 0)) {
+        if (!game_hz && (cfg.fps > 60)) {
             DEVMODEA dm;
             DWORD m;
-            if (cfg.fps == 0 || mon_hz + 1 >= (DWORD)cfg.fps)
+            if (mon_hz + 1 >= (DWORD)cfg.fps)
                 game_hz = mon_hz;
             ZeroMemory(&dm, sizeof(dm));
             dm.dmSize = sizeof(dm);
-            for (m = 0; cfg.fps && mon_hz + 1 < (DWORD)cfg.fps && EnumDisplaySettingsA(NULL, m, &dm); m++)
+            for (m = 0; mon_hz + 1 < (DWORD)cfg.fps && EnumDisplaySettingsA(NULL, m, &dm); m++)
                 if (dm.dmPelsWidth == mon_w && dm.dmPelsHeight == mon_h && dm.dmDisplayFrequency + 1 >= (DWORD)cfg.fps &&
                     (!game_hz || dm.dmDisplayFrequency < game_hz))
                     game_hz = dm.dmDisplayFrequency;
@@ -3409,7 +3409,7 @@ static void write_crash_files(EXCEPTION_POINTERS *ep)
     if (file != INVALID_HANDLE_VALUE) {
         GlobalMemoryStatusEx(&mem);
         len = _snprintf_s(text, sizeof(text), _TRUNCATE,
-            "CoCHD 0.4.22\r\nException %08lX at %p, thread %lu\r\n"
+            "CoCHD 0.4.23\r\nException %08lX at %p, thread %lu\r\n"
             "Backbuffer %lux%lu, display mode %d, MSAA %u, refresh %lu Hz, Xbox lighting %d\r\n"
             "Free virtual address space: %llu MiB\r\nVerbose game log: %s\r\n",
             ep->ExceptionRecord->ExceptionCode, ep->ExceptionRecord->ExceptionAddress, GetCurrentThreadId(),
@@ -3670,7 +3670,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         load_settings();
         if (cfg.log)
             log_file = fopen(log_path, "w");
-        logm("CoCHD.asi 0.4.22 - %s", ini_path);
+        logm("CoCHD.asi 0.4.23 - %s", ini_path);
         if (cfg.single_core) {
             DWORD_PTR process_mask, system_mask;
             BOOL applied = GetProcessAffinityMask(GetCurrentProcess(), &process_mask, &system_mask) &&

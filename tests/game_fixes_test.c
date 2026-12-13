@@ -296,6 +296,7 @@ static void test_frame_rate(void)
     check(e < 0.6, "the game's own loose objects get about half of a push at 120 fps");
 
     init_frame_rate();
+    cfg.fps = 60;
     for (h = 1; h <= 20; h++)
         for (i = 0; i < 5; i++) {
             e = fabs(clock_error(h, rates[i]));
@@ -315,11 +316,22 @@ static void test_frame_rate(void)
     rest = c.elapsed;
     check(rest == 10.25f, "a clock set by a savegame starts exactly there");
     check(fabs(push(60) / base - 1) < 0.001, "a push at 60 fps is the game's own");
+    cfg.fps = 120;
     for (i = 1; i < 5; i++) {
         e = push(rates[i]) / base;
         printf("      a push at %d fps: %.3f\n", rates[i], e);
         check(fabs(e - 1) < 0.03, "a push is the same as at 60");
     }
+    {
+        static BYTE body[0x600];
+        float *force = (float *)(body + 0x4A0);
+        *force = 100000.0f;
+        for (i = 0; i < 12; i++)
+            ((BodyStep_t)0x444C80)(body, NULL, (i & 1) ? 1.0f / 40.0f : 1.0f / 120.0f);
+        check(fabs(*force / 100000.0 - pow(PUSH_FADE, 12.0)) < 0.00001,
+              "a push decays by elapsed time across fast frames and slow frames");
+    }
+    cfg.fps = 60;
 }
 
 int main(int argc, char **argv)

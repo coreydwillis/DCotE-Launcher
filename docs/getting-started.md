@@ -5,7 +5,7 @@
 ## Before You Begin
 
 - Windows 10 or 11
-- The GOG release of Call of Cthulhu: Dark Corners of the Earth. The launcher is tested with 1.0(A)
+- The GOG or Steam release of Call of Cthulhu: Dark Corners of the Earth. The GOG in-game test baseline is 1.0(A)
   (`CoCMainWin32.exe` SHA1 `84AD74871D8F1BCB3B647271E08963C7B24B48A6`). The setup checks
   other builds and tells you if one isn't supported.
 
@@ -13,7 +13,7 @@
 
 1. Download `DCoTE_Launcher_<version>.zip` from
    [Releases](https://github.com/coreydwillis/DCotE-Launcher/releases) and unzip it.
-2. Run `DCotELauncher_Setup.exe`. It finds the game through GOG. If it doesn't, select **Browse** and pick
+2. Run `DCotELauncher_Setup.exe`. It looks for GOG and Steam installs. To pick a folder manually, select **Browse** and pick
    the folder that contains `Engine`.
 3. Check the message under the folder. It says whether your version is tested, compatible but untested, or unsupported.
 4. Choose your options:

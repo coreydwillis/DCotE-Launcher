@@ -5,8 +5,8 @@
  * 1. The clocks. Each of the game's ten clocks adds the frame time to a 32-bit float. Hours into a playthrough a frame is
  *    so small next to the total that the sum is rounded on every frame, so the clock runs fast or slow: more so the higher
  *    the frame rate, and by a few percent at 60 fps. The part that is rounded away is kept here and added to the next frame.
- * 2. Loose objects. A push on one fades by a fixed part per frame, so at 120 fps it'd get about half of the push. Above
- *    60 fps the fade follows the frame time. At 60 fps and below nothing changes.
+ * 2. Loose objects. A push on one fades by a fixed part per frame, so at 120 fps it'd get about half of the push. With an experimental
+ *    cap, the fade follows elapsed time even when a slow frame dips below 60 fps.
  */
 typedef struct {
     float delta, elapsed, scale;
@@ -49,7 +49,7 @@ static BodyStep_t real_body_step;
 static void __fastcall Hook_BodyStep(void *body, void *edx, float seconds)
 {
     float frames = seconds * 60.0f;
-    push_fade = frames > 0.0f && frames < 1.0f ? (float)pow(PUSH_FADE, frames) : PUSH_FADE;
+    push_fade = cfg.fps > 60 && frames > 0.0f ? (float)pow(PUSH_FADE, frames) : PUSH_FADE;
     real_body_step(body, edx, seconds);
 }
 

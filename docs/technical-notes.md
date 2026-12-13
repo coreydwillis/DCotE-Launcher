@@ -66,14 +66,22 @@ For audio troubleshooting, enable `Log=1` and `AudioTrace=1` in `[Debug]` in `Co
 ## Fullscreen
 
 The game always gets a windowed Direct3D 9 device, because the original crashes on Alt+Tab: it resets an exclusive
-device without releasing its resources. **Fullscreen** is a borderless window pinned to the monitor plus a one-time
-switch to 60 Hz, which goes back to the desktop rate when the game exits. If the monitor has no 60 Hz mode, a multiple of
-60 Hz is used. Device resets that would change nothing are skipped.
+device without releasing its resources. **Fullscreen** pins a borderless window to the monitor and can
+switch to a refresh rate for the selected cap. It restores the desktop rate on exit. At the 60 FPS default it prefers a
+60 Hz mode, then a supported multiple. At experimental rates it keeps the desktop rate if it can keep up, otherwise
+it looks for a supported rate at the current desktop resolution. Device resets that would change nothing are skipped.
 
 ## Frame Rate
 
-`IDirect3DDevice9::Present` waits on a high-resolution timer to keep the game at 60 fps. In fullscreen with VSync, the
-monitor's 60 Hz does it. Above 60 fps, the game's scripts hang.
+`IDirect3DDevice9::Present` waits on a high-resolution timer to enforce the selected cap, which starts at 60 FPS. If fullscreen VSync already
+paces frames at the chosen rate, the limiter skips the additional wait.
+
+The engine updates ten float clocks. At long elapsed times, rounding each frame’s addition can make scripts run early
+or late. The hook carries the rounding remainder into the next tick without changing the save format. In experimental
+mode, loose-object push damping uses `pow(0.95, elapsedSeconds * 60)`, including individual slow frames. The game’s
+collision handling and its previous-displacement integration are still under investigation. The engine-level harness
+checks clock accumulation and push damping independently of collision. In-game stairs, doors, and scripted transitions
+remain open. [Verification checklist](troubleshooting.md#testing-experimental-frame-rates)
 
 ## Gamma
 

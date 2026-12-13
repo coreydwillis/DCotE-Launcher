@@ -68,6 +68,14 @@ int main(void)
     update_limiter();
     printf("      monitor at %lu Hz\n", dm.dmDisplayFrequency);
     check(limiter_on == (dm.dmDisplayFrequency != 60 && dm.dmDisplayFrequency != 59), "the cap is off only at a real 60 Hz");
+    cfg.fps = 120;
+    update_limiter();
+    check(limiter_on == (dm.dmDisplayFrequency != 120 && dm.dmDisplayFrequency != 119),
+          "120 fps uses the limiter unless fullscreen VSync can pace it");
+    cfg.vsync = FALSE;
+    update_limiter();
+    check(limiter_on, "the experimental cap still applies with VSync off");
+    cfg.vsync = TRUE;
     cfg.fps = 30;
     update_limiter();
     check(limiter_on, "a lower FPSLimit always counts");

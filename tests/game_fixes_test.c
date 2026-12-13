@@ -147,7 +147,7 @@ static void test_scripts(void)
 
 /* ---- loading screens ---- */
 
-static BYTE config[0x40];
+static BYTE config[0x14B4];
 static void *__cdecl s_config(void) { return config; }
 static volatile DWORD slept;
 static volatile LONG drawing, saw_first_hint;
@@ -245,10 +245,10 @@ static void test_loading(void)
 
 /* ---- loading tip rendering ---- */
 
-static BYTE tip_item, panel_item, picture_item;
+static BYTE tip_item, panel_item, picture_item, chapter_item;
 static void *status_vtable[4] = { NULL, NULL, NULL, s_ret4 };
 static void **status_panel = status_vtable;
-static unsigned tip_draws, backdrop_draws, status_draws;
+static unsigned tip_draws, backdrop_draws, status_draws, picture_draws, chapter_draws;
 
 static void __fastcall count_loading_draw(void *item, void *unused)
 {
@@ -259,6 +259,10 @@ static void __fastcall count_loading_draw(void *item, void *unused)
         backdrop_draws++;
     if (item == &status_panel)
         status_draws++;
+    if (item == &picture_item)
+        picture_draws++;
+    if (item == &chapter_item)
+        chapter_draws++;
 }
 
 static BOOL __fastcall loading_picture_ready(void *item, void *unused, int slot)
@@ -306,6 +310,28 @@ static void test_loading_tips(void)
     InterlockedExchange(&loading_reading, 0);
     draw(NULL, 2.0f, 0, 0);
     check(tip_draws == 2, "loading continues to draw the game's normal tip");
+
+    *(void **)0x79CCC8 = &chapter_item;
+    before = picture_draws;
+    draw(NULL, 2.0f, 0, 0);
+    check(picture_draws == before && chapter_draws == 1,
+          "the stock chapter layout skips the first picture");
+    draw(NULL, 2.0f, 1, 0);
+    check(picture_draws == before + 1, "the stock chapter layout draws the next picture");
+
+    check(patch_loading_first_picture(), "the first picture branch matches");
+    draw(NULL, 2.0f, 0, 0);
+    check(picture_draws == before + 2 && tip_draws == 5 && chapter_draws == 3,
+          "the extended loading screen shows the first picture, tip and chapter title");
+    InterlockedExchange(&loading_reading, 1);
+    draw(NULL, 2.0f, 0, 1);
+    draw(NULL, 2.0f, 1, 1);
+    check(picture_draws == before + 4 && tip_draws == 7 && chapter_draws == 5,
+          "both cards show pictures and tips during the reading pause");
+    draw(NULL, 2.0f, -1, 1);
+    check(picture_draws == before + 4 && tip_draws == 7 && chapter_draws == 5,
+          "the chapter layout still requires a current page");
+    InterlockedExchange(&loading_reading, 0);
 }
 
 /* ---- frame rate ---- */

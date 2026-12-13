@@ -35,6 +35,22 @@ static BOOL patch_loading_draw(void)
     return TRUE;
 }
 
+/* The chapter layout skips page zero's picture in normal mode. Allow it
+ * whenever the extended loading-screen option is enabled. The game still
+ * checks that the current page has a ready texture before reaching here. */
+static BOOL patch_loading_first_picture(void)
+{
+    BYTE *site = (BYTE *)0x4B6570;
+    static const BYTE expected[] = {
+        0xE8, 0x0B, 0xB6, 0xFF, 0xFF, 0x83, 0xB8, 0xB0, 0x14, 0x00, 0x00, 0x03, 0x75, 0x16
+    };
+    static const BYTE fall_through[] = { 0x90, 0x90 };
+    if (memcmp(site, expected, sizeof(expected)) != 0)
+        return FALSE;
+    write_code(site + sizeof(expected) - sizeof(fall_through), fall_through, sizeof(fall_through));
+    return TRUE;
+}
+
 enum { LOAD_KEY_CONTINUE = 1, LOAD_KEY_NEXT = 2 };
 
 static int loading_keys(void)
@@ -121,8 +137,10 @@ static void patch_loading_screens(void)
     if ((DWORD)base == 0x400000 && known_game(nt) &&
         memcmp((const void *)0x4B6D2A, time, sizeof(time)) == 0)
         real_loading_done = (LoadingDone_t)install_detour(0x4B4C80, done, sizeof(done), Hook_LoadingDone);
-    if (real_loading_done)
+    if (real_loading_done) {
         logm("loading screen tips during save: %s", patch_loading_draw() ? "enabled during hold" : "unavailable");
+        logm("loading screen first picture: %s", patch_loading_first_picture() ? "enabled" : "unavailable");
+    }
     logm("loading screens: %s", !real_loading_done ? "unavailable (unknown game version)" :
          cfg.loading_time > 0 ? "held for the chosen time" : "held until a button is pressed");
 }

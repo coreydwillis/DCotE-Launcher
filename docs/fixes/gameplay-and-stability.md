@@ -194,7 +194,8 @@ after one has appeared. A level that loads in less than 1.5 seconds never shows 
 The game builds its status label and its localized tip separately. An autosave can change the status to Saving while a
 loading screen is still up. In that state the draw routine at 0x4B6500 still draws the picture and the status label,
 but skips the tip and chapter text. A longer reading pause alone can therefore leave the player looking at the same
-picture without its caption.
+picture without its caption. The chapter layout also hides the first picture when it has a chapter title. Advancing to
+the next tip bypasses that check.
 
 | Address | What It Is |
 |---|---|
@@ -213,7 +214,9 @@ the next hint. Before you call the original, set `0x79CC94` to 1 and `0x79CCA4` 
 
 On the render thread, intercept the draw call at 0x4B7633 after the status label has been updated. Pass the hint-visible
 argument to the original draw during the reading pause. The game still owns the save flag, the visible status label,
-and translation lookup. The engine-level test verifies both the original save behavior and the tip draw during a hold.
+and translation lookup. With extended loading screens enabled, the branch at 0x4B657C also lets the first page draw its
+picture alongside the chapter title. The game still checks for a current page and a ready texture. The engine-level test
+covers the original save behavior and rendering the first and later cards during the reading pause.
 
 ### Look Out For
 

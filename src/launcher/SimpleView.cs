@@ -47,9 +47,15 @@ namespace CoCHD
             chkSimple.Location = new Point(hero.Width - 22 - chkSimple.Width, 24);
             chkSimple.CheckedChanged += (o, e) =>
             {
-                simple = chkSimple.Checked;
                 if (Game.DemoDir == null)
-                    SaveLauncherIni("Simple", simple ? "1" : "0");
+                    SaveLauncherIni("Simple", chkSimple.Checked ? "1" : "0");
+            };
+            // moving every page takes longer than a frame, so it waits for the knob
+            chkSimple.Settled += (o, e) =>
+            {
+                if (simple == chkSimple.Checked)
+                    return;         // switched there and back
+                simple = chkSimple.Checked;
                 ArrangeView();
                 SetStatus(T.Get(simple ? "kiss_on" : "kiss_off"), Ink.Secondary);
             };

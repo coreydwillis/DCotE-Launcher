@@ -261,6 +261,19 @@ namespace CoCHD
 
         // ---- fonts --------------------------------------------------------------------------------------
 
+        [DllImport("user32.dll")]
+        static extern bool SystemParametersInfo(uint action, uint param, out bool value, uint flags);
+
+        /// <summary>Settings > Accessibility > Visual effects > Animation effects.</summary>
+        public static bool Animations
+        {
+            get
+            {
+                bool on;
+                return !SystemParametersInfo(0x1042, 0, out on, 0) || on;     // SPI_GETCLIENTAREAANIMATION
+            }
+        }
+
         static Font Pick(float size, FontStyle style, params string[] names)
         {
             foreach (var name in names)
@@ -803,10 +816,64 @@ namespace CoCHD
         }
     }
 
+    /// <summary>A value on its way to another: fast at first, then slowing down, as controls move in Windows 11.
+    /// The time runs from the first frame, so work done at the start doesn't cut the motion short.</summary>
+    struct Motion
+    {
+        float from, to;
+        int length;
+        System.Diagnostics.Stopwatch clock;
+        bool moving;
+
+        public float Value { get; private set; }
+        public bool Done { get { return !moving; } }
+
+        public void Go(float target, int milliseconds)
+        {
+            if (target == (moving ? to : Value))
+                return;
+            from = Value;
+            to = target;
+            length = milliseconds;
+            clock = null;
+            moving = true;
+        }
+
+        public void Finish()
+        {
+            if (moving)
+                Value = to;
+            moving = false;
+        }
+
+        public void Step()
+        {
+            if (!moving)
+                return;
+            if (clock == null)
+                clock = System.Diagnostics.Stopwatch.StartNew();
+            float left = 1 - clock.ElapsedMilliseconds / (float)length;
+            if (left <= 0)
+                Finish();
+            else
+                Value = to + (from - to) * left * left * left;
+        }
+
+        public static Color Mix(Color a, Color b, float t)
+        {
+            return Color.FromArgb((int)(a.A + (b.A - a.A) * t), (int)(a.R + (b.R - a.R) * t), (int)(a.G + (b.G - a.G) * t), (int)(a.B + (b.B - a.B) * t));
+        }
+    }
+
     /// <summary>The WinUI toggle switch, with its On / Off word to the left as in Windows Settings.</summary>
     class ToggleSwitch : CheckBox
     {
-        bool hover;
+        bool hover, pressed;
+        Motion at, size;        // the knob: 0 off to 1 on, and 0 at rest, 1 under the pointer, 2 pressed
+        Timer frames;
+
+        /// <summary>The knob has arrived after a change. Work that would make it stutter belongs here.</summary>
+        public event EventHandler Settled;
 
         /// <summary>The text to the left of the switch, in place of On / Off.</summary>
         public string Word { get; set; }
@@ -826,11 +893,69 @@ namespace CoCHD
             Theme.Changed += Invalidate;
         }
 
-        protected override void OnCheckedChanged(EventArgs e) { Invalidate(); base.OnCheckedChanged(e); }
+        protected override void OnCheckedChanged(EventArgs e)
+        {
+            base.OnCheckedChanged(e);
+            at.Go(Checked ? 1 : 0, 200);
+            settling = true;
+            Animate();
+        }
+
+        bool settling;
+
+        /// <summary>Runs the motions frame by frame. Without a visible window, or with Windows' animation effects off,
+        /// they jump to their end.</summary>
+        void Animate()
+        {
+            if (Visible && IsHandleCreated && Theme.Animations)
+            {
+                if (frames == null)
+                {
+                    frames = new Timer { Interval = 10 };
+                    frames.Tick += (o, e) => Step();
+                }
+                frames.Start();
+            }
+            else
+            {
+                at.Finish();
+                size.Finish();
+                Step();
+            }
+        }
+
+        void Step()
+        {
+            at.Step();
+            size.Step();
+            Invalidate();
+            if (at.Done && size.Done && frames != null)
+                frames.Stop();
+            if (at.Done && settling)
+            {
+                settling = false;
+                if (Settled != null)
+                {
+                    Update();
+                    Settled(this, EventArgs.Empty);
+                }
+            }
+        }
+
+        void SizeKnob() { size.Go(pressed ? 2 : hover ? 1 : 0, 120); Animate(); }
+
         protected override void OnEnabledChanged(EventArgs e) { Invalidate(); base.OnEnabledChanged(e); }
-        protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
-        protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
-        protected override void OnMouseDown(MouseEventArgs e) { Theme.FocusVisible = false; base.OnMouseDown(e); }
+        protected override void OnMouseEnter(EventArgs e) { hover = true; SizeKnob(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { hover = pressed = false; SizeKnob(); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            Theme.FocusVisible = false;
+            pressed = e.Button == MouseButtons.Left;
+            SizeKnob();
+            base.OnMouseDown(e);
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e) { pressed = false; SizeKnob(); base.OnMouseUp(e); }
         protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
         protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
 
@@ -855,28 +980,36 @@ namespace CoCHD
             float w = Theme.S(40), h = Theme.S(20);
             var track = new RectangleF(Width - w - Theme.S(2), (Height - h) / 2f, w, h);
             float rad = h / 2f;
-            Color knob;
+            Color on, off, knobOn, knobOff;
+            Color stroke;
             if (dark)
             {
                 var white = hover ? Color.White : Color.FromArgb(230, 230, 230);
-                Theme.Surface(g, track, rad, Checked ? white : Color.FromArgb(hover ? 60 : 40, 255, 255, 255), Checked ? (Color?)null : Color.FromArgb(170, 170, 170));
-                knob = Checked ? Color.FromArgb(24, 24, 24) : white;
-            }
-            else if (Checked)
-            {
-                var fill = !Enabled ? Theme.AccentDisabled : hover ? Theme.AccentHover : Theme.Accent;
-                Theme.Surface(g, track, rad, fill, null);
-                knob = Enabled ? Theme.OnAccent : Theme.OnAccentDisabled;
+                on = knobOff = white;
+                off = Color.FromArgb(hover ? 60 : 40, 255, 255, 255);
+                stroke = Color.FromArgb(170, 170, 170);
+                knobOn = Color.FromArgb(24, 24, 24);
             }
             else
             {
-                Theme.Surface(g, track, rad, hover && Enabled ? Theme.CardLit : Theme.SwitchOff, Enabled ? Theme.StrongStroke : Theme.TextDisabled);
-                knob = Enabled ? Theme.TextSecondary : Theme.TextDisabled;
+                on = !Enabled ? Theme.AccentDisabled : hover ? Theme.AccentHover : Theme.Accent;
+                off = hover && Enabled ? Theme.CardLit : Theme.SwitchOff;
+                stroke = Enabled ? Theme.StrongStroke : Theme.TextDisabled;
+                knobOn = Enabled ? Theme.OnAccent : Theme.OnAccentDisabled;
+                knobOff = Enabled ? Theme.TextSecondary : Theme.TextDisabled;
             }
-            float k = Theme.S(hover && Enabled ? 14 : 12);
-            float kx = Checked ? track.Right - Theme.S(4) - k + (hover ? Theme.S(1) : 0) : track.X + Theme.S(4) - (hover ? Theme.S(1) : 0);
-            using (var b = new SolidBrush(knob))
-                g.FillEllipse(b, kx, track.Y + (h - k) / 2f, k, k);
+            // the colors fade into each other while the knob moves
+            float p = at.Value, s = Enabled ? size.Value : 0;
+            if (p < 1)
+                Theme.Surface(g, track, rad, off, stroke);
+            if (p > 0)
+                Theme.Surface(g, track, rad, Color.FromArgb((int)(on.A * p), on), null);
+            // 12 px at rest, 14 under the pointer, and 17 wide while pressed, toward the middle
+            float press = Math.Max(0, s - 1), unit = Theme.S(100) / 100f;
+            float kh = (12 + 2 * Math.Min(1, s)) * unit, kw = kh + 3 * press * unit;
+            float inset = (10 + 1.5f * press) * unit;
+            float kx = track.X + inset + p * (track.Width - 2 * inset) - kw / 2;
+            Theme.Surface(g, new RectangleF(kx - 0.5f, track.Y + (h - kh - 1) / 2f, kw + 1, kh + 1), kh / 2f, Motion.Mix(knobOff, knobOn, p), null);
             if (Focused && Theme.FocusVisible)
                 Theme.FocusRing(g, Rectangle.Round(new RectangleF(track.X - Theme.S(3), track.Y - Theme.S(3), w + Theme.S(6), h + Theme.S(6))));
             var word = Word ?? (Checked ? T.Get("tg_on") : T.Get("tg_off"));
@@ -888,6 +1021,8 @@ namespace CoCHD
         protected override void Dispose(bool disposing)
         {
             Theme.Changed -= Invalidate;
+            if (disposing && frames != null)
+                frames.Dispose();
             base.Dispose(disposing);
         }
     }

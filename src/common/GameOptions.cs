@@ -60,11 +60,11 @@ namespace CoCHD
     /// <summary>A line of the game's key configuration menu; some actions have two entries (press / hold).</summary>
     class GameAction
     {
-        public readonly string Id, De, En;
+        public readonly string Id;
         public readonly int[] TextIds;
 
-        public GameAction(string id, string de, string en, params int[] textIds) { Id = id; De = de; En = en; TextIds = textIds; }
-        public string Name { get { return T.German ? De : En; } }
+        public GameAction(string id, params int[] textIds) { Id = id; TextIds = textIds; }
+        public string Name { get { return T.Get("act_" + Id); } }
     }
 
     /// <summary>
@@ -82,27 +82,27 @@ namespace CoCHD
         const int BlockStart = 0x24, BlockEnd = 0x59;
         const byte Marker = 0x2A;
 
-        // the 18 lines of the in-game key configuration menu; names exactly as the game's own texts
+        // the 18 lines of the in-game key configuration menu; act_ in Text.cs has the names; the German and English ones are the game's own
         public static readonly GameAction[] Actions =
         {
-            new GameAction("fwd", "Vorwärts", "Forwards", 400),
-            new GameAction("back", "Rückwärts", "Backwards", 401),
-            new GameAction("left", "Seitschritt links", "Strafe Left", 402),
-            new GameAction("right", "Seitschritt rechts", "Strafe Right", 403),
-            new GameAction("crouch", "Ducken", "Crouch", 410),
-            new GameAction("jump", "Springen", "Jump", 408),
-            new GameAction("sneak", "Schleichen", "Sneak", 526, 596),
-            new GameAction("leanl", "Nach links lehnen", "Lean Left", 416),
-            new GameAction("leanr", "Nach rechts lehnen", "Lean Right", 417),
-            new GameAction("look", "Blick/Seitschritt", "Look Strafe", 595),
-            new GameAction("action", "Aktion", "Action", 418),
-            new GameAction("inv", "Inventar", "Inventory", 586),
-            new GameAction("heal", "Schnellheilung", "Quick Heal", 585),
-            new GameAction("skip", "Szene überspringen", "Skip Scene", 566),
-            new GameAction("aim", "Zielen", "Aim", 411, 412),
-            new GameAction("fire", "Feuer", "Fire", 413, 510),
-            new GameAction("reload", "Nachladen", "Reload", 424),
-            new GameAction("weapon", "Waffen zeigen/verstecken", "Hide/Show Weapon", 605),
+            new GameAction("fwd", 400),
+            new GameAction("back", 401),
+            new GameAction("left", 402),
+            new GameAction("right", 403),
+            new GameAction("crouch", 410),
+            new GameAction("jump", 408),
+            new GameAction("sneak", 526, 596),
+            new GameAction("leanl", 416),
+            new GameAction("leanr", 417),
+            new GameAction("look", 595),
+            new GameAction("action", 418),
+            new GameAction("inv", 586),
+            new GameAction("heal", 585),
+            new GameAction("skip", 566),
+            new GameAction("aim", 411, 412),
+            new GameAction("fire", 413, 510),
+            new GameAction("reload", 424),
+            new GameAction("weapon", 605),
         };
 
         public static GameAction Action(string id) { return Actions.First(a => a.Id == id); }

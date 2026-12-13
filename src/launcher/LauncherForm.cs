@@ -1026,7 +1026,9 @@ namespace CoCHD
                 gameDesc.Ink = Ink.Warn;
 
             // language: the window is rebuilt in the new language (settings are saved first)
-            var cbLang = Options("auto", T.Get("lang_auto"), "en", "English", "de", "Deutsch");
+            var langs = new List<string> { "auto", T.Get("lang_auto") };
+            langs.AddRange(T.Languages.Cast<string>());
+            var cbLang = Options(langs.ToArray());
             ComboRow(p, ref y, Theme.GlyphLanguage, T.Get("info_lang"), cbLang);
             Select(cbLang, T.Language);
             cbLang.SelectedIndexChanged += (o, e) =>

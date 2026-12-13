@@ -273,7 +273,7 @@ Lists your mod packs and applies the ticked ones when you select **Play**. See [
 
 Shows the launcher's version, your game folder, and whether the launcher was tested with your game version. From here you can:
 
-- Change the launcher's language. **Automatic** follows Windows. English and German are available.
+- Change the launcher's language. **Automatic** follows Windows. English, German, Spanish, French, and Japanese are available. The game itself has English, German, and French text. Choose that on the **Game** page.
 - Open the project pages of the launcher and DCoTE Mod Studio, the game folder, or the readme.
 - Open your own copy of the game manual. The launcher asks where the PDF is the first time.
 - Check for updates, or uninstall the launcher.

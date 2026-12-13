@@ -71,6 +71,11 @@ foreach ($f in $frames) {
 foreach ($f in $frames) { $w.Write($f[1]) }
 $w.Close()
 
+# --- languages (a build never ships with a text missing in one of them) ------------------------------
+Write-Host '== languages'
+& "$root\tests\languages_test.ps1" -Base ''
+if ($LASTEXITCODE -ne 0) { throw 'The languages are out of sync. See above.' }
+
 # --- C# ---------------------------------------------------------------------------------------
 $refs = @('System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'Microsoft.CSharp.dll', 'System.IO.Compression.dll', 'System.IO.Compression.FileSystem.dll') |
     ForEach-Object { "/reference:$fw\$_" }

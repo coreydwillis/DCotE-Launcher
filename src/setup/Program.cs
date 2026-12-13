@@ -42,6 +42,9 @@ namespace CoCHD
             var demo = Arg(args, "/demo=");        // screenshots: a clean copy of the game, shown under a neutral path
             if (demo != null)
                 dir = Game.DemoDir = Path.GetFullPath(demo);
+            var lang = Arg(args, "/lang=");        // tests, screenshots
+            if (lang != null)
+                T.SetLanguage(lang);
             var theme = Arg(args, "/theme=");      // screenshots: light | dark
             if (theme != null)
             {

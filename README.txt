@@ -141,6 +141,7 @@ Notes
 
 Versions
 --------
+  0.4.16 The launcher and setup are also in Spanish, French and Japanese.
   0.4.15 Moves the volume note on the Sound page to the audio profile.
   0.4.14 A simpler About page.
   0.4.13 Spells out the name of the KISS switch.

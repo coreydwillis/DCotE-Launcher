@@ -168,10 +168,11 @@ namespace CoCHD
             downloadRows.Add(row);
         }
 
-        static Panel Pair(FluentButton left, FluentButton right)
+        static Panel Pair(FluentButton left, FluentButton right) { return Side(left.Fit(120), right.Fit(120)); }
+
+        /// <summary>Two controls side by side, for the right end of a card.</summary>
+        static Panel Side(Control left, Control right)
         {
-            left.Fit(120);
-            right.Fit(120);
             right.Left = left.Width + 8;
             var box = new Panel { BackColor = Color.Transparent, Size = new Size(right.Right + 2, left.Height + 2) };     // room for rounding at 125 and 150%
             box.Controls.Add(left);

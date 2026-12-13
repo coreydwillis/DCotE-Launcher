@@ -15,7 +15,8 @@ New here? Start with [Getting Started](getting-started.md). To make mods rather 
 
 ## Reference
 
-- [Technical Notes](technical-notes.md): how the fixes work.
+- [Technical Notes](technical-notes.md): an overview of how the launcher and its fixes work.
+- [Fix Guides](fixes/README.md): how each fix was made, with addresses and code, to add to your own mod.
 
 ## Project
 

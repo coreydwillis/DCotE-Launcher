@@ -1,0 +1,281 @@
+# Fix Guide: Gameplay and Stability
+
+> Bodies after death, the cutscene crash, save names, the legal video, save notices, memory, and crash reports.
+
+Addresses are for the [GOG build](README.md#the-game-build).
+
+## Bodies After Death
+
+**Source:** [`src/asi/body_fade.h`](../../src/asi/body_fade.h). **Setting:** `[Game] BodyFadeSeconds`.
+
+### The Problem
+
+Bodies fade and disappear about five seconds after death. The time isn't in any settings file. `BloodSettings` only
+controls blood marks.
+
+### The Cause
+
+Three separate paths remove a body. A fix that handles only one leaves some bodies disappearing early.
+
+| Path | Where | What It Does |
+|---|---|---|
+| Death animation | Call at `0x59BC05` to `0x59B1D0` | A note in the animation starts a fade for what's left of five seconds since the death |
+| Script | Call at `0x5BC86E` to `0x59B210` | The script function `StartDeathFade` starts a five-second fade and returns `5.0`. The script waits that long, then calls `DeactivateCharacter` |
+| Cleanup timer | `0x596610`, called at `0x5CA12F` | Each frame, compares the game's tick with a deadline set at death. When it passes, sets a flag that removes the character, even if it never faded |
+
+Both fades go through one controller:
+
+| Address | Function |
+|---|---|
+| `0x4CB660` | Returns the controller |
+| `0x4CB480` | Starts a fade: `thiscall (name, target alpha, seconds)` |
+| `0x4CB3E0` | Updates all fades. Called each frame at `0x4B3402` |
+| `0x4CB620` | Clears all fades. Called at `0x58DD0C` and `0x58DE6E` |
+| `0x478940` | Finds a character by name: `cdecl (name)` |
+| `0x5C9BB0` | Finds a character by index: `thiscall (registry, index)` |
+| `0x5C99F0` | Deactivates a character: `thiscall (registry, index)` |
+
+The controller has 16 slots of `0x54` bytes. The byte at `0x54 + slot * 0x54` says whether a slot is in use. When all 16
+are in use, a new fade is dropped.
+
+The data the fix reads:
+
+| Location | Value |
+|---|---|
+| `0x8A6788` | Game clock, `float` seconds |
+| `0x8AAE10` | Character registry, 50 characters of `0x1CC` bytes |
+| Character `+0x01` | Name |
+| Character `+0x44` | Number that tells a new character in the same slot from the old one |
+| Character `+0x4C` | `1`: remove this character |
+| Character `+0x1A0` | Pointer to the death state |
+| Death state `+0x00` | `1`: dead |
+| Death state `+0x08` | Cleanup deadline, 64-bit ticks |
+| Death state `+0x10` | Time of death on the game clock, `float` |
+
+### The Fix
+
+Don't change the five-second values. The script path waits for the returned `5.0`, so a longer value would hold up the
+story. Instead, keep a list of bodies, and start the original fade later.
+
+Redirect these seven calls. Check all seven before you change any:
+
+| Address | Original Bytes | New Behavior |
+|---|---|---|
+| `0x59BC05` | `E8 C6 F5 FF FF` | Add the body to the list instead of fading it |
+| `0x5BC86E` | `E8 9D E9 FD FF` | Add the body, marked as scripted, and return `5.0` right away so the script continues |
+| `0x5B575B` | `E8 90 42 01 00` | If the body is on the list as scripted, remember the index and return `1`. Otherwise, deactivate it as usual |
+| `0x5CA12F` | `E8 DC C4 FC FF` | Run the original update. If it just set the remove flag on a dead character, add the body to the list and clear the flag |
+| `0x4B3402` | `E8 D9 7F 01 00` | Run the original update, then process the list |
+| `0x58DD0C` | `E8 0F D9 F3 FF` | Clear the list, then run the original |
+| `0x58DE6E` | `E8 AD D7 F3 FF` | Clear the list, then run the original |
+
+Each frame, for each body on the list:
+
+1. Find the character by name. If the pointer or the number at `+0x44` changed, drop the entry. The slot was reused.
+2. Wait until the chosen time after death. For a scripted death, count from the script's call.
+3. Wait for a free fade slot, then start the original fade: `0x4CB480(controller, name, 0.0, 5.0)`.
+4. Five seconds later, mark the entry as finished. For a scripted body, make the deactivation call you held back. Other
+   bodies go with the next cleanup check, because the flag is no longer cleared.
+
+Keep the finished entry until the character is gone. Otherwise, the cleanup adds the same death again.
+
+### What Didn't Work
+
+- **Reversing the fade from a level script.** Bodies still faded early, in combat and in scripted deaths.
+- **Delaying only the two fades.** Scripted bodies stayed, but bodies from ordinary fights still disappeared. The log
+  showed their fades on hold, which led to the separate cleanup timer.
+
+### Look Out For
+
+- The registry has room for 50 characters. The launcher tracks up to 64 deaths at once. When the list is full, bodies
+  behave as in the original game.
+- With **Never fade**, a body keeps its place in the registry until the level changes.
+
+### Check It
+
+In `01_HOUSE`, Police1 and Police6 fade by script, Police2 dies in a scripted animation without a script fade, and
+ordinary fights use the cleanup timer. With `Log=1`, look for `bodies: holding`, `bodies: deferred combat cleanup`, and
+`bodies: fading`. `tests/body_fade_test.c` checks the timing without the game.
+
+### Set It From a Mod
+
+A mod doesn't need code for this. Add `mods\Settings\DCoTEBodyFade.ini`, which overrides the player's launcher setting:
+
+```ini
+[Bodies]
+KeepSeconds=300
+```
+
+Use `-1` for the original game, `0` for never, or `60`, `300`, or `900` seconds. Other values are ignored.
+
+## Cutscene Crash in GetExperienceFloat
+
+**Source:** [`src/asi/script_fixes.h`](../../src/asi/script_fixes.h). **Setting:** always on.
+
+### The Problem
+
+Skipping a cutscene can crash the game with an access violation at `0x5B60E8`
+([#63](https://github.com/coreydwillis/DCotE-Launcher/issues/63)).
+
+### The Cause
+
+The script function `GetExperienceFloat` looks up a character, then reads from it without checking that it was found:
+
+```
+5B60E3  E8 08 AD FF FF        call 5B0DF0           ; find the character, 0 if it's missing
+5B60E8  8B 80 7C 01 00 00     mov  eax,[eax+17Ch]   ; its experience state: crashes when eax is 0
+5B60EE  55                    push ebp
+5B60EF  6A 02                 push 2
+5B60F1  8B C8                 mov  ecx,eax
+5B60F3  E8 38 48 FE FF        call 59A930           ; find the value
+5B60F8  B9 54 A5 8A 00        mov  ecx,8AA554h
+5B60FD  8B E8                 mov  ebp,eax          ; 0 here makes the function return 0.0
+```
+
+The code after `0x5B60F8` already handles a value that isn't found. It returns `0.0` to the script.
+
+### The Fix
+
+Replace the six bytes at `0x5B60E8` with a `call` and a `nop`. The new code makes the same read, and jumps to
+`0x5B60F8` with `eax = 0` if the character or its state is missing:
+
+```asm
+    test eax, eax
+    jz   missing
+    mov  eax, [eax+17Ch]
+    test eax, eax
+    jz   missing
+    ret
+missing:
+    add  esp, 4          ; drop the return address
+    jmp  5B60F8h         ; eax is 0
+```
+
+The jump skips the two `push` instructions and the call that removes them, so the stack stays balanced.
+
+### Status
+
+`tests/body_fade_test.c` checks all three cases. The scene from the crash report isn't known, so the fix isn't confirmed
+in the game yet. Other script functions may have the same missing check.
+
+## Save Slots That Don't Overwrite
+
+**Source:** `Hook_GetTimeFormatA` in [`src/asi/cochd.c`](../../src/asi/cochd.c). **Setting:** `[Game] SaveTime24h`.
+
+### The Problem
+
+When Windows uses a 12-hour clock, saving over a full slot leaves the old save in place. The slot then has two folders.
+
+### The Cause
+
+A save is a folder named `<chapter> <date> <time>` in `Documents\Bethesda\Call of Cthulhu`. The time comes from
+`GetTimeFormatA` in the player's own format. With `h:mm:ss tt`, the game doesn't remove the old folder. With `H:mm:ss`, it
+does. The part of the game that fails wasn't traced.
+
+### The Fix
+
+Replace the exe's `KERNEL32.dll!GetTimeFormatA` import, and use a fixed format. The game uses this function only for save
+names:
+
+```c
+if (fmt || (flags & (TIME_NOMINUTESORSECONDS | TIME_NOSECONDS)))
+    return real_GetTimeFormatA(lcid, flags, t, fmt, out, size);
+return real_GetTimeFormatA(lcid, 0, t, "H:mm:ss", out, size);
+```
+
+Save names are limited to 63 characters, so the shorter time also leaves more room. Existing saves keep their names.
+
+### Without a Hook
+
+Set the Windows long time format to `H:mm:ss`.
+
+## Skippable Legal Video
+
+**Source:** `patch_legal_skip` in [`src/asi/cochd.c`](../../src/asi/cochd.c). **Setting:** `[Game] AllowLegalSkip`.
+**Based on:** [CoCFix](https://github.com/cerwym/CoCFix).
+
+The list of startup videos is in the `settings` XML built into the exe. The first one uses a tag that blocks skipping. At
+`0x6459B5`, replace:
+
+```xml
+<VideoNoSkip>legal.xmv</VideoNoSkip>
+```
+
+with this, padded with spaces to the same 36 characters:
+
+```xml
+<Video>legal.xmv</Video>
+```
+
+Make the change before the game reads the XML, and only if the text appears exactly once. If you already replace the
+`settings` XML, change the tag in your copy instead. See [Built-In Settings](mods-and-cheats.md#built-in-settings).
+
+To skip a video completely, the launcher moves its file out of the video folder. The game continues when a startup video
+is missing.
+
+## Save Notices That Cover the Slots
+
+**Source:** `Hook_OpenSaveNotice` in [`src/asi/cochd.c`](../../src/asi/cochd.c). **Setting:** `[Game] SaveNoticePlacement`.
+**Based on:** [CoCFix](https://github.com/cerwym/CoCFix).
+
+The short message shown while saving opens on top of the save slots. Detour the function that opens it, at `0x41F5D0`
+(`81 EC 0C 02 00 00`, six bytes, `thiscall` with one argument). Before you call the original, check the text id in the
+dialog and move its top edge:
+
+| Location | Value |
+|---|---|
+| Dialog `+0xAFC` | Text id. Change only `0xF94`, `0xF95`, `0xF9D`, and `0xFA1` |
+| Dialog `+0x8D8` | Top edge, `float` from 0 to 1 |
+| Pointer at `0x6C8590` | Current menu |
+| Menu `+0x258` | Position of the lowest slot |
+| Menu `+0x240` | Position of the menu's header |
+
+The new top edge is `0.80`, or just below the last slot (`+0.04`) if that's lower. If there's no room below (over `0.85`),
+it goes above the header (`header - 0.12`).
+
+## Large Address Aware
+
+**Source:** `SetLargeAddressAware` in [`src/common/Game.cs`](../../src/common/Game.cs).
+**Setting:** **Compatibility > Large Address Aware**.
+
+A 32-bit program gets 2 GB of address space. Large textures can use that up and crash the game. With one bit in the
+exe's header, 64-bit Windows gives it 4 GB.
+
+1. Read the `u32` at file offset `0x3C`. It's the position of the PE header.
+2. At that position plus `0x16`, set bit `0x20` of the `u16` (`0x010F` becomes `0x012F` in the GOG exe).
+
+This is the only change the launcher makes to the exe on disk. Keep a backup of the original. To compare hashes, clear
+the bit first.
+
+## Single CPU Core
+
+**Source:** `DllMain` in [`src/asi/cochd.c`](../../src/asi/cochd.c). **Setting:** `[Enhancements] SingleCore`.
+
+A workaround for repeated crashes that other fixes don't solve. It limits the game to the first core it may use:
+
+```c
+GetProcessAffinityMask(GetCurrentProcess(), &process_mask, &system_mask);
+SetProcessAffinityMask(GetCurrentProcess(), process_mask & (~process_mask + 1));
+```
+
+It can lower performance, so it's off by default.
+
+## Crash Reports
+
+**Source:** `crash_filter`, `crash_stack`, and `write_crash_files` in [`src/asi/cochd.c`](../../src/asi/cochd.c).
+**Settings:** `[Debug] CrashReport` and `CrashDump`.
+
+Set your own handler with `SetUnhandledExceptionFilter`. The game may set one later, so also replace that import in the
+exe: save the game's handler, and call it after yours.
+
+Two details make the reports useful:
+
+- **The stack.** The crash address is often in a shared helper. List the values near `esp` that point into the exe's
+  code. They are likely return addresses, and they show what led to the crash. Some are leftovers.
+- **The game's debug text.** Scripts print their file names through `OutputDebugStringA`. Replace that import and keep the
+  last lines, and the report shows which script ran last.
+
+## Related
+
+- [All fix guides](README.md)
+- [Bodies after death in DCoTE Mod Studio's research notes](https://github.com/coreydwillis/DCoTE-mods/blob/main/docs/research.md#bodies-after-death)

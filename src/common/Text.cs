@@ -5,7 +5,7 @@ namespace CoCHD
 {
     static class Version
     {
-        public const string Text = "0.4.23";
+        public const string Text = "0.5.0";
     }
 
     /// <summary>The product's name and its web pages.</summary>
@@ -1470,20 +1470,13 @@ namespace CoCHD
                 "Fréquence d'images",
                 "フレームレート",
                 "Snímková frekvence" } },
-            { "gfx_fps_experimental", new[] {
-                "{0} fps (experimentell)",
-                "{0} fps (experimental)",
-                "{0} fps (experimental)",
-                "{0} ips (expérimental)",
-                "{0} fps (実験的)",
-                "{0} fps (experimentální)" } },
             { "gfx_fps_desc", new[] {
-                "Das Spiel ist für 60 fps gemacht. Höhere Werte sind experimentell: Türen können klemmen und das Spiel kann abstürzen.",
-                "The game is made for 60 fps. Higher rates are experimental: doors can get stuck and the game can crash.",
-                "El juego está hecho para 60 fps. Los valores más altos son experimentales: las puertas pueden atascarse y el juego puede cerrarse.",
-                "Le jeu est conçu pour 60 fps. Les valeurs plus élevées sont expérimentales : des portes peuvent se bloquer et le jeu peut planter.",
-                "ゲームは60fps用に作られています。それより高い値は実験的で、ドアが動かなくなったり、ゲームが強制終了したりすることがあります。",
-                "Hra je vytvořena pro 60 fps. Vyšší hodnoty jsou experimentální: dveře se mohou zaseknout a hra může spadnout." } },
+                "Begrenzt die Bildrate. Standard sind 60 fps.",
+                "Sets the maximum frame rate. The default is 60 fps.",
+                "Limita la velocidad de fotogramas. El valor predeterminado es 60 fps.",
+                "Limite la fréquence d’images. La valeur par défaut est de 60 ips.",
+                "フレームレートの上限を設定します。既定値は 60 fps です。",
+                "Nastaví maximální snímkovou frekvenci. Výchozí hodnota je 60 fps." } },
             { "gfx_vsync", new[] {
                 "VSync",
                 "VSync",
@@ -1682,6 +1675,41 @@ namespace CoCHD
                 "Bleu clair",
                 "水色",
                 "Světle modrá" } },
+            { "acc_color_red", new[] {
+                "Rot",
+                "Red",
+                "Rojo",
+                "Rouge",
+                "赤",
+                "Červená" } },
+            { "acc_color_pick", new[] {
+                "Farbe wählen",
+                "Choose color",
+                "Elegir color",
+                "Choisir la couleur",
+                "色を選ぶ",
+                "Vybrat barvu" } },
+            { "acc_color_light", new[] {
+                "Helligkeit",
+                "Brightness",
+                "Brillo",
+                "Luminosité",
+                "明るさ",
+                "Jas" } },
+            { "acc_color_wheel", new[] {
+                "Farbrad",
+                "Color wheel",
+                "Rueda de color",
+                "Roue chromatique",
+                "カラーホイール",
+                "Barevný kruh" } },
+            { "acc_color_keys", new[] {
+                "Links und rechts ändern den Farbton. Oben und unten ändern die Sättigung.",
+                "Left and Right change hue. Up and Down change saturation.",
+                "Izquierda y derecha cambian el tono. Arriba y abajo cambian la saturación.",
+                "Les flèches gauche et droite changent la teinte. Les flèches haut et bas changent la saturation.",
+                "左右キーで色相を、上下キーで彩度を変更します。",
+                "Šipky vlevo a vpravo mění odstín. Šipky nahoru a dolů mění sytost." } },
             { "acc_size", new[] {
                 "Textgröße",
                 "Text size",
@@ -2744,6 +2772,20 @@ namespace CoCHD
                 "Launcher  ·  Version {0}",
                 "ランチャー  ·  バージョン {0}",
                 "Launcher  ·  Verze {0}" } },
+            { "mods_overlap", new[] {
+                "Überlappende Dateien in aktiven Paketen",
+                "Overlapping files in enabled packs",
+                "Archivos en común entre los paquetes activos",
+                "Fichiers communs aux packs activés",
+                "有効なパック間で重複するファイル",
+                "Překrývající se soubory v zapnutých balíčcích" } },
+            { "mods_overlap_winner", new[] {
+                "{0} (aus {1})",
+                "{0} (from {1})",
+                "{0} (de {1})",
+                "{0} (depuis {1})",
+                "{0}（{1} から）",
+                "{0} (z balíčku {1})" } },
             { "mods_note", new[] {
                 "Mod-Pakete aus dem Ordner mods\\ModPacks des Spiels. Angehakte Pakete werden beim Spielen angewandt. Ändern zwei Pakete dasselbe, gewinnt das untere.",
                 "Mod packs from the game's mods\\ModPacks folder. Ticked packs are applied when you select Play. Where two packs change the same thing, the lower one wins.",

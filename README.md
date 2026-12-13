@@ -24,7 +24,7 @@ The launcher replaces the game's original launcher. It fixes the problems the PC
 ## Features
 
 - **Fixes** - No crash on Alt+Tab, a default 60 FPS cap for game compatibility, and working brightness and screen flashes.
-- **Display** - Your monitor's full resolution, with centered 4:3 menus and HUD on wide screens. Fullscreen, borderless, or windowed mode, field of view, VSync, and experimental caps up to 240 FPS.
+- **Display** - Your monitor's full resolution, with centered 4:3 menus and HUD on wide screens. Fullscreen, borderless, or windowed mode, field of view, VSync, and frame-rate caps from 30 to 240 FPS.
 - **Graphics** - Anti-aliasing, texture filtering, Xbox lighting and brightness, film grain, and 4:3 videos.
 - **ReShade** - Add your download of ReShade, and turn it on or off.
 - **Mouse and Keyboard** - The same mouse look at any frame rate, and key bindings you can change before you play.

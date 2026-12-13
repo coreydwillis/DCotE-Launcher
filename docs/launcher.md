@@ -38,10 +38,10 @@ cheats and mods you turned on stay on.
 | **Custom resolution** | Select the check box to enter a size that isn't in the list, such as `2560x1440` (1440p). A width alone, such as `2560`, gives 16:9 |
 | **Display mode** | **Fullscreen**, **Borderless window**, or **Window**, which you can drag by its title bar. All three survive Alt+Tab |
 | **Vertical field of view** | Widens or narrows the gameplay camera, from 50% to 160%. 100% is the original view |
-| **Frame rate** | 60 FPS by default. 90, 120, 144, 165, and 240 FPS are experimental |
+| **Frame rate** | 30, 60, 90, 120, 144, 165, or 240 FPS. Defaults to 60 FPS |
 | **VSync** | Waits for the display refresh to reduce tearing. Your refresh rate can lower the achieved FPS. The selected cap also applies with VSync off |
 
-Use 60 FPS for normal play. To compare higher rates, use the [in-game verification checklist](troubleshooting.md#testing-experimental-frame-rates).
+If you run into a stuck door, crash, or timing issue, compare the same scene at 60 FPS. See the [in-game verification checklist](troubleshooting.md#testing-higher-frame-rates).
 
 ## Graphics
 
@@ -204,12 +204,13 @@ On a fast drive, a level is ready before its first hint appears. This setting ke
 
 | Option | What it does |
 |---|---|
-| **Game Original** | Closes the screen when the level is ready. This is the default |
-| **At Least 5 Seconds**, **At Least 10 Seconds**, **At Least 20 Seconds** | Keeps the screen up for that time, counted from when it appeared |
+| **At Least 10 Seconds** (default) | Keeps the screen up for at least 10 seconds, counted from when it appeared |
+| **At Least 5 Seconds**, **At Least 20 Seconds** | Keeps the screen up for the chosen time |
+| **Game Original** | Closes the screen when the level is ready |
 | **Until I Press a Button** | Keeps the screen up until you continue |
 
 To continue, press **Space**, **Enter**, **Esc**, the left mouse button, **A**, or **Start**. To see the next hint, press the
-right arrow or D-pad right.
+right arrow or D-pad right. Updating the launcher keeps your saved choice.
 
 ### Bodies After Death
 
@@ -250,12 +251,13 @@ The preview on the page shows roughly how a line will look.
 | Setting | What it does |
 |---|---|
 | **Show subtitles** | Turns subtitles on or off |
-| **Text color** | White, yellow, green, or light blue. These are solid, while the original is white at 60% opacity |
+| **Text color** | Original, white, yellow, green, light blue, or red. **Choose color** opens the color wheel |
 | **Text size** | 50% to 200% of the original size |
 | **Background opacity** | How solid the dark bar behind the text is. The original is 80% |
 
-For another color, set `SubtitleColor` in the `[Accessibility]` section of `Engine\scripts\CoCHD.ini` to six hex digits,
-such as `FFB000`.
+Pick a hue and saturation on the wheel, then set the brightness. For an exact color, enter a six-digit HEX value
+such as FFB000. Left and Right change hue on the wheel, and Up and Down change saturation. Select **OK** to see
+the chosen color in the subtitle preview, then **Apply** to save it. The game’s original white is 60% opaque.
 
 ### Motion and Effects
 

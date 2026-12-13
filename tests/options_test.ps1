@@ -139,7 +139,19 @@ try {
     Check ($text -contains 'FPSLimit=240' -and $text -contains 'LampGlow=1') 'missing values are added, and more than 240 fps is corrected'
     $s.FrameRate = 120
     $values.Invoke($s, $null) | Out-Null
-    Check ([IO.File]::ReadAllLines($ini) -contains 'FPSLimit=120') 'a chosen frame rate is written'
+    Check ([IO.File]::ReadAllLines($ini) -contains 'FPSLimit=120') 'a higher frame rate is written'
+    $s.FrameRate = 30
+    $values.Invoke($s, $null) | Out-Null
+    $loaded = $ps.GetMethod('Load', $any).Invoke($null, [object[]](, $game))
+    Check ($loaded.FrameRate -eq 30) 'the 30 FPS cap persists after reloading'
+    Check ($defaults.FrameRate -eq 60) 'the default remains 60 FPS'
+
+    [IO.File]::WriteAllLines($ini, [string[]]($shipped | Where-Object { $_ -notlike 'LoadingScreenTime=*' }))
+    $loaded = $ps.GetMethod('Load', $any).Invoke($null, [object[]](, $game))
+    Check ($defaults.LoadingScreenTime -eq 10 -and $loaded.LoadingScreenTime -eq 10) 'new and missing loading screen settings default to ten seconds'
+    [IO.File]::WriteAllLines($ini, [string[]]($shipped -replace '^LoadingScreenTime=.*', 'LoadingScreenTime=0'))
+    $loaded = $ps.GetMethod('Load', $any).Invoke($null, [object[]](, $game))
+    Check ($loaded.LoadingScreenTime -eq 0) 'an explicit Game Original loading screen setting is kept'
 
     $stream = $asm.GetManifestResourceStream('CoCHD.ini')
     Check ($stream -and $stream.Length -eq (Get-Item "$root\payload\Engine\scripts\CoCHD.ini").Length) 'the launcher contains the shipped CoCHD.ini'

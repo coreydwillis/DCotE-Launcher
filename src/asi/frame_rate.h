@@ -5,8 +5,8 @@
  * 1. The clocks. Each of the game's ten clocks adds the frame time to a 32-bit float. Hours into a playthrough a frame is
  *    so small next to the total that the sum is rounded on every frame, so the clock runs fast or slow: more so the higher
  *    the frame rate, and by a few percent at 60 fps. The part that is rounded away is kept here and added to the next frame.
- * 2. Loose objects. A push on one fades by a fixed part per frame, so at 120 fps it'd get about half of the push. With an experimental
- *    cap, the fade follows elapsed time even when a slow frame dips below 60 fps.
+ * 2. Loose objects. A push on one fades by a fixed part per frame, so at 120 fps it'd get about half of the push. With a cap above
+ *    60 fps, the fade follows elapsed time even when a slow frame dips below 60 fps.
  */
 typedef struct {
     float delta, elapsed, scale;

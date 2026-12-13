@@ -691,10 +691,8 @@ namespace CoCHD
                     tbResolution.Box.Focus();
             };
             cbMode = ComboRow(p, ref y, Theme.GlyphDisplay, T.Get("gfx_mode"), Options("fullscreen", T.Get("gfx_mode_fs"), "borderless", T.Get("gfx_mode_bl"), "windowed", T.Get("gfx_mode_win")));
-            cbFrameRate = ComboRow(p, ref y, Theme.GlyphSpeed, T.Get("gfx_fps"), Options("60", "60 fps",
-                "90", T.Get("gfx_fps_experimental", 90), "120", T.Get("gfx_fps_experimental", 120),
-                "144", T.Get("gfx_fps_experimental", 144), "165", T.Get("gfx_fps_experimental", 165),
-                "240", T.Get("gfx_fps_experimental", 240)),
+            cbFrameRate = ComboRow(p, ref y, Theme.GlyphSpeed, T.Get("gfx_fps"), Options("30", "30 fps", "60", "60 fps",
+                "90", "90 fps", "120", "120 fps", "144", "144 fps", "165", "165 fps", "240", "240 fps"),
                 T.Get("gfx_fps_desc"));
             slFov = Slider(p, ref y, Theme.GlyphResize, T.Get("enh_fov"), 50, 160, out lblFov,
                 T.Get("enh_fov_desc"));

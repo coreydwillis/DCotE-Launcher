@@ -21,6 +21,8 @@ namespace CoCHD
         DataGridView modGrid;
         TextField modInfo;
         bool modFilling;
+        readonly Dictionary<ModPack, List<string>> modFiles = new Dictionary<ModPack, List<string>>();
+        Dictionary<ModPack, List<ModFileOverlap>> modOverlaps;
         FluentCombo shaderProfile;
         bool fillingShaderProfiles;
 
@@ -130,12 +132,15 @@ namespace CoCHD
                 if (img != null && img != fallbackLogo) img.Dispose();
             }
             modGrid.Rows.Clear();
+            modFiles.Clear();
             foreach (var pack in mods.Packs)
             {
                 var parts = new List<string>();
                 Count(parts, "mods_script", pack.Scripts.Count);
                 Count(parts, "mods_setting", pack.Settings.Count);
-                Count(parts, "mods_file", pack.OverrideFiles().Count + pack.Textures.Count);
+                var files = pack.OverrideFiles();
+                modFiles.Add(pack, files);
+                Count(parts, "mods_file", files.Count + pack.Textures.Count);
                 Count(parts, "mods_level", pack.Levels.Count);
                 Count(parts, "mods_textline", pack.Text.Count);
                 int r = modGrid.Rows.Add(mods.IsEnabled(pack.Id), PackLogoImage(pack), pack.Name + "  " + pack.Version, string.Join(", ", parts.ToArray()));
@@ -153,6 +158,7 @@ namespace CoCHD
                 row.DefaultCellStyle.ForeColor = Theme.TextDisabled;
                 row.Cells[3].Style.ForeColor = Theme.Warn;
             }
+            modOverlaps = ModFileOverlap.Find(mods.EnabledPacks(), modFiles);
             modFilling = false;
             LoadShaderProfiles();
             ShowModInfo();
@@ -336,6 +342,15 @@ namespace CoCHD
                 lines.Add(T.Get("mods_needtool"));
                 warn = true;
             }
+            List<ModFileOverlap> overlaps;
+            if (modOverlaps.TryGetValue(pack, out overlaps))
+            {
+                lines.Add("");
+                lines.Add(T.Get("mods_overlap"));
+                foreach (var overlap in overlaps)
+                    lines.Add("  - " + T.Get("mods_overlap_winner", overlap.Path, overlap.Winner.Name));
+                warn = true;
+            }
             // AI usage is the author's own answer (nothing checks it): shown for every pack, "not stated" when
             // the pack says nothing, as older packs don't
             lines.Add("");
@@ -380,7 +395,9 @@ namespace CoCHD
             {
                 mods.SetEnabled((string)row.Tag, (bool)row.Cells[0].Value);
                 mods.Save();
+                modOverlaps = ModFileOverlap.Find(mods.EnabledPacks(), modFiles);
                 LoadShaderProfiles();
+                ShowModInfo();
             }
             catch (Exception ex) { SetStatus(ex.Message, Ink.Warn); }
         }

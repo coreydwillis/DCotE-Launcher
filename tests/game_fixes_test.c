@@ -147,10 +147,10 @@ static void test_scripts(void)
 
 /* ---- loading screens ---- */
 
-static BYTE config[0x40];
+static BYTE config[0x14B4];
 static void *__cdecl s_config(void) { return config; }
 static volatile DWORD slept;
-static volatile LONG drawing;
+static volatile LONG drawing, saw_first_hint;
 static void WINAPI s_sleep(DWORD ms) { slept = ms; }
 static LONG WINAPI s_exchange(volatile LONG *p, LONG v) { return InterlockedExchange(p, v); }
 #define PAGE (*(volatile int *)0x6BA3C4)
@@ -162,6 +162,8 @@ static DWORD WINAPI draw(void *unused)
         LOAD_TIME = LOAD_TIME + 0.04f;
         if (!LOAD_STOP)
             ((void (__cdecl *)(void))0x4B6D50)();
+        if (PAGE == 0)
+            InterlockedExchange(&saw_first_hint, 1);
         Sleep(2);
     }
     return 0;
@@ -180,6 +182,7 @@ static float load(int keep, float ready)
     *(LONG *)0x79CCB8 = 0;
     LOAD_VISIBLE = 1;
     slept = 0;
+    saw_first_hint = 0;
     drawing = 1;
     t = CreateThread(NULL, 0, draw, NULL, 0, NULL);
     while (LOAD_TIME < ready)
@@ -213,7 +216,7 @@ static void test_loading(void)
     real_loading_done = (LoadingDone_t)install_detour(0x4B4C80, done, sizeof(done), Hook_LoadingDone);
     cfg.loading_time = 10;
     t = load(0, 0.5f);
-    check(t > 9.8f && t < 11 && PAGE == 0 && slept == 0, "10 seconds: the first hint stays until then");
+    check(t > 9.8f && t < 11 && saw_first_hint && slept == 0, "10 seconds: the first hint is shown during the wait");
     check(*(LONG *)0x79CCB8 == 1 && *(float *)0x79CC9C <= t, "and the screen closes without more waiting");
     t = load(0, 12);
     check(t < 13, "a level that takes longer isn't held");
@@ -238,6 +241,97 @@ static void test_loading(void)
     LOAD_VISIBLE = 0;
     ((LoadingDone_t)0x4B4C80)(NULL, NULL, 0);
     check(TRUE, "no loading screen, no waiting");
+}
+
+/* ---- loading tip rendering ---- */
+
+static BYTE tip_item, panel_item, picture_item, chapter_item;
+static void *status_vtable[4] = { NULL, NULL, NULL, s_ret4 };
+static void **status_panel = status_vtable;
+static unsigned tip_draws, backdrop_draws, status_draws, picture_draws, chapter_draws;
+
+static void __fastcall count_loading_draw(void *item, void *unused)
+{
+    (void)unused;
+    if (item == &tip_item)
+        tip_draws++;
+    if (item == &panel_item)
+        backdrop_draws++;
+    if (item == &status_panel)
+        status_draws++;
+    if (item == &picture_item)
+        picture_draws++;
+    if (item == &chapter_item)
+        chapter_draws++;
+}
+
+static BOOL __fastcall loading_picture_ready(void *item, void *unused, int slot)
+{
+    (void)item;
+    (void)unused;
+    (void)slot;
+    return TRUE;
+}
+
+static void test_loading_tips(void)
+{
+    typedef void (__cdecl *DrawLoading_t)(void *, float, int, int);
+    DrawLoading_t draw;
+    unsigned before;
+
+    /* Run the game's draw decisions with stubbed GUI objects. 0x43BB50 is
+       the leaf used by the usual status label as well as the separate tip. */
+    *(BYTE *)0x79CCD5 = 0;
+    *(BYTE *)0x79CCD4 = 1;
+    *(void **)0x79CCC0 = &status_panel;
+    *(void **)0x79CCC4 = &tip_item;
+    *(void **)0x79CCC8 = NULL;
+    *(void **)0x79CCCC = &picture_item;
+    *(void **)0x79CCD0 = &panel_item;
+    *(BYTE *)0x79CC91 = 1;
+    stub(0x43AC60, s_ret4);
+    stub(0x43B130, loading_picture_ready);
+    stub(0x43B910, s_ret);
+    stub(0x43BB50, count_loading_draw);
+
+    ((DrawLoading_t)0x4B6500)(NULL, 2.0f, 0, 1);
+    check(tip_draws == 0, "the stock saving path skips the loading tip");
+    check(patch_loading_draw(), "the loading render call site matches");
+    draw = (DrawLoading_t)(0x4B7638 + *(LONG *)0x4B7634);
+    draw(NULL, 2.0f, 0, 1);
+    check(tip_draws == 0, "saving without a reading pause keeps stock behavior");
+    before = status_draws;
+    InterlockedExchange(&loading_reading, 1);
+    draw(NULL, 2.0f, 0, 1);
+    check(tip_draws == 1 && backdrop_draws == 1 && status_draws == before + 1 && *(BYTE *)0x79CC91 == 1,
+          "the reading pause draws the tip and preserves the saving label and flag");
+    draw(NULL, 2.0f, -1, 1);
+    check(tip_draws == 1, "a screen without a current hint page draws no tip");
+    InterlockedExchange(&loading_reading, 0);
+    draw(NULL, 2.0f, 0, 0);
+    check(tip_draws == 2, "loading continues to draw the game's normal tip");
+
+    *(void **)0x79CCC8 = &chapter_item;
+    before = picture_draws;
+    draw(NULL, 2.0f, 0, 0);
+    check(picture_draws == before && chapter_draws == 1,
+          "the stock chapter layout skips the first picture");
+    draw(NULL, 2.0f, 1, 0);
+    check(picture_draws == before + 1, "the stock chapter layout draws the next picture");
+
+    check(patch_loading_first_picture(), "the first picture branch matches");
+    draw(NULL, 2.0f, 0, 0);
+    check(picture_draws == before + 2 && tip_draws == 5 && chapter_draws == 3,
+          "the extended loading screen shows the first picture, tip and chapter title");
+    InterlockedExchange(&loading_reading, 1);
+    draw(NULL, 2.0f, 0, 1);
+    draw(NULL, 2.0f, 1, 1);
+    check(picture_draws == before + 4 && tip_draws == 7 && chapter_draws == 5,
+          "both cards show pictures and tips during the reading pause");
+    draw(NULL, 2.0f, -1, 1);
+    check(picture_draws == before + 4 && tip_draws == 7 && chapter_draws == 5,
+          "the chapter layout still requires a current page");
+    InterlockedExchange(&loading_reading, 0);
 }
 
 /* ---- frame rate ---- */
@@ -357,6 +451,7 @@ int main(int argc, char **argv)
     test_settings();
     test_scripts();
     test_loading();
+    test_loading_tips();
     test_frame_rate();
     puts(fails ? "FAILED" : "all passed");
     return fails;

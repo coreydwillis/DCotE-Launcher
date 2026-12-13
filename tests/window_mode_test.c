@@ -19,6 +19,7 @@ int main(void)
     DEVMODEA dm = { 0 };
     static BYTE settings[64];
     LONG x, y;
+    LARGE_INTEGER start, end;
 
     SetProcessDPIAware();
     SystemParametersInfoA(SPI_GETWORKAREA, 0, &work, 0);
@@ -74,11 +75,17 @@ int main(void)
           "120 fps uses the limiter unless fullscreen VSync can pace it");
     cfg.vsync = FALSE;
     update_limiter();
-    check(limiter_on, "the experimental cap still applies with VSync off");
-    cfg.vsync = TRUE;
+    check(limiter_on, "the cap still applies with VSync off");
     cfg.fps = 30;
     update_limiter();
-    check(limiter_on, "a lower FPSLimit always counts");
+    QueryPerformanceFrequency(&qpc_freq);
+    next_frame = 0;
+    QueryPerformanceCounter(&start);
+    limit_frame();
+    limit_frame();
+    QueryPerformanceCounter(&end);
+    check(limiter_on && end.QuadPart - start.QuadPart >= qpc_freq.QuadPart / 30,
+          "the 30 FPS cap waits at least one 30 FPS frame with VSync off");
 
     check(!game_inverts_mouse(), "no game settings: not inverted");
     settings_obj = settings;

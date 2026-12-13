@@ -191,6 +191,12 @@ The loading screen draws on its own thread. `0x4B6D50` shows the first hint afte
 `EngagingScreenDisplayTime` seconds (8.5 in `settings.xml`). The game keeps a hint up for at least half that time, but only
 after one has appeared. A level that loads in less than 1.5 seconds never shows any.
 
+The game builds its status label and its localized tip separately. An autosave can change the status to Saving while a
+loading screen is still up. In that state the draw routine at 0x4B6500 still draws the picture and the status label,
+but skips the tip and chapter text. A longer reading pause alone can therefore leave the player looking at the same
+picture without its caption. The chapter layout also hides the first picture when it has a chapter title. Advancing to
+the next tip bypasses that check.
+
 | Address | What It Is |
 |---|---|
 | `0x79CCB4` | 1 while the screen is up |
@@ -205,6 +211,12 @@ after one has appeared. A level that loads in less than 1.5 seconds never shows 
 Detour `0x4B4C80`, which the game calls when the level is ready. If its argument is 0 and the screen has hints, wait there
 until the chosen time has passed or the player presses a button. The other thread keeps drawing. Set `0x79CCA0` to 0 to show
 the next hint. Before you call the original, set `0x79CC94` to 1 and `0x79CCA4` to 0, so it doesn't add its own wait.
+
+On the render thread, intercept the draw call at 0x4B7633 after the status label has been updated. Pass the hint-visible
+argument to the original draw during the reading pause. The game still owns the save flag, the visible status label,
+and translation lookup. With extended loading screens enabled, the branch at 0x4B657C also lets the first page draw its
+picture alongside the chapter title. The game still checks for a current page and a ready texture. The engine-level test
+covers the original save behavior and rendering the first and later cards during the reading pause.
 
 ### Look Out For
 

@@ -184,7 +184,7 @@ namespace CoCHD
             }
             s.Subtitles = SubtitlesOn(GameOptions.Load().Subtitles);
             s.SkippedIntros = HiddenIntros(dir);
-            try { s.LargeAddressAware = Game.IsLargeAddressAware(File.ReadAllBytes(Path.Combine(dir, Game.Exe))); }
+            try { s.LargeAddressAware = Game.IsLargeAddressAware(Game.Header(dir)); }
             catch (Exception) { }
             return s;
         }
@@ -270,11 +270,11 @@ namespace CoCHD
         /// <summary>Turns the exe's Large Address Aware bit on or off; nothing is written when it's already right.</summary>
         public static void SetLargeAddressAware(string dir, bool on)
         {
-            if (Game.IsSteam(dir))
+            if (Game.IsSteam(dir) || Game.IsLargeAddressAware(Game.Header(dir)) == on)
                 return;
             var exe = Path.Combine(dir, Game.Exe);
             var bytes = File.ReadAllBytes(exe);
-            if (Game.IsLargeAddressAware(bytes) != on && Game.SetLargeAddressAware(bytes, on))
+            if (Game.SetLargeAddressAware(bytes, on))
                 FileUtil.WriteAtomic(exe, bytes);
         }
 

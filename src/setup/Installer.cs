@@ -341,6 +341,10 @@ namespace CoCHD
             foreach (var key in new[] { UninstallKeyFor(false), UninstallKeyFor(true) })
                 if (RegisteredFor(key, dir))
                     Registry.CurrentUser.DeleteSubKeyTree(key, false);
+            // what the launcher keeps for itself (quotes, start profile), unless it's still installed for the other version
+            if (!new[] { UninstallKeyFor(false), UninstallKeyFor(true) }.Any(key => { using (var k = Registry.CurrentUser.OpenSubKey(key)) return k != null; }))
+                try { Trees.Delete(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DCoTE Launcher")); }
+                catch (Exception) { }
             log(T.Get("log_uninstalled"));
         }
 

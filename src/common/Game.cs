@@ -178,12 +178,18 @@ namespace CoCHD
         {
             try
             {
-                var head = new byte[4096];
-                using (var f = File.Open(Path.Combine(dir, Exe), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-                    f.Read(head, 0, head.Length);
-                return IsSteamBuild(head);
+                return IsSteamBuild(Header(dir));
             }
             catch (Exception) { return false; }
+        }
+
+        /// <summary>The start of the game's exe: enough for its flags and the list of its sections.</summary>
+        public static byte[] Header(string dir)
+        {
+            var head = new byte[4096];
+            using (var f = File.Open(Path.Combine(dir, Exe), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                f.Read(head, 0, head.Length);
+            return head;
         }
 
         static bool IsSteamBuild(byte[] exe)
@@ -284,9 +290,13 @@ namespace CoCHD
 
         public static int Find(byte[] b, int?[] pat, int start = 0)
         {
+            byte first = (byte)pat[0].Value;
             for (int i = start; i + pat.Length <= b.Length; i++)
             {
-                int j = 0;
+                i = Array.IndexOf(b, first, i, b.Length - pat.Length + 1 - i);
+                if (i < 0)
+                    return -1;
+                int j = 1;
                 while (j < pat.Length && (pat[j] == null || b[i + j] == pat[j]))
                     j++;
                 if (j == pat.Length)

@@ -10,6 +10,15 @@ namespace CoCHD
         [STAThread]
         static int Main(string[] args)
         {
+            // .NET notes which code a start needs, and prepares it on a second core at the next start
+            try
+            {
+                string profile = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DCoTE Launcher");
+                System.IO.Directory.CreateDirectory(profile);
+                System.Runtime.ProfileOptimization.SetProfileRoot(profile);
+                System.Runtime.ProfileOptimization.StartProfile("start.profile");
+            }
+            catch (Exception) { }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             var dir = Game.FindInstallDir();

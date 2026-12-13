@@ -156,6 +156,16 @@ namespace CoCHD
             Invalidate(true);
         }
 
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if (keyData == (Keys.Control | Keys.S))
+            {
+                Apply();
+                return true;
+            }
+            return base.ProcessCmdKey(ref msg, keyData);
+        }
+
         protected override bool ProcessDialogKey(Keys keyData)
         {
             if ((keyData & Keys.KeyCode) == Keys.Tab && !Theme.FocusVisible)
@@ -251,7 +261,7 @@ namespace CoCHD
             play.Click += (o, e) => Play();
             var apply = Theme.Button(T.Get("btn_apply"), false, Theme.GlyphSave).Fit(120);
             apply.Location = new Point(play.Left - 8 - apply.Width, 16);
-            apply.Click += (o, e) => { if (SaveAll()) SetStatus(T.Get("st_saved"), Ink.Good); };
+            apply.Click += (o, e) => Apply();
             var closeButton = Theme.Button(T.Get("btn_close")).Fit(120);
             closeButton.Location = new Point(apply.Left - 8 - closeButton.Width, 16);
             closeButton.Click += (o, e) => Close();
@@ -704,18 +714,18 @@ namespace CoCHD
                 T.Get("gfx_msaa_desc"));
             cbAniso = ComboRow(p, ref y, Theme.GlyphFilter, T.Get("gfx_af"), Options("0", T.Get("gfx_af_off"), "4", T.Get("gfx_af_x", 4), "8", T.Get("gfx_af_x", 8), "16", T.Get("gfx_af_x", 16)));
             SubHead(p, ref y, T.Get("gfx_effects"), null);
-            cbLighting = ComboRow(p, ref y, Theme.GlyphFilter, T.Get("enh_lighting"),
+            cbLighting = ComboRow(p, ref y, Theme.GlyphBright, T.Get("enh_lighting"),
                 Options("PC", "PC", "Xbox", "Xbox"), T.Get("enh_lighting_desc"));
-            cbCharacterLighting = ComboRow(p, ref y, Theme.GlyphFilter, T.Get("enh_characters"),
+            cbCharacterLighting = ComboRow(p, ref y, Theme.GlyphPerson, T.Get("enh_characters"),
                 Options("Follow", T.Get("enh_characters_follow"), "PC", "PC", "Xbox", "Xbox"), T.Get("enh_characters_desc"));
-            cbCharacterSpecular = ComboRow(p, ref y, Theme.GlyphFilter, T.Get("enh_specular"),
+            cbCharacterSpecular = ComboRow(p, ref y, Theme.GlyphShine, T.Get("enh_specular"),
                 Options("0", "0%", "25", "25%", "50", "50%", "75", "75%", "100", "100%"), T.Get("enh_specular_desc"));
             cbLighting.SelectedIndexChanged += (o, e) => UpdateSpecularAvailability();
             cbCharacterLighting.SelectedIndexChanged += (o, e) => UpdateSpecularAvailability();
-            chkLampGlow = Toggle(p, ref y, Theme.GlyphFilter, T.Get("enh_glow"), T.Get("enh_glow_desc"));
+            chkLampGlow = Toggle(p, ref y, Theme.GlyphLamp, T.Get("enh_glow"), T.Get("enh_glow_desc"));
             cbBrightness = ComboRow(p, ref y, Theme.GlyphDisplay, T.Get("enh_brightness"),
                 Options("PC", "PC", "Xbox", "Xbox"), T.Get("enh_brightness_desc"));
-            shaderProfile = ComboRow(p, ref y, Theme.GlyphFilter, T.Get("gfx_shader_profile"),
+            shaderProfile = ComboRow(p, ref y, Theme.GlyphSliders, T.Get("gfx_shader_profile"),
                 Options("", T.Get("gfx_shader_none")), T.Get("gfx_shader_desc"));
             shaderProfile.SelectedIndexChanged += (o, e) => SelectShaderProfile();
             chkGrain = Toggle(p, ref y, Theme.GlyphFilm, T.Get("gfx_grain"));
@@ -1617,6 +1627,12 @@ namespace CoCHD
         }
 
         // ---- actions -------------------------------------------------------------------------------
+
+        void Apply()
+        {
+            if (SaveAll())
+                SetStatus(T.Get("st_saved"), Ink.Good);
+        }
 
         string savedState;
         bool leaving;

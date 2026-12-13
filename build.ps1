@@ -80,7 +80,7 @@ $cscBase = @('/nologo', '/target:winexe', '/optimize+', '/warnaserror+', '/platf
 
 Write-Host '== DCotELauncher.exe'
 $launcher = Join-Path $obj 'DCotELauncher.exe'
-Invoke-Checked 'launcher' { & $csc @cscBase "/out:$launcher" @common (Get-ChildItem "$src\launcher\*.cs" | ForEach-Object { $_.FullName }) }
+Invoke-Checked 'launcher' { & $csc @cscBase "/out:$launcher" "/resource:$payload\Engine\scripts\CoCHD.ini,CoCHD.ini" @common (Get-ChildItem "$src\launcher\*.cs" | ForEach-Object { $_.FullName }) }
 
 Write-Host '== GOG Settings forwarder'
 $gogLauncher = Join-Path $obj 'CoCDCoTELauncher.exe'

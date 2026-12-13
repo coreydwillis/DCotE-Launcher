@@ -1,4 +1,4 @@
-# Offline tests for the game's options: the hook's key table reader and the launcher's subtitle option.
+# Offline tests: the hook's key table reader, the launcher's subtitle option, and Reset all settings.
 #   options_test.ps1 [-Options <a Configuration.Data to read as well; it isn't changed>]
 # Build first. The options files used here are made up.
 param([string]$Options)
@@ -61,6 +61,35 @@ foreach ($case in @(1, $false, $true), @(2, $true, $true), @(2, $false, $false),
     $got = $on.Invoke($null, [object[]]($case[0], $case[1]))
     Check ($got -eq $case[2]) "registry '$($case[0])', options '$($case[1])': $($case[2])"
 }
+# Reset all settings: the defaults in the code are the shipped CoCHD.ini's, and the rewrite keeps only [Launcher]
+$ps = $asm.GetType('CoCHD.PatchSettings')
+$game = [IO.Path]::Combine([IO.Path]::GetTempPath(), 'cochd-reset-' + [guid]::NewGuid().ToString('N'))
+$ini = [IO.Path]::Combine($game, 'Engine\scripts\CoCHD.ini')
+New-Item -ItemType Directory (Split-Path $ini) | Out-Null
+try {
+    $shipped = [IO.File]::ReadAllLines("$root\payload\Engine\scripts\CoCHD.ini")
+    [IO.File]::WriteAllLines($ini, $shipped)
+    $loaded = $ps.GetMethod('Load', $any).Invoke($null, [object[]](, $game))
+    $defaults = $ps.GetMethod('Defaults', $any).Invoke($null, [object[]]($game, 'Deutsch', [string[]]$shipped))
+    # these come from the registry, the videos, and the exe
+    $elsewhere = 'Dir', 'Msaa', 'Subtitles', 'Language', 'SkippedIntros', 'LargeAddressAware', 'EnabledCheats'
+    $fields = $ps.GetFields([Reflection.BindingFlags]'Instance,Public') | Where-Object { $elsewhere -notcontains $_.Name }
+    $wrong = @($fields | Where-Object { "$($_.GetValue($loaded))" -ne "$($_.GetValue($defaults))" } | ForEach-Object Name)
+    Check ($fields.Count -gt 25 -and $wrong.Count -eq 0) "defaults match the shipped CoCHD.ini ($($fields.Count) settings) $wrong"
+    Check ($defaults.Language -eq 'Deutsch' -and $defaults.EnabledCheats.Count -eq 0 -and $defaults.LargeAddressAware) 'language kept, cheats off, Large Address Aware on'
+
+    [IO.File]::WriteAllLines($ini, [string[]](($shipped -replace '^RumbleStrength=.*', 'RumbleStrength=0.3' -replace '^GodMode=0', 'GodMode=1') + '', '[Launcher]', 'Language=de', 'CheckUpdates=0'))
+    $doc = $asm.GetType('CoCHD.IniDoc')
+    $new = $doc.GetMethod('Replace', $any).Invoke($null, [object[]]($ini, [string[]]$shipped, 'Launcher'))
+    $doc.GetMethod('Save', $any).Invoke($new, $null) | Out-Null
+    $text = [IO.File]::ReadAllLines($ini)
+    Check (($text -contains 'RumbleStrength=1.0') -and ($text -contains 'GodMode=0')) 'values that only the file has are reset'
+    Check (($text -contains 'Language=de') -and ($text -contains 'CheckUpdates=0') -and @($text -eq '[Launcher]').Count -eq 1) "the launcher's own section is kept"
+
+    $stream = $asm.GetManifestResourceStream('CoCHD.ini')
+    Check ($stream -and $stream.Length -eq (Get-Item "$root\payload\Engine\scripts\CoCHD.ini").Length) 'the launcher contains the shipped CoCHD.ini'
+} finally { Remove-Item $game -Recurse -Force }
+
 if ($Options) {
     "      given file: subtitles $($subtitles.GetValue((Read-Options ([IO.File]::ReadAllBytes($Options))), $null))"
 }

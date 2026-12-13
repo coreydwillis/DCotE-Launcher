@@ -26,6 +26,23 @@ namespace CoCHD
             return new IniDoc(path, lines);
         }
 
+        /// <summary>The file at path with other lines, keeping one section of what it has now. Nothing is written until Save.</summary>
+        public static IniDoc Replace(string path, IEnumerable<string> newLines, string keepSection)
+        {
+            var old = Load(path);
+            var doc = new IniDoc(path, new List<string>(newLines));
+            int from = old.FindSection(keepSection);
+            if (from < 0)
+                return doc;
+            int to = from + 1;
+            while (to < old.lines.Count && !old.lines[to].TrimStart().StartsWith("["))
+                to++;
+            if (doc.lines.Count > 0 && doc.lines[doc.lines.Count - 1].Trim().Length > 0)
+                doc.lines.Add("");
+            doc.lines.AddRange(old.lines.GetRange(from, to - from));
+            return doc;
+        }
+
         public string Get(string section, string key, string fallback = null)
         {
             int i = Find(section, key);

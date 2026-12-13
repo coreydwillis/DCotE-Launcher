@@ -75,6 +75,20 @@ namespace CoCHD
 
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
+        /// <summary>The lines of the shipped CoCHD.ini: the next Save starts from them, so values that only the file has are
+        /// reset as well. Null: the file is kept and only the launcher's values change.</summary>
+        string[] resetIni;
+
+        /// <summary>What a new install sets. The game's language stays, since the setup picks it from Windows.</summary>
+        public static PatchSettings Defaults(string dir, string language, string[] shippedIni)
+        {
+            return new PatchSettings
+            {
+                Dir = dir, Language = language, LargeAddressAware = true, resetIni = shippedIni,
+                SkippedIntros = new HashSet<string>(RecommendedSkips),
+            };
+        }
+
         public static PatchSettings Load(string dir)
         {
             var s = new PatchSettings { Dir = dir };
@@ -132,7 +146,8 @@ namespace CoCHD
 
         public void Save()
         {
-            var hd = IniDoc.Load(Path.Combine(Dir, CocHdIni));
+            var ini = Path.Combine(Dir, CocHdIni);
+            var hd = resetIni != null ? IniDoc.Replace(ini, resetIni, "Launcher") : IniDoc.Load(ini);
             hd.Set("Display", "Resolution", Resolution);
             hd.Set("Display", "Mode", Mode);
             hd.Set("Display", "VSync", VSync ? "1" : "0");
@@ -165,6 +180,7 @@ namespace CoCHD
             hd.Set("Audio", "Headphones", Headphones ? "1" : "0");
             hd.Set("Audio", "Surround", !Headphones && Surround ? "1" : "0");
             hd.Save();
+            resetIni = null;
 
             WriteRegistry(Resolution, Msaa, Subtitles, Language);
             SetHiddenIntros(Dir, SkippedIntros);

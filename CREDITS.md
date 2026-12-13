@@ -60,6 +60,7 @@ The launcher links to these and sets up the copies you download. None of their f
 - [ReShade](https://reshade.me) by [crosire](https://github.com/crosire) - Post-processing effects.
 - [qUINT](https://github.com/martymcmodding/qUINT) by Pascal Gilcher - ReShade effects.
 - [Nostalgy ReShade](https://www.nexusmods.com/callofcthulhudarkcornersoftheearth/mods/12) by Losk333 - ReShade preset for this game.
+- [Volání Cthulhu: Český Dabing](https://www.moddb.com/mods/voln-cthulhu-esk-dabing-czech-dubbing) by Vodníčkové, with Czech direction, translation and audio production by Matyáš Bernard Vojtíšek. The launcher imports the user's own download of the fan dub.
 
 ## References
 

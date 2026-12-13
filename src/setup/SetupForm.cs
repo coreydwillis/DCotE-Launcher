@@ -145,11 +145,9 @@ namespace CoCHD
 
         void Browse()
         {
-            using (var dlg = new FolderBrowserDialog { Description = T.Get("su_browse_desc"), SelectedPath = Dir })
-            {
-                if (dlg.ShowDialog(this) == DialogResult.OK)
-                    path.Text = dlg.SelectedPath;
-            }
+            string selected = FolderPicker.Select(this, T.Get("su_browse_desc"), Dir);
+            if (selected != null)
+                path.Text = selected;
         }
 
         void Revalidate()

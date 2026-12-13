@@ -44,6 +44,7 @@ namespace CoCHD
         public int Anisotropy = 16;
         public int Msaa = 4;                     // D3DMULTISAMPLE_TYPE: 0, 2, 4, 8
         public bool FilmGrain = true;
+        public bool LampGlow = true;
         public bool XboxLighting, XboxBrightness, SingleCore, TexturePack;
         public string CharacterLighting = "Follow";
         public int CharacterSpecular = 100;
@@ -66,6 +67,7 @@ namespace CoCHD
         public bool Subtitles = true;
         public bool Headphones;
         public bool Surround;
+        public bool CzechDub;
         public string Language = "English";     // English | Deutsch | Francais
         public HashSet<string> SkippedIntros = new HashSet<string>();   // ids from Intros
         public bool LargeAddressAware;          // a header bit of the game's exe (the original is in the backup)
@@ -94,12 +96,14 @@ namespace CoCHD
             var s = new PatchSettings { Dir = dir };
 
             var hd = IniDoc.Load(Path.Combine(dir, CocHdIni));
+            s.CzechDub = hd.Get("Audio", "CzechDub", "0") == "1";
             s.Resolution = hd.Get("Display", "Resolution", s.Resolution);
             s.Mode = hd.Get("Display", "Mode", s.Mode).ToLowerInvariant();
             s.VSync = ParseInt(hd.Get("Display", "VSync"), 1) != 0;
             s.Anisotropy = ParseInt(hd.Get("Display", "Anisotropy"), s.Anisotropy);
             s.FilmGrain = ParseInt(hd.Get("Display", "FilmGrain"), 1) != 0;
             s.PillarboxVideos = ParseInt(hd.Get("Display", "PillarboxVideos"), 1) != 0;
+            s.LampGlow = ParseInt(hd.Get("Enhancements", "LampGlow"), 1) != 0;
             s.XboxLighting = string.Equals(hd.Get("Enhancements", "Lighting", "PC"), "Xbox", StringComparison.OrdinalIgnoreCase);
             string characterLighting = hd.Get("Enhancements", "CharacterLighting", "Follow");
             if (string.Equals(characterLighting, "PC", StringComparison.OrdinalIgnoreCase)) s.CharacterLighting = "PC";
@@ -156,6 +160,7 @@ namespace CoCHD
             hd.Set("Display", "Anisotropy", Anisotropy.ToString(Inv));
             hd.Set("Display", "FilmGrain", FilmGrain ? "1" : "0");
             hd.Set("Display", "PillarboxVideos", PillarboxVideos ? "1" : "0");
+            hd.Set("Enhancements", "LampGlow", LampGlow ? "1" : "0");
             hd.Set("Enhancements", "Lighting", XboxLighting ? "Xbox" : "PC");
             hd.Set("Enhancements", "CharacterLighting", CharacterLighting);
             hd.Set("Enhancements", "CharacterSpecular", CharacterSpecular.ToString(Inv));
@@ -179,6 +184,7 @@ namespace CoCHD
             hd.Set("Game", "BodyFadeSeconds", BodyFadeSeconds.ToString(Inv));
             foreach (string key in CheatGroups.SelectMany(group => group))
                 hd.Set("Cheats", key, EnabledCheats.Contains(key) ? "1" : "0");
+            hd.Set("Audio", "CzechDub", CzechDub ? "1" : "0");
             hd.Set("Audio", "Headphones", Headphones ? "1" : "0");
             hd.Set("Audio", "Surround", !Headphones && Surround ? "1" : "0");
             hd.Save();

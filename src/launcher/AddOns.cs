@@ -82,8 +82,9 @@ namespace CoCHD
             var folder = Theme.Button(T.Get("addon_folder"), false, Theme.GlyphFolder);
             folder.Click += (o, e) =>
             {
-                using (var d = new FolderBrowserDialog { Description = T.Get("addon_folder_hint"), ShowNewFolderButton = false })
-                    if (d.ShowDialog(this) == DialogResult.OK) add(new[] { d.SelectedPath });
+                string selected = FolderPicker.Select(this, T.Get("addon_folder_hint"));
+                if (selected != null)
+                    add(new[] { selected });
             };
             return folder;
         }

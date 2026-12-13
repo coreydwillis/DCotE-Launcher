@@ -268,6 +268,7 @@ The function it calls starts with `81 EC 6C 02 00 00`. The **No film effects** c
 
 Each effect is a class that draws through vtable slot 3 (`thiscall`, three arguments). `post_effect_vtables` in the source
 lists all 15. With `[Debug] Log=1`, `PostEffectsOff` turns them off by bit, so you can see what each one does.
+The [Accessibility](accessibility.md#view-distortion) page lowers four of them.
 
 ## Anisotropic Filtering
 

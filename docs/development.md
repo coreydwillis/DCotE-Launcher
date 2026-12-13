@@ -68,6 +68,14 @@ cl /O1 /GS- /MT /D_CRT_SECURE_NO_WARNINGS tests\window_mode_test.c /Fo:out\ /Fe:
 out\window_mode_test.exe
 ```
 
+`tests\accessibility_test.c` checks the **Accessibility** settings on the game's own code. It reads `CoCMainWin32.exe` from your
+copy of the game, and doesn't start it:
+
+```bat
+cl /O1 /GS- /MT /D_CRT_SECURE_NO_WARNINGS tests\accessibility_test.c /Fo:out\ /Fe:out\accessibility_test.exe winmm.lib user32.lib shell32.lib setupapi.lib hid.lib /link /BASE:0x20000000 /DYNAMICBASE:NO /FIXED
+out\accessibility_test.exe "<game>\Engine\CoCMainWin32.exe"
+```
+
 `tests\corona_render_test.c` draws the lamp glow with Direct3D 9 and checks its brightness and depth:
 
 ```bat
@@ -96,6 +104,7 @@ out\corona_render_test.exe
 |---|---|---|
 | Launcher | `/snapshot=<folder>` | Saves a picture of every page as `launcher-<page>-<light\|dark>.png`, then exits |
 | Launcher | `/pages=<page>,<page>` | With `/snapshot`, saves only these pages, such as `/pages=display,game` |
+| Launcher | `/scrolled` | With `/snapshot`, scrolls each page to its end first |
 | Launcher | `/kiss` | Opens with the KISS switch on |
 | Setup | `/snapshot=<folder>` | Saves a picture of the window as `setup-<light\|dark>.png`, then exits |
 | Launcher, setup | `/demo=<folder>` | Opens a clean copy of the game and shows it under a neutral path (screenshots) |

@@ -14,6 +14,7 @@ Links go to the issue that tracks each item. Plans can change, and there are no 
 - Working in-game brightness and screen flashes
 - Mouse look that is the same at any frame rate, and key bindings in the launcher
 - Xbox, DualShock 4, and DualSense controllers, with analog walking and lean
+- Subtitle color, size, and background, and weaker shakes and flashes
 - Stereo headphone and 5.1 audio profiles
 - Bodies After Death, intro video choices, and cheats
 - Mod packs from DCoTE Mod Studio, including packs that rebuild level scripts
@@ -42,16 +43,16 @@ Links go to the issue that tracks each item. Plans can change, and there are no 
 
 ## Accessibility
 
-An **Accessibility** page is planned for the game's strongest visual effects. For each one, you'll be able to turn it off,
-lower its intensity, or show it in a different way, such as a colored edge or an icon.
+The [Accessibility](launcher.md#accessibility) page is a work in progress. It has subtitle color, size, and background, and the
+strength of screen shake, white flashes, view distortion, and control drift.
 See [#51](https://github.com/coreydwillis/DCotE-Launcher/issues/51).
 
-The first effects to cover are:
+Still to come:
 
-- Screen shake
-- Insanity effects, such as blurring and warping
 - Health effects when you're hurt or bleeding
-- Flashes and other sudden bright screens
+- Other insanity effects, such as hallucinations
+- Muzzle flashes and flickering lights
+- Another way to show an effect you turn off, such as a colored edge or an icon
 
 ## macOS and Linux
 

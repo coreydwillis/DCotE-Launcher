@@ -5,7 +5,7 @@ namespace CoCHD
 {
     static class Program
     {
-        public static bool Simple;      // /kiss: open in the simple view (screenshots)
+        public static bool Simple, Scrolled;      // /kiss: open in the simple view (screenshots)
 
         [STAThread]
         static int Main(string[] args)
@@ -27,6 +27,8 @@ namespace CoCHD
             {
                 if (a.Equals("/kiss", StringComparison.OrdinalIgnoreCase))
                     Simple = true;
+                if (a.Equals("/scrolled", StringComparison.OrdinalIgnoreCase))      // for /snapshot: the end of each page
+                    Scrolled = true;
                 if (a.StartsWith("/pages=", StringComparison.OrdinalIgnoreCase))    // for /snapshot: only these pages
                     only = a.Substring(7).Split(',');
                 if (a.StartsWith("/lang=", StringComparison.OrdinalIgnoreCase))     // tests / screenshots

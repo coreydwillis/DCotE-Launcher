@@ -61,6 +61,17 @@ foreach ($case in @(1, $false, $true), @(2, $true, $true), @(2, $false, $false),
     $got = $on.Invoke($null, [object[]]($case[0], $case[1]))
     Check ($got -eq $case[2]) "registry '$($case[0])', options '$($case[1])': $($case[2])"
 }
+# the hook's built-in defaults and the launcher's two layouts must agree
+$layouts = foreach ($name in 'OriginalLayout', 'ModernLayout') { , $type.GetMethod($name, $any).Invoke($null, $null) }
+$actions = $type.GetField('Actions', $any).GetValue($null)
+$header = Get-Content "$root\src\asi\key_bindings.h" -Raw
+$hook = @([regex]::Matches($header, '\{ (\d+), (0x\w+), (0x\w+) \}') | ForEach-Object { '{0} {1} {2}' -f $_.Groups[1].Value, [int]$_.Groups[2].Value, [int]$_.Groups[3].Value } | Sort-Object)
+$launcher = @(foreach ($a in $actions) {
+    $from = $layouts[0][$a.Id]; $to = $layouts[1][$a.Id]
+    if (-not $from.Equals($to)) { '{0} {1} {2}' -f $a.TextIds[0], $from.Code, $to.Code }
+}) | Sort-Object
+Check ($hook.Count -eq 5 -and "$hook" -eq "$launcher") "the hook and the launcher have the same Modern layout"
+
 # Reset all settings: the defaults in the code are the shipped CoCHD.ini's, and the rewrite keeps only [Launcher]
 $ps = $asm.GetType('CoCHD.PatchSettings')
 $game = [IO.Path]::Combine([IO.Path]::GetTempPath(), 'cochd-reset-' + [guid]::NewGuid().ToString('N'))

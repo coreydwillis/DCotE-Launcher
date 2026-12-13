@@ -54,3 +54,36 @@ static DWORD find_key_table(const BYTE *b, DWORD size, const int (*known)[3], in
     }
     return 0;
 }
+
+/*
+ * The launcher's Modern layout as the game's built-in default, as ModernLayout in GameOptions.cs: {text id, the game's
+ * own key, the new key}. The game copies its table into the options at the start and when the player resets them;
+ * saved bindings are loaded after that, so they are never changed here.
+ */
+static const int modern_keys[][3] = {
+    { 401, 0x2D, 0x1F },    /* backwards: X -> S */
+    { 418, 0x1F, 0x21 },    /* action: S -> F */
+    { 595, 0x21, 0x2F },    /* look strafe: F -> V */
+    { 586, 0x17, 0x0F },    /* inventory: I -> Tab */
+    { 605, 0x2C, 0x2D },    /* hide/show weapon: Z -> X */
+};
+#define MODERN_KEYS ((int)(sizeof(modern_keys) / sizeof(modern_keys[0])))
+
+/* changes a copy of the game's default table; 0 and no change when it isn't the one we know */
+static int make_modern_defaults(BYTE *table, DWORD size)
+{
+    DWORD found[MODERN_KEYS], at;
+    int i;
+
+    for (i = 0; i < MODERN_KEYS; i++) {
+        for (at = 0; at + BIND_RECORD <= size; at += BIND_RECORD)
+            if (bind_u32(table, at + 13) == (DWORD)modern_keys[i][0])
+                break;
+        if (at + BIND_RECORD > size || table[at + 4] != 1 || bind_u32(table, at + 5) != (DWORD)modern_keys[i][1])
+            return 0;
+        found[i] = at;
+    }
+    for (i = 0; i < MODERN_KEYS; i++)
+        memcpy(table + found[i] + 5, &modern_keys[i][2], 4);
+    return 1;
+}

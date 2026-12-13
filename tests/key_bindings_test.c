@@ -53,6 +53,27 @@ int main(int argc, char **argv)
     check(!find_key_table(b, 1024, known, KNOWN, &end), "junk is not a table", 0);
     check(!find_key_table(b, 4, known, KNOWN, &end), "a tiny file is safe", 0);
 
+    /* the Modern defaults: five keys change, nothing else; an unknown table stays as it is */
+    {
+        static BYTE table[6 * BIND_RECORD], before[6 * BIND_RECORD];
+        int changed = 0;
+
+        for (i = 0; i <= MODERN_KEYS; i++) {
+            put(table, i * BIND_RECORD, i);
+            table[i * BIND_RECORD + 4] = 1;
+            put(table, i * BIND_RECORD + 5, i < MODERN_KEYS ? modern_keys[i][1] : 0x11);
+            put(table, i * BIND_RECORD + 13, i < MODERN_KEYS ? modern_keys[i][0] : 400);
+        }
+        memcpy(before, table, sizeof(table));
+        check(make_modern_defaults(table, sizeof(table)), "Modern defaults set", 0);
+        for (i = 0; i < sizeof(table); i++)
+            changed += table[i] != before[i];
+        check(changed == MODERN_KEYS && bind_u32(table, BIND_RECORD + 5) == 0x21, "only the five keys change", 0);
+        memcpy(before, table, sizeof(table));
+        check(!make_modern_defaults(table, sizeof(table)) && !memcmp(before, table, sizeof(table)), "an unknown table is left alone", 0);
+        check(!make_modern_defaults(table, 2 * BIND_RECORD), "a short table is left alone", 0);
+    }
+
     if (argc > 1) {
         FILE *f = fopen(argv[1], "rb");
         if (!f)

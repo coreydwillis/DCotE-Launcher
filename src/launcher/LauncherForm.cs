@@ -745,7 +745,7 @@ namespace CoCHD
         void LoadDefaults()
         {
             s = PatchSettings.Defaults(dir, Value(cbLanguage), ShippedIni());
-            options.Apply(GameOptions.OriginalLayout());
+            options.Apply(GameOptions.ModernLayout());
             options.InvertMouse = false;
             tbResolution.Text = "";
             LoadValues();

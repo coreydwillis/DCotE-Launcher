@@ -126,6 +126,7 @@ See [Controllers](controller.md) for the full layout.
 | Setting | What it does |
 |---|---|
 | **Game language** | The language the game starts in |
+| **Bodies After Death** | Defaults to **Stay 5 Minutes**. Choose **Game Original**, 1, 5 or 15 minutes, or **Never Fade**. An applied Mod Studio or mod-pack policy can override this setting. |
 | **Intro videos** | Which intro videos play at startup. **Skip recommended** skips the copyright notice and the Bethesda logo, and keeps the Headfirst logo, the warning and the Call of Cthulhu intro. **Skip all** skips all five. **Custom** lets you pick each video. Story videos always play |
 | **Allow skipping the legal notice** | Lets you dismiss the legal video with a button press when it plays. On by default |
 | **24-hour time in save names** | With a 12-hour (AM/PM) Windows time format, the game can't overwrite full save slots. This fixes it for the game only |

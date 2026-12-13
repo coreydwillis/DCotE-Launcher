@@ -29,6 +29,10 @@ The version is in `src\common\Text.cs` (`Version.Text`), both `AssemblyInfo.cs` 
 `src\common\ModPacks.cs` and `MiniJson.cs` are copied from DCoTE Mod Studio's `src/shared`. Change them there and copy
 them here, so the launcher and `dcotemod.exe` read mod packs the same way.
 
+## Releases
+
+Use `v<version> · DCoTE Launcher` for the GitHub release title so the version appears in the repository sidebar.
+
 ## Test
 
 ```powershell

@@ -43,11 +43,11 @@ Links go to the issue that tracks each item. Plans can change, and there are no 
 
 ## Accessibility
 
-The [Accessibility](launcher.md#accessibility) page is a work in progress. It has subtitle color, size, and background, and the
+The [Accessibility](launcher.md#accessibility) page has subtitle color, size, and background, and the
 strength of screen shake, white flashes, view distortion, and control drift.
 See [#51](https://github.com/coreydwillis/DCotE-Launcher/issues/51).
 
-Still to come:
+Ideas for later:
 
 - Health effects when you're hurt or bleeding
 - Other insanity effects, such as hallucinations

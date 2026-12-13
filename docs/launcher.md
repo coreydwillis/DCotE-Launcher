@@ -246,8 +246,7 @@ used. Menus and subtitles follow **Game language**. The dub's optional prerecord
 
 ![Accessibility](images/launcher-accessibility-light.png)
 
-> [!NOTE]
-> This page is a work in progress. [Issue 51](https://github.com/coreydwillis/DCotE-Launcher/issues/51) tracks what's next.
+Changes apply the next time you start the game.
 
 ### Subtitles
 

@@ -141,7 +141,7 @@ Notes
 
 Versions
 --------
-  0.4.21 New Accessibility page, still in progress: subtitle color, size and background, and the
+  0.4.21 New Accessibility page: subtitle color, size and background, and the
          strength of screen shake, white flashes, view distortion and control drift.
   0.4.20 Window mode can be moved and fits the screen. Options changed in the game and settings
          edited in CoCHD.ini are kept. Invert mouse no longer affects the controller. Importing

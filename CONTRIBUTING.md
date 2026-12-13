@@ -49,10 +49,12 @@ The maintainer reviews every contributed pull request before it's merged.
 - **Compatible licenses** - Only include code you wrote or code under a compatible license. Credit it in [CREDITS.md](CREDITS.md) and [THIRD-PARTY.txt](THIRD-PARTY.txt). Don't change the required notice in [LICENSE](LICENSE).
 - **Safe installs** - Back up any game file the setup changes, and restore it on uninstall.
 - **Consistent design** - Build launcher pages from the controls in `src\common\Theme.cs`.
+- **Documented fixes** - When you add or change a game fix, update its [fix guide](docs/fixes/README.md): the cause, addresses, original bytes, change, and how to check it.
 - **Clear documentation** - Write short, plain sentences. Use bold for buttons and pages. Don't use em or en dashes.
 
 ## Related
 
 - [Development](docs/development.md) - Build from source, run the tests, and find your way around the code.
-- [Technical Notes](docs/technical-notes.md) - How the fixes work.
+- [Technical Notes](docs/technical-notes.md) - An overview of the launcher and its fixes.
+- [Fix Guides](docs/fixes/README.md) - How each fix was made.
 - [Roadmap](docs/roadmap.md) - What works today and what's planned.

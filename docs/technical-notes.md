@@ -5,6 +5,8 @@
 The fixes patch the game in memory. Apart from the optional Large Address Aware bit, the game's exe stays unchanged.
 Resolution and UI hooks check the expected instruction bytes before they patch anything.
 
+To add a fix to your own mod, see the [Fix Guides](fixes/README.md). They cover the cause, addresses, and code of each one.
+
 ## Components
 
 | File | What it is |
@@ -178,5 +180,6 @@ them off from the registry, so the launcher also writes the option itself.
 
 ## Related
 
+- [Fix Guides](fixes/README.md)
 - [Development](development.md)
 - [Troubleshooting](troubleshooting.md#find-crash-reports-and-logs)

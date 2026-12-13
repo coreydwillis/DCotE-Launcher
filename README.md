@@ -56,6 +56,7 @@ Start the game from the **Dark Corners of the Earth Launcher** shortcut, or from
 - [Mods](docs/mods.md) - Play mod packs and make your own.
 - [Troubleshooting](docs/troubleshooting.md) - Known issues, fixes, and how to report a problem.
 - [Roadmap](docs/roadmap.md) - What works today and what's planned.
+- [Fix Guides](docs/fixes/README.md) - How each fix was made, so you can add it to your own mod.
 
 ## macOS and Linux
 

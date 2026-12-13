@@ -36,8 +36,8 @@ Display
   * Display mode: fullscreen, borderless window or window, all safe with Alt+Tab. The
     launcher uses a windowed Direct3D device in all modes. Fullscreen may change the display
     refresh rate for the selected cap and restores the desktop rate on exit.
-  * The default cap is 60 FPS. Higher options are experimental and may still cause crashes
-    or prevent progress. VSync waits for the display refresh to reduce tearing. The frame-rate
+  * The default cap is 60 FPS. Select 30 FPS or a higher cap up to 240 FPS. VSync waits for
+    the display refresh to reduce tearing. The frame-rate
     cap also applies with VSync off.
 
 Graphics

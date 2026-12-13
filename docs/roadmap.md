@@ -37,7 +37,7 @@ Links go to the issue that tracks each item. Plans can change, and there are no 
 | **Graphics** - In-game brightness and shader preview, an FPS overlay, and an optional Xbox menu background | [#55](https://github.com/coreydwillis/DCotE-Launcher/issues/55) |
 | **Mods** - Pack updates and conflicts on the **Mods** page, and one source for the code shared with DCoTE Mod Studio | [#56](https://github.com/coreydwillis/DCotE-Launcher/issues/56) |
 | **Other releases** - Verify Steam in-game and investigate retail copies | [#54](https://github.com/coreydwillis/DCotE-Launcher/issues/54) |
-| **Frame rates above 60 fps** - Experimental caps are available. Clock drift and push damping have engine-level fixes. Verify gameplay and investigate remaining collision and script cases. | [#53](https://github.com/coreydwillis/DCotE-Launcher/issues/53) |
+| **Frame rates above 60 fps** - Caps are available up to 240 FPS. The Gilman Hotel escape passed in-game. Other collision and script cases remain open. | [#53](https://github.com/coreydwillis/DCotE-Launcher/issues/53) |
 | **Languages** - Translations for the macOS and Linux previews | |
 
 ## Accessibility

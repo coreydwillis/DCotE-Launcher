@@ -38,10 +38,10 @@ cheats and mods you turned on stay on.
 | **Custom resolution** | Select the check box to enter a size that isn't in the list, such as `2560x1440` (1440p). A width alone, such as `2560`, gives 16:9 |
 | **Display mode** | **Fullscreen**, **Borderless window**, or **Window**, which you can drag by its title bar. All three survive Alt+Tab |
 | **Vertical field of view** | Widens or narrows the gameplay camera, from 50% to 160%. 100% is the original view |
-| **Frame rate** | 60 FPS by default. 90, 120, 144, 165, and 240 FPS are experimental |
+| **Frame rate** | 30, 60, 90, 120, 144, 165, or 240 FPS. Defaults to 60 FPS |
 | **VSync** | Waits for the display refresh to reduce tearing. Your refresh rate can lower the achieved FPS. The selected cap also applies with VSync off |
 
-Use 60 FPS for normal play. To compare higher rates, use the [in-game verification checklist](troubleshooting.md#testing-experimental-frame-rates).
+If you run into a stuck door, crash, or timing issue, compare the same scene at 60 FPS. See the [in-game verification checklist](troubleshooting.md#testing-higher-frame-rates).
 
 ## Graphics
 

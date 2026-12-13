@@ -17,16 +17,18 @@ Bugs in the original game that can still crash it or stop your progress:
 - **Newspaper office** - Avoid the room with the hanged man.
 - **Old saves** - Saves made while the game ran above 60 fps can carry bugs. Try an earlier save.
 
-## Testing experimental frame rates
+<a id="testing-experimental-frame-rates"></a>
 
-Run each scene first at **60 FPS**, then at **120 FPS (experimental)**. To check that the engine actually exceeds 60 FPS, use Window or Borderless window with VSync off and close any external frame limiter. Set `Log=1` under `[Debug]` in `Engine/scripts/CoCHD.ini` and check measured FPS in `Engine/scripts/CoCHD.log`. Start each run from the same earlier save, then keep its saves separate.
+## Testing higher frame rates
+
+Run each scene first at **60 FPS**, then at **120 FPS**. To check that the engine actually exceeds 60 FPS, use Window or Borderless window with VSync off and close any external frame limiter. Set `Log=1` under `[Debug]` in `Engine/scripts/CoCHD.ini` and check measured FPS in `Engine/scripts/CoCHD.log`. Start each run from the same earlier save, then keep its saves separate.
 
 | Scene | What to compare |
 |---|---|
 | Prologue, after the mirror | Descend the stairs after using the mirror. Watch for a crash or a blocked descent. [Steam report](https://steamcommunity.com/app/22340/discussions/0/360672383117882858/) |
 | A Visit to Old Town, newspaper office | Unbolt the left exit. The right-hand room with the hanging body is a separate reported crash spot. [PCGamingWiki](https://www.pcgamingwiki.com/wiki/Call_of_Cthulhu:_Dark_Corners_of_the_Earth) |
 | Hogg’s office | Move the bookcase and check whether its animation completes and the route opens. [PCGamingWiki](https://www.pcgamingwiki.com/wiki/Call_of_Cthulhu:_Dark_Corners_of_the_Earth#Hogg.27s_Office_bookcase_crash) |
-| Escape from Innsmouth, Gilman Hotel | Work the door bolts, move the shelf, and continue through the window. Compare door timing and furniture movement. This is a combined physics and script check. [PC Gamer scene walkthrough](https://www.pcgamer.com/great-moments-in-pc-gaming-the-hotel-chase-in-call-of-cthulhu-dark-corners-of-the-earth/) |
+| Escape from Innsmouth, Gilman Hotel | Work the door bolts, move the shelf, and continue through the window. Compare door timing and furniture movement. The full escape has passed one higher-rate playthrough. [PC Gamer scene walkthrough](https://www.pcgamer.com/great-moments-in-pc-gaming-the-hotel-chase-in-call-of-cthulhu-dark-corners-of-the-earth/) |
 | The Air-Filled Tunnels, final escape | Start from level entry or the preceding level with **Double Escape Time** off. Compare the doors, checkpoints, falling rocks, and time to escape. [Steam escape report](https://steamcommunity.com/app/22340/discussions/0/600787351825040778/) |
 
 Record the edition, scene, frame-rate setting, measured FPS, and whether the same result occurs at 60 FPS. These are reported trouble spots or comparison scenes. Several causes still need to be isolated. [Tracking issue #53](https://github.com/coreydwillis/DCotE-Launcher/issues/53)

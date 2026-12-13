@@ -20,7 +20,7 @@
  *    (the game shrinks it to the back buffer otherwise), Direct3D scales the back buffer up.
  *    Unsupported MSAA levels are dropped instead of letting device creation fail.
  *
- * 3. 60 fps by default: more is experimental (crashes, stuck doors). Fullscreen at 60 Hz
+ * 3. 60 fps by default: higher rates are available. Fullscreen at 60 Hz
  *    paces through vsync; everything else goes through a precise frame limiter (high
  *    resolution waitable timer + short spin) before Present.
  *
@@ -173,7 +173,7 @@ static void load_settings(void)
     cfg.fps = GetPrivateProfileIntA("Display", "FPSLimit", 60, ini_path);
     if (cfg.fps <= 0)
         cfg.fps = 60;
-    cfg.fps = min(cfg.fps, 240);    /* above 60 is experimental */
+    cfg.fps = min(cfg.fps, 240);
     cfg.anisotropy = GetPrivateProfileIntA("Display", "Anisotropy", 16, ini_path);
     grain_on = GetPrivateProfileIntA("Display", "FilmGrain", 1, ini_path) != 0;
     cfg.game_gamma = GetPrivateProfileIntA("Display", "GameGamma", 1, ini_path) != 0;

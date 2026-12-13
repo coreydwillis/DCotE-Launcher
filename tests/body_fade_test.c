@@ -77,6 +77,26 @@ static void tick(float time)
     update_held_bodies(controller, NULL);
 }
 
+static void verify_combat_duration(int seconds)
+{
+    float start = clock_seconds + 1.0f;
+    int previous_blends = blends;
+    body_hold = seconds;
+    actor[0x44]++;
+    start_combat_death(start);
+    clock_seconds = start + 2.0f;
+    hold_animation_body(death_state, NULL, actor);
+    tick(start + seconds - 0.5f);
+    hold_combat_cleanup(actor, NULL);
+    assert(actor[0x4C] == 0 && blends == previous_blends);
+    tick(start + seconds);
+    hold_combat_cleanup(actor, NULL);
+    assert(actor[0x4C] == 0 && blends == previous_blends + 1);
+    tick(start + seconds + 5.0f);
+    hold_combat_cleanup(actor, NULL);
+    assert(actor[0x4C] == 1);
+}
+
 int main(void)
 {
     init_body_fade(); /* With no mods directory the patch is skipped. */
@@ -145,11 +165,13 @@ int main(void)
 
     body_hold = 0;
     start_combat_death(400);
-    clock_seconds = 405;
-    hold_combat_cleanup(actor, NULL);
-    tick(900);
-    hold_combat_cleanup(actor, NULL);
-    assert(actor[0x4C] == 0 && blends == 3);
+    clock_seconds = 402;
+    hold_animation_body(death_state, NULL, actor);
+    for (int elapsed = 5; elapsed <= 24 * 60 * 60; elapsed++) {
+        tick(400.0f + elapsed);
+        hold_combat_cleanup(actor, NULL);
+        assert(actor[0x4C] == 0 && blends == 3);
+    }
     actor[0x4C] = 1; /* Removal already requested by another system. */
     hold_combat_cleanup(actor, NULL);
     assert(actor[0x4C] == 1);
@@ -157,12 +179,20 @@ int main(void)
     death_state[0] = 0;
     assert(hold_scripted_body(NULL, NULL, actor) == 5.0f);
     hold_scripted_cleanup(NULL, NULL, actor_id);
-    tick(1000);
-    assert(blends == 3 && removals == 2);
+    {
+        float start = clock_seconds;
+        for (int elapsed = 1; elapsed <= 24 * 60 * 60; elapsed++) {
+            tick(start + elapsed);
+            assert(blends == 3 && removals == 2);
+        }
+    }
     reset_held_bodies(controller, NULL);
     assert(resets == 1);
     hold_scripted_cleanup(NULL, NULL, actor_id);
     assert(removals == 3);
-    puts("PASS combat despawn with and without a death note, scripted cleanup, Never Fade, actor reuse and level reset");
+    verify_combat_duration(300);
+    verify_combat_duration(900);
+    puts("PASS 60/300/900 second holds and 24 simulated game hours in Never Fade for combat and scripted deaths");
+    puts("PASS combat despawn without a death note, scripted cleanup, actor reuse and level reset");
     return 0;
 }

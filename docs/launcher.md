@@ -14,7 +14,7 @@ Windows 10 style.
 
 | Setting | What it does |
 |---|---|
-| **Resolution** | **Automatic** uses your monitor's full resolution on every start. On wide screens, menus and the HUD stay in a centered 4:3 area while the 3D view fills the screen |
+| **Resolution** | **Automatic** uses your monitor's native resolution. You can also choose another resolution it supports. On wide screens, menus and the HUD stay in a centered 4:3 area while the 3D view fills the screen |
 | **Custom resolution** | Select the check box to enter a size that isn't in the list, such as `2560x1440` (1440p). A width alone, such as `2560`, gives 16:9 |
 | **Display mode** | **Fullscreen (60 Hz)**, **Borderless window**, or **Window**. All three survive Alt+Tab |
 | **Vertical field of view** | Widens or narrows the gameplay camera, from 50% to 160%. 100% is the original view |

@@ -27,7 +27,7 @@ Using the launcher with a controller
 
 Display
 -------
-  * Automatic uses the monitor's full resolution on every start, including from GOG Galaxy.
+  * Automatic uses your monitor's native resolution on every start, including from GOG Galaxy.
     Set a custom resolution in the launcher if needed.
   * The 3D camera uses the render aspect ratio. Menus, HUD and text on wide displays are
     centered in a 4:3 area. Based on research from CoCFix by cerwym (https://github.com/cerwym/CoCFix).

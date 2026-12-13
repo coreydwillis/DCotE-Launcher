@@ -175,7 +175,7 @@ namespace CoCHD
             { "gfx_res_custom_ok", new[] { "= {0} × {1} (nur die Breite ergibt 16:9)", "= {0} × {1} (a width alone gives 16:9)" } },
             { "gfx_res_custom_bad", new[] { "Zum Beispiel 2560x1440 (1440p) oder nur die Breite, 2560.", "For example 2560x1440 (1440p), or just the width, 2560." } },
             { "gfx_res_custom_off", new[] { "Eine Größe eingeben, die nicht in der Liste steht.", "Enter a size that isn't in the list." } },
-            { "gfx_res_hint", new[] { "Monitor: {0} × {1}. Automatisch wählt die beste Auflösung, die das Spiel darstellen kann.", "Monitor: {0} × {1}. Automatic picks the best resolution the game can show." } },
+            { "gfx_res_hint", new[] { "Automatisch verwendet die native Auflösung deines Monitors. Du kannst auch eine andere unterstützte Auflösung wählen.", "Automatic uses your monitor's native resolution. You can also choose another resolution it supports." } },
             { "gfx_mode", new[] { "Anzeigemodus", "Display mode" } },
             { "gfx_mode_fs", new[] { "Vollbild (60 Hz)", "Fullscreen (60 Hz)" } },
             { "gfx_mode_bl", new[] { "Randloses Fenster", "Borderless window" } },

@@ -62,6 +62,8 @@ Game
   * Bodies After Death sets how long bodies stay after combat or scripted deaths: 1, 5 or 15
     minutes, Never Fade (until the level unloads) or Game Original. The default is 5 minutes.
     A mod pack or Mod Studio project can set its own time, which replaces this setting.
+  * Loading Screens keeps the hints up for 5, 10 or 20 seconds, or until you press a button.
+    Space, Enter or A continues. Right arrow or d-pad right shows the next hint.
   * Intro videos: play all, skip the recommended ones, skip all, or pick each one.
   * 24-hour time in save names, so the game can overwrite full save slots.
 
@@ -141,8 +143,10 @@ Notes
 
 Versions
 --------
-  0.4.22 Subtitles can be smaller than the original, down to 50%. The preview on the Accessibility
-         page shows their size more accurately.
+  0.4.22 Loading Screens on the Game page keeps the hints up long enough to read. Fixed a crash at
+         start with shortened mod settings, and one when a script changes a missing character.
+         Blue and red lamps glow in their color. Subtitles can be as small as 50%, and their
+         preview is closer to the game's size. The setup recognizes the Steam version.
   0.4.21 New Accessibility page: subtitle color, size and background, and the
          strength of screen shake, white flashes, view distortion and control drift.
   0.4.20 Window mode can be moved and fits the screen. Options changed in the game and settings

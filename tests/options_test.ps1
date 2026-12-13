@@ -163,5 +163,22 @@ try {
 }
 finally { Remove-Item $acc -Recurse -Force }
 
+# padding a settings XML: no line too long for the game's 1024 bytes, no empty line (the game stops reading there)
+$fit = $asm.GetType('CoCHD.SettingsXml'); if (-not $fit) { $fit = $asm.GetTypes() | Where-Object { $_.Name -eq 'SettingsXml' } }
+$fit = $fit.GetMethod('Fit', $any)
+$text = $fit.Invoke($null, [object[]]('settings', "<DCoTESettings>`n`n`n<A>1</A>`r`n</DCoTESettings>`r`n", 5000))
+$lines = $text -split "`n"
+Check ($text.Length -eq 5000 -and -not ($lines | Where-Object { $_.Length -gt 1000 }) -and -not ($lines[0..($lines.Count - 2)] -eq '')) 'a shortened settings XML has no line that crashes the game'
+Check ($fit.Invoke($null, [object[]]('settings', $text, 5000)) -ceq $text) 'and stays the same when it is written again'
+$longer = $fit.Invoke($null, [object[]]('settings', $text.Replace('<A>1</A>', '<A>' + '1' * 900 + '</A>'), 5000))
+Check ($longer.Length -eq 5000) 'the padding makes room for longer values'
+$stripped = $fit.Invoke($null, [object[]]('settings', "<A>`n<!-- $('x' * 300) -->`n<B>1</B>`n</A>`n", 100))
+Check ($stripped.Length -eq 100 -and $stripped -notmatch "`n`n" -and $stripped.Contains('<B>1</B>')) 'a removed comment leaves no empty line'
+
+# a custom resolution that can't be read isn't taken for Automatic
+$custom = $asm.GetType('CoCHD.PatchSettings').GetMethod('TryParseCustom', $any)
+$bad = '', 'abc', '320', '0x0', '1920x', '99999x1' | Where-Object { $custom.Invoke($null, [object[]]([string]$_, $null)) }
+Check (-not $bad -and $custom.Invoke($null, [object[]]([string]"1920x1080", $null))) "unreadable custom sizes are refused $bad"
+
 "== $(if ($script:fails) { "$($script:fails) FAILED" } else { 'ALL PASSED' })"
 exit $script:fails

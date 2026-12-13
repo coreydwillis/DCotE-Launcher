@@ -9,7 +9,7 @@ what to look out for. For a short overview of the launcher's parts, see [Technic
 
 | Guide | Fixes |
 |---|---|
-| [Gameplay and Stability](gameplay-and-stability.md) | Bodies that fade too soon, a cutscene crash, save slots that don't overwrite, the legal video, save notices, memory, crash reports |
+| [Gameplay and Stability](gameplay-and-stability.md) | Bodies that fade too soon, a cutscene crash, loading screens, save slots that don't overwrite, the legal video, save notices, memory, crash reports |
 | [Display and Graphics](display-and-graphics.md) | Alt+Tab crash, 60 fps limit, resolution, 4K menus, camera aspect, field of view, brightness, film grain, filtering |
 | [Controls](controls.md) | Mouse look, default keys, reading the key bindings, controllers, analog walking, lean, and rumble |
 | [Lighting and Sound](lighting-and-sound.md) | Lamp glow, Xbox lighting and brightness curve, 5.1 and stereo output |

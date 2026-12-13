@@ -65,7 +65,7 @@ namespace CoCHD
         InkLabel lblPadLook, lblPadStatus;
         // game
         FluentCombo cbLanguage, cbVoiceLanguage;
-        FluentCombo cbBodyFade;
+        FluentCombo cbBodyFade, cbLoading;
         CheckBox chkSaveTime, chkLegalSkip;
         readonly Dictionary<string, CheckBox> cheatChecks = new Dictionary<string, CheckBox>();
         FluentCombo cbIntro;
@@ -965,6 +965,9 @@ namespace CoCHD
             cbBodyFade = ComboRow(p, ref y, Theme.GlyphClock, T.Get("ga_body_fade"), Options(
                 "-1", T.Get("ga_body_original"), "60", T.Get("ga_body_one"), "300", T.Get("ga_body_five"),
                 "900", T.Get("ga_body_fifteen"), "0", T.Get("ga_body_never")), T.Get("ga_body_fade_desc"));
+            cbLoading = ComboRow(p, ref y, Theme.GlyphClock, T.Get("ga_loading"), Options(
+                "0", T.Get("ga_body_original"), "5", T.Get("ga_loading_seconds", 5), "10", T.Get("ga_loading_seconds", 10),
+                "20", T.Get("ga_loading_seconds", 20), "-1", T.Get("ga_loading_button")), T.Get("ga_loading_desc"));
             Optional(p, ref y, (ref int at) =>
             {
                 SubHead(p, ref at, T.Get("ga_saves_group"), null);
@@ -1298,6 +1301,7 @@ namespace CoCHD
             chkSaveTime.Checked = s.SaveTime24h;
             chkLegalSkip.Checked = s.AllowLegalSkip;
             Select(cbBodyFade, s.BodyFadeSeconds.ToString(Inv));
+            Select(cbLoading, s.LoadingScreenTime.ToString(Inv));
             foreach (var check in cheatChecks)
                 check.Value.Checked = s.EnabledCheats.Contains(check.Key);
             chkLaa.Checked = s.LargeAddressAware;
@@ -1361,6 +1365,7 @@ namespace CoCHD
             s.SaveTime24h = chkSaveTime.Checked;
             s.AllowLegalSkip = chkLegalSkip.Checked;
             s.BodyFadeSeconds = int.Parse(Value(cbBodyFade), Inv);
+            s.LoadingScreenTime = int.Parse(Value(cbLoading), Inv);
             s.EnabledCheats.Clear();
             foreach (var check in cheatChecks)
                 if (check.Value.Checked)

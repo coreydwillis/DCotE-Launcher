@@ -1542,14 +1542,26 @@ namespace DCoTEMods.Packs
         }
 
         /// <summary>The text made exactly capacity bytes long (the length of the game's own text, which the game
-        /// stores next to it): padded with spaces, after dropping comments if it is too long.</summary>
+        /// stores next to it): padded with lines of spaces, after dropping comments if it is too long.</summary>
         public static string Fit(string name, string text, int capacity)
         {
-            text = text.TrimEnd(' ');
+            // earlier padding, but not the line break after the last tag
+            int end = text.TrimEnd(' ', '\t', '\r', '\n').Length;
+            if (string.CompareOrdinal(text, end, "\r\n", 0, 2) == 0) end += 2;
+            else if (end < text.Length && text[end] == '\n') end++;
+            text = text.Substring(0, end);
             if (Encoding.GetByteCount(text) > capacity)
                 text = StripComments(text);
+            // the game stops reading at a line without any character
+            text = System.Text.RegularExpressions.Regex.Replace(text, "^\n|\n(?=\n)", " ");
             int over = Encoding.GetByteCount(text) - capacity;
-            if (over <= 0) return text + new string(' ', -over);
+            if (over <= 0)
+            {
+                // the game reads line by line into 1024 bytes without a check: one long run of spaces crashes it
+                var pad = new StringBuilder(new string(' ', -over));
+                for (int i = 99; i < pad.Length; i += 100) pad[i] = '\n';
+                return text + pad;
+            }
             throw new ModPackException(Normalize(name) + ".xml is " + over + " bytes too long for the space the game has for it (" + capacity + " bytes)");
         }
 

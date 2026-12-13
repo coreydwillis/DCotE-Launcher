@@ -133,6 +133,21 @@ namespace CoCHD
             return true;
         }
 
+        /// <summary>Steam's copy protection adds a .bind section and encrypts the code until the game runs.</summary>
+        static bool IsSteamBuild(byte[] exe)
+        {
+            if (exe.Length < 0x40)
+                return false;
+            int pe = BitConverter.ToInt32(exe, 0x3C);
+            if (pe < 0 || pe + 24 > exe.Length)
+                return false;
+            int at = pe + 24 + BitConverter.ToUInt16(exe, pe + 20);
+            for (int i = BitConverter.ToUInt16(exe, pe + 6); i > 0 && at + 40 <= exe.Length; i--, at += 40)
+                if (System.Text.Encoding.ASCII.GetString(exe, at, 8).TrimEnd('\0') == ".bind")
+                    return true;
+            return false;
+        }
+
         public static string NormalizedSha1(byte[] exe)
         {
             var copy = (byte[])exe.Clone();
@@ -160,6 +175,12 @@ namespace CoCHD
                 return c;
             }
             var b = File.ReadAllBytes(exe);
+            if (IsSteamBuild(b))
+            {
+                c.Problems.Add(T.Get("chk_steam"));
+                c.Version = "CoCMainWin32.exe (Steam)";
+                return c;
+            }
             if (Signatures.Find(b, Signatures.Resolution) < 0)
                 c.Problems.Add(T.Get("chk_sig", "Widescreen"));
             if (Signatures.Find(b, Signatures.LookTime) < 0 || Signatures.Find(b, Signatures.LookScale) < 0)

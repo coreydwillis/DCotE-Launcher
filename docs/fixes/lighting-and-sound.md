@@ -35,7 +35,8 @@ radius. At full brightness, their glass turns into a white ball.
 
 - Restore all Direct3D state after drawing, including the vertex stream. `DrawPrimitiveUP` clears it.
 - Draw only when the render target is the size of the back buffer.
-- All glows are warm white. The game's own glow color hasn't been found.
+- A glow has no color in the game's data. Lamps are warm white, except those the levels name `BLUE_LIGHT_*` or `*_RED_*`. The
+  names aren't in memory, so `corona_tint` knows these lamps by node number (property at `+0x40`), size, and range.
 - Stoves and fireplaces have no `CORONA` object, so they don't glow.
 
 ## Xbox Lighting
@@ -43,9 +44,11 @@ radius. At full brightness, their glass turns into a white ball.
 **Source:** [`src/asi/xbox_lighting.h`](../../src/asi/xbox_lighting.h) and
 [`xbox_lighting_sources.h`](../../src/asi/xbox_lighting_sources.h). **Setting:** `[Enhancements] Lighting`.
 
-> **Known issue:** the replacement shaders load, but the picture can look the same as with PC lighting
-> ([#65](https://github.com/coreydwillis/DCotE-Launcher/issues/65)). For scenery, the likely cause is the shader constant
-> `c0`, which the game may never set. Use this section to learn how to replace shaders, not as a finished lighting fix.
+> **Scenery barely changes.** The replacement computes `1 - c0 * (1 - light map)`. The game sets `c0` for scenery at
+> `0x4723CE`, from `LightmapsRamp` in the `Levels` settings, and that is 0.97 for every level. So dark areas get at most 3%
+> brighter than with the PC shader, which ignores `c0`. A mod can set a lower `LightmapsRamp` for a stronger effect. The
+> difference on characters and props still needs an in-game comparison
+> ([#65](https://github.com/coreydwillis/DCotE-Launcher/issues/65)).
 
 ### Replace a Shader in Memory
 
@@ -67,7 +70,7 @@ compiler.
 
 | Files | Change |
 |---|---|
-| `BackgroundDiffuseLmap.pso`, `BackgroundDiffuseLmapDetail.pso` | Light maps blended by a strength value (`c0`) |
+| `BackgroundDiffuseLmap.pso`, `BackgroundDiffuseLmapDetail.pso` | Light maps blended by a strength value (`c0`, 0.97) |
 | `SkinningBump_0.pso`, `SkinningBumpSpec_16.pso`, and their `_Damage` versions | Character lighting and highlights |
 | `Movable_VertexLight_*.vso` | An extra `dot(c11, c11)` removed from the lighting of movable objects |
 

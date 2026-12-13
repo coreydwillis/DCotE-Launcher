@@ -1,76 +1,78 @@
 # Troubleshooting
 
-> Known game bugs, what to try when something goes wrong, and how to report a problem.
+> Known issues, what to try when something goes wrong, and how to report a problem.
 
-## The launcher or fixes are gone after a GOG Galaxy repair
+## Known Issues
 
-GOG Galaxy's **Verify / Repair** restores the original launcher and exe. Run `DCotELauncher_Setup.exe` again and select
-**Update**. Your settings are kept.
+Launcher issues that are still being worked on:
 
-## The setup says the game version is unknown
+- **Skipping an in-game cutscene can crash the game.** Version 0.4.10 adds a fix for one cause.
+  ([#63](https://github.com/coreydwillis/DCotE-Launcher/issues/63))
+- **Xbox lighting can look the same as PC lighting.** ([#65](https://github.com/coreydwillis/DCotE-Launcher/issues/65))
+- **Loading screens can pass too quickly to read.** ([#61](https://github.com/coreydwillis/DCotE-Launcher/issues/61))
 
-Setup checks for required byte patterns in `CoCMainWin32.exe`. The tested build is GOG 1.0(A).
-Compatible but untested builds install with a warning. The UI and camera hooks also check the instructions
-at their expected locations at game startup and skip hooks whose instructions differ.
+Bugs in the original game that can still crash it or stop your progress:
 
-## The picture looks grey or washed out in fog
+- **Chapter 3** - Hoggs' bookcase.
+- **Newspaper office** - Avoid the room with the hanged man.
+- **Old saves** - Saves made while the game ran above 60 fps can carry bugs. Try an earlier save.
 
-The in-game brightness option works again with the launcher. Lower it a little in the game's menu.
+## The Launcher Is Gone After a GOG Galaxy Repair
 
-## The game crashes or hangs in a known place
+**Verify / Repair** restores the original launcher and exe. Run `DCotELauncher_Setup.exe` again and select **Update**.
+Your settings are kept.
 
-These are bugs in the original game, and the launcher can't fix all of them:
+## The Setup Says the Game Version Is Unknown
 
-- **Chapter 3, Hoggs' bookcase**, and the **newspaper office** (avoid the room with the hanged man).
-- Saves made while the game ran above 60 fps can carry bugs with them. The launcher keeps the game at 60 fps, but an
-  old save may still be affected. Try an earlier save.
+The launcher needs the GOG release and is tested with version 1.0(A). The setup also accepts versions that are compatible
+but untested. Other versions can't be installed.
 
-## Gunshots distort or dialogue drops out with 5.1 enabled
+## The Picture Looks Gray in Fog
 
-The game can distort loud effects or omit dialogue when **5.1 surround** is selected on stereo speakers or
-headphones, even if Windows reports surround support. In **Sound**, select **Speakers (default)** for stereo
-speakers or **Headphones (stereo)** for headphones, then restart the game.
+Lower the brightness a little in the game's own menu.
 
-## The controller does nothing
+## Gunshots Distort or Dialogue Drops Out
 
-- Check that **Use controller** is on, on the launcher's **Controller** page. The status line says whether a pad is
-  connected.
-- If an Xbox (XInput) pad is connected, it is used before a PlayStation pad. Tools such as Steam Input or
-  DS4Windows show a PlayStation pad as an Xbox pad, which works too.
+This can happen when **5.1 surround** is used without physical surround speakers. On the **Sound** page, select **Speakers
+(default)** or **Headphones (stereo)**, then restart the game.
 
-## Key bindings don't show in the launcher
+## The Controller Does Nothing
+
+- On the launcher's **Controller** page, check that **Use controller** is on and that the launcher finds your controller.
+- If an Xbox controller is also connected, it's used first. Disconnect it to use a PlayStation controller.
+
+## Key Bindings Don't Show
 
 The game creates its options file the first time it runs. Start the game once, then open the launcher again.
 
-## Mods
+## Mod Packs
 
-- **A pack has no effect.** Some packs take effect only in a new game or when a level starts. The pack's details say
-  so.
-- **The launcher says it needs dcotemod.exe.** Packs that change level scripts, props or text need it. Run the setup
-  again to reinstall it.
-- **A pack can't be read.** Its `modpack.json` is broken or the pack is incomplete. Ask its author for a new copy.
+- **A pack has no effect.** Some packs take effect only in a new game or when a level starts. The pack's details say if it
+  needs a new game.
+- **The launcher needs dcotemod.exe.** Run the setup again to reinstall it.
+- **A pack can't be read.** The pack is damaged or incomplete. Ask its author for a new copy.
 
-## Turn on the diagnostic log
+## Find Crash Reports and Logs
 
-When **Compatibility → Crash reports** is enabled, look in `Engine\crashes` for the local report. To include a
-memory dump, enable **Crash minidumps** before reproducing a problem. Review files before sharing them.
+When the game crashes, the launcher writes a report to `Engine\crashes` in the game folder. The setting is
+**Compatibility > Crash reports**, and it's on by default.
 
-In `Engine\scripts\CoCHD.ini`, set:
+For other problems in the game, turn on the log:
 
-```ini
-[Debug]
-Log=1
-```
+1. Open `Engine\scripts\CoCHD.ini` in a text editor.
+2. Under `[Debug]`, set `Log=1`.
+3. Start the game and reproduce the problem. The log is `Engine\scripts\CoCHD.log`.
+4. Set `Log=0` again when you're done.
 
-The fixes then write `Engine\scripts\CoCHD.log`. Turn it off again afterwards.
+Logs can contain folder names from your PC. Look through files before you share them.
 
-## Report a problem
+## Report a Problem
 
-Open an [issue](https://github.com/coreydwillis/DCotE-Launcher/issues/new/choose) and include your Windows
-version, the launcher version from **About**, your game version, and `CoCHD.log` if you made one. For problems with
-making mods, use [DCoTE Mod Studio's issues](https://github.com/coreydwillis/DCoTE-mods/issues).
+[Open a bug report](https://github.com/coreydwillis/DCotE-Launcher/issues/new?template=bug_report.yml). For problems with
+making mods, use [DCoTE Mod Studio's issues](https://github.com/coreydwillis/DCoTE-mods/issues). See
+[Contributing](../CONTRIBUTING.md) for details.
 
 ## Related
 
-- [Getting started](getting-started.md)
-- [Technical notes](technical-notes.md)
+- [Getting Started](getting-started.md)
+- [Technical Notes](technical-notes.md)

@@ -1,0 +1,26 @@
+name: Feature request
+description: Suggest a new feature, setting, or game fix.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [Roadmap](https://github.com/coreydwillis/DCotE-Launcher/blob/main/docs/roadmap.md) and the [open issues](https://github.com/coreydwillis/DCotE-Launcher/issues) first.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      placeholder: When I play, I can't...
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: What would you like to see?
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Anything else?
+      description: Optional. Add screenshots, links to other mods or tools, or what you know about how the game handles this.

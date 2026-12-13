@@ -1,15 +1,15 @@
-# Technical notes
+# Technical Notes
 
-> How the fixes work, and every file and setting the launcher touches.
+> How the fixes work, for developers and anyone curious about the details.
 
-Everything happens in memory. Apart from the optional Large Address Aware bit, the game's exe stays unchanged.
-Resolution and UI hooks validate the expected instruction bytes at the supported game's code locations before patching.
+The fixes patch the game in memory. Apart from the optional Large Address Aware bit, the game's exe stays unchanged.
+Resolution and UI hooks check the expected instruction bytes before they patch anything.
 
 ## Components
 
 | File | What it is |
 |---|---|
-| `Engine\dinput8.dll` | ThirteenAG's Ultimate ASI Loader 7.7.0. Loads `Engine\scripts\*.asi` |
+| `Engine\dinput8.dll` | [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader) 7.7.0 by [ThirteenAG](https://github.com/ThirteenAG). Loads `Engine\scripts\*.asi` |
 | `Engine\scripts\CoCHD.asi` and `.ini` | The launcher's own fixes, described below. Source in `src/asi/` |
 | `Engine\DCotELauncher.exe` | The launcher |
 | `Engine\CoCDCoTELauncher.exe` | Forwards GOG Galaxy's Settings entry to the launcher. The original is in `_HDPatch_Backup` |
@@ -18,22 +18,27 @@ Resolution and UI hooks validate the expected instruction bytes at the supported
 ## Resolution
 
 A hook on `SHGetValueA` answers the game's reads of `ScreenWidth`, `ScreenHeight` and `RefreshRate` under
-`HKCU\Software\Bethesda Softworks\Call Of Cthulhu DCoTE\Settings` with the selected resolution, without the old
-3264-pixel cap. CoCHD remaps GUI rectangles, text and the cursor into a centered 4:3 band and changes the game's
-camera aspect constant to match the actual back buffer. It also scales and repositions the cursor, and can
-pillarbox fullscreen 4:3 videos with `[Display] PillarboxVideos=1`.
+`HKCU\Software\Bethesda Softworks\Call Of Cthulhu DCoTE\Settings` with the selected resolution. CoCHD remaps
+GUI rectangles, text, and the cursor into a centered 4:3 band and changes the game's camera aspect constant to match the
+back buffer. It also scales the cursor, and adds side bars to fullscreen 4:3 videos unless `[Display] PillarboxVideos=0`.
 
-At 3840×2160 the right edge of the 4:3 band is x=3360. That can still overflow the rectangle renderer's
+At 3840 x 2160, the right edge of the 4:3 band is x=3360. That can still overflow the rectangle renderer's
 signed 16-bit fields at its original 10 units per pixel. CoCHD verifies and redirects the rectangle packer
 and both matching shader scale calculations to a private multiplier. At 4K it uses 5 units per pixel.
 The same path protects full-screen rectangles up to the dimensions of the back buffer. Text retains
 its own coordinate and glyph scales.
 
-## Optional lighting and brightness
+## Field of View
 
-The **Xbox** lighting preset adapts CoCFix's lightmap and character shader sources and its movable vertex lighting
+`[Enhancements] FovScale` (0.5 to 1.6) multiplies the angle the player camera has chosen, after the game blends between
+walking, running, and crouching. The game's own camera angles and transitions stay intact, and the aspect correction
+still uses the size of the back buffer.
+
+## Optional Lighting and Brightness
+
+The **Xbox** lighting preset adapts the [CoCFix](https://github.com/cerwym/CoCFix) lightmap and character shader sources and its movable vertex lighting
 adjustment. CoCHD identifies pixel shaders by their filename and verifies their bytecode against the stock files in
-`Resources\PC\SHADERS`. The GOG specular, non-specular and glow materials can share the same bytecode, so bytecode
+`Resources\PC\SHADERS`. The GOG specular, non-specular, and glow materials can share the same bytecode, so bytecode
 alone cannot identify a character material. The profile keeps the glow shader and any pixel shader whose filename
 cannot be confirmed. It also keeps the original if compilation or creation fails. The game supplies
 `d3dx9_28.dll` to assemble and compile the replacements. With logging enabled, `CoCHD.log` lists the shaders used
@@ -42,14 +47,16 @@ and compiler errors.
 The Xbox brightness curve is independent of the shaders. The gamma hook maps recognized PC brightness slider ramps
 to the Xbox curve and passes other ramps through. The launcher normally emulates these ramps in its windowed device.
 
-CoCFix reports that GOG already includes the blue-light and skybox shader fixes and the rain vertex correction.
-The launcher targets that GOG build, so there are no duplicate toggles for those fixes.
+CoCFix reports that the GOG build already includes the blue-light and skybox shader fixes and the rain vertex correction,
+so the launcher has no settings for them.
 
-## Sound output and diagnostics
+## Sound
+
+FMOD Ex mixes all sound in software (`FMOD_SOFTWARE`, output through DirectSound).
 
 The optional 5.1 mode adapts CoCFix's initialization path for the verified GOG mixer call and FMOD Ex 4.1.5.
 It requests 5.1 before initialization, checks for six mixer channels, and attempts stereo fallback if needed.
-The default option leaves FMOD initialization to the game. Six mixer channels confirm the selected software mix.
+The headphone profile requests stereo. The default profile leaves FMOD initialization to the game.
 
 For audio troubleshooting, enable `Log=1` and `AudioTrace=1` in `[Debug]` in `CoCHD.ini` and restart the game.
 `CoCHD.log` records FMOD sounds as they load, play, and stop. Match the sound and channel handles across entries.
@@ -58,20 +65,21 @@ For audio troubleshooting, enable `Log=1` and `AudioTrace=1` in `[Debug]` in `Co
 
 The game always gets a windowed Direct3D 9 device, because the original crashes on Alt+Tab: it resets an exclusive
 device without releasing its resources. **Fullscreen** is a borderless window pinned to the monitor plus a one-time
-switch to 60 Hz, which goes back to the desktop rate when the game exits. Needless resets are skipped.
+switch to 60 Hz, which goes back to the desktop rate when the game exits. If the monitor has no 60 Hz mode, a multiple of
+60 Hz is used. Device resets that would change nothing are skipped.
 
-## Frame rate
+## Frame Rate
 
 `IDirect3DDevice9::Present` waits on a high-resolution timer to keep the game at 60 fps. In fullscreen with VSync, the
 monitor's 60 Hz does it. Above 60 fps, the game's scripts hang.
 
 ## Gamma
 
-The game sets brightness and screen flashes with `SetGammaRamp`, which only exclusive fullscreen devices honour.
+The game sets brightness and screen flashes with `SetGammaRamp`, which only exclusive fullscreen devices honor.
 `CoCHD.asi` keeps the ramp and applies it before `Present`: it copies the back buffer and draws it through a
 256-entry lookup texture with a small `ps_2_0` pixel shader. `[Display] GameGamma=0` turns this off.
 
-## Film grain
+## Film Grain
 
 A post effect draws a 64 x 64 noise texture, refilled with `rand()` every frame, over the picture, stronger and with
 scratches in cutscenes. With `[Display] FilmGrain=0`, its draw call is skipped.
@@ -99,37 +107,52 @@ PlayStation pads are read directly: a watcher thread finds a DualShock 4 or Dual
 reports into an XInput state. `src/asi/sony_pad.h` holds the parser, and `tests/sony_parse_test.ps1` tests it
 offline.
 
-While the pad walks, analog walking scales the movement speeds in the configuration (`MoveSpeedCrawl`, `Walk` and
+While the pad walks, analog walking scales the movement speeds in the configuration (`MoveSpeedCrawl`, `Walk`, and
 `Run`) by the tilt, and the movement code's four direction reads get the stick's share per axis instead of the keys'
 1.0, with a 15 degree snap to straight. Measured: a 30 degree stick gives a 29.7 degree walking direction.
 
-In menus (when the game timer is paused or the look controller is idle) both sticks move the pointer, A clicks, and B
-or Start press Esc.
+In menus, the d-pad sends the arrow keys and both sticks move the pointer. A sends Enter after the d-pad, and a click
+after the pointer. Start sends Esc.
 
-## Mods folder
+With `[Pad] AnalogLean=1`, clicking the left stick switches it to leaning, and its tilt sets how far the player leans.
+
+## Mods Folder
 
 `CoCHD.asi` hooks the exe's `CreateFileA` and `GetFileAttributesA`, the D3DX texture loaders and FMOD's sound loading,
 so a file in `<game>\mods\X` is read in place of `<game>\X`. Before the game starts, it also writes each
 `mods\Settings\<name>.xml` over the matching XML in the exe's memory. The folder layout and the settings XML addresses
-follow sucklead's DCoTEHook; no code was copied.
+follow [DCoTEHook](https://github.com/sucklead/DCoTEHook) by [sucklead](https://github.com/sucklead). No code was copied.
 
-## Sound
+## Bodies After Death
 
-FMOD Ex mixes all sound in software (`FMOD_SOFTWARE`, output through DirectSound). `CoCHD.asi` only logs it.
+`src/asi/body_fade.h` hooks the GOG build's death fade and the separate timer that removes combat corpses. It holds each
+body for the chosen time (`[Game] BodyFadeSeconds`), then lets the original fade play. A mod's
+`mods\Settings\DCoTEBodyFade.ini` overrides the launcher's value.
 
-## Game options
+## Cheats
+
+`src/asi/cheats.h` changes script bytes as the game reads the stock GOG level archives, and tags in the settings XML in
+memory. It checks the original bytes first and skips anything that doesn't match.
+
+## Crash Reports
+
+When the game crashes, `CoCHD.asi` writes the exception, display, and memory details to a text file in `Engine\crashes`.
+`[Debug] CrashDump=1` adds a `.dmp` file beside it.
+
+## Game Options
 
 `Documents\Bethesda\Call of Cthulhu\Options\Configuration.Data` holds the key bindings in a table of 17-byte
-records. The table usually starts at `0x16A` or `0x17A`, so the launcher finds it by the actions' text ids. Each record has a `u32` index, a `u8` device (0 mouse, 1 keyboard), a `u32` DirectInput code, `u32` trigger flags and a `u32`
-text id. Invert mouse is the `u32` at `0x35`. The launcher changes only the device, the code and the invert flag.
+records. The table usually starts at `0x16A` or `0x17A`, so the launcher finds it by the actions' text ids. Each
+record has a `u32` index, a `u8` device (0 mouse, 1 keyboard), a `u32` DirectInput code, `u32` trigger flags, and a `u32`
+text id. Invert mouse is the `u32` at `0x35`. The launcher changes only the device, the code, and the invert flag.
 
 ## Registry
 
-The launcher writes `MultisampleMode`, `ActivateSubtitles`, `Language`, `ScreenWidth` and `ScreenHeight` under
-`HKCU\Software\Bethesda Softworks\Call Of Cthulhu DCoTE\Settings`, the same values the original launcher writes. The
-setup adds an Apps entry under `HKCU\...\Uninstall\CoCDCotEHDPatch`.
+The launcher writes `VideoModeSet`, `ScreenWidth`, `ScreenHeight`, `RefreshRate`, `MultisampleMode`,
+`ActivateSubtitles`, `Language`, and `Executable` under
+`HKCU\Software\Bethesda Softworks\Call Of Cthulhu DCoTE\Settings`, and `Adapter` if it's missing. The setup adds an Apps entry under `HKCU\...\Uninstall\CoCDCotEHDPatch`.
 
 ## Related
 
 - [Development](development.md)
-- [Troubleshooting](troubleshooting.md#turn-on-the-diagnostic-log)
+- [Troubleshooting](troubleshooting.md#find-crash-reports-and-logs)

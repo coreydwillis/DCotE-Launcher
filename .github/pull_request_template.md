@@ -1,19 +1,20 @@
-## What this changes
+## Summary
 
-## Related issue
+What this changes and why.
 
-Link the issue this addresses, if one exists.
+Related issue:
 
-## How it was tested
+## Testing
 
-- [ ] `build.ps1` succeeds
-- [ ] `tests\e2e.ps1` passes on a copy of the game
-- [ ] Tested in the game (say what you checked)
-- [ ] Checked in light and dark mode, if the launcher's look changed
+What you tested, and how. If the change affects the game, include the level or scene.
 
 ## Checklist
 
-- [ ] No game files or extracts from them
-- [ ] Code from other projects only under a compatible license, credited in CREDITS.md and THIRD-PARTY.txt
-- [ ] The Required Notice and credits to BockwurstWilly are unchanged
-- [ ] Documentation in `docs\` and `README.txt` updated if a setting or page changed
+Leave a box empty if it doesn't apply.
+
+- [ ] `build.ps1` succeeds
+- [ ] `tests\e2e.ps1` passes, if the setup or installed files changed
+- [ ] New or changed pages work in light and dark mode
+- [ ] `docs\` and `README.txt` match the change
+- [ ] No game files or extracts from them are included
+- [ ] Third-party code has a compatible license and is credited in `CREDITS.md` and `THIRD-PARTY.txt`

@@ -1,108 +1,94 @@
-# Using the launcher
+# Using the Launcher
 
 > Every page of the launcher, what each setting does, and how to use it with a controller.
 
-The launcher opens on **Display**. Pick a page on the left, change what you need, and select **Play**. **Apply**
-saves without starting the game, and **Close** leaves without saving.
+The launcher opens on **Display**. Pick a page on the left, change what you need, and select **Play**. **Apply** saves
+without starting the game. **Close** leaves without saving. Changes take effect the next time the game starts.
 
-The launcher follows your Windows settings: light or dark mode, the accent color, high contrast, and the Windows 11
-or Windows 10 style. It changes with them while it is open.
-
-The line at the bottom left is something a character says in the game. The launcher reads the spoken lines from your
-copy of the game with `dcotemod` and keeps a hundred of them in `%LOCALAPPDATA%\DCoTE Launcher\quotes.txt`. Delete
-that file to pick new ones. No game text comes with the launcher.
-
-| Light | Dark |
-|---|---|
-| ![Graphics, light](images/launcher-graphics-light.png) | ![Graphics, dark](images/launcher-graphics-dark.png) |
+The launcher follows your Windows settings: light or dark mode, the accent color, high contrast, and the Windows 11 or
+Windows 10 style.
 
 ## Display
 
+![Display](images/launcher-display-light.png)
+
 | Setting | What it does |
 |---|---|
-| **Resolution** | **Automatic** reads your monitor's full resolution on every start. On wide displays, menus and HUD elements are centred in a 4:3 area while the 3D view fills the screen |
-| **Custom resolution** | Select the check box to enter a size that isn't in the list. The list is turned off while it's on. A width and height, such as `2560x1440` (1440p), sets both. A width alone, such as `2560`, gives 16:9 |
-| **Display mode** | **Fullscreen (60 Hz)**, **Borderless window** or **Window**. All three survive Alt+Tab |
-| **Vertical field of view** | Drag the slider or focus it and use the arrow keys to set the gameplay camera multiplier from 50% to 160% in 1% steps. Walking, running, and crouching keep their own camera angles and transitions. Set it to 100% for the original framing |
+| **Resolution** | **Automatic** uses your monitor's full resolution on every start. On wide screens, menus and the HUD stay in a centered 4:3 area while the 3D view fills the screen |
+| **Custom resolution** | Select the check box to enter a size that isn't in the list, such as `2560x1440` (1440p). A width alone, such as `2560`, gives 16:9 |
+| **Display mode** | **Fullscreen (60 Hz)**, **Borderless window**, or **Window**. All three survive Alt+Tab |
+| **Vertical field of view** | Widens or narrows the gameplay camera, from 50% to 160%. 100% is the original view |
 | **VSync** | Syncs frames to the display. With it off, a frame limiter keeps the game at 60 fps |
 
-The game is capped at 60 fps to avoid broken scripts and the known stairs and bookcase bugs.
-
-The GOG player settings include separate `FieldOfVision`, `FieldOfVisionSneakMode`, and
-`FieldOfVisionMax` values alongside special camera settings. The launcher multiplies the angle
-chosen by the player camera after its movement-state interpolation. Aspect correction still
-uses the display dimensions. In-game comparison at 4:3, 16:9, and ultrawide is tracked in
-[launcher issue #45](https://github.com/coreydwillis/DCotE-Launcher/issues/45).
+The game is always capped at 60 fps. Above that, scripts break and the known stairs and bookcase bugs appear.
 
 ## Graphics
 
-### Image quality
+![Graphics](images/launcher-graphics-light.png)
+
+### Image Quality
 
 | Setting | What it does |
 |---|---|
-| **Anti-aliasing** | MSAA smooths edges. Higher sample counts cost more GPU time |
+| **Anti-aliasing** | Smooths edges with up to 8x MSAA. Higher levels cost more GPU time |
 | **Texture filtering** | Trilinear, or up to 16x anisotropic |
 
-### Lighting and effects
+### Lighting and Effects
 
 | Setting | What it does |
 |---|---|
-| **Lighting** | **PC** uses the stock shaders. **Xbox** uses the CoCFix profile for lightmaps, character lighting and highlights, and movable objects |
-| **Character lighting** | Follows the lighting preset by default. Choose **PC** to keep stock characters with Xbox scenery, or choose **Xbox** for the reverse |
-| **Character highlights** | Sets specular strength for the Xbox character shaders. A lower setting reduces shine |
-| **Brightness curve** | **PC** keeps the original slider curve. **Xbox** gives a darker picture at the same in-game setting |
-| **Shader pack** | Picks a shader-only pack from the Mods library. Import packs under **Mods**, or add examples from Mod Studio. Selecting a pack here enables it in Mods and deselects the other shader-only packs |
-| **Film grain and scratches** | The game's noise and film scratches, strongest in cutscenes. On by default, as in the original |
-| **Keep videos in 4:3** | Uses side bars on wide displays to preserve the shape of intro videos and prerecorded cutscenes. On by default |
+| **Lighting** | **PC** uses the game's own shaders. **Xbox** uses lighting for scenery, characters, and props adapted from [CoCFix](https://github.com/cerwym/CoCFix) |
+| **Character lighting** | Matches the **Lighting** setting by default. Choose **PC** or **Xbox** to light characters separately from the scenery |
+| **Character highlights** | Sets how strongly characters shine with Xbox character lighting |
+| **Brightness curve** | **Xbox** gives a darker picture at the same in-game brightness |
+| **Shader pack** | Turns on one shader-only mod pack and turns off the others. To combine several, use the **Mods** page |
+| **Film grain and scratches** | The game's noise and film scratches, strongest in cutscenes. On by default |
+| **Keep videos in 4:3** | Adds side bars on wide screens, so intro videos and prerecorded cutscenes keep their shape. On by default |
 
-Choose **PC** under **Lighting** to compare shader packs against the stock game. Shader files supplied by a mod
-take priority for the shaders they replace. Other enabled packs stay in their existing load order. To stack
-several shader packs instead, enable them under **Mods**.
+A shader supplied by a mod takes priority over the **Lighting** setting.
 
 ## Compatibility
 
+![Compatibility](images/launcher-compatibility-light.png)
+
 | Setting | What it does |
 |---|---|
-| **Large Address Aware** | On by default for fresh installs. Lets the 32-bit game use up to 4 GB of memory for large textures and mods |
-| **Single CPU core** | An optional workaround for repeated crashes. It can reduce performance and defaults to off |
-| **Crash reports** | Writes a local report in `Engine\crashes` with exception, display and memory information. On by default |
-| **Crash minidumps** | Adds a small memory dump to the report. Off by default |
+| **Large Address Aware** | Lets the 32-bit game use 4 GB of memory instead of 2 GB, for large textures and mods. New installs turn it on |
+| **Single CPU core** | Try this for repeated crashes. It can reduce performance. Off by default |
+| **Crash reports** | Writes a text report to `Engine\crashes` when the game crashes. On by default |
+| **Crash minidumps** | Saves a small memory dump with the crash report. Off by default |
+
+Reports and dumps stay on your PC.
 
 ## Sound
 
 ![Sound](images/launcher-sound-light.png)
 
-The game mixes its audio in software with FMOD Ex. Audio profile changes take effect on the next game launch.
-
 | Setting | What it does |
 |---|---|
-| **Speakers** | Shows the Windows speaker setup. **Windows sound** opens the Windows settings to change it |
-| **Audio profile** | **Speakers (default)** keeps the original mix. **Headphones (stereo)** requests stereo. **5.1 surround** requests six-channel output |
+| **Speakers** | Shows your Windows speaker setup. **Windows sound** opens the Windows settings to change it |
+| **Audio profile** | **Speakers (default)** keeps the game's own mix. **Headphones (stereo)** requests stereo. **5.1 surround** requests six channels |
 | **Subtitles** | Turns subtitles on or off |
 
-Use **5.1 surround** only with physical surround speakers. On stereo speakers or headphones, loud effects such as
-gunshots may distort and dialogue may drop out, even if Windows reports surround support. If you hear these symptoms,
-choose **Speakers (default)** or **Headphones (stereo)** as appropriate, then restart the game. If FMOD cannot start
-a six-channel mix, the launcher retries in stereo.
-Set volume levels in the game's own menu.
+Use **5.1 surround** only with physical surround speakers. On stereo speakers or headphones, loud effects may distort
+and dialogue may drop out, even if Windows reports surround support.
+
+Set the volume levels in the game's own menu.
 
 ## Mouse & Keyboard
 
 ![Mouse & Keyboard](images/launcher-mouse-keyboard-light.png)
 
-The original turns about 0.35 degrees per mouse count, which was made for 400 DPI mice and is far too fast on a
-modern one. It also turns further when the frame rate drops.
-
 | Setting | What it does |
 |---|---|
-| **Modern mouse control** | The same turn at any frame rate, with no smoothing or acceleration |
-| **Sensitivity** | On the Counter-Strike scale (0.022 degrees x value per count). If you know your value from other shooters, use the same one |
-| **Invert mouse** | Up looks down |
-| **Menu cursor size** | **Automatic** scales the cursor above 720p. **100%** uses the original size |
-| **Key bindings** | Double-click a binding, or select **Change**, then press a key, mouse button or wheel. Esc cancels. Hold Del to clear |
+| **Modern mouse control** | Turns the view by the same amount at any frame rate, with no smoothing or acceleration. The in-game slider is ignored |
+| **Sensitivity** | Uses the Counter-Strike scale. If you know your value from other shooters, enter the same one |
+| **Invert mouse** | Reverses vertical look |
+| **Menu cursor size** | **Automatic** scales the cursor above 720p. **100%** is the original size |
+| **Key bindings** | Double-click a binding, or select **Change**, then press a key, mouse button, or wheel. Esc cancels. Hold Del to clear it |
 
-**Original** and **Modern (WASD)** load a complete key layout. The bindings are saved in the game's own options, so
-the game's menu shows the same layout. They appear after the game has been started once.
+**Original** and **Modern (WASD)** load a complete key layout. Bindings are saved in the game's own options, so they
+appear after you start the game once.
 
 ## Controller
 
@@ -110,12 +96,12 @@ the game's menu shows the same layout. They appear after the game has been start
 
 | Setting | What it does |
 |---|---|
-| **Use controller** | Turns controller support on or off. The status line shows whether a pad is connected |
+| **Use controller** | Turns controller support on or off, and shows whether a controller is connected |
 | **Camera speed** | How fast the right stick turns the view |
-| **Invert camera vertically** | Up looks down |
-| **Vibration** | Plays game rumble on XInput controllers. On by default |
-| **Analog lean** | Click the left stick to toggle sideways leaning. Stick tilt controls how far you lean. Off by default |
-| **Layout** | The button layout, with the keys each button presses. It follows your key bindings |
+| **Invert camera vertically** | Reverses vertical look |
+| **Vibration** | Plays the game's rumble on Xbox (XInput) controllers. On by default |
+| **Analog lean** | Click the left stick to switch leaning on or off, then tilt it to lean. Off by default |
+| **Layout** | Shows what each button does |
 
 See [Controllers](controller.md) for the full layout.
 
@@ -125,47 +111,47 @@ See [Controllers](controller.md) for the full layout.
 
 | Setting | What it does |
 |---|---|
-| **Game language** | The language the game starts in |
-| **Bodies After Death** | Defaults to **Stay 5 Minutes**. Choose **Game Original**, 1, 5 or 15 minutes, or **Never Fade**. An applied Mod Studio or mod-pack policy can override this setting. |
-| **Intro videos** | Which intro videos play at startup. **Skip recommended** skips the copyright notice and the Bethesda logo, and keeps the Headfirst logo, the warning and the Call of Cthulhu intro. **Skip all** skips all five. **Custom** lets you pick each video. Story videos always play |
-| **Allow skipping the legal notice** | Lets you dismiss the legal video with a button press when it plays. On by default |
-| **24-hour time in save names** | With a 12-hour (AM/PM) Windows time format, the game can't overwrite full save slots. This fixes it for the game only |
+| **Game language** | English, German, or French |
+| **Intro videos** | Which intro videos play at startup. **Skip recommended** skips the copyright notice and the Bethesda logo. **Custom** lets you pick each video. Story videos always play |
+| **Allow skipping the legal notice** | Lets you dismiss the copyright notice with a button press when it plays. On by default |
+| **Bodies After Death** | How long bodies stay. See [Bodies After Death](#bodies-after-death) |
+| **24-hour time in save names** | With a 12-hour (AM/PM) Windows time format, the game can't overwrite full save slots. This fixes it, for the game only |
 | **Saved games** | **Open** shows the folder with your saves |
 
 ### Bodies After Death
 
-Choose a policy under **Game > Gameplay > Bodies After Death** and apply it before launching the GOG game.
-The default is **Stay 5 Minutes**. You can also choose **Stay 1 Minute**, **Stay 15 Minutes**, **Never Fade**,
-or **Game Original**. With a timed setting, the original fade animation runs when the wait ends.
-**Never Fade** keeps supported bodies visible until the level unloads. Separate story commands that hide
-or remove a character still apply.
+Sets how long bodies stay after combat and scripted deaths before they fade.
 
-The hook handles both the death fade and the separate combat cleanup timer. An applied Mod Studio project
-or mod pack with an explicit body policy takes precedence. To use the launcher’s choice in a Studio
-project, select **Use Launcher Setting**.
+| Option | What it does |
+|---|---|
+| **Game Original** | Keeps the game's own timing |
+| **Stay 1 Minute**, **Stay 5 Minutes**, **Stay 15 Minutes** | Bodies fade after that time. **Stay 5 Minutes** is the default |
+| **Never Fade** | Bodies stay until the level unloads |
 
-[Mod Studio guide](https://github.com/coreydwillis/DCoTE-mods/blob/main/docs/studio/logic.md#bodies-after-death)
+The story can still hide or remove a character. A mod pack or Mod Studio project can set its own time, which replaces
+this setting. In Mod Studio, select **Use Launcher Setting** to keep the launcher's choice. See the
+[Mod Studio guide](https://github.com/coreydwillis/DCoTE-mods/blob/main/docs/studio/logic.md#bodies-after-death).
 
 ## Cheats
 
-All cheats are off by default. Apply your choices, then restart the game. Use **New Game** once to unlock
-difficulty levels or the cinematics gallery, then return to the menu. Unlocks can remain in your game profile.
+![Cheats](images/launcher-cheats-light.png)
+
+All cheats are off by default. They work with the tested GOG release.
 
 | Group | Options |
 |---|---|
-| **Gameplay** | God mode, infinite ammo, weapons at the start of each level, and doubled escape timers in the air-filled tunnels |
-| **Unlocks** | Difficulty levels, cinematics, bonus content, and the extended ending |
-| **Cutscenes** | Hide the overlay in in-engine cutscenes |
-| **Developer options** | Debug menu (F1), developer continue, fly mode, reach arm, and the new-game map picker |
+| **Gameplay** | God mode, infinite ammo, all weapons, and double escape time in the air-filled tunnels |
+| **Unlocks** | Difficulty levels, the cinematics gallery, bonus content, and the extended ending |
+| **Cutscenes** | Hides film grain and letterboxing in real-time cutscenes |
+| **Developer options** | Debug menu (F1), developer continue, fly mode, reach arm, and a starting map for **New Game** |
 
-Enable the **Debug menu** along with **Start in fly mode** so you can return to normal movement.
-**All weapons** also works with rebuilt GOG level bundles when they retain the verified
-`GeneralPreLevelSetup` script. The other script cheats use stock GOG level archives.
-
-**All weapons** can crash the game during a scripted character action if you carry a gun the level normally
-does not give you. Turn off the cheat and reload from before you received the extra weapons if this happens.
-
-**Hide in-engine cutscene overlays** removes grain and letterboxing from real-time cutscenes. Use **Graphics > Keep videos in 4:3** for prerecorded videos and **Game > Intro videos** to choose which startup videos play.
+- **Difficulty levels and cinematics** - Start a new game once to unlock them. Unlocks can stay in your profile after you
+  turn the cheat off.
+- **Fly mode** - Turn on **Debug menu** as well, so you can return to normal movement with F1.
+- **All weapons** - Carrying a gun the level doesn't normally give you can crash the game during scripted actions. If it
+  does, turn the cheat off and load a save from before you received the weapons.
+- **Mods** - If a mod replaces a level's scripts, cheats that change those scripts are skipped. **All weapons** still
+  works with compatible levels rebuilt by Mod Studio.
 
 ## Mods
 
@@ -177,16 +163,22 @@ Lists your mod packs and applies the ticked ones when you select **Play**. See [
 
 ![About](images/launcher-about-light.png)
 
-Shows the launcher's version, your game folder and version, and the language of the launcher. From here you can
-open this guide (**Readme**), the game's manual, DCoTE Mod Studio's page, the game folder, or **Uninstall**. The
-**Credits** section links to the original HD Patch, DCoTE Mod Studio, CoCFix and the license.
+Shows the launcher's version, your game folder, and the game's version. From here you can:
 
-The launcher is in English or German. **Automatic** follows the Windows language.
+- Change the launcher's language. **Automatic** follows Windows. English and German are available.
+- Open the project page, the game folder, the readme, or DCoTE Mod Studio's page.
+- Open your own copy of the game manual. The launcher asks where the PDF is the first time.
+- Check for updates, or uninstall the launcher.
 
-**Check for updates on start** asks GitHub for a newer launcher at most once a day and offers to open the release
-page. **Check now** asks right away. Nothing is downloaded or installed. Turn the switch off to stop the check.
+**Check for updates on start** asks GitHub for a newer version at most once a day. Nothing is downloaded or installed.
 
-## Use the launcher with a controller
+## Quotes
+
+The line at the bottom left is something a character says in the game. The launcher reads up to 100 lines from your copy
+of the game and keeps them in `%LOCALAPPDATA%\DCoTE Launcher\quotes.txt`. Delete the file to build the list again. No
+game text comes with the launcher.
+
+## Use the Launcher With a Controller
 
 | Button | Action |
 |---|---|
@@ -198,13 +190,8 @@ page. **Check now** asks right away. Nothing is downloaded or installed. Turn th
 
 The bottom bar shows these hints when a controller is connected.
 
-## Known issues
-
-- Skipping an in-game cutscene can crash during a character lookup. The 0.4.10 preview guards one failing lookup and still needs the reported scene retested. [Cutscene crash #63](https://github.com/coreydwillis/DCotE-Launcher/issues/63)
-- Loading screens can pass too quickly to read. The display duration is still under investigation. [Loading screens #61](https://github.com/coreydwillis/DCotE-Launcher/issues/61)
-
 ## Related
 
-- [Getting started](getting-started.md)
+- [Getting Started](getting-started.md)
 - [Controllers](controller.md)
 - [Troubleshooting](troubleshooting.md)

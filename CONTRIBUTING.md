@@ -1,47 +1,58 @@
 # Contributing
 
-How to report a bug, suggest a feature, or submit a change to the launcher.
+Thank you for helping to improve the launcher. This guide covers how to report a problem, suggest a feature, and submit a change.
 
-## Report a Bug or Request a Feature
+## Choose the Right Repository
 
-Search the [launcher issue tracker](https://github.com/coreydwillis/DCotE-Launcher/issues) first. Add useful reproduction details to an existing issue, or [open a new issue](https://github.com/coreydwillis/DCotE-Launcher/issues/new/choose) with the bug or feature template.
+| Topic | Where to go |
+|---|---|
+| The launcher, its setup, the game fixes, or playing mod packs | [Launcher issues](https://github.com/coreydwillis/DCotE-Launcher/issues) |
+| Making mods, DCoTE Mod Studio, or `dcotemod` | [Mod Studio issues](https://github.com/coreydwillis/DCoTE-mods/issues) |
 
-For a bug, include:
+If a problem affects both, open one issue and link it from the other repository.
 
-- The launcher version and your game version, both shown on the **About** page
-- Your Windows version
-- Steps to reproduce, what you expected, and what happened
-- The resolution, display mode and relevant settings for a graphics or display issue
-- `Engine\scripts\CoCHD.log`, if the problem happens in the game. See [Troubleshooting](docs/troubleshooting.md#turn-on-the-diagnostic-log).
+## Report a Bug
 
-Use launcher issues for setup, game fixes, or applying packs in the **Mods** tab. Use [DCoTE Mod Studio's issues](https://github.com/coreydwillis/DCoTE-mods/issues) for making mods or running `dcotemod`. If the problem spans both, link the related issue from the other repository.
+1. Check [Troubleshooting](docs/troubleshooting.md) for known issues and fixes.
+2. Search the [open issues](https://github.com/coreydwillis/DCotE-Launcher/issues). If yours is there, add any new details to it.
+3. Otherwise, [open a bug report](https://github.com/coreydwillis/DCotE-Launcher/issues/new?template=bug_report.yml).
+
+The form asks for what happened, the steps to reproduce it, and your versions. For a crash, attach the newest report from `Engine\crashes` in the game folder.
+
+## Suggest a Feature
+
+Check the [Roadmap](docs/roadmap.md) and the open issues first, then [open a feature request](https://github.com/coreydwillis/DCotE-Launcher/issues/new?template=feature_request.yml). Describe the problem you want to solve, not only the solution.
 
 ## Submit a Pull Request
 
+For a large change, open an issue first so the approach can be agreed before you start.
+
 1. Fork the repository and create a branch from `main`.
 2. Make your change. Keep each pull request to one topic.
-3. Build and test it:
+3. Build and test it. See [Development](docs/development.md) for the tools you need.
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File build.ps1
-   powershell -ExecutionPolicy Bypass -File tests\e2e.ps1 -GameCopy "<a copy of the game folder>"
+   powershell -ExecutionPolicy Bypass -File tests\e2e.ps1 -GameCopy "<clean copy of the game folder>"
    ```
 
-4. If you changed how the launcher looks, check it in light and dark mode and update the screenshots with `tools\screenshots.ps1`.
-5. Update `docs\` and `README.txt` if you changed a setting or page.
-6. Open the pull request and fill in the template. Link the issue that it addresses.
+   Use a copy of the game without the launcher installed. The test installs, updates, and uninstalls the launcher in that folder.
 
-Every pull request is reviewed before it's merged.
+4. If you changed a page or setting, update `docs\` and `README.txt`, and check it in light and dark mode.
+5. Open the pull request, fill in the template, and link the related issue.
 
-## Guidelines
+The maintainer reviews every contributed pull request before it's merged.
 
-- **No game content** - Don't commit game files, art, videos, sounds, scripts, or extracts from them. Short identifiers such as file names, offsets, and byte patterns are fine.
-- **Licenses** - Only bring in code under a compatible license, and credit it in [CREDITS.md](CREDITS.md) and [THIRD-PARTY.txt](THIRD-PARTY.txt). Don't change the required notice in [LICENSE](LICENSE).
-- **Windows look** - Build new screens from the controls in `src\common\Theme.cs` so they match the rest of the launcher.
-- **Safe installs** - Back up anything the setup changes in the game folder, and restore it on uninstall. `tests\e2e.ps1` checks this.
-- **Docs** - Keep sentences short. Use bold for buttons and pages. Don't use em or en dashes.
+## Project Rules
 
-## Related Articles
+- **No game content** - Don't submit game files, art, video, sound, scripts, or extracts from them, in pull requests or issues. File names, offsets, and short byte patterns are fine.
+- **Compatible licenses** - Only include code you wrote or code under a compatible license. Credit it in [CREDITS.md](CREDITS.md) and [THIRD-PARTY.txt](THIRD-PARTY.txt). Don't change the required notice in [LICENSE](LICENSE).
+- **Safe installs** - Back up any game file the setup changes, and restore it on uninstall.
+- **Consistent design** - Build launcher pages from the controls in `src\common\Theme.cs`.
+- **Clear documentation** - Write short, plain sentences. Use bold for buttons and pages. Don't use em or en dashes.
 
-- [Development](docs/development.md) - Build from source and the repository layout.
-- [Roadmap](docs/roadmap.md) - What's planned next.
+## Related
+
+- [Development](docs/development.md) - Build from source, run the tests, and find your way around the code.
+- [Technical Notes](docs/technical-notes.md) - How the fixes work.
+- [Roadmap](docs/roadmap.md) - What works today and what's planned.

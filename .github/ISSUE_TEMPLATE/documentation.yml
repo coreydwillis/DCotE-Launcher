@@ -1,0 +1,17 @@
+name: Documentation issue
+description: Report something in the guides that is wrong, unclear, or missing.
+labels: [documentation]
+body:
+  - type: input
+    id: page
+    attributes:
+      label: Page or topic
+      description: Paste a link, or name the page or topic.
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong, unclear, or missing?
+    validations:
+      required: true

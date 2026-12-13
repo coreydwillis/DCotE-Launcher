@@ -1011,7 +1011,10 @@ namespace CoCHD
             var links = new FlowLayoutPanel { BackColor = Color.Transparent, AutoSize = true, WrapContents = true, Location = new Point(0, y), MaximumSize = new Size(PageW, 0) };
             links.Controls.Add(new Link(T.Get("info_link_original"), Product.Original) { Margin = new Padding(0, 0, 20, 4) });
             links.Controls.Add(new Link("DCoTE Mod Studio", Product.ModStudio) { Margin = new Padding(0, 0, 20, 4) });
-            links.Controls.Add(new Link("CoCFix", "https://github.com/cerwym/CoCFix") { Margin = new Padding(0, 0, 20, 4) });
+            links.Controls.Add(new Link("CoCFix by cerwym", "https://github.com/cerwym/CoCFix") { Margin = new Padding(0, 0, 20, 4) });
+            links.Controls.Add(new Link("ThirteenAG", "https://github.com/ThirteenAG") { Margin = new Padding(0, 0, 20, 4) });
+            links.Controls.Add(new Link("sucklead", "https://github.com/sucklead") { Margin = new Padding(0, 0, 20, 4) });
+            links.Controls.Add(new Link("PCGamingWiki", "https://www.pcgamingwiki.com/wiki/Call_of_Cthulhu:_Dark_Corners_of_the_Earth") { Margin = new Padding(0, 0, 20, 4) });
             links.Controls.Add(new Link(T.Get("info_link_license"), "https://polyformproject.org/licenses/noncommercial/1.0.0") { Margin = new Padding(0, 0, 20, 4) });
             p.Controls.Add(links);
             return p;

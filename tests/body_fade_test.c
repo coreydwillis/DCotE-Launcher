@@ -18,7 +18,7 @@ static void put_call(BYTE *at, void *target, int nops)
 
 #include "../src/asi/body_fade.h"
 
-static BYTE actor[0x50], controller[17 * 0x54];
+static BYTE actor[0x1CC], death_state[0x14], controller[17 * 0x54];
 static float clock_seconds;
 static int blends, removals, resets;
 static const int actor_id = 75;
@@ -51,6 +51,26 @@ static BYTE __fastcall deactivate(void *self, void *unused, int id)
 static void __fastcall update(void *self, void *unused) { (void)self; (void)unused; }
 static void __fastcall reset(void *self, void *unused) { (void)self; (void)unused; resets++; }
 
+static void __fastcall update_actor(void *self, void *unused)
+{
+    BYTE *character = self;
+    float death_time;
+    (void)unused;
+    memcpy(&death_time, death_state + 0x10, sizeof(death_time));
+    if (death_state[0] && clock_seconds >= death_time + 5.0f)
+        character[0x4C] = 1;
+}
+
+static void start_combat_death(float time)
+{
+    const BYTE *state = death_state;
+    death_state[0] = 1;
+    actor[0x4C] = 0;
+    memcpy(death_state + 0x10, &time, sizeof(time));
+    memcpy(actor + 0x1A0, &state, sizeof(state));
+    clock_seconds = time;
+}
+
 static void tick(float time)
 {
     clock_seconds = time;
@@ -67,45 +87,82 @@ int main(void)
     body_blend = blend;
     body_update = update;
     body_reset = reset;
+    body_update_actor = update_actor;
     body_deactivate = deactivate;
     body_hold = 60;
 
-    hold_animation_body(NULL, NULL, actor);
+    start_combat_death(0);
+    clock_seconds = 2;
+    hold_animation_body(death_state, NULL, actor);
+    clock_seconds = 5;
+    hold_combat_cleanup(actor, NULL);
+    assert(actor[0x4C] == 0 && pending_bodies[0].removal_deferred);
     tick(59.9f);
     assert(blends == 0 && removals == 0);
     tick(60);
     assert(blends == 1);
+    hold_combat_cleanup(actor, NULL);
+    assert(actor[0x4C] == 0);
     tick(65);
-    assert(removals == 0);
+    hold_combat_cleanup(actor, NULL);
+    assert(actor[0x4C] == 1 && removals == 0);
+    tick(150);
+    assert(blends == 1); /* Completing cleanup must not requeue the same actor. */
 
+    actor[0x44]++;
+    start_combat_death(150);
+    clock_seconds = 155;
+    hold_combat_cleanup(actor, NULL); /* Some deaths never reach the animation callback. */
+    assert(actor[0x4C] == 0);
+    tick(209.9f);
+    assert(blends == 1);
+    tick(210);
+    assert(blends == 2);
+    tick(215);
+    hold_combat_cleanup(actor, NULL);
+    assert(actor[0x4C] == 1);
+
+    actor[0x44]++;
+    death_state[0] = 0;
     assert(hold_scripted_body(NULL, NULL, actor) == 5.0f);
     assert(hold_scripted_cleanup(NULL, NULL, actor_id) == 1);
     assert(hold_scripted_cleanup(NULL, NULL, actor_id + 1) == 1 && removals == 1);
     for (int slot = 0; slot < 16; slot++)
         controller[0x54 + slot * 0x54] = 1;
-    tick(125);
-    assert(blends == 1 && removals == 1);
-    controller[0x54] = 0;
-    tick(126);
+    tick(275);
     assert(blends == 2 && removals == 1);
-    tick(131);
+    controller[0x54] = 0;
+    tick(276);
+    assert(blends == 3 && removals == 1);
+    tick(281);
     assert(removals == 2);
 
+    actor[0x44]++;
     hold_animation_body(NULL, NULL, actor);
     actor[0x44]++; /* Same address and name, different actor instance. */
-    tick(200);
-    assert(blends == 2);
+    tick(400);
+    assert(blends == 3);
 
     body_hold = 0;
-    hold_animation_body(NULL, NULL, actor);
+    start_combat_death(400);
+    clock_seconds = 405;
+    hold_combat_cleanup(actor, NULL);
+    tick(900);
+    hold_combat_cleanup(actor, NULL);
+    assert(actor[0x4C] == 0 && blends == 3);
+    actor[0x4C] = 1; /* Removal already requested by another system. */
+    hold_combat_cleanup(actor, NULL);
+    assert(actor[0x4C] == 1);
+    actor[0x44]++;
+    death_state[0] = 0;
     assert(hold_scripted_body(NULL, NULL, actor) == 5.0f);
     hold_scripted_cleanup(NULL, NULL, actor_id);
     tick(1000);
-    assert(blends == 2 && removals == 2);
+    assert(blends == 3 && removals == 2);
     reset_held_bodies(controller, NULL);
     assert(resets == 1);
     hold_scripted_cleanup(NULL, NULL, actor_id);
     assert(removals == 3);
-    puts("PASS timed combat and script fades, full fade controller, actor reuse and level reset");
+    puts("PASS combat despawn with and without a death note, scripted cleanup, Never Fade, actor reuse and level reset");
     return 0;
 }

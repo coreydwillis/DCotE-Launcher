@@ -2744,6 +2744,20 @@ namespace CoCHD
                 "Launcher  ·  Version {0}",
                 "ランチャー  ·  バージョン {0}",
                 "Launcher  ·  Verze {0}" } },
+            { "mods_overlap", new[] {
+                "Überlappende Dateien in aktiven Paketen",
+                "Overlapping files in enabled packs",
+                "Archivos en común entre los paquetes activos",
+                "Fichiers communs aux packs activés",
+                "有効なパック間で重複するファイル",
+                "Překrývající se soubory v zapnutých balíčcích" } },
+            { "mods_overlap_winner", new[] {
+                "{0} (aus {1})",
+                "{0} (from {1})",
+                "{0} (de {1})",
+                "{0} (depuis {1})",
+                "{0}（{1} から）",
+                "{0} (z balíčku {1})" } },
             { "mods_note", new[] {
                 "Mod-Pakete aus dem Ordner mods\\ModPacks des Spiels. Angehakte Pakete werden beim Spielen angewandt. Ändern zwei Pakete dasselbe, gewinnt das untere.",
                 "Mod packs from the game's mods\\ModPacks folder. Ticked packs are applied when you select Play. Where two packs change the same thing, the lower one wins.",

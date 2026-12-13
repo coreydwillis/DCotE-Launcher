@@ -28,7 +28,8 @@ The version is in `src\common\Text.cs` (`Version.Text`), both `AssemblyInfo.cs` 
 strings in `src\asi\cochd.c`. The macOS and Linux previews read theirs from `platforms\shared\product.json`.
 
 `src\common\ModPacks.cs` and `MiniJson.cs` are copied from DCoTE Mod Studio's `src/shared`. Change them there and copy
-them here, so the launcher and `dcotemod.exe` read mod packs the same way. `tests\shared_sources_test.ps1` compares them.
+them here, so the launcher and `dcotemod.exe` read mod packs the same way. `tests\shared_sources_test.ps1` compares them, and
+runs on GitHub for every pull request.
 
 ## Releases
 

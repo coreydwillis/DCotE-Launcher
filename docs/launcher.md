@@ -10,7 +10,7 @@ Windows 10 style.
 
 ## Show Only the Core Settings
 
-The **KISS** switch at the top right (Keep It Simple Stupid) hides everything you don't need to get the game running. It's
+The **KISS** switch at the top right hides everything you don't need to get the game running. Hover over it to see **Keep It Simple Stupid**. It's
 off by default, and the launcher remembers your choice.
 
 | Page | What stays |

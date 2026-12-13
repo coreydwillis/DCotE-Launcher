@@ -1,5 +1,4 @@
 # Keeps the launcher's languages in sync: every text in every language, and no outdated translations.
-# Also compares the source files shared with DCoTE Mod Studio.
 name: Languages
 
 on:
@@ -23,11 +22,3 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'origin/main' }}
         run: ./tests/languages_test.ps1 -Base $env:BASE
-
-  shared-sources:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - name: Compare the code shared with DCoTE Mod Studio
-        shell: pwsh
-        run: ./tests/shared_sources_test.ps1

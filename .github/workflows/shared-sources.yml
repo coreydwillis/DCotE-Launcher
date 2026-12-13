@@ -1,0 +1,20 @@
+# Checks that the launcher and Mod Studio use the same mod-pack code.
+name: Shared Sources
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shared-sources:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare the code shared with DCoTE Mod Studio
+        shell: pwsh
+        run: ./tests/shared_sources_test.ps1

@@ -78,7 +78,11 @@ multiply the strength. At 0, the game skips the effect.
 ## Control Drift
 
 `0x53E4E0` turns the directions of the player's controls (`thiscall`, a float angle, and 0 for the Control Rotate effect or 1
-for dizziness). Detour it and multiply the angle.
+for dizziness). The angle is in degrees. Detour it and lower the angle.
+
+Don't multiply the angle as it is. The game calls this every frame, and while Control Rotate is off, the angle is -360, a
+whole turn. At 50% that would become -180, and the player would walk backward. Work out how far the angle is from
+straight first (0 to 180), then multiply that.
 
 ## Check It
 

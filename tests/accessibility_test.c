@@ -86,6 +86,8 @@ static void __fastcall s_ramp(void *a, void *b, WORD *r) { int i; for (i = 0; i 
 static void __stdcall s_set_ramp(void *dev, UINT chain, DWORD flags, WORD *r) { ramp_mid = r[100]; }
 static void *dev_vtable[32], *device[1] = { dev_vtable }, *d3d_state[40];
 static void *__cdecl s_state(void) { return d3d_state; }
+static BYTE player_controls[0x200];
+static void *__cdecl s_controls(void) { *(void **)(player_controls + 0x1CC) = player_controls; return player_controls; }
 static void *__cdecl s_config(void) { return config; }
 static void __fastcall s_rotate(void *a, void *b, float angle, int mode) { rotate_value = angle; }
 static void __fastcall s_text(void *a, void *b, DWORD c) { text_color = c; }
@@ -153,6 +155,13 @@ static float run_distort(DWORD vtable, float v)
     return *(float *)(effect + 0x0C);
 }
 
+/* the Control Rotate effect's own function, which the game calls every frame: 0 = the effect is off */
+static float run_control_rotate(float strength)
+{
+    ((SelfFloat_t)0x560570)(subs, NULL, strength);
+    return rotate_value;
+}
+
 static float run_rotate(float v)
 {
     static BYTE controls[0x200];
@@ -180,7 +189,7 @@ int main(int argc, char **argv)
     stub(0x401350, s_ret); stub(0x401290, s_state); stub(0x456230, s_ret); stub(0x456250, s_ret);
     d3d_state[0x68 / 4] = device;
     dev_vtable[0x54 / 4] = s_set_ramp;
-    stub(0x4B1B80, s_config); stub(0x43C120, s_ret4); stub(0x5462C0, s_rotate);
+    stub(0x540EC0, s_controls); stub(0x4B1B80, s_config); stub(0x43C120, s_ret4); stub(0x5462C0, s_rotate);
     *(float *)(config + 0x618) = 0.04f;
     *(float *)(config + 0x620) = 0.8f;
     *(float *)(config + 0x624) = 0.6f;
@@ -189,6 +198,7 @@ int main(int argc, char **argv)
     run_shake();
     stock_angle = angles[0];
     stock_rumble = rumble_value;
+    check(near_(run_control_rotate(0), -360) && near_(run_control_rotate(0.5f), 0), "the game's own Control Rotate rests at a whole turn");
     run_subtitles(0);
     stock_text = text_color;
     check(near_(stock_angle, -0.25f) && near_(stock_rumble, 0.5f), "the game's own shake runs in the test");
@@ -204,7 +214,7 @@ int main(int argc, char **argv)
     check(near_(angles[0], stock_angle) && near_(angles[1], stock_angle) && near_(angles[2], -stock_angle) &&
           near_(rumble_value, stock_rumble), "default: shake and vibration as in the game");
     check(text_color == stock_text && back_color == 0xCC000000 && near_(*(float *)(subs + 0x988), 0.04f), "default: subtitles as in the game");
-    check(run_flash(255, 0) == 255 && near_(run_distort(0x632118, 0.8f), 0.8f) && near_(run_rotate(1), 1), "default: flashes, distortion and drift as in the game");
+    check(run_flash(255, 0) == 255 && near_(run_distort(0x632118, 0.8f), 0.8f) && near_(run_rotate(1), 1) && near_(run_control_rotate(0), -360) && near_(run_control_rotate(0.9f), 288), "default: flashes, distortion and drift as in the game");
 
     set(0xFFE14D, 1.5f, 1, 0.5f);
     run_shake();
@@ -219,7 +229,20 @@ int main(int argc, char **argv)
     check(run_flash(255, 0) >= 176 && ramp_mid <= 178 && run_flash(0, 0) == 0, "50%: half the white flash, black stays");
     check(near_(run_distort(0x632118, 0.8f), 0.4f) && near_(run_distort(0x6320F0, 1), 0.5f) && near_(run_distort(0x6320BC, 1), 0.5f) &&
           near_(run_distort(0x632064, 1), 0.5f) && near_(run_distort(0x632338, 1), 1), "50%: half the distortion, other effects stay");
-    check(near_(run_rotate(1), 0.5f), "50%: half the control drift");
+    check(near_(run_rotate(20), 10) && near_(run_rotate(-20), -10), "50%: half the control drift");
+    check(near_(run_control_rotate(0), 0) && near_(run_control_rotate(0.25f), -90) && near_(run_control_rotate(0.5f), 0) &&
+          near_(run_control_rotate(1), 0), "50%: the controls are straight while the effect is off");
+    {
+        float v, last = run_control_rotate(0), now;
+        BOOL smooth = TRUE;
+        for (v = 0.001f; v <= 1; v += 0.001f, last = now) {
+            now = run_control_rotate(v);
+            smooth &= fabs(now - last) < 1 && fabs(now) <= 90.01;
+        }
+        check(smooth, "50%: the controls turn without jumps, at most half as far");
+    }
+    set(-1, 1, -1, 0.11f);
+    check(near_(run_control_rotate(0), 0) && near_(run_rotate(0), 0), "11%: the controls are straight while the effect is off");
 
     set(-1, 1, 0, 0);
     run_shake();

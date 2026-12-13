@@ -19,6 +19,35 @@ static void put_call(BYTE *at, void *target, int nops)
 }
 
 #include "../src/asi/body_fade.h"
+#include "../src/asi/script_fixes.h"
+
+static __declspec(naked) void test_zero_result(void)
+{
+    __asm ret
+}
+
+static __declspec(naked) void *lookup_experience_fixture(void *character)
+{
+    __asm {
+        mov eax, [esp+4]
+        call check_experience_float_actor
+        ret
+    }
+}
+
+static void verify_experience_lookup(void)
+{
+    BYTE character[0x180] = { 0 };
+    int experience = 1;
+    void *state = &experience;
+    experience_float_zero = (BYTE *)test_zero_result;
+    assert(lookup_experience_fixture(NULL) == NULL);
+    assert(lookup_experience_fixture(character) == NULL);
+    memcpy(character + 0x17C, &state, sizeof(state));
+    assert(lookup_experience_fixture(character) == state);
+    init_script_fixes(); /* The fixture's executable is deliberately unsupported. */
+    puts("PASS failed experience lookups return zero and valid lookups keep their data");
+}
 
 static BYTE actor[0x1CC], death_state[0x14], controller[17 * 0x54];
 static float clock_seconds;
@@ -129,6 +158,7 @@ static void verify_body_fade_config(void)
 
 int main(void)
 {
+    verify_experience_lookup();
     verify_body_fade_config();
     init_body_fade(); /* The fixture executable does not match the GOG build. */
     strcpy_s((char *)actor + 1, sizeof(actor) - 1, "Police6");

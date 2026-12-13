@@ -132,6 +132,20 @@ See [Controllers](controller.md) for the full layout.
 | **24-hour time in save names** | With a 12-hour (AM/PM) Windows time format, the game can't overwrite full save slots. This fixes it for the game only |
 | **Saved games** | **Open** shows the folder with your saves |
 
+### Bodies After Death
+
+Choose a policy under **Game > Gameplay > Bodies After Death** and apply it before launching the GOG game.
+The default is **Stay 5 Minutes**. You can also choose **Stay 1 Minute**, **Stay 15 Minutes**, **Never Fade**,
+or **Game Original**. With a timed setting, the original fade animation runs when the wait ends.
+**Never Fade** keeps supported bodies visible until the level unloads. Separate story commands that hide
+or remove a character still apply.
+
+The hook handles both the death fade and the separate combat cleanup timer. An applied Mod Studio project
+or mod pack with an explicit body policy takes precedence. To use the launcher’s choice in a Studio
+project, select **Use Launcher Setting**.
+
+[Mod Studio guide](https://github.com/coreydwillis/DCoTE-mods/blob/main/docs/studio/logic.md#bodies-after-death)
+
 ## Cheats
 
 All cheats are off by default. Apply your choices, then restart the game. Use **New Game** once to unlock
@@ -183,6 +197,11 @@ page. **Check now** asks right away. Nothing is downloaded or installed. Turn th
 | Start / Options | **Play** |
 
 The bottom bar shows these hints when a controller is connected.
+
+## Known issues
+
+- Skipping an in-game cutscene can crash during a character lookup. The 0.4.10 preview guards one failing lookup and still needs the reported scene retested. [Cutscene crash #63](https://github.com/coreydwillis/DCotE-Launcher/issues/63)
+- Loading screens can pass too quickly to read. The display duration is still under investigation. [Loading screens #61](https://github.com/coreydwillis/DCotE-Launcher/issues/61)
 
 ## Related
 

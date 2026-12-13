@@ -1,6 +1,6 @@
 # Controllers
 
-> Play with an Xbox or PlayStation controller, with the Xbox version's layout.
+> Play with an Xbox or PlayStation controller, with a modern button layout.
 
 The PC version only supports keyboard and mouse. The launcher turns controller input into your key bindings, so a change
 to your bindings applies to the controller too. Mouse and keyboard keep working, and you can connect or disconnect the
@@ -18,18 +18,18 @@ PlayStation controllers don't need Steam Input or DS4Windows. If an XInput contr
 
 ## Layout
 
-The default layout follows the Xbox version's manual (**Controller Configuration 1**).
+The default layout follows current first-person games.
 
 | Button | Action | Button | Action |
 |---|---|---|---|
 | Left stick | Move (speed follows the tilt) | LB / L1 | Quick heal |
-| Right stick | Look | RB / R1 | Inventory |
+| Right stick | Look | RB / R1 | Next weapon |
 | RT / R2 | Fire | Right stick click | Sneak |
-| LT / L2 | Aim | View / Share / Create | Skip scene |
+| LT / L2 | Aim | View / Share / Create | Inventory |
 | A / Cross | Action | Start / Options | Menu |
-| B / Circle | Crouch | D-pad up | Next weapon |
-| X / Square | Jump | D-pad down | Show or hide weapon |
-| Y / Triangle | Reload | D-pad left and right | Lean left or right |
+| B / Circle | Crouch | D-pad up | Skip scene |
+| X / Square | Reload | D-pad down | Show or hide weapon |
+| Y / Triangle | Jump | D-pad left and right | Lean left or right |
 
 In menus, the d-pad selects entries, either stick moves the pointer, A or Cross confirms, and Start or Options goes back.
 

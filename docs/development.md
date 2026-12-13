@@ -45,6 +45,7 @@ powershell -ExecutionPolicy Bypass -File tests\sony_parse_test.ps1
 powershell -ExecutionPolicy Bypass -File tests\options_test.ps1
 # Sharp Corners and ReShade, with made-up files (build first)
 powershell -ExecutionPolicy Bypass -File tests\addons_test.ps1
+powershell -ExecutionPolicy Bypass -File tests\czech_dub_test.ps1
 # The KISS switch (build first)
 powershell -ExecutionPolicy Bypass -File tests\simple_view_test.ps1 -GameCopy "<copy with the launcher's files>"
 ```
@@ -57,6 +58,13 @@ Command Prompt**, after a build has created `out`:
 ```bat
 cl /O1 /MT /D_CRT_SECURE_NO_WARNINGS tests\body_fade_test.c /Fo:out\ /Fe:out\body_fade_test.exe user32.lib
 out\body_fade_test.exe
+```
+
+`tests\corona_render_test.c` draws the lamp glow with Direct3D 9 and checks its brightness and depth:
+
+```bat
+cl /O1 /MT /I src\asi tests\corona_render_test.c /Fo:out\ /Fe:out\corona_render_test.exe d3d9.lib user32.lib
+out\corona_render_test.exe
 ```
 
 `tests\weapon_switch_test.c` checks the **All weapons** script search against a script from your own copy of the game.
@@ -84,7 +92,7 @@ out\body_fade_test.exe
 | Setup | `/snapshot=<folder>` | Saves a picture of the window as `setup-<light\|dark>.png`, then exits |
 | Launcher, setup | `/demo=<folder>` | Opens a clean copy of the game and shows it under a neutral path (screenshots) |
 | Launcher, setup | `/theme=light\|dark` | Uses light or dark mode, whatever Windows is set to |
-| Launcher, setup | `/lang=de\|en\|es\|fr\|ja` | Sets the language |
+| Launcher, setup | `/lang=de\|en\|es\|fr\|ja\|cs` | Sets the language |
 | Launcher | `/update-check` | Checks GitHub for a newer release on start, even if it was checked today |
 | Launcher | `/keys=modern\|original` | Applies a key layout to the game's options without opening the window |
 | Setup | `/install /silent /dir="<game folder>"` | Installs without a window. Add `/nodesktop`, `/nostartmenu`, `/nolaa` or `/intros` to change the options. An update keeps the Large Address Aware and intro video settings from the launcher unless you pass `/nolaa` or `/intros` |
@@ -111,7 +119,7 @@ Windows 10. They follow the light, dark, and high contrast modes and the accent 
 
 ## Languages
 
-The launcher and setup are in German, English, Spanish, French, and Japanese. English is the reference. A text that
+The launcher and setup are in German, English, Spanish, French, Japanese, and Czech. English is the reference. A text that
 changes in one language has to change in all of them, in the same pull request.
 
 Each text in `src\common\Text.cs` has one line per language, in the order of `T.Languages`:

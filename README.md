@@ -28,7 +28,7 @@ The launcher replaces the game's original launcher. It fixes the problems the PC
 - **Graphics** - Anti-aliasing, texture filtering, Xbox lighting and brightness, film grain, and 4:3 videos.
 - **Texture Pack and ReShade** - Add your downloads of Sharp Corners of the Earth and ReShade, and turn them on or off.
 - **Mouse and Keyboard** - The same mouse look at any frame rate, and key bindings you can change before you play.
-- **Controllers** - Xbox, DualShock 4, and DualSense controllers with the original Xbox layout.
+- **Controllers** - Xbox, DualShock 4, and DualSense controllers with a modern button layout.
 - **Bodies After Death** - Choose how long bodies stay after a fight, from the game's own timing to never fading.
 - **Cheats** - Optional gameplay cheats, unlocks, and developer options.
 - **Mod Packs** - Import and play packs made with [DCoTE Mod Studio](https://github.com/coreydwillis/DCoTE-mods).

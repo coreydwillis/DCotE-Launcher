@@ -44,6 +44,7 @@ Display
 Graphics
 --------
   * MSAA anti-aliasing and up to 16x anisotropic texture filtering.
+  * A glow around lamps, which the PC version leaves out. Can be turned off.
   * Xbox lighting and brightness presets, and 4:3 framing for prerecorded videos.
   * Sharp Corners of the Earth (HD textures by Ridiculous Death): download it from Nexus Mods
     and choose the files on the Graphics page. The game's own files aren't replaced.
@@ -102,10 +103,9 @@ Controller
   or a PlayStation controller (DualShock 4 or DualSense, read directly over USB or Bluetooth,
   with no Steam or DS4Windows needed) into the keys of your key bindings, so changed bindings
   apply to the pad too.
-  * Layout as in the Xbox version's manual: left stick walk, right stick look, RT fire,
-    LT aim, A action, X jump, B crouch, Y reload, right stick click sneak, View skip scene,
-    Start menu, LB quick heal, RB inventory, d-pad up next weapon, d-pad down show or hide
-    weapon, d-pad left and right lean.
+  * Layout: left stick walk, right stick look, RT fire, LT aim, A action, B crouch, X reload,
+    Y jump, right stick click sneak, View inventory, Start menu, LB quick heal, RB next weapon,
+    d-pad up skip scene, d-pad down show or hide weapon, d-pad left and right lean.
     PlayStation: Cross = A, Circle = B, Square = X, Triangle = Y, L1/R1 = LB/RB,
     L2/R2 = LT/RT, Share/Create = View, Options = Start.
   * Walking speed follows the tilt, as on the Xbox: a light tilt sneaks, a full tilt walks.
@@ -141,6 +141,8 @@ Notes
 
 Versions
 --------
+  0.4.19 Lamps glow. Czech dub support and Czech launcher. New default controller buttons, with
+         the inventory on View.
   0.4.18 New Settings page with language, updates, crash reports, reset and uninstall.
   0.4.17 Switches slide, as in Windows 11.
   0.4.16 The launcher and setup are also in Spanish, French and Japanese.

@@ -1,10 +1,42 @@
 # Fix Guide: Lighting and Sound
 
-> Xbox lighting, the Xbox brightness curve, and speaker modes.
+> Lamp glow, Xbox lighting, the Xbox brightness curve, and speaker modes.
 
-Addresses are for the [GOG build](README.md#the-game-build). These features are adapted from
-[CoCFix](https://github.com/cerwym/CoCFix) by [cerwym](https://github.com/cerwym) (MIT). If you use them, keep its
+Addresses are for the [GOG build](README.md#the-game-build). Xbox lighting, the brightness
+curve, and the speaker modes are adapted from [CoCFix](https://github.com/cerwym/CoCFix) by [cerwym](https://github.com/cerwym) (MIT). If you use them, keep its
 [license notice](../../payload/licenses/CoCFix-MIT.txt).
+
+## Lamp Glow
+
+**Source:** [`src/asi/lamp_glow.h`](../../src/asi/lamp_glow.h) and [`corona_render.h`](../../src/asi/corona_render.h).
+**Setting:** `[Enhancements] LampGlow`. **Test:** `tests/corona_render_test.c`.
+
+Every lamp in the levels has a `CORONA` object with an intensity, a size, and a range. The PC version loads them but never
+draws them. The calls that prepare and draw the glow pass, at `0x4714A3` and `0x471701`, weren't reached in any test run.
+
+Don't call the game's glow pass yourself. Its textures aren't set up, and the game crashes in Direct3D.
+
+Instead, draw your own glow:
+
+1. Detour the corona setup at `0x51E580`. It finds the lamp's node and calls `0x51E560` for each render group.
+2. Detour `0x51E560`. Remember each group with the corona's size (`+0x2C`) and range (`+0x30`). Both point to a property with
+   its value at `+8`.
+3. Replace the call at `0x46DE6E`, which draws each group in the scene. After the original call, draw a glow if the group is
+   a remembered lamp.
+4. Use the group's current intensity, the low 6 bits of the byte at `+0x39`. Scripts set it to 0 to turn a lamp off.
+
+The glow is two additive sprites, both tested against the scene's depth. The wide one sits at the lamp's center. The small,
+bright one is moved toward the camera by the lamp's radius, at most 60 cm, so the lamp's own glass doesn't hide it.
+
+Lanterns at the mansion's gate have size 6. Wall lamps have 1.5 to 3, and get as little as half the brightness and a smaller
+radius. At full brightness, their glass turns into a white ball.
+
+### Look Out For
+
+- Restore all Direct3D state after drawing, including the vertex stream. `DrawPrimitiveUP` clears it.
+- Draw only when the render target is the size of the back buffer.
+- All glows are warm white. The game's own glow color hasn't been found.
+- Stoves and fireplaces have no `CORONA` object, so they don't glow.
 
 ## Xbox Lighting
 

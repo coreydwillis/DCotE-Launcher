@@ -46,7 +46,7 @@ namespace CoCHD
         InkLabel lblResolution, lblFov;
         // graphics
         FluentCombo cbLighting, cbCharacterLighting, cbCharacterSpecular, cbBrightness, cbMsaa, cbAniso;
-        CheckBox chkGrain, chkPillarboxVideos;
+        CheckBox chkGrain, chkLampGlow, chkPillarboxVideos;
         // compatibility
         CheckBox chkSingleCore, chkLaa, chkCrashReport, chkCrashDump;
         // sound
@@ -64,7 +64,7 @@ namespace CoCHD
         FluentSlider slPadLook;
         InkLabel lblPadLook, lblPadStatus;
         // game
-        FluentCombo cbLanguage;
+        FluentCombo cbLanguage, cbVoiceLanguage;
         FluentCombo cbBodyFade;
         CheckBox chkSaveTime, chkLegalSkip;
         readonly Dictionary<string, CheckBox> cheatChecks = new Dictionary<string, CheckBox>();
@@ -700,6 +700,7 @@ namespace CoCHD
                 Options("0", "0%", "25", "25%", "50", "50%", "75", "75%", "100", "100%"), T.Get("enh_specular_desc"));
             cbLighting.SelectedIndexChanged += (o, e) => UpdateSpecularAvailability();
             cbCharacterLighting.SelectedIndexChanged += (o, e) => UpdateSpecularAvailability();
+            chkLampGlow = Toggle(p, ref y, Theme.GlyphFilter, T.Get("enh_glow"), T.Get("enh_glow_desc"));
             cbBrightness = ComboRow(p, ref y, Theme.GlyphDisplay, T.Get("enh_brightness"),
                 Options("PC", "PC", "Xbox", "Xbox"), T.Get("enh_brightness_desc"));
             shaderProfile = ComboRow(p, ref y, Theme.GlyphFilter, T.Get("gfx_shader_profile"),
@@ -752,6 +753,7 @@ namespace CoCHD
         void LoadDefaults()
         {
             s = PatchSettings.Defaults(dir, Value(cbLanguage), ShippedIni());
+            s.CzechDub = Value(cbVoiceLanguage) == "cs";
             options.Apply(GameOptions.ModernLayout());
             options.InvertMouse = false;
             tbResolution.Text = "";
@@ -852,15 +854,15 @@ namespace CoCHD
             Func<string, string> act = id => GameOptions.Action(id).Name;
             var rows = new[]
             {
-                // the Xbox version's default layout (manual: Controller Configuration 1)
+                // pad_buttons in src/asi/cochd.c
                 new[] { T.Get("pad_lstick"), T.Get("pad_move"), "LB / L1", act("heal") },
-                new[] { T.Get("pad_rstick"), T.Get("pad_lookaround"), "RB / R1", act("inv") },
+                new[] { T.Get("pad_rstick"), T.Get("pad_lookaround"), "RB / R1", T.Get("pad_nextweapon") },
                 new[] { "RT / R2", act("fire"), T.Get("pad_r3"), act("sneak") },
-                new[] { "LT / L2", act("aim"), T.Get("pad_view"), act("skip") },
+                new[] { "LT / L2", act("aim"), T.Get("pad_view"), act("inv") },
                 new[] { T.Get("pad_a"), act("action"), "Menu / Options", T.Get("pad_menu") },
-                new[] { T.Get("pad_b"), act("crouch"), T.Get("pad_dup"), T.Get("pad_nextweapon") },
-                new[] { T.Get("pad_x"), act("jump"), T.Get("pad_ddown"), act("weapon") },
-                new[] { T.Get("pad_y"), act("reload"), T.Get("pad_dleft"), act("leanl") },
+                new[] { T.Get("pad_b"), act("crouch"), T.Get("pad_dup"), act("skip") },
+                new[] { T.Get("pad_x"), act("reload"), T.Get("pad_ddown"), act("weapon") },
+                new[] { T.Get("pad_y"), act("jump"), T.Get("pad_dleft"), act("leanl") },
                 new[] { "", "", T.Get("pad_dright"), act("leanr") },
             };
             var layout = Table(4, rows.Length, false, 24, 26);
@@ -889,12 +891,72 @@ namespace CoCHD
             return p;
         }
 
+        void BuildVoiceLanguage(Panel p, ref int y)
+        {
+            cbVoiceLanguage = ComboRow(p, ref y, Theme.GlyphLanguage, T.Get("dub_voice"),
+                Options("original", T.Get("dub_original")), T.Get("dub_note"));
+            EnableCzechDubOption();
+            if (CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "cs" && !CzechDub.Available(dir))
+                Card(p, ref y, Theme.GlyphLanguage, "Český dabing pro hru", "Stáhněte si balíček od týmu Vodníčkové a vyberte stažený ZIP nebo rozbalenou složku.", null);
+            var download = Theme.Button(T.Get("dub_download"), false, Theme.GlyphLanguage);
+            var zip = Theme.Button(T.Get("dub_zip"), false, Theme.GlyphFolder);
+            var folder = Theme.Button(T.Get("dub_folder"), false, Theme.GlyphFolder);
+            download.Click += (o, e) => Process.Start(CzechDub.Download);
+            zip.Click += (o, e) =>
+            {
+                using (var dialog = new OpenFileDialog { Filter = "ZIP (*.zip)|*.zip", Title = T.Get("dub_zip") })
+                    if (dialog.ShowDialog(this) == DialogResult.OK)
+                        ImportCzechDub(dialog.FileName);
+            };
+            folder.Click += (o, e) =>
+            {
+                string selected = FolderPicker.Select(this, T.Get("dub_folder"));
+                if (selected != null)
+                    ImportCzechDub(selected);
+            };
+            ButtonRow(p, y, download, zip, folder);
+            y += 45;
+        }
+
+        void EnableCzechDubOption()
+        {
+            if (CzechDub.Available(dir) && cbVoiceLanguage.Items.Count == 1)
+                cbVoiceLanguage.Items.Add(new Choice("cs", "Čeština (dabing)"));
+        }
+
+        void ImportCzechDub(string source)
+        {
+            if (Game.IsRunning())
+            {
+                MessageDialog.Show(this, Text, T.Get("err_running"), Severity.Warning);
+                return;
+            }
+            try
+            {
+                UseWaitCursor = true;
+                if (!CzechDub.Import(dir, source))
+                {
+                    MessageDialog.Show(this, Text, T.Get("dub_invalid"), Severity.Warning);
+                    return;
+                }
+                EnableCzechDubOption();
+                Select(cbVoiceLanguage, "cs");
+                SetStatus(T.Get("dub_ready"), Ink.Good);
+            }
+            catch (Exception ex)
+            {
+                MessageDialog.Show(this, Text, T.Get("dub_error", ex.Message), Severity.Error);
+            }
+            finally { UseWaitCursor = false; }
+        }
+
         Control BuildGamePage()
         {
             int y;
             var p = NewPage(T.Get("nav_game"), out y);
             SubHead(p, ref y, T.Get("ga_startup_group"), null);
             cbLanguage = ComboRow(p, ref y, Theme.GlyphLanguage, T.Get("ga_lang"), Options("English", "English", "Deutsch", "Deutsch", "Francais", "Français"));
+            BuildVoiceLanguage(p, ref y);
             BuildIntroCards(p, ref y);
             Optional(p, ref y, (ref int at) =>
             {
@@ -1189,6 +1251,7 @@ namespace CoCHD
             Select(cbAniso, s.Anisotropy <= 1 ? "0" : s.Anisotropy.ToString(Inv));
             chkVSync.Checked = s.VSync;
             chkGrain.Checked = s.FilmGrain;
+            chkLampGlow.Checked = s.LampGlow;
             Select(cbLighting, s.XboxLighting ? "Xbox" : "PC");
             Select(cbCharacterLighting, s.CharacterLighting);
             Select(cbCharacterSpecular, s.CharacterSpecular.ToString(Inv));
@@ -1223,6 +1286,7 @@ namespace CoCHD
             chkAnalogLean.Checked = s.AnalogLean;
 
             Select(cbLanguage, s.Language);
+            Select(cbVoiceLanguage, s.CzechDub && CzechDub.Available(dir) ? "cs" : "original");
             introFilling = true;
             Select(cbIntro, IntroMode(s.SkippedIntros));
             ShowIntros(s.SkippedIntros);
@@ -1260,6 +1324,7 @@ namespace CoCHD
             s.Anisotropy = int.Parse(Value(cbAniso), Inv);
             s.VSync = chkVSync.Checked;
             s.FilmGrain = chkGrain.Checked;
+            s.LampGlow = chkLampGlow.Checked;
             s.XboxLighting = Value(cbLighting) == "Xbox";
             s.CharacterLighting = Value(cbCharacterLighting);
             s.CharacterSpecular = int.Parse(Value(cbCharacterSpecular), Inv);
@@ -1287,6 +1352,7 @@ namespace CoCHD
             s.AnalogLean = chkAnalogLean.Checked;
 
             s.Language = Value(cbLanguage);
+            s.CzechDub = Value(cbVoiceLanguage) == "cs" && CzechDub.Available(dir);
             s.SkippedIntros = new HashSet<string>(introChecks.Where(kv => kv.Value.Checked).Select(kv => kv.Key));
             s.SaveTime24h = chkSaveTime.Checked;
             s.AllowLegalSkip = chkLegalSkip.Checked;

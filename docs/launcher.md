@@ -59,6 +59,7 @@ The game is always capped at 60 fps. Above that, scripts break and the known sta
 | **Lighting** | **PC** uses the game's own shaders. **Xbox** uses lighting for scenery, characters, and props adapted from [CoCFix](https://github.com/cerwym/CoCFix) |
 | **Character lighting** | Matches the **Lighting** setting by default. Choose **PC** or **Xbox** to light characters separately from the scenery |
 | **Character highlights** | Sets how strongly characters shine with Xbox character lighting |
+| **Lamp glow** | Shows the glow around lamps, which the PC version leaves out. Small lamps glow less than large ones. On by default |
 | **Brightness curve** | **Xbox** gives a darker picture at the same in-game brightness |
 | **Shader pack** | Turns on one shader-only mod pack and turns off the others. To combine several, use the **Mods** page |
 | **Film grain and scratches** | The game's noise and film scratches, strongest in cutscenes. On by default |
@@ -207,6 +208,7 @@ See [Controllers](controller.md) for the full layout.
 
 | Setting | What it does |
 |---|---|
+| **Game voices** | Original voices, or Czech dubbing after importing the fan dub |
 | **Game language** | English, German, or French |
 | **Intro videos** | Which intro videos play at startup. **Skip recommended** skips the copyright notice and the Bethesda logo. **Custom** lets you pick each video. Story videos always play |
 | **Allow skipping the legal notice** | Lets you dismiss the copyright notice with a button press when it plays. On by default |
@@ -227,6 +229,17 @@ Sets how long bodies stay after combat and scripted deaths before they fade.
 The story can still hide or remove a character. A mod pack or Mod Studio project can set its own time, which replaces
 this setting. In Mod Studio, select **Use Launcher Setting** to keep the launcher's choice. See the
 [Mod Studio guide](https://github.com/coreydwillis/DCoTE-mods/blob/main/docs/studio/logic.md#bodies-after-death).
+
+### Czech Dubbing
+
+The launcher can play the Czech fan dub by Vodníčkové:
+
+1. On the **Game** page, select **Get Czech dub** and download it.
+2. Select **Choose ZIP** or **Choose folder** and pick your download.
+3. Set **Game voices** to **Čeština (dabing)**, then select **Apply** or **Play**.
+
+The original voice files aren't replaced. **Original voices** switches back. If a mod changes the same sound, the mod's is
+used. Menus and subtitles follow **Game language**. The dub's optional prerecorded videos aren't imported.
 
 ## Cheats
 
@@ -261,7 +274,7 @@ Lists your mod packs and applies the ticked ones when you select **Play**. See [
 
 | Setting | What it does |
 |---|---|
-| **Language** | The launcher's language: English, German, Spanish, French, or Japanese. **Automatic** follows Windows. The game's own language is on the **Game** page |
+| **Language** | The launcher's language: English, German, Spanish, French, Japanese, or Czech. **Automatic** follows Windows. The game's own language is on the **Game** page |
 | **Check for updates on start** | Asks GitHub for a newer version at most once a day. Nothing is downloaded or installed. **Check now** asks right away |
 | **Crash reports** | Writes a text report to `Engine\crashes` when the game crashes. On by default |
 | **Crash minidumps** | Saves a small memory dump with the crash report. Off by default |

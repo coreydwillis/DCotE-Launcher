@@ -106,12 +106,13 @@ static struct {
     BOOL game_gamma;          /* apply the game's gamma ramp ourselves (windowed devices ignore it) */
     BOOL save_time_24h;       /* save names always with a 24-hour time (12-hour breaks overwriting) */
     BOOL allow_legal_skip, save_notice_placement;
-    BOOL xbox_lighting, xbox_brightness, single_core, texture_pack;
+    BOOL xbox_lighting, xbox_brightness, single_core, texture_pack, lamp_glow;
     int character_lighting; /* 0 follows the preset, 1 PC, 2 Xbox */
     UINT character_specular;
     double fov_scale, cursor_scale;
     BOOL log, audio_headphones, audio_surround, audio_trace, crash_report, crash_dump;
 } cfg;
+static BOOL czech_dub;
 
 /* film grain on/off ([Display] FilmGrain), read by the naked grain_wrap */
 static volatile LONG grain_on = 1;
@@ -183,6 +184,7 @@ static void load_settings(void)
     cfg.xbox_brightness = lstrcmpiA(buf, "Xbox") == 0;
     cfg.single_core = GetPrivateProfileIntA("Enhancements", "SingleCore", 0, ini_path) != 0;
     cfg.texture_pack = GetPrivateProfileIntA("Enhancements", "TexturePack", 0, ini_path) != 0;
+    cfg.lamp_glow = GetPrivateProfileIntA("Enhancements", "LampGlow", 1, ini_path) != 0;
     cfg.fov_scale = ini_double("Enhancements", "FovScale", 1.0);
     if (!(cfg.fov_scale >= 0.50 && cfg.fov_scale <= 1.60))
         cfg.fov_scale = 1.0;
@@ -228,6 +230,7 @@ static void load_settings(void)
     cfg.log = GetPrivateProfileIntA("Debug", "Log", 0, ini_path) != 0;
     cfg.audio_headphones = GetPrivateProfileIntA("Audio", "Headphones", 0, ini_path) == 1;
     cfg.audio_surround = !cfg.audio_headphones && GetPrivateProfileIntA("Audio", "Surround", 0, ini_path) == 1;
+    czech_dub = GetPrivateProfileIntA("Audio", "CzechDub", 0, ini_path) == 1;
     cfg.audio_trace = GetPrivateProfileIntA("Debug", "AudioTrace", 0, ini_path) != 0;
     cfg.crash_report = GetPrivateProfileIntA("Debug", "CrashReport", 1, ini_path) != 0;
     cfg.crash_dump = GetPrivateProfileIntA("Debug", "CrashDump", 0, ini_path) != 0;
@@ -1295,15 +1298,15 @@ enum {
 };
 
 /*
- * Button layout in play: the Xbox version's default (manual, "Controller Configuration 1"): A action, X jump,
- * Y reload, B crouch, LT aim, RT fire, right stick click sneak, Back skip, Start pause, d-pad weapons, White quick
- * heal (here LB), Black inventory (here RB). The PC version leans with separate keys: d-pad left/right (on the
- * Xbox the left stick leaned in sneak mode). Actions follow the player's key bindings.
+ * Button layout in play, close to what current first-person games use: A action, B crouch, X reload, Y jump, LT aim,
+ * RT fire, LB quick heal, RB next weapon, View inventory, Start pause, right stick click sneak, d-pad up skip scene,
+ * down weapon, left/right lean. (The Xbox version had X jump, Y reload, Black inventory and Back skip.) Actions
+ * follow the player's key bindings.
  */
 static const struct { WORD button; int text; } pad_buttons[] = {
-    { XINPUT_GAMEPAD_A, T_ACTION }, { XINPUT_GAMEPAD_B, T_CROUCH }, { XINPUT_GAMEPAD_X, T_JUMP },
-    { XINPUT_GAMEPAD_Y, T_RELOAD }, { XINPUT_GAMEPAD_LEFT_SHOULDER, T_HEAL }, { XINPUT_GAMEPAD_RIGHT_SHOULDER, T_INVENTORY },
-    { XINPUT_GAMEPAD_RIGHT_THUMB, T_SNEAK }, { XINPUT_GAMEPAD_BACK, T_SKIP },
+    { XINPUT_GAMEPAD_A, T_ACTION }, { XINPUT_GAMEPAD_B, T_CROUCH }, { XINPUT_GAMEPAD_X, T_RELOAD },
+    { XINPUT_GAMEPAD_Y, T_JUMP }, { XINPUT_GAMEPAD_LEFT_SHOULDER, T_HEAL }, { XINPUT_GAMEPAD_BACK, T_INVENTORY },
+    { XINPUT_GAMEPAD_RIGHT_THUMB, T_SNEAK }, { XINPUT_GAMEPAD_DPAD_UP, T_SKIP },
     { XINPUT_GAMEPAD_DPAD_DOWN, T_WEAPON }, { XINPUT_GAMEPAD_DPAD_LEFT, T_LEANL }, { XINPUT_GAMEPAD_DPAD_RIGHT, T_LEANR },
 };
 
@@ -1544,6 +1547,8 @@ static void put_call(BYTE *at, void *to, int nops)
     write_code(at, code, 5 + nops);
 }
 
+#include "lamp_glow.h"
+
 /* player movement (0x54D4D0 in the GOG exe): call options; movss xmm0,[eax+4]; movss [esp+0C],xmm0; call options;
    movss xmm0,[eax+8]; movss [esp+14],xmm0; call options; mov ecx,eax; call strafe; fstp [esp+20]; ...; fstp [esp+1C] */
 static void patch_walk_direction(void)
@@ -1693,6 +1698,9 @@ static void patch_pad_lean(void)
     }
 }
 
+static BOOL view_inventory;      /* View opened the inventory, so it closes it too */
+static DWORD view_pressed;
+
 static void pad_compute(void)
 {
     double speed = 1;
@@ -1756,11 +1764,16 @@ static void pad_compute(void)
             else if (now_buttons & pad_buttons[i].button)
                 hold(pad_buttons[i].text);
         }
+        if (pressed & XINPUT_GAMEPAD_BACK) {
+            view_inventory = TRUE;
+            view_pressed = now;
+        } else if (now - view_pressed > 1000)
+            view_inventory = FALSE;
         if (g->bLeftTrigger > 90)
             hold(T_AIM);
         if (g->bRightTrigger > 90)
             hold(T_FIRE);
-        if (pressed & XINPUT_GAMEPAD_DPAD_UP) {
+        if (pressed & XINPUT_GAMEPAD_RIGHT_SHOULDER) {
             /* next weapon: the next slot key (empty slots are simply skipped by the game) */
             weapon_slot = (weapon_slot + 1) % 8;
             pulse_text = weapon_texts[weapon_slot];
@@ -1797,6 +1810,10 @@ static void pad_compute(void)
             menu_keys = TRUE;
         } else
             menu_dpad = 0;
+        if (view_inventory && (pressed & XINPUT_GAMEPAD_BACK))
+            press_edge(T_INVENTORY);
+        else if (view_inventory && (now_buttons & XINPUT_GAMEPAD_BACK))
+            hold(T_INVENTORY);
         if (now_buttons & XINPUT_GAMEPAD_A) {
             if (menu_keys)
                 pad_kbd[0x1C] = 0x80;   /* Enter */
@@ -2431,6 +2448,7 @@ static HRESULT STDMETHODCALLTYPE Hook_Present(IDirect3DDevice9 *dev, const RECT 
     HRESULT hr;
     DWORD now;
 
+    corona_frame++;
     apply_gamma(dev);
     limit_frame();
     hr = real_Present(dev, src, dst, wnd, dirty);
@@ -2474,6 +2492,7 @@ static HRESULT STDMETHODCALLTYPE Hook_Present(IDirect3DDevice9 *dev, const RECT 
         walk_dist = walk_dx = walk_dy = 0;
         logm("  post-effects active %04lx, skipped %04lx, gamma ramp calls %ld", post_effects_seen,
              post_effects_seen & post_effects_off, gamma_calls);
+        report_lamp_glow();
         post_effects_seen = 0;
         gamma_calls = 0;
         walk_frames = 0;
@@ -2806,6 +2825,7 @@ static int WINAPI Hook_FMOD_Channel_Stop(void *channel)
  *     original; a shorter one is padded with spaces. */
 
 static char mods_dir[MAX_PATH]; /* "<game>\mods\" */
+static char czech_audio_dir[MAX_PATH];
 static char textures_dir[MAX_PATH]; /* "<game>\mods\.TexturePacks\SharpCorners\" with [Enhancements] TexturePack=1, else "" */
 static BOOL mods_on;
 static volatile LONG mods_redirects;
@@ -2837,7 +2857,13 @@ static BOOL file_below(const char *dir, const char *rel, char *out, size_t n)
 /* The file to use for <game>\X: a mod pack's first, then the texture pack's. */
 static BOOL overlay_file(const char *rel, char *out, size_t n)
 {
-    return file_below(mods_dir, rel, out, n) || file_below(textures_dir, rel, out, n);
+    size_t len = strlen(rel);
+    return file_below(mods_dir, rel, out, n) ||
+           (czech_audio_dir[0] && !_strnicmp(rel, "Pc Sound", 8) &&
+            (rel[8] == '\\' || rel[8] == '/') && len > 12 &&
+            !_stricmp(rel + len - 4, ".ogg") && !strstr(rel, "..") &&
+            file_below(czech_audio_dir, rel, out, n)) ||
+           file_below(textures_dir, rel, out, n);
 }
 
 /* <game>\mods\X for a game path "..\X", if that file exists. */
@@ -3151,6 +3177,14 @@ static void init_mods(void)
         logm("texture pack: %s", textures_dir[0] ? textures_dir : "not installed");
     } else
         textures_dir[0] = 0;
+    if (czech_dub) {
+        char marker[MAX_PATH];
+        int length = _snprintf(czech_audio_dir, ARRAYSIZE(czech_audio_dir), "%s.VoicePacks\\Czech\\", mods_dir);
+        if (length < 0 || length >= ARRAYSIZE(czech_audio_dir) ||
+            !file_below(czech_audio_dir, ".imported", marker, sizeof(marker)))
+            czech_audio_dir[0] = 0;
+        logm("Czech dubbing: %s", czech_audio_dir[0] ? "active" : "pack unavailable");
+    }
     import_mod_xmls();
     real_GetFileAttributesA = (GetFileAttributesA_t)patch_iat("KERNEL32.dll", "GetFileAttributesA", Hook_GetFileAttributesA);
     real_FindFirstFileA = (FindFirstFileA_t)patch_iat("KERNEL32.dll", "FindFirstFileA", Hook_FindFirstFileA);
@@ -3243,7 +3277,7 @@ static void write_crash_files(EXCEPTION_POINTERS *ep)
     if (file != INVALID_HANDLE_VALUE) {
         GlobalMemoryStatusEx(&mem);
         len = _snprintf_s(text, sizeof(text), _TRUNCATE,
-            "CoCHD 0.4.18\r\nException %08lX at %p, thread %lu\r\n"
+            "CoCHD 0.4.19\r\nException %08lX at %p, thread %lu\r\n"
             "Backbuffer %lux%lu, display mode %d, MSAA %u, refresh %lu Hz, Xbox lighting %d\r\n"
             "Free virtual address space: %llu MiB\r\nVerbose game log: %s\r\n",
             ep->ExceptionRecord->ExceptionCode, ep->ExceptionRecord->ExceptionAddress, GetCurrentThreadId(),
@@ -3387,7 +3421,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         load_settings();
         if (cfg.log)
             log_file = fopen(log_path, "w");
-        logm("CoCHD.asi 0.4.18 - %s", ini_path);
+        logm("CoCHD.asi 0.4.19 - %s", ini_path);
         if (cfg.single_core) {
             DWORD_PTR process_mask, system_mask;
             BOOL applied = GetProcessAffinityMask(GetCurrentProcess(), &process_mask, &system_mask) &&
@@ -3465,6 +3499,8 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
             patch_pad_lean();
         logm("walk direction %s", walk_dir_patched ? "analog" : "8-way");
         patch_film_grain();
+        if (cfg.lamp_glow)
+            patch_lamp_glow();
         if (cfg.log)
             hook_post_effects();
         logm("film grain %s (%s)", grain_on ? "on" : "off", grain_patched ? "switchable" : "draw call not found");

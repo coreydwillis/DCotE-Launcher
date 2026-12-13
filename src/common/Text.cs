@@ -5,7 +5,7 @@ namespace CoCHD
 {
     static class Version
     {
-        public const string Text = "0.4.12";
+        public const string Text = "0.4.13";
     }
 
     /// <summary>The product's name and its web pages.</summary>
@@ -64,8 +64,8 @@ namespace CoCHD
             { "chk_unknown_build", new[] { "unbekannter Build, kompatibel", "unknown build, compatible" } },
 
             // launcher frame
-            { "kiss_caption", new[] { "Nur das Wichtigste", "Core settings only" } },
-            { "kiss_on", new[] { "Keep It Simple, Stupid: nur das Wichtigste. Ausgeblendetes gilt weiter.", "Keep It Simple, Stupid: core settings only. Hidden settings still apply." } },
+            { "kiss_caption", new[] { "Keep It Simple Stupid", "Keep It Simple Stupid" } },
+            { "kiss_on", new[] { "Ausgeblendete Einstellungen gelten weiter.", "Hidden settings still apply." } },
             { "kiss_off", new[] { "Alle Einstellungen werden gezeigt.", "All settings are shown." } },
             { "nav_gfx", new[] { "Grafik", "Graphics" } },
             { "nav_display", new[] { "Anzeige", "Display" } },

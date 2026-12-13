@@ -24,13 +24,12 @@ namespace CoCHD
         public const string ShortcutName = Product.Name + ".lnk";
         // the shortcut's earlier names (HD Patch 1.3.4 and earlier, Complete Launcher 1.4.0): removed on update and uninstall
         static readonly string[] OldShortcutNames = { "Call of Cthulhu - HD Launcher.lnk", "Dark Corners of the Earth Complete Launcher.lnk" };
-        // start menu entries that run the uninstaller (both languages, old and new names, so any of them is removed again)
-        static readonly string[] UninstallShortcuts =
+        // start menu entries that run the uninstaller (every language, old and new names, so any of them is removed again)
+        static readonly string[] UninstallShortcuts = T.All("lnk_uninstall").Select(n => n + ".lnk").Concat(new[]
         {
-            "Dark Corners of the Earth Launcher entfernen.lnk", "Uninstall Dark Corners of the Earth Launcher.lnk",
             "Dark Corners of the Earth Complete Launcher entfernen.lnk", "Uninstall Dark Corners of the Earth Complete Launcher.lnk",
             "Call of Cthulhu – HD Patch entfernen.lnk", "Call of Cthulhu - Remove HD Patch.lnk",
-        };
+        }).Distinct().ToArray();
         const string Resource = "payload/";
         static readonly string[] LegacySetupFiles = { "CoCLauncher_Setup.exe", "CoCHD_Setup.exe" };
 

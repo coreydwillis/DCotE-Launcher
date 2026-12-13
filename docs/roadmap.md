@@ -38,7 +38,7 @@ Links go to the issue that tracks each item. Plans can change, and there are no 
 | **Mods** - Pack updates and conflicts on the **Mods** page, and code shared with DCoTE Mod Studio instead of copied by hand | [#56](https://github.com/coreydwillis/DCotE-Launcher/issues/56) |
 | **Other releases** - Steam and retail copies, once each is checked with a real install | [#54](https://github.com/coreydwillis/DCotE-Launcher/issues/54) |
 | **Frame rates above 60 fps** - Find where physics, scripts, and timers depend on the frame rate. The cap stays until that's solved | [#53](https://github.com/coreydwillis/DCotE-Launcher/issues/53) |
-| **Languages** - More launcher languages | |
+| **Languages** - Translations for the macOS and Linux previews | |
 
 ## Accessibility
 

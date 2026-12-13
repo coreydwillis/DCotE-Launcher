@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Win32;
@@ -271,17 +272,28 @@ namespace CoCHD
             return new Font(FontFamily.GenericSansSerif, size, style);
         }
 
-        static readonly string[] TextFaces = { "Segoe UI Variable Text", "Segoe UI" };
-        static readonly string[] TextStrongFaces = { "Segoe UI Variable Text Semibold", "Segoe UI Semibold", "Segoe UI" };
-        static readonly string[] DisplayStrongFaces = { "Segoe UI Variable Display Semibold", "Segoe UI Semibold", "Segoe UI" };
-        static readonly string[] SmallFaces = { "Segoe UI Variable Small", "Segoe UI" };
+        // Segoe UI has no Japanese, so that comes from Windows' own Japanese interface font. The language is set before
+        // the first window, and changing it restarts the launcher.
+        static readonly bool Japanese = T.Code == "ja";
+        static readonly string[] JapaneseFaces = { "Yu Gothic UI", "Meiryo UI", "MS UI Gothic" };
+        static readonly string[] JapaneseStrongFaces = { "Yu Gothic UI Semibold", "Meiryo UI", "MS UI Gothic" };
+
+        static string[] Faces(string windows11, params string[] windows10)
+        {
+            return Win11 ? new[] { windows11 }.Concat(windows10).ToArray() : windows10;
+        }
+
+        static readonly string[] SmallFaces = Japanese ? JapaneseFaces : Faces("Segoe UI Variable Small", "Segoe UI");
+        static readonly string[] TextFaces = Japanese ? JapaneseFaces : Faces("Segoe UI Variable Text", "Segoe UI");
+        static readonly string[] TextStrongFaces = Japanese ? JapaneseStrongFaces : Faces("Segoe UI Variable Text Semibold", "Segoe UI Semibold", "Segoe UI");
+        static readonly string[] DisplayStrongFaces = Japanese ? JapaneseStrongFaces : Faces("Segoe UI Variable Display Semibold", "Segoe UI Semibold", "Segoe UI");
 
         /// <summary>WinUI type ramp: Caption 12 px, Body 14 px, Body Strong 14 px, Subtitle 20 px, Title 28 px.</summary>
-        public static readonly Font Caption = Pick(9f, FontStyle.Regular, Win11 ? SmallFaces : new[] { "Segoe UI" });
-        public static readonly Font Body = Pick(10.5f, FontStyle.Regular, Win11 ? TextFaces : new[] { "Segoe UI" });
-        public static readonly Font BodyStrong = Pick(10.5f, FontStyle.Regular, Win11 ? TextStrongFaces : new[] { "Segoe UI Semibold", "Segoe UI" });
-        public static readonly Font Subtitle = Pick(15f, FontStyle.Regular, Win11 ? DisplayStrongFaces : new[] { "Segoe UI Semibold", "Segoe UI" });
-        public static readonly Font Title = Pick(21f, FontStyle.Regular, Win11 ? DisplayStrongFaces : new[] { "Segoe UI Semibold", "Segoe UI" });
+        public static readonly Font Caption = Pick(9f, FontStyle.Regular, SmallFaces);
+        public static readonly Font Body = Pick(10.5f, FontStyle.Regular, TextFaces);
+        public static readonly Font BodyStrong = Pick(10.5f, FontStyle.Regular, TextStrongFaces);
+        public static readonly Font Subtitle = Pick(15f, FontStyle.Regular, DisplayStrongFaces);
+        public static readonly Font Title = Pick(21f, FontStyle.Regular, DisplayStrongFaces);
         public static readonly Font Mono = Pick(9f, FontStyle.Regular, "Cascadia Mono", "Consolas");
 
         /// <summary>Segoe Fluent Icons on Windows 11, Segoe MDL2 Assets on Windows 10 (same code points).</summary>

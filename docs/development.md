@@ -84,7 +84,7 @@ out\body_fade_test.exe
 | Setup | `/snapshot=<folder>` | Saves a picture of the window as `setup-<light\|dark>.png`, then exits |
 | Launcher, setup | `/demo=<folder>` | Opens a clean copy of the game and shows it under a neutral path (screenshots) |
 | Launcher, setup | `/theme=light\|dark` | Uses light or dark mode, whatever Windows is set to |
-| Launcher | `/lang=en\|de` | Sets the launcher's language |
+| Launcher, setup | `/lang=de\|en\|es\|fr\|ja` | Sets the language |
 | Launcher | `/update-check` | Checks GitHub for a newer release on start, even if it was checked today |
 | Launcher | `/keys=modern\|original` | Applies a key layout to the game's options without opening the window |
 | Setup | `/install /silent /dir="<game folder>"` | Installs without a window. Add `/nodesktop`, `/nostartmenu`, `/nolaa` or `/intros` to change the options. An update keeps the Large Address Aware and intro video settings from the launcher unless you pass `/nolaa` or `/intros` |
@@ -105,9 +105,40 @@ The launcher and setup are WinForms on .NET Framework 4, styled after Microsoft'
 Windows 10. They follow the light, dark, and high contrast modes and the accent color in Windows.
 
 - `src\common\Theme.cs` holds the colors, fonts, and controls.
-- `src\common\Text.cs` holds the texts, in German and English.
+- `src\common\Text.cs` holds the texts in every language. See [Languages](#languages).
 - For a new page or setting, use the `Card`, `Toggle`, `ComboRow`, and `Slider` helpers in `LauncherForm.cs`.
 - Layout is written at 96 DPI and scaled to the monitor.
+
+## Languages
+
+The launcher and setup are in German, English, Spanish, French, and Japanese. English is the reference. A text that
+changes in one language has to change in all of them, in the same pull request.
+
+Each text in `src\common\Text.cs` has one line per language, in the order of `T.Languages`:
+
+```csharp
+{ "btn_play", new[] {
+    "Spielen",
+    "Play",
+    "Jugar",
+    "Jouer",
+    "プレイ" } },
+```
+
+Check the languages with:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tests\languages_test.ps1
+```
+
+It fails when a text is missing, empty, or still in English, when the placeholders differ, or when an English text changed
+since `main` and a translation didn't. `build.ps1` and every pull request run it too.
+
+- **No new translation needed** - If you only fix a typo in English, add `Translations-OK: <text name>` to the commit message.
+- **Fix a translation** - Change only that language. The check allows it.
+- **Add a language** - Add it to `T.Languages`, then add its line to every text in the same position. If Segoe UI doesn't have its script, add a font in `Theme.cs`, as for Japanese.
+
+The macOS and Linux previews are in English only.
 
 ## Repository Layout
 

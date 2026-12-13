@@ -3122,6 +3122,7 @@ static void init_mods(void)
 
 #include "cheats.h"
 #include "body_fade.h"
+#include "script_fixes.h"
 
 static void init_file_tracking(void)
 {
@@ -3200,7 +3201,7 @@ static void write_crash_files(EXCEPTION_POINTERS *ep)
     if (file != INVALID_HANDLE_VALUE) {
         GlobalMemoryStatusEx(&mem);
         len = _snprintf_s(text, sizeof(text), _TRUNCATE,
-            "CoCHD 0.4.9\r\nException %08lX at %p, thread %lu\r\n"
+            "CoCHD 0.4.10\r\nException %08lX at %p, thread %lu\r\n"
             "Backbuffer %lux%lu, display mode %d, MSAA %u, refresh %lu Hz, Xbox lighting %d\r\n"
             "Free virtual address space: %llu MiB\r\nVerbose game log: %s\r\n",
             ep->ExceptionRecord->ExceptionCode, ep->ExceptionRecord->ExceptionAddress, GetCurrentThreadId(),
@@ -3344,7 +3345,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         load_settings();
         if (cfg.log)
             log_file = fopen(log_path, "w");
-        logm("CoCHD.asi 0.4.9 - %s", ini_path);
+        logm("CoCHD.asi 0.4.10 - %s", ini_path);
         if (cfg.single_core) {
             DWORD_PTR process_mask, system_mask;
             BOOL applied = GetProcessAffinityMask(GetCurrentProcess(), &process_mask, &system_mask) &&
@@ -3365,6 +3366,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
             patch_legal_skip();
         init_cheats();
         init_body_fade();
+        init_script_fixes();
         init_file_tracking();
         choose_mode();
         patch_ui_layout();

@@ -9,6 +9,16 @@
   (`CoCMainWin32.exe` SHA1 `84AD74871D8F1BCB3B647271E08963C7B24B48A6`). The setup checks
   other builds and tells you if one isn't supported.
 
+### Steam and GOG
+
+The launcher recognizes both 1.0(A) editions and shows an edition selector when both are installed. For Steam, use **Play** in the launcher or start the game through Steam so Steam can initialize the game. The launcher activates its fixes after the game code is available in memory.
+
+| Edition | Verification |
+|---|---|
+| GOG 1.0(A) | Detected and tested in-game |
+| Steam 1.0(A) | Detected on Windows. In-game checks for graphics, mods, audio, and input are tracked in [#54](https://github.com/coreydwillis/DCotE-Launcher/issues/54) |
+| Retail, Proton, and Wine | Compatibility checks are tracked in [#54](https://github.com/coreydwillis/DCotE-Launcher/issues/54) |
+
 ## Install
 
 1. Download `DCoTE_Launcher_<version>.zip` from

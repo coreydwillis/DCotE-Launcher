@@ -13,7 +13,7 @@ The launcher's **Mods** page lists the mod packs in `<game>\mods\ModPacks`. Othe
 4. Select **Play**. The launcher applies the ticked packs to your copy of the game, then starts it.
 
 Select a pack to see its author, version, description, credits, and changes. The details also say whether it needs a new
-game, and whether its author used AI to make its art.
+game, and whether its author used AI to make its art. If enabled packs include the same loose file, the details list its path and the pack that supplies it at the current load order. Move or untick a pack to see the preview update before applying anything.
 
 To add a pack by hand, select **Mods folder**, copy the pack in, and select **Refresh**.
 

@@ -51,6 +51,31 @@ try {
     Check (-not (Call $f 'SaveAll')[0] -and [IO.File]::ReadAllText($ini) -ceq $before) "an unreadable custom resolution isn't saved"
     Check ((Field $f 'page') -eq 0) 'and the Display page opens'
     $f.Dispose()
+
+    # the Accessibility page with the keyboard only: Tab reaches each control, and the arrow keys change it
+    $f = New-Form
+    Call $f 'ShowPage' @(8) | Out-Null
+    $page = (Field $f 'pages')[8]
+    $controls = [Collections.Generic.List[object]]::new(); $next = $null
+    while ($next = $page.GetNextControl($next, $true)) { if ($next.TabStop -and $next.Enabled -and $next.GetType().Name -match '^Fluent(Slider|Combo|Check)$') { $controls.Add($next) } }
+    function Read-Control($c) { switch ($c.GetType().Name) { 'FluentSlider' { $c.Value } 'FluentCombo' { $c.SelectedIndex } 'FluentCheck' { $c.Checked } } }
+    $stuck = foreach ($c in $controls) {
+        $from = Read-Control $c
+        foreach ($key in 'Left', 'Right', 'Right') {
+            $c.GetType().GetMethod('OnKeyDown', $any).Invoke($c, @(, [Windows.Forms.KeyEventArgs]::new([Windows.Forms.Keys]$key))) | Out-Null
+            if ((Read-Control $c) -ne $from) { break }
+        }
+        if ((Read-Control $c) -eq $from) { $c.GetType().Name }
+    }
+    Check ($controls.Count -ge 7 -and -not $stuck) "the keyboard changes every accessibility option ($($controls.Count)) $stuck"
+    Call $f 'TakeAccessibility' | Out-Null
+    $s = Field $f 's'
+    $s.GetType().GetMethod('SaveIni', $any).Invoke($s, @()) | Out-Null
+    $names = 'SubtitleColor', 'SubtitleSize', 'SubtitleBackground', 'ScreenShake', 'Flashes', 'ViewDistortion', 'ControlDrift'
+    $set = ($names | ForEach-Object { $s.GetType().GetField($_, $any).GetValue($s) }) -join ' '
+    $g = New-Form; $s = Field $g 's'
+    Check ((($names | ForEach-Object { $s.GetType().GetField($_, $any).GetValue($s) }) -join ' ') -eq $set) "and they are the same the next time ($set)"
+    $g.Dispose(); $f.Dispose()
 }
 finally { [IO.File]::WriteAllBytes($ini, $was) }
 if ($script:fails) { "$($script:fails) FAILED"; exit 1 } else { 'all passed' }

@@ -142,15 +142,20 @@ When the game crashes, `CoCHD.asi` writes the exception, display, and memory det
 ## Game Options
 
 `Documents\Bethesda\Call of Cthulhu\Options\Configuration.Data` holds the key bindings in a table of 17-byte
-records. The table usually starts at `0x16A` or `0x17A`, so the launcher finds it by the actions' text ids. Each
+records. Its position varies (`0x16A`, `0x17A`, and `0x1AA` have been seen), so the launcher and the hook find it by the
+actions' text ids. Each
 record has a `u32` index, a `u8` device (0 mouse, 1 keyboard), a `u32` DirectInput code, `u32` trigger flags, and a `u32`
-text id. Invert mouse is the `u32` at `0x35`. The launcher changes only the device, the code, and the invert flag.
+text id. Invert mouse is the `u32` at `0x35`, and subtitles the `u32` at `0x45` (1 is on). The launcher
+changes only these two settings and the device and code of a binding.
 
 ## Registry
 
 The launcher writes `VideoModeSet`, `ScreenWidth`, `ScreenHeight`, `RefreshRate`, `MultisampleMode`,
 `ActivateSubtitles`, `Language`, and `Executable` under
 `HKCU\Software\Bethesda Softworks\Call Of Cthulhu DCoTE\Settings`, and `Adapter` if it's missing. The setup adds an Apps entry under `HKCU\...\Uninstall\CoCDCotEHDPatch`.
+
+`ActivateSubtitles` is a request: on 1, the game turns subtitles on in `Configuration.Data` and writes 2. It never turns
+them off from the registry, so the launcher also writes the option itself.
 
 ## Related
 

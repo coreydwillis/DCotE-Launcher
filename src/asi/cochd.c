@@ -1306,16 +1306,19 @@ static const struct { WORD button; int text; } pad_buttons[] = {
     { XINPUT_GAMEPAD_DPAD_DOWN, T_WEAPON }, { XINPUT_GAMEPAD_DPAD_LEFT, T_LEANL }, { XINPUT_GAMEPAD_DPAD_RIGHT, T_LEANR },
 };
 
+#include "key_bindings.h"
+
 static void load_bindings(void)
 {
     WIN32_FILE_ATTRIBUTE_DATA a;
     HANDLE f;
     BYTE *b;
-    DWORD size, got = 0, at;
+    DWORD size, got = 0, at, end = 0;
     int i, n = 0;
+    const int known = (int)(sizeof(default_binds) / sizeof(default_binds[0]));
 
     if (!options_path[0]) {
-        for (i = 0; i < (int)(sizeof(default_binds) / sizeof(default_binds[0])); i++) {
+        for (i = 0; i < known; i++) {
             bind_dev[default_binds[i][0]] = (signed char)default_binds[i][1];
             bind_code[default_binds[i][0]] = default_binds[i][2];
         }
@@ -1325,26 +1328,25 @@ static void load_bindings(void)
     }
     if (!GetFileAttributesExA(options_path, GetFileExInfoStandard, &a) || CompareFileTime(&a.ftLastWriteTime, &options_time) == 0)
         return;
-    options_time = a.ftLastWriteTime;
     f = CreateFileA(options_path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
     if (f == INVALID_HANDLE_VALUE)
-        return;
+        return;   /* tried again at the next check */
+    options_time = a.ftLastWriteTime;
     size = GetFileSize(f, NULL);
-    b = size > 0x16A && size < 65536 ? (BYTE *)malloc(size) : NULL;
+    b = size > 8 && size < 65536 ? (BYTE *)malloc(size) : NULL;
     if (b && ReadFile(f, b, size, &got, NULL) && got == size && *(DWORD *)b == size && *(DWORD *)(b + 4) == 0x87654321) {
-        /* 17-byte records from 0x16A: u32 index, u8 device, u32 code, u32 flags, u32 text id */
-        for (at = 0x16A; at + 17 <= size; at += 17) {
-            int text = *(int *)(b + at + 13);
-            if (text > 0 && text < MAX_TEXT && b[at + 4] <= 1) {
+        for (at = find_key_table(b, size, default_binds, known, &end); at && at < end; at += BIND_RECORD) {
+            int text = (int)bind_u32(b, at + 13);
+            if (text < MAX_TEXT && b[at + 4] <= 1) {
                 bind_dev[text] = (signed char)b[at + 4];
-                bind_code[text] = *(int *)(b + at + 5);
-                n++;
+                bind_code[text] = (int)bind_u32(b, at + 5);
+                n += bind_is_known(text, default_binds, known);
             }
         }
     }
     free(b);
     CloseHandle(f);
-    logm("pad: %d key bindings read", n);
+    logm(n ? "pad: %d of %d key bindings read" : "pad: no key bindings found, %d of %d read; using the ones before", n, known);
 }
 
 static void hold(int text)
@@ -3201,7 +3203,7 @@ static void write_crash_files(EXCEPTION_POINTERS *ep)
     if (file != INVALID_HANDLE_VALUE) {
         GlobalMemoryStatusEx(&mem);
         len = _snprintf_s(text, sizeof(text), _TRUNCATE,
-            "CoCHD 0.4.10\r\nException %08lX at %p, thread %lu\r\n"
+            "CoCHD 0.4.11\r\nException %08lX at %p, thread %lu\r\n"
             "Backbuffer %lux%lu, display mode %d, MSAA %u, refresh %lu Hz, Xbox lighting %d\r\n"
             "Free virtual address space: %llu MiB\r\nVerbose game log: %s\r\n",
             ep->ExceptionRecord->ExceptionCode, ep->ExceptionRecord->ExceptionAddress, GetCurrentThreadId(),
@@ -3345,7 +3347,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         load_settings();
         if (cfg.log)
             log_file = fopen(log_path, "w");
-        logm("CoCHD.asi 0.4.10 - %s", ini_path);
+        logm("CoCHD.asi 0.4.11 - %s", ini_path);
         if (cfg.single_core) {
             DWORD_PTR process_mask, system_mask;
             BOOL applied = GetProcessAffinityMask(GetCurrentProcess(), &process_mask, &system_mask) &&

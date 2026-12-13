@@ -130,13 +130,12 @@ namespace CoCHD
             // 4. the game's own settings: a fresh install starts with the patch's defaults
             if (!update)
             {
-                bool subtitles = true;
+                bool subtitles = PatchSettings.SubtitlesOn(GameOptions.Load().Subtitles);
                 string language = null;
                 using (var k = Registry.CurrentUser.OpenSubKey(Game.RegSettings))
                 {
                     if (k != null)
                     {
-                        subtitles = !(k.GetValue("ActivateSubtitles") is int) || (int)k.GetValue("ActivateSubtitles") != 0;
                         language = k.GetValue("Language") as string;
                     }
                 }

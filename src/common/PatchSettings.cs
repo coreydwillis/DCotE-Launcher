@@ -120,10 +120,10 @@ namespace CoCHD
                 if (k != null)
                 {
                     s.Msaa = k.GetValue("MultisampleMode") is int ? (int)k.GetValue("MultisampleMode") : s.Msaa;
-                    s.Subtitles = !(k.GetValue("ActivateSubtitles") is int) || (int)k.GetValue("ActivateSubtitles") != 0;
                     s.Language = k.GetValue("Language") as string ?? s.Language;
                 }
             }
+            s.Subtitles = SubtitlesOn(GameOptions.Load().Subtitles);
             s.SkippedIntros = HiddenIntros(dir);
             try { s.LargeAddressAware = Game.IsLargeAddressAware(File.ReadAllBytes(Path.Combine(dir, Game.Exe))); }
             catch (Exception) { }
@@ -180,6 +180,26 @@ namespace CoCHD
                 FileUtil.WriteAtomic(exe, bytes);
         }
 
+        // ActivateSubtitles is a request, not the setting: on 1 the game turns subtitles on in its options file and
+        // writes 2 (done). It never turns them off from here, so the options file is written as well.
+        const int SubtitlesRequest = 1, SubtitlesNoRequest = 2;
+
+        /// <summary>Whether the game will show subtitles. inOptions: what its options file says, null without one.</summary>
+        public static bool SubtitlesOn(bool? inOptions)
+        {
+            object value;
+            using (var k = Registry.CurrentUser.OpenSubKey(Game.RegSettings))
+                value = k != null ? k.GetValue("ActivateSubtitles") : null;
+            return SubtitlesOn(value, inOptions);
+        }
+
+        public static bool SubtitlesOn(object registry, bool? inOptions)
+        {
+            if (registry is int && (int)registry == SubtitlesRequest)
+                return true;
+            return inOptions ?? !(registry is int);   // never set anywhere: on
+        }
+
         /// <summary>
         /// The game's own settings. Resolution is written as well, so the values are right even
         /// without the patch (CoCHD.asi answers the game's reads itself when set to auto).
@@ -194,7 +214,7 @@ namespace CoCHD
                 k.SetValue("ScreenHeight", m.Height, RegistryValueKind.DWord);
                 k.SetValue("RefreshRate", 60, RegistryValueKind.DWord);
                 k.SetValue("MultisampleMode", msaa, RegistryValueKind.DWord);
-                k.SetValue("ActivateSubtitles", subtitles ? 1 : 0, RegistryValueKind.DWord);
+                k.SetValue("ActivateSubtitles", subtitles ? SubtitlesRequest : SubtitlesNoRequest, RegistryValueKind.DWord);
                 k.SetValue("Language", language, RegistryValueKind.String);
                 if (k.GetValue("Adapter") == null)
                     k.SetValue("Adapter", 0, RegistryValueKind.DWord);

@@ -1174,6 +1174,7 @@ namespace CoCHD
             s.CrashDump = chkCrashDump.Checked;
 
             s.Subtitles = chkSubtitles.Checked;
+            options.Subtitles = s.Subtitles;
             s.Headphones = Value(cbSpeakerOutput) == "headphones";
             s.Surround = Value(cbSpeakerOutput) == "surround";
 

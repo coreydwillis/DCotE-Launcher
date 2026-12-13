@@ -69,14 +69,18 @@ namespace CoCHD
 
     /// <summary>
     /// Documents\Bethesda\Call of Cthulhu\Options\Configuration.Data - the game's options. Plain binary:
-    /// header, the settings block (mouse slider at 0x31, invert mouse at 0x35, u32 each), then from 0x16A
-    /// one 17-byte record per binding: u32 index, u8 device (0 mouse, 1 keyboard), u32 code, u32 trigger
-    /// flags, u32 text id of the action. Only device and code are ever changed here.
+    /// header, the settings block (mouse slider at 0x31, invert mouse at 0x35, subtitles at 0x45, u32 each), then
+    /// (position varies) one 17-byte record per binding: u32 index, u8 device (0 mouse, 1 keyboard), u32 code, u32 trigger
+    /// flags, u32 text id of the action. Only device, code, invert mouse and
+    /// subtitles are ever changed here.
     /// </summary>
     class GameOptions
     {
         const int Magic = unchecked((int)0x87654321);
-        const int InvertAt = 0x35, RecordSize = 17;
+        const int InvertAt = 0x35, SubtitlesAt = 0x45, RecordSize = 17;
+        // the game writes this byte before and after the settings block and checks it when loading
+        const int BlockStart = 0x24, BlockEnd = 0x59;
+        const byte Marker = 0x2A;
 
         // the 18 lines of the in-game key configuration menu; names exactly as the game's own texts
         public static readonly GameAction[] Actions =
@@ -138,10 +142,15 @@ namespace CoCHD
 
         public static GameOptions Load()
         {
+            try { return Parse(File.ReadAllBytes(FilePath)); }
+            catch (Exception) { return new GameOptions(); }
+        }
+
+        public static GameOptions Parse(byte[] b)
+        {
             var o = new GameOptions();
             try
             {
-                var b = File.ReadAllBytes(FilePath);
                 if (b.Length > 8 && BitConverter.ToInt32(b, 0) == b.Length && BitConverter.ToInt32(b, 4) == Magic)
                 {
                     o.data = b;
@@ -160,6 +169,18 @@ namespace CoCHD
         {
             get { return data != null && BitConverter.ToInt32(data, InvertAt) == 1; }
             set { if (data != null) BitConverter.GetBytes(value ? 1 : 0).CopyTo(data, InvertAt); }
+        }
+
+        /// <summary>The game's own subtitle option; null when the file is missing or its settings block isn't where expected.</summary>
+        public bool? Subtitles
+        {
+            get { return HasSettingsBlock ? BitConverter.ToInt32(data, SubtitlesAt) == 1 : (bool?)null; }
+            set { if (HasSettingsBlock && value.HasValue) BitConverter.GetBytes(value.Value ? 1 : 0).CopyTo(data, SubtitlesAt); }
+        }
+
+        bool HasSettingsBlock
+        {
+            get { return data != null && data.Length > BlockEnd && data[BlockStart] == Marker && data[BlockEnd] == Marker; }
         }
 
         List<int> records = new List<int>();

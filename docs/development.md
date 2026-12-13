@@ -41,6 +41,7 @@ Use `v<version> · DCoTE Launcher` for the GitHub release title so the version a
 powershell -ExecutionPolicy Bypass -File tests\e2e.ps1 -GameCopy "<clean copy of the game folder>"
 # PlayStation controller reports (no controller needed)
 powershell -ExecutionPolicy Bypass -File tests\sony_parse_test.ps1
+powershell -ExecutionPolicy Bypass -File tests\options_test.ps1
 ```
 
 The copy needs at least `Engine`, `Development\pcvideo`, and `MainMenu` from a game without the launcher installed.

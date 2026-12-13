@@ -77,7 +77,8 @@ Wait in the `Present` hook, before you call the original:
    fast to catch up.
 
 In fullscreen, the launcher also switches the monitor to 60 Hz with `ChangeDisplaySettingsEx` and `CDS_FULLSCREEN`, and
-lets VSync set the pace. Switch once at startup, before the device is created, and once at exit. A change in between
+lets VSync set the pace. The switch can fail, and the rate can change later, so check the monitor's real rate when the
+device is created and on `WM_DISPLAYCHANGE`. Turn the limiter off only at 60 Hz. Switch once at startup, before the device is created, and once at exit. A change in between
 loses the device.
 
 ## Resolution

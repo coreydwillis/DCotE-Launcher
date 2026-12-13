@@ -81,6 +81,11 @@ namespace CoCHD
         /// reset as well. Null: the file is kept and only the launcher's values change.</summary>
         string[] resetIni;
 
+        /// <summary>The ini values as the launcher shows them. Save writes only those that were changed since, so values
+        /// edited by hand stay. Null: all are written.</summary>
+        List<string[]> shown;
+        public void MarkShown() { shown = IniValues(); }
+
         /// <summary>What a new install sets. The game's language stays, since the setup picks it from Windows.</summary>
         public static PatchSettings Defaults(string dir, string language, string[] shippedIni)
         {
@@ -149,50 +154,75 @@ namespace CoCHD
             return s;
         }
 
+        /// <summary>Section, key and value of everything the launcher sets in CoCHD.ini, always in the same order.</summary>
+        List<string[]> IniValues()
+        {
+            var list = new List<string[]>();
+            Action<string, string, string> set = (section, key, value) => list.Add(new[] { section, key, value });
+            set("Display", "Resolution", Resolution);
+            set("Display", "Mode", Mode);
+            set("Display", "VSync", VSync ? "1" : "0");
+            set("Display", "Anisotropy", Anisotropy.ToString(Inv));
+            set("Display", "FilmGrain", FilmGrain ? "1" : "0");
+            set("Display", "PillarboxVideos", PillarboxVideos ? "1" : "0");
+            set("Enhancements", "LampGlow", LampGlow ? "1" : "0");
+            set("Enhancements", "Lighting", XboxLighting ? "Xbox" : "PC");
+            set("Enhancements", "CharacterLighting", CharacterLighting);
+            set("Enhancements", "CharacterSpecular", CharacterSpecular.ToString(Inv));
+            set("Debug", "CrashReport", CrashReport ? "1" : "0");
+            set("Debug", "CrashDump", CrashDump ? "1" : "0");
+            set("Enhancements", "Brightness", XboxBrightness ? "Xbox" : "PC");
+            set("Enhancements", "FovScale", FovScale);
+            set("Enhancements", "CursorScale", CursorScale);
+            set("Enhancements", "SingleCore", SingleCore ? "1" : "0");
+            set("Enhancements", "TexturePack", TexturePack ? "1" : "0");
+            set("Mouse", "Mode", ModernMouse ? "sens" : "off");
+            set("Mouse", "Sens", Sens.ToString("0.00", Inv));
+            set("Mouse", "FrameIndependent", ModernMouse ? "1" : "0");
+            set("Pad", "Enabled", Pad ? "1" : "0");
+            set("Pad", "LookSpeed", PadLook.ToString("0", Inv));
+            set("Pad", "InvertY", PadInvert ? "1" : "0");
+            set("Pad", "Rumble", Rumble ? "1" : "0");
+            set("Pad", "AnalogLean", AnalogLean ? "1" : "0");
+            set("Game", "SaveTime24h", SaveTime24h ? "1" : "0");
+            set("Game", "AllowLegalSkip", AllowLegalSkip ? "1" : "0");
+            set("Game", "BodyFadeSeconds", BodyFadeSeconds.ToString(Inv));
+            foreach (string key in CheatGroups.SelectMany(group => group))
+                set("Cheats", key, EnabledCheats.Contains(key) ? "1" : "0");
+            set("Audio", "CzechDub", CzechDub ? "1" : "0");
+            set("Audio", "Headphones", Headphones ? "1" : "0");
+            set("Audio", "Surround", !Headphones && Surround ? "1" : "0");
+            return list;
+        }
+
         public void Save()
         {
-            var ini = Path.Combine(Dir, CocHdIni);
-            var hd = resetIni != null ? IniDoc.Replace(ini, resetIni, "Launcher") : IniDoc.Load(ini);
-            hd.Set("Display", "Resolution", Resolution);
-            hd.Set("Display", "Mode", Mode);
-            hd.Set("Display", "VSync", VSync ? "1" : "0");
-            hd.Set("Display", "FPSLimit", "60");
-            hd.Set("Display", "Anisotropy", Anisotropy.ToString(Inv));
-            hd.Set("Display", "FilmGrain", FilmGrain ? "1" : "0");
-            hd.Set("Display", "PillarboxVideos", PillarboxVideos ? "1" : "0");
-            hd.Set("Enhancements", "LampGlow", LampGlow ? "1" : "0");
-            hd.Set("Enhancements", "Lighting", XboxLighting ? "Xbox" : "PC");
-            hd.Set("Enhancements", "CharacterLighting", CharacterLighting);
-            hd.Set("Enhancements", "CharacterSpecular", CharacterSpecular.ToString(Inv));
-            hd.Set("Debug", "CrashReport", CrashReport ? "1" : "0");
-            hd.Set("Debug", "CrashDump", CrashDump ? "1" : "0");
-            hd.Set("Enhancements", "Brightness", XboxBrightness ? "Xbox" : "PC");
-            hd.Set("Enhancements", "FovScale", FovScale);
-            hd.Set("Enhancements", "CursorScale", CursorScale);
-            hd.Set("Enhancements", "SingleCore", SingleCore ? "1" : "0");
-            hd.Set("Enhancements", "TexturePack", TexturePack ? "1" : "0");
-            hd.Set("Mouse", "Mode", ModernMouse ? "sens" : "off");
-            hd.Set("Mouse", "Sens", Sens.ToString("0.00", Inv));
-            hd.Set("Mouse", "FrameIndependent", ModernMouse ? "1" : "0");
-            hd.Set("Pad", "Enabled", Pad ? "1" : "0");
-            hd.Set("Pad", "LookSpeed", PadLook.ToString("0", Inv));
-            hd.Set("Pad", "InvertY", PadInvert ? "1" : "0");
-            hd.Set("Pad", "Rumble", Rumble ? "1" : "0");
-            hd.Set("Pad", "AnalogLean", AnalogLean ? "1" : "0");
-            hd.Set("Game", "SaveTime24h", SaveTime24h ? "1" : "0");
-            hd.Set("Game", "AllowLegalSkip", AllowLegalSkip ? "1" : "0");
-            hd.Set("Game", "BodyFadeSeconds", BodyFadeSeconds.ToString(Inv));
-            foreach (string key in CheatGroups.SelectMany(group => group))
-                hd.Set("Cheats", key, EnabledCheats.Contains(key) ? "1" : "0");
-            hd.Set("Audio", "CzechDub", CzechDub ? "1" : "0");
-            hd.Set("Audio", "Headphones", Headphones ? "1" : "0");
-            hd.Set("Audio", "Surround", !Headphones && Surround ? "1" : "0");
-            hd.Save();
-            resetIni = null;
-
+            SaveIni();
             WriteRegistry(Resolution, Msaa, Subtitles, Language);
             SetHiddenIntros(Dir, SkippedIntros);
             SetLargeAddressAware(Dir, LargeAddressAware);
+        }
+
+        void SaveIni()
+        {
+            var ini = Path.Combine(Dir, CocHdIni);
+            var hd = resetIni != null ? IniDoc.Replace(ini, resetIni, "Launcher") : IniDoc.Load(ini);
+            var values = IniValues();
+            for (int i = 0; i < values.Count; i++)
+            {
+                var v = values[i];
+                if (shown == null || shown[i][2] != v[2] || hd.Get(v[0], v[1]) == null)
+                    hd.Set(v[0], v[1], v[2]);
+            }
+            // a new sensitivity only counts in this mode, not in a hand-edited cm360 or scale
+            if (shown != null && ModernMouse && values.First(v => v[1] == "Sens")[2] != shown.First(v => v[1] == "Sens")[2])
+                hd.Set("Mouse", "Mode", "sens");
+            int fps = ParseInt(hd.Get("Display", "FPSLimit"), 0);
+            if (fps < 1 || fps > 60)
+                hd.Set("Display", "FPSLimit", "60");
+            hd.Save();
+            resetIni = null;
+            shown = values;
         }
 
         /// <summary>Turns the exe's Large Address Aware bit on or off; nothing is written when it's already right.</summary>

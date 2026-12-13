@@ -144,7 +144,9 @@ Use the player's [key bindings](#read-the-players-key-bindings) to choose which 
 keys also work with the controller.
 
 **Right stick:** convert degrees per second to mouse counts by dividing by the radians per count from
-[Fix 2](#fix-2-an-exact-sensitivity). Keep the fraction for the next poll, or slow movement is lost.
+[Fix 2](#fix-2-an-exact-sensitivity). Keep the fraction for the next poll, or slow movement is lost. The game's **Invert
+mouse** option also turns these counts around. It's on when the `int` at `+0x1C` of the game settings is 1, as read by
+`0x41CB20`. Turn the stick's vertical counts around once more in that case.
 
 **Play or menu:** the buttons need different jobs in menus. The look code runs while the player has control. Replace its
 vtable entry (`0x54C140`), and note the time of each call. The game is in play if that was under 300 ms ago and timer 8

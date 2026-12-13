@@ -343,6 +343,29 @@ static BYTE *singleton(BYTE *getter)
 
 static DWORD mon_w, mon_h, mon_hz;   /* desktop mode of the primary monitor */
 static DWORD game_w, game_h, game_hz;
+#define WINDOWED_STYLE (WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_VISIBLE)
+
+/* Window mode with Resolution=auto: the largest size in the monitor's shape that fits with its title bar */
+static void fit_window(void)
+{
+    RECT work, frame = { 0, 0, 0, 0 };
+    LONG w, h;
+
+    if (!SystemParametersInfoA(SPI_GETWORKAREA, 0, &work, 0) || !AdjustWindowRect(&frame, WINDOWED_STYLE, FALSE))
+        return;
+    w = work.right - work.left - (frame.right - frame.left);
+    h = work.bottom - work.top - (frame.bottom - frame.top);
+    if (w < 640 || h < 480 || !mon_w || !mon_h)
+        return;
+    if ((LONGLONG)w * mon_h > (LONGLONG)h * mon_w)
+        w = MulDiv(h, mon_w, mon_h);
+    else
+        h = MulDiv(w, mon_h, mon_w);
+    if (w < 640 || h < 480)
+        return;
+    game_w = w & ~7;
+    game_h = h & ~1;
+}
 
 static BOOL mode_exists(DWORD w, DWORD h, DWORD hz)
 {
@@ -373,6 +396,8 @@ static void choose_mode(void)
     } else {
         game_w = mon_w;
         game_h = mon_h;
+        if (cfg.mode == MODE_WINDOWED)
+            fit_window();
     }
 
     /*
@@ -1988,6 +2013,12 @@ static void pad_read(void)
 }
 
 /* sticks -> mouse counts: view turn (degrees per second) in play, menu cursor (pixels per second) otherwise */
+/* the game's own Invert mouse option (0x41CB20); it turns the stick's counts around as well */
+static BOOL game_inverts_mouse(void)
+{
+    return settings_obj && *(int *)(settings_obj + 0x1C) == 1;
+}
+
 static void pad_mouse(DIMOUSESTATE *m)
 {
     LARGE_INTEGER now;
@@ -2012,8 +2043,8 @@ static void pad_mouse(DIMOUSESTATE *m)
             rad_per_count = look_mul_yaw * look_base();
             if (rad_per_count > 0) {
                 pad_dx += rad * nx / rad_per_count;
-                /* stick up = look up = negative mouse Y */
-                pad_dy += rad * (cfg.pad_invert ? ny : -ny) / (look_mul_pitch * look_base());
+                /* stick up = look up = negative mouse Y, the other way round when the game inverts the mouse */
+                pad_dy += rad * (cfg.pad_invert != game_inverts_mouse() ? ny : -ny) / (look_mul_pitch * look_base());
             }
         }
     } else if (menu_open()) {
@@ -2319,19 +2350,35 @@ static WNDPROC real_wndproc;
 static RECT window_rect;     /* where the window is kept */
 static DWORD window_style;
 
+static BOOL window_dragged;  /* Window mode: the player is moving the window */
+static void update_limiter(void);
+
 static LRESULT CALLBACK Hook_WndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp)
 {
+    if (msg == WM_DISPLAYCHANGE)
+        update_limiter();
+    if (msg == WM_ENTERSIZEMOVE)
+        window_dragged = cfg.mode == MODE_WINDOWED;
+    else if (msg == WM_EXITSIZEMOVE && window_dragged) {
+        window_dragged = FALSE;
+        if (!IsIconic(w))
+            GetWindowRect(w, &window_rect);
+    }
     if ((msg == WM_ACTIVATEAPP && !wp) || msg == WM_DESTROY)
         rumble_frame(FALSE);
     if (msg == WM_WINDOWPOSCHANGING && window_rect.right > window_rect.left) {
         WINDOWPOS *pos = (WINDOWPOS *)lp;
-        /* minimising (Alt+Tab away) stays allowed; any other move or resize is pinned */
+        /* minimising (Alt+Tab away) and dragging in Window mode stay allowed; any other move or resize is pinned */
         if (!IsIconic(w) && pos->x > -30000 && (pos->flags & (SWP_NOMOVE | SWP_NOSIZE)) != (SWP_NOMOVE | SWP_NOSIZE)) {
-            pos->x = window_rect.left;
-            pos->y = window_rect.top;
             pos->cx = window_rect.right - window_rect.left;
             pos->cy = window_rect.bottom - window_rect.top;
-            pos->flags &= ~(SWP_NOMOVE | SWP_NOSIZE);
+            if (window_dragged)
+                pos->flags &= ~SWP_NOSIZE;
+            else {
+                pos->x = window_rect.left;
+                pos->y = window_rect.top;
+                pos->flags &= ~(SWP_NOMOVE | SWP_NOSIZE);
+            }
         }
     } else if (msg == WM_STYLECHANGING && wp == (WPARAM)GWL_STYLE && window_style) {
         ((STYLESTRUCT *)lp)->styleNew = window_style | (((STYLESTRUCT *)lp)->styleNew & (WS_MINIMIZE | WS_VISIBLE | WS_DISABLED));
@@ -2354,13 +2401,26 @@ static void place_window(HWND w, UINT bw, UINT bh)
         style = WS_POPUP | WS_VISIBLE;
         r = mi.rcMonitor;
     } else {
-        style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_VISIBLE;
+        static int placed_w, placed_h;
+        int dx, dy;
+        style = WINDOWED_STYLE;
         r.left = r.top = 0;
         r.right = bw;
         r.bottom = bh;
         AdjustWindowRect(&r, style, FALSE);
-        OffsetRect(&r, mi.rcWork.left + ((mi.rcWork.right - mi.rcWork.left) - (r.right - r.left)) / 2 - r.left,
-                   mi.rcWork.top + ((mi.rcWork.bottom - mi.rcWork.top) - (r.bottom - r.top)) / 2 - r.top);
+        dx = mi.rcWork.left + ((mi.rcWork.right - mi.rcWork.left) - (r.right - r.left)) / 2;
+        dy = mi.rcWork.top + ((mi.rcWork.bottom - mi.rcWork.top) - (r.bottom - r.top)) / 2;
+        /* a window larger than the screen keeps its title bar in reach */
+        if (dx < mi.rcWork.left) dx = mi.rcWork.left;
+        if (dy < mi.rcWork.top) dy = mi.rcWork.top;
+        if (placed_w == r.right - r.left && placed_h == r.bottom - r.top) {
+            /* the game resets its device on every focus change: stay where the player put the window */
+            dx = window_rect.left;
+            dy = window_rect.top;
+        }
+        placed_w = r.right - r.left;
+        placed_h = r.bottom - r.top;
+        OffsetRect(&r, dx - r.left, dy - r.top);
     }
     window_rect = r;
     window_style = style;
@@ -2370,6 +2430,24 @@ static void place_window(HWND w, UINT bw, UINT bh)
     SetWindowLongA(w, GWL_STYLE, (LONG)style);
     SetWindowLongA(w, GWL_EXSTYLE, GetWindowLongA(w, GWL_EXSTYLE) & ~(WS_EX_TOPMOST | WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE));
     SetWindowPos(w, HWND_NOTOPMOST, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+}
+
+/* vsync alone holds 60 fps only while the monitor really runs at 60 Hz (59 = 59.94): the switch can fail, and
+   the rate can change later */
+static void update_limiter(void)
+{
+    DEVMODEA dm;
+    BOOL was = limiter_on;
+
+    ZeroMemory(&dm, sizeof(dm));
+    dm.dmSize = sizeof(dm);
+    if (!EnumDisplaySettingsA(NULL, ENUM_CURRENT_SETTINGS, &dm))
+        dm.dmDisplayFrequency = 0;
+    limiter_on = !(cfg.mode == MODE_FULLSCREEN && cfg.vsync && cfg.fps == 60 &&
+                   (dm.dmDisplayFrequency == 60 || dm.dmDisplayFrequency == 59));
+    if (limiter_on != was)
+        next_frame = 0;
+    logm("monitor at %lu Hz, limiter %s", dm.dmDisplayFrequency, limiter_on ? "on" : "off (vsync)");
 }
 
 static void adjust_params(D3DPRESENT_PARAMETERS *pp)
@@ -2394,11 +2472,10 @@ static void adjust_params(D3DPRESENT_PARAMETERS *pp)
     pp->FullScreen_RefreshRateInHz = 0;
     if (cfg.vsync)
         interval = D3DPRESENT_INTERVAL_ONE;
-    /* fullscreen at 60 Hz with vsync paces itself; everything else goes through the limiter */
-    limiter_on = !(cfg.mode == MODE_FULLSCREEN && cfg.vsync && game_hz == 60);
+    update_limiter();
     pp->PresentationInterval = interval;
-    logm("present params out: windowed %d refresh %u interval %08lx limiter %s", pp->Windowed,
-         pp->FullScreen_RefreshRateInHz, pp->PresentationInterval, limiter_on ? "on" : "off (vsync)");
+    logm("present params out: windowed %d refresh %u interval %08lx", pp->Windowed,
+         pp->FullScreen_RefreshRateInHz, pp->PresentationInterval);
 }
 
 static HRESULT STDMETHODCALLTYPE Hook_SetSamplerState(IDirect3DDevice9 *dev, DWORD s, D3DSAMPLERSTATETYPE type, DWORD value)
@@ -2435,8 +2512,7 @@ static void debug_reload(void)
         if (frametime_site)
             write_code(frametime_site, cfg.fix_frametime ? fld1 : frametime_orig, 6);
         next_frame = 0;
-        if (cfg.fps > 0 && cfg.fps < 60)
-            limiter_on = TRUE; /* test lower frame rates under vsync too */
+        update_limiter();
         logm("ini reloaded: FPSLimit %d, FrameIndependent %d, mouse mode %d, sens %.2f, pad look %.0f",
              cfg.fps, cfg.fix_frametime, cfg.mouse, cfg.sens, cfg.pad_look);
     }
@@ -2529,6 +2605,7 @@ static HRESULT STDMETHODCALLTYPE Hook_Reset(IDirect3DDevice9 *dev, D3DPRESENT_PA
     logm("Reset -> %08lx", (DWORD)hr);
     if (SUCCEEDED(hr)) {
         current_pp = *pp;
+        corona_draw_error = D3D_OK;
         ui_record_backbuffer(dev, pp);
         place_window(game_window, pp->BackBufferWidth, pp->BackBufferHeight);
     }
@@ -3277,7 +3354,7 @@ static void write_crash_files(EXCEPTION_POINTERS *ep)
     if (file != INVALID_HANDLE_VALUE) {
         GlobalMemoryStatusEx(&mem);
         len = _snprintf_s(text, sizeof(text), _TRUNCATE,
-            "CoCHD 0.4.19\r\nException %08lX at %p, thread %lu\r\n"
+            "CoCHD 0.4.20\r\nException %08lX at %p, thread %lu\r\n"
             "Backbuffer %lux%lu, display mode %d, MSAA %u, refresh %lu Hz, Xbox lighting %d\r\n"
             "Free virtual address space: %llu MiB\r\nVerbose game log: %s\r\n",
             ep->ExceptionRecord->ExceptionCode, ep->ExceptionRecord->ExceptionAddress, GetCurrentThreadId(),
@@ -3421,7 +3498,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         load_settings();
         if (cfg.log)
             log_file = fopen(log_path, "w");
-        logm("CoCHD.asi 0.4.19 - %s", ini_path);
+        logm("CoCHD.asi 0.4.20 - %s", ini_path);
         if (cfg.single_core) {
             DWORD_PTR process_mask, system_mask;
             BOOL applied = GetProcessAffinityMask(GetCurrentProcess(), &process_mask, &system_mask) &&

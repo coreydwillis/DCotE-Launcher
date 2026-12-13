@@ -1,0 +1,130 @@
+using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Windows.Forms;
+
+namespace CoCHD
+{
+    // Accessibility: how subtitles look, and how strong the game's shakes, flashes and distortion are. Each value is a
+    // share of what the game does (see src/asi/accessibility.h); the defaults leave the game as it is.
+    partial class LauncherForm
+    {
+        FluentCombo cbSubtitleColor;
+        FluentSlider slSubtitleSize, slSubtitleBack, slShake, slFlashes, slDistortion, slDrift;
+        SubtitlePreview subtitlePreview;
+
+        Control BuildAccessibilityPage()
+        {
+            int y;
+            var p = NewPage(T.Get("nav_access"), out y);
+            Note(p, ref y, T.Get("acc_wip"));
+
+            SubHead(p, ref y, T.Get("au_subtitles"), null);
+            chkSubtitles = Toggle(p, ref y, Theme.GlyphCaptions, T.Get("acc_show"));
+            cbSubtitleColor = ComboRow(p, ref y, Theme.GlyphColor, T.Get("acc_color"), Options(
+                PatchSettings.GameColor, T.Get("acc_color_game"), "FFFFFF", T.Get("acc_color_white"), "FFE14D", T.Get("acc_color_yellow"),
+                "7CFC8A", T.Get("acc_color_green"), "66E0FF", T.Get("acc_color_blue")), T.Get("acc_color_desc"));
+            slSubtitleSize = Percent(p, ref y, Theme.GlyphFontSize, T.Get("acc_size"), 100, 200, null);
+            slSubtitleBack = Percent(p, ref y, Theme.GlyphCaptions, T.Get("acc_back"), 0, 100, T.Get("acc_back_desc"));
+            subtitlePreview = Stretch(new SubtitlePreview { Bounds = new Rectangle(0, y, PageW, 132), Text = T.Get("acc_preview") });
+            p.Controls.Add(subtitlePreview);
+            y += subtitlePreview.Height + CardGap;
+            EventHandler show = (o, e) => ShowSubtitlePreview();
+            chkSubtitles.CheckedChanged += show;
+            cbSubtitleColor.SelectedIndexChanged += show;
+            slSubtitleSize.ValueChanged += show;
+            slSubtitleBack.ValueChanged += show;
+
+            SubHead(p, ref y, T.Get("acc_effects"), T.Get("acc_effects_hint"));
+            slShake = Percent(p, ref y, Theme.GlyphShake, T.Get("acc_shake"), 0, 100, T.Get("acc_shake_desc"));
+            slFlashes = Percent(p, ref y, Theme.GlyphBright, T.Get("acc_flash"), 0, 100, T.Get("acc_flash_desc"));
+            slDistortion = Percent(p, ref y, Theme.GlyphEye, T.Get("acc_distort"), 0, 100, T.Get("acc_distort_desc"));
+            slDrift = Percent(p, ref y, Theme.GlyphSwap, T.Get("acc_drift"), 0, 100, T.Get("acc_drift_desc"));
+            return p;
+        }
+
+        FluentSlider Percent(Panel p, ref int y, string glyph, string label, int min, int max, string description)
+        {
+            InkLabel value;
+            var slider = Slider(p, ref y, glyph, label, min, max, out value, description);
+            value.Text = slider.Value + "%";
+            slider.ValueChanged += (o, e) => value.Text = slider.Value + "%";
+            return slider;
+        }
+
+        void ShowSubtitlePreview()
+        {
+            if (cbSubtitleColor.SelectedItem != null)
+                subtitlePreview.Set(chkSubtitles.Checked, Value(cbSubtitleColor), slSubtitleSize.Value, slSubtitleBack.Value);
+        }
+
+        void LoadAccessibility()
+        {
+            Select(cbSubtitleColor, s.SubtitleColor);
+            slSubtitleSize.Value = s.SubtitleSize;
+            slSubtitleBack.Value = s.SubtitleBackground;
+            slShake.Value = s.ScreenShake;
+            slFlashes.Value = s.Flashes;
+            slDistortion.Value = s.ViewDistortion;
+            slDrift.Value = s.ControlDrift;
+            ShowSubtitlePreview();
+        }
+
+        void TakeAccessibility()
+        {
+            s.SubtitleColor = Value(cbSubtitleColor);
+            s.SubtitleSize = slSubtitleSize.Value;
+            s.SubtitleBackground = slSubtitleBack.Value;
+            s.ScreenShake = slShake.Value;
+            s.Flashes = slFlashes.Value;
+            s.ViewDistortion = slDistortion.Value;
+            s.ControlDrift = slDrift.Value;
+        }
+    }
+
+    /// <summary>A line of subtitles over a dim scene, drawn with the chosen color, size and background.</summary>
+    class SubtitlePreview : Control
+    {
+        bool on = true;
+        Color color = Color.FromArgb(153, Color.White);
+        int size = 100, back = 80;
+
+        public SubtitlePreview()
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            SetStyle(ControlStyles.Selectable, false);
+            TabStop = false;
+        }
+
+        public void Set(bool shown, string value, int percent, int background)
+        {
+            on = shown;
+            color = PatchSettings.IsColor(value) ? Color.FromArgb(255, Color.FromArgb(Convert.ToInt32(value, 16)))
+                                                 : Color.FromArgb(153, Color.White);      // the game's: 60% white
+            size = percent;
+            back = background;
+            Invalidate();
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            using (var scene = new LinearGradientBrush(ClientRectangle, Color.FromArgb(150, 158, 150), Color.FromArgb(46, 58, 60), 70f))
+                g.FillRectangle(scene, ClientRectangle);
+            if (!on)
+                return;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
+            using (var font = new Font(Theme.Body.FontFamily, Theme.S(17) * size / 100f, GraphicsUnit.Pixel))
+            using (var center = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+            using (var ink = new SolidBrush(color))
+            using (var box = new SolidBrush(Color.FromArgb(255 * back / 100, Color.Black)))
+            {
+                int width = Width * 3 / 4;      // as wide as the game's lines
+                int h = (int)Math.Ceiling(g.MeasureString(Text, font, width, center).Height) + Theme.S(6);
+                var line = new Rectangle(0, Height - h - Theme.S(12), Width, h);
+                g.FillRectangle(box, line);
+                g.DrawString(Text, font, ink, new RectangleF((Width - width) / 2f, line.Top, width, h), center);
+            }
+        }
+    }
+}

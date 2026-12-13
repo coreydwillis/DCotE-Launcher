@@ -17,10 +17,11 @@ off by default, and the launcher remembers your choice.
 |---|---|
 | **Display** | Resolution, display mode, and field of view. A custom resolution stays if you use one |
 | **Compatibility** | Large Address Aware and the single-core option |
-| **Sound** | Speaker output and subtitles |
+| **Sound** | Speaker output |
 | **Mouse & Keyboard** | Everything except the cursor size |
 | **Controller** | Everything except analog lean |
 | **Game** | Language, intro videos, and **Bodies After Death** |
+| **Accessibility** | Everything |
 | **Settings** | Everything except crash reports |
 | **About** | Everything |
 
@@ -153,12 +154,11 @@ because ReShade runs inside the game.
 |---|---|
 | **Speakers** | Shows your Windows speaker setup. **Windows sound** opens the Windows settings to change it |
 | **Audio profile** | **Speakers (default)** keeps the game's own mix. **Headphones (stereo)** requests stereo. **5.1 surround** requests six channels |
-| **Subtitles** | Turns subtitles on or off |
 
 Use **5.1 surround** only with physical surround speakers. On stereo speakers or headphones, loud effects may distort
 and dialogue may drop out, even if Windows reports surround support.
 
-Set the volume levels in the game's own menu.
+Set the volume levels in the game's own menu. Subtitles are on the [Accessibility](#accessibility) page.
 
 ## Mouse & Keyboard
 
@@ -241,6 +241,42 @@ The launcher can play the Czech fan dub by Vodníčkové:
 The original voice files aren't replaced. **Original voices** switches back, and uninstalling the launcher removes the
 dub. If a mod changes the same sound, the mod's is
 used. Menus and subtitles follow **Game language**. The dub's optional prerecorded videos aren't imported.
+
+## Accessibility
+
+![Accessibility](images/launcher-accessibility-light.png)
+
+> [!NOTE]
+> This page is a work in progress. [Issue 51](https://github.com/coreydwillis/DCotE-Launcher/issues/51) tracks what's next.
+
+### Subtitles
+
+The preview on the page shows roughly how a line will look.
+
+| Setting | What it does |
+|---|---|
+| **Show subtitles** | Turns subtitles on or off |
+| **Text color** | White, yellow, green, or light blue. These are solid, while the original is white at 60% opacity |
+| **Text size** | 100% to 200% of the original size |
+| **Background opacity** | How solid the dark bar behind the text is. The original is 80% |
+
+For another color, set `SubtitleColor` in the `[Accessibility]` section of `Engine\scripts\CoCHD.ini` to six hex digits,
+such as `FFB000`.
+
+### Motion and Effects
+
+![Motion and effects](images/launcher-accessibility-effects-light.png)
+
+100% is the original, and 0% turns the effect off.
+
+| Setting | What it does |
+|---|---|
+| **Screen shake** | Camera shake from explosions, impacts, and scripted scenes. Controller vibration stays the same |
+| **White flashes** | Flashes that cover the whole screen. Muzzle flashes and black flashes stay |
+| **View distortion** | Blurring, motion blur, and warping at low sanity |
+| **Control drift** | Dizziness that turns the direction of your controls |
+
+To turn off vibration, use the [Controller](#controller) page. To hide film grain, use [Graphics](#graphics).
 
 ## Cheats
 

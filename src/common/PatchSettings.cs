@@ -52,6 +52,23 @@ namespace CoCHD
         public bool PillarboxVideos = true;
         public string FovScale = "1.00", CursorScale = "0";
 
+        // accessibility: percentages of what the game does, except the size (100 to 200) and the background's opacity
+        public const string GameColor = "default";
+        public string SubtitleColor = GameColor;    // or RRGGBB
+        public int SubtitleSize = 100, SubtitleBackground = 80;
+        public int ScreenShake = 100, Flashes = 100, ViewDistortion = 100, ControlDrift = 100;
+
+        public static bool IsColor(string value)
+        {
+            int rgb;
+            return value != null && value.Length == 6 && int.TryParse(value, NumberStyles.AllowHexSpecifier, Inv, out rgb);
+        }
+
+        static int Percent(IniDoc ini, string key, int standard, int min, int max)
+        {
+            return Math.Max(min, Math.Min(max, ParseInt(ini.Get("Accessibility", key), standard)));
+        }
+
         // mouse
         public bool ModernMouse = true;         // [Mouse] Mode=sens + FrameIndependent=1, else original
         public double Sens = 2.0;               // Counter-Strike scale: 0.022 deg per count x Sens
@@ -133,6 +150,14 @@ namespace CoCHD
             int bodyFade = ParseInt(hd.Get("Game", "BodyFadeSeconds"), s.BodyFadeSeconds);
             if (bodyFade == -1 || bodyFade == 0 || bodyFade == 60 || bodyFade == 300 || bodyFade == 900)
                 s.BodyFadeSeconds = bodyFade;
+            s.SubtitleColor = hd.Get("Accessibility", "SubtitleColor", GameColor);
+            s.SubtitleColor = IsColor(s.SubtitleColor) ? s.SubtitleColor.ToUpperInvariant() : GameColor;
+            s.SubtitleSize = Percent(hd, "SubtitleSize", 100, 100, 200);
+            s.SubtitleBackground = Percent(hd, "SubtitleBackground", 80, 0, 100);
+            s.ScreenShake = Percent(hd, "ScreenShake", 100, 0, 100);
+            s.Flashes = Percent(hd, "Flashes", 100, 0, 100);
+            s.ViewDistortion = Percent(hd, "ViewDistortion", 100, 0, 100);
+            s.ControlDrift = Percent(hd, "ControlDrift", 100, 0, 100);
             s.Headphones = ParseInt(hd.Get("Audio", "Headphones"), 0) == 1;
             s.Surround = !s.Headphones && ParseInt(hd.Get("Audio", "Surround"), 0) == 1;
             foreach (string key in CheatGroups.SelectMany(group => group))
@@ -187,6 +212,13 @@ namespace CoCHD
             set("Game", "SaveTime24h", SaveTime24h ? "1" : "0");
             set("Game", "AllowLegalSkip", AllowLegalSkip ? "1" : "0");
             set("Game", "BodyFadeSeconds", BodyFadeSeconds.ToString(Inv));
+            set("Accessibility", "SubtitleColor", SubtitleColor);
+            set("Accessibility", "SubtitleSize", SubtitleSize.ToString(Inv));
+            set("Accessibility", "SubtitleBackground", SubtitleBackground.ToString(Inv));
+            set("Accessibility", "ScreenShake", ScreenShake.ToString(Inv));
+            set("Accessibility", "Flashes", Flashes.ToString(Inv));
+            set("Accessibility", "ViewDistortion", ViewDistortion.ToString(Inv));
+            set("Accessibility", "ControlDrift", ControlDrift.ToString(Inv));
             foreach (string key in CheatGroups.SelectMany(group => group))
                 set("Cheats", key, EnabledCheats.Contains(key) ? "1" : "0");
             set("Audio", "CzechDub", CzechDub ? "1" : "0");

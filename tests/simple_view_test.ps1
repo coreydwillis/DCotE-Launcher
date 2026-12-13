@@ -29,9 +29,9 @@ try {
     $vsync = (Field $f 'chkVSync').Checked
     $full = Cards $f; $all = Shown $f
     $switch.Checked = $true
-    Check ((Shown $f) -eq 'display compatibility sound mouse-keyboard controller game settings about') 'extra pages are hidden'
+    Check ((Shown $f) -eq 'display compatibility sound mouse-keyboard controller game accessibility settings about') 'extra pages are hidden'
     Check ((Cards $f) -ne $full) 'the cards left move together'
-    Check ((Call $f 'PageAfter' @(0, 1)) -eq 3 -and (Call $f 'PageAfter' @(0, -1)) -eq 11) 'a controller skips hidden pages'
+    Check ((Call $f 'PageAfter' @(0, 1)) -eq 3 -and (Call $f 'PageAfter' @(0, -1)) -eq 12) 'a controller skips hidden pages'
     Check ([IO.File]::ReadAllText($ini) -match '(?m)^Simple=1') 'the choice is saved'
     $g = New-Form
     Check ((Field $g 'chkSimple').Checked) 'and remembered'

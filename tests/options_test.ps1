@@ -145,5 +145,20 @@ try {
 if ($Options) {
     "      given file: subtitles $($subtitles.GetValue((Read-Options ([IO.File]::ReadAllBytes($Options))), $null))"
 }
+# the Accessibility page's values: read with limits, written back, and kept
+$acc = Join-Path $env:TEMP 'cochd_accessibility_test'
+New-Item "$acc\Engine\scripts" -ItemType Directory -Force | Out-Null
+try {
+    [IO.File]::WriteAllLines("$acc\Engine\scripts\CoCHD.ini", [string[]]('[Accessibility]', 'SubtitleColor=ffe14d', 'SubtitleSize=150', 'SubtitleBackground=0', 'ScreenShake=40', 'Flashes=-3', 'ViewDistortion=900'))
+    $settings = $asm.GetType('CoCHD.PatchSettings')
+    $one = $settings.GetMethod('Load', $any).Invoke($null, [object[]]@([string]$acc))
+    $got = ('SubtitleColor', 'SubtitleSize', 'SubtitleBackground', 'ScreenShake', 'Flashes', 'ViewDistortion', 'ControlDrift' | ForEach-Object { $settings.GetField($_, $any).GetValue($one) }) -join ' '
+    Check ($got -eq 'FFE14D 150 0 40 0 100 100') "accessibility values are read and limited ($got)"
+    $settings.GetMethod('SaveIni', $any).Invoke($one, @())
+    $text = [IO.File]::ReadAllText("$acc\Engine\scripts\CoCHD.ini")
+    Check ($text -match 'SubtitleColor=FFE14D' -and $text -match 'ScreenShake=40' -and $text -match 'ControlDrift=100') 'and written back'
+}
+finally { Remove-Item $acc -Recurse -Force }
+
 "== $(if ($script:fails) { "$($script:fails) FAILED" } else { 'ALL PASSED' })"
 exit $script:fails

@@ -223,6 +223,7 @@ namespace CoCHD
             AddPage("nav_mouse", Theme.GlyphKeyboard, "mouse-keyboard", BuildMousePage());
             AddPage("nav_pad", Theme.GlyphGamepad, "controller", BuildPadPage());
             AddPage("nav_game", Theme.GlyphFilm, "game", BuildGamePage());
+            AddPage("nav_access", Theme.GlyphAccess, "accessibility", BuildAccessibilityPage());
             AddPage("nav_cheats", Theme.GlyphCode, "cheats", BuildCheatsPage());
             AddPage("nav_mods", Theme.GlyphPuzzle, "mods", BuildModsPage());
             AddPage("nav_settings", Theme.GlyphSettings, "settings", BuildSettingsPage());
@@ -426,22 +427,28 @@ namespace CoCHD
             var card = Stretch(new Surface { IsCard = true, Glyph = glyph, Bounds = new Rectangle(0, y, PageW, CardH) });
             int x = glyph != null ? 56 : 16;
             int cw = control != null ? control.Width + 32 : 16;
+            // measured as wide as it will be once the window is scaled
+            var limit = new Size(PageW - x - cw, 0);
             var head = Theme.Label(header);
-            head.MaximumSize = new Size(PageW - x - cw, 0);
+            head.MaximumSize = new Size(Theme.S(limit.Width), 0);
             card.Controls.Add(head);
             desc = null;
             int textH = Theme.Unscaled(head.PreferredHeight);
             if (description != null)
             {
                 desc = Theme.Label(description, Theme.Caption, Ink.Secondary);
-                desc.MaximumSize = new Size(PageW - x - cw, 0);
+                desc.MaximumSize = head.MaximumSize;
                 card.Controls.Add(desc);
                 textH += Theme.Unscaled(desc.PreferredHeight);
             }
+            int headH = Theme.Unscaled(head.PreferredHeight);
+            head.MaximumSize = limit;
+            if (desc != null)
+                desc.MaximumSize = limit;
             card.Height = Math.Max(CardH, textH + 26);
             head.Location = new Point(x, (card.Height - textH) / 2);
             if (desc != null)
-                desc.Location = new Point(x, head.Top + Theme.Unscaled(head.PreferredHeight));
+                desc.Location = new Point(x, head.Top + headH);
             if (control != null)
             {
                 control.Location = new Point(PageW - 16 - control.Width, (card.Height - control.Height) / 2);
@@ -787,7 +794,6 @@ namespace CoCHD
                 Options("default", T.Get("au_output_default"), "headphones", T.Get("au_headphones"),
                         "surround", T.Get("spk_51")), T.Get("au_output_desc"));
             Note(p, ref y, T.Get("au_surround_note"));
-            chkSubtitles = Toggle(p, ref y, Theme.GlyphCaptions, T.Get("au_subtitles"));
             return p;
         }
 
@@ -1268,6 +1274,7 @@ namespace CoCHD
             chkCrashDump.Enabled = chkCrashReport.Checked;
 
             chkSubtitles.Checked = s.Subtitles;
+            LoadAccessibility();
             Select(cbSpeakerOutput, s.Headphones ? "headphones" : s.Surround ? "surround" : "default");
 
             chkModernMouse.Checked = s.ModernMouse;
@@ -1334,6 +1341,7 @@ namespace CoCHD
 
             s.Subtitles = chkSubtitles.Checked;
             options.Subtitles = s.Subtitles;
+            TakeAccessibility();
             s.Headphones = Value(cbSpeakerOutput) == "headphones";
             s.Surround = Value(cbSpeakerOutput) == "surround";
 
@@ -1722,6 +1730,8 @@ namespace CoCHD
                 if (!PageShown(i) || only != null && !only.Contains(name))
                     continue;
                 ShowPage(i);
+                if (Program.Scrolled)
+                    ((Panel)pages[i]).AutoScrollPosition = new Point(0, pages[i].DisplayRectangle.Height);
                 status.Text = "";
                 var demoPad = name == "controller" ? PadKind.Xbox : PadKind.None;
                 ShowPadHints(demoPad);

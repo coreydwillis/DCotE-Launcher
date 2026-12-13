@@ -13,6 +13,7 @@ what to look out for. For a short overview of the launcher's parts, see [Technic
 | [Display and Graphics](display-and-graphics.md) | Alt+Tab crash, 60 fps limit, resolution, 4K menus, camera aspect, field of view, brightness, film grain, filtering |
 | [Controls](controls.md) | Mouse look, default keys, reading the key bindings, controllers, analog walking, lean, and rumble |
 | [Lighting and Sound](lighting-and-sound.md) | Lamp glow, Xbox lighting and brightness curve, 5.1 and stereo output |
+| [Accessibility](accessibility.md) | Subtitle color, size, and background, screen shake, flashes, view distortion, and control drift |
 | [Mods and Cheats](mods-and-cheats.md) | The `mods` folder, replacing the built-in settings, and cheat patches |
 
 ## Do You Need to Copy the Fix?

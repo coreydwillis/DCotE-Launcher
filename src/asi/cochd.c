@@ -145,6 +145,8 @@ static double ini_double(const char *sec, const char *key, double def)
     return buf[0] ? atof(buf) : def;
 }
 
+static void load_accessibility(void);
+
 static void load_settings(void)
 {
     char buf[64], *slash;
@@ -236,6 +238,7 @@ static void load_settings(void)
     cfg.crash_dump = GetPrivateProfileIntA("Debug", "CrashDump", 0, ini_path) != 0;
     GetPrivateProfileStringA("Debug", "PostEffectsOff", "0", buf, sizeof(buf), ini_path);
     post_effects_off = (LONG)strtoul(buf, NULL, 0);
+    load_accessibility();
 }
 
 /* ---- helpers ------------------------------------------------------------------------------- */
@@ -1573,6 +1576,7 @@ static void put_call(BYTE *at, void *to, int nops)
 }
 
 #include "lamp_glow.h"
+#include "accessibility.h"
 
 /* player movement (0x54D4D0 in the GOG exe): call options; movss xmm0,[eax+4]; movss [esp+0C],xmm0; call options;
    movss xmm0,[eax+8]; movss [esp+14],xmm0; call options; mov ecx,eax; call strafe; fstp [esp+20]; ...; fstp [esp+1C] */
@@ -3354,7 +3358,7 @@ static void write_crash_files(EXCEPTION_POINTERS *ep)
     if (file != INVALID_HANDLE_VALUE) {
         GlobalMemoryStatusEx(&mem);
         len = _snprintf_s(text, sizeof(text), _TRUNCATE,
-            "CoCHD 0.4.20\r\nException %08lX at %p, thread %lu\r\n"
+            "CoCHD 0.4.21\r\nException %08lX at %p, thread %lu\r\n"
             "Backbuffer %lux%lu, display mode %d, MSAA %u, refresh %lu Hz, Xbox lighting %d\r\n"
             "Free virtual address space: %llu MiB\r\nVerbose game log: %s\r\n",
             ep->ExceptionRecord->ExceptionCode, ep->ExceptionRecord->ExceptionAddress, GetCurrentThreadId(),
@@ -3498,7 +3502,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         load_settings();
         if (cfg.log)
             log_file = fopen(log_path, "w");
-        logm("CoCHD.asi 0.4.20 - %s", ini_path);
+        logm("CoCHD.asi 0.4.21 - %s", ini_path);
         if (cfg.single_core) {
             DWORD_PTR process_mask, system_mask;
             BOOL applied = GetProcessAffinityMask(GetCurrentProcess(), &process_mask, &system_mask) &&
@@ -3578,6 +3582,8 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         patch_film_grain();
         if (cfg.lamp_glow)
             patch_lamp_glow();
+        if (accessibility_changed() || cfg.log)
+            patch_accessibility();
         if (cfg.log)
             hook_post_effects();
         logm("film grain %s (%s)", grain_on ? "on" : "off", grain_patched ? "switchable" : "draw call not found");

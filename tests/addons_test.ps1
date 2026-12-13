@@ -98,12 +98,14 @@ try {
     $e = "$dir\Engine"
     Add-To $rs @("$tmp\look.zip") | Out-Null
     Check ((Get-Of $rs 'On') -and (Get-Of $rs 'VersionText') -eq '5.3.0' -and (Get-Of $rs 'HasBase')) 'a bundle sets ReShade up and turns it on'
+    Check (-not (Get-Of $rs 'HasQuint') -and -not (Get-Of $rs 'HasNostalgy')) 'a bundle with parts of qUINT doesn''t count as qUINT or Nostalgy'
     $ini = Text "$e\ReShade.ini"
     Check ($ini -notlike '*someone*' -and $ini -like '*PreprocessorDefinitions=DEPTH=0*' -and $ini -like '*PresetPath=.\Look.ini*' -and $ini -like '*.\reshade-shaders\Shaders,.\reshade-shaders\Shaders\qUINT,.\reshade-shaders\Shaders\SweetFX*') 'ReShade.ini is written without the author''s folders'
     Call $rs 'SetOn' @($false) | Out-Null
     Check (-not (Get-Of $rs 'On') -and (Get-Of $rs 'Installed') -and -not (Test-Path "$e\d3d9.dll")) 'off takes the DLL out of the game''s way'
     Add-To $rs @("$tmp\setup.zip", "$tmp\quint.zip") | Out-Null
     Check ((Get-Of $rs 'VersionText') -eq '6.8.0' -and -not (Get-Of $rs 'On')) 'a newer ReShade replaces the older one and stays off'
+    Check (Get-Of $rs 'HasQuint') 'qUINT counts as added'
     Call $rs 'SetOn' @($true) | Out-Null
     Add-To $rs @("$tmp\look.zip") | Out-Null
     Check ((Get-Of $rs 'VersionText') -eq '6.8.0' -and (Get-Of $rs 'On')) 'an older one doesn''t replace it'
@@ -157,7 +159,7 @@ if ($Game) {
     foreach ($source in $ReShade) {
         $rs = New-Of 'ReShade' @($Game)
         Add-To $rs @($source) | Out-Null
-        'added {0}: ReShade {1}, on {2}, base effects {3}, preset {4}' -f (Split-Path $source -Leaf), (Get-Of $rs 'VersionText'), (Get-Of $rs 'On'), (Get-Of $rs 'HasBase'), (Get-Of $rs 'Preset')
+        'added {0}: ReShade {1}, on {2}, base effects {3}, preset {4}, Nostalgy {5}, qUINT {6}' -f (Split-Path $source -Leaf), (Get-Of $rs 'VersionText'), (Get-Of $rs 'On'), (Get-Of $rs 'HasBase'), (Get-Of $rs 'Preset'), (Get-Of $rs 'HasNostalgy'), (Get-Of $rs 'HasQuint')
     }
 }
 if ($script:fails) { "$($script:fails) FAILED"; exit 1 } else { 'all passed' }

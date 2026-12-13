@@ -212,19 +212,19 @@ namespace CoCHD
                 btnInstall.Visible = false;
                 btnUninstall.Visible = false;
                 btnLaunch.Visible = true;
-                MessageBox.Show(this, T.Get("su_success"), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageDialog.Show(this, Text, T.Get("su_success"), Severity.Success);
             }
         }
 
         void RunUninstall()
         {
-            if (MessageBox.Show(this, T.Get("su_uninstall_confirm"), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            if (!MessageDialog.Ask(this, Text, T.Get("su_uninstall_confirm"), Severity.Info, T.Get("su_uninstall")))
                 return;
             if (!EnsureWritable("/uninstall"))
                 return;
             if (Run(() => new Installer(Log).Uninstall(Dir)))
             {
-                MessageBox.Show(this, T.Get("su_removed"), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageDialog.Show(this, Text, T.Get("su_removed"), Severity.Success);
                 Revalidate();
             }
         }
@@ -240,7 +240,7 @@ namespace CoCHD
             catch (Exception ex)
             {
                 Log("!! " + ex.Message);
-                MessageBox.Show(this, ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageDialog.Show(this, Text, ex.Message, Severity.Error);
                 return false;
             }
             finally
@@ -256,7 +256,7 @@ namespace CoCHD
                 return true;
             if (Installer.IsElevated())
             {
-                MessageBox.Show(this, T.Get("err_nowrite", Dir), Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageDialog.Show(this, Text, T.Get("err_nowrite", Dir), Severity.Error);
                 return false;
             }
             var args = verb + " /dir=\"" + Dir + "\"" + (verb == "/install" ? Program.OptionArgs(Options()) : "");

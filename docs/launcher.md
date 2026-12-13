@@ -62,7 +62,6 @@ folder and keeps your downloads.
 
 - **Space** - The pack takes about 5.5 GB in the game folder.
 - **Memory** - Keep **Compatibility > Large Address Aware** on.
-- **Resolution** - Above 2560 x 1440, the pack leaves the main menu and the diary without a background.
 - **Mods** - If a mod pack changes the same file, the mod's version is used.
 - **Sharpness** - The game blurs textures. The pack's author recommends sharpening them with qUINT. See [ReShade](#reshade).
 
@@ -77,7 +76,7 @@ doesn't include it or any effects. You download what you want, and the launcher 
 
 ### Set Up ReShade
 
-1. Download one or more of these:
+1. On the **ReShade** page, select **Open page** next to each download you want, and save the file:
 
    | Download | What it adds |
    |---|---|
@@ -86,8 +85,12 @@ doesn't include it or any effects. You download what you want, and the launcher 
    | [qUINT](https://github.com/martymcmodding/qUINT) by Pascal Gilcher | Sharpening and more. Select **Code**, then **Download ZIP** |
    | [Standard effects](https://github.com/crosire/reshade-shaders/tree/slim) | The base files that effects need. Only for a setup without Nostalgy |
 
-2. Select **Choose archives** and pick the files. You can pick several and add more later.
+2. Select **Choose file** next to the same item and pick the file you downloaded. A check mark and **(added)** show
+   that it's in place.
 3. Set the effects the way you like, then select **Apply** or **Play**.
+
+If you unpacked a download yourself, use **Choose folder** under **Other files**. Other packs of ReShade effects go there
+too.
 
 For sharper textures without a new look, use ReShade, qUINT, and the standard effects.
 

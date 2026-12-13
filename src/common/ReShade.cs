@@ -30,7 +30,7 @@ namespace CoCHD
         public const string Url = "https://reshade.me/#download", QuintUrl = "https://github.com/martymcmodding/qUINT",
             NostalgyUrl = "https://www.nexusmods.com/callofcthulhudarkcornersoftheearth/mods/12",
             StandardUrl = "https://github.com/crosire/reshade-shaders/tree/slim";
-        const string Dll = "d3d9.dll", OffDll = "d3d9.dll.off", Ini = "ReShade.ini", OwnPreset = "DCotE-Preset.ini",
+        const string Dll = "d3d9.dll", OffDll = "d3d9.dll.off", Ini = "ReShade.ini", OwnPreset = "DCotE-Preset.ini", NostalgyPreset = "Cthulhu-Preset.ini",
             ShaderRoot = @"reshade-shaders\Shaders", TextureRoot = @"reshade-shaders\Textures";
         const string Record = Game.PatchDir + @"\ReShade-files.txt";
         static readonly string[] ShaderTypes = { ".fx", ".fxh" }, TextureTypes = { ".png", ".jpg", ".jpeg", ".bmp", ".dds", ".tga", ".cube" };
@@ -70,6 +70,9 @@ namespace CoCHD
         public bool CanRemove { get { return File.Exists(Path.Combine(dir, Record)); } }
         /// <summary>Nearly every effect includes ReShade.fxh, which neither ReShade's setup file nor qUINT contains.</summary>
         public bool HasBase { get { return HasShader("ReShade.fxh"); } }
+        public bool HasNostalgy { get { return File.Exists(At(NostalgyPreset)); } }
+        /// <summary>qUINT from its own page. Nostalgy has only parts of it, without the sharpening.</summary>
+        public bool HasQuint { get { return HasShader(Effects[0].File); } }
         public bool HasShader(string file) { return Shaders().ContainsKey(file); }
 
         public string VersionText

@@ -52,7 +52,6 @@ The game creates its options file the first time it runs. Start the game once, t
 
 - **An archive can't be unpacked.** Check that the download has finished. On Windows 10, the launcher may need
   [7-Zip](https://www.7-zip.org) for Sharp Corners. Install it, or unpack the archive yourself and use **Choose folder**.
-- **The main menu or diary has no background.** Sharp Corners causes this above 2560 x 1440. Choose a lower resolution.
 - **The game crashes with Sharp Corners.** Check that **Compatibility > Large Address Aware** is on.
 - **An effect is grayed out.** Its file hasn't been added. On the **ReShade** page, add the download that contains it.
 - **Another program's d3d9.dll is in the Engine folder.** Tools such as dgVoodoo and DXVK use the same file name as

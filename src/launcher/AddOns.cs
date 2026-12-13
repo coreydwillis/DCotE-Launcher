@@ -28,6 +28,16 @@ namespace CoCHD
         Dictionary<string, KeyValuePair<bool, int>> effectsLoaded;
         readonly List<Control> lookSection = new List<Control>(), setupSection = new List<Control>();
 
+        // one of the downloads on the ReShade page, with its own file button and a check mark once it's there
+        class DownloadRow
+        {
+            public string Name;
+            public Surface Card;
+            public InkLabel Title;
+            public Func<bool> Added;
+        }
+        readonly List<DownloadRow> downloadRows = new List<DownloadRow>();
+
         class EffectRow
         {
             public ToggleSwitch Switch;      // null: the technique's switch is on another row
@@ -47,28 +57,35 @@ namespace CoCHD
             open.Click += (o, e) => OpenUrl(TexturePack.Url);
             Card(p, ref y, Theme.GlyphImport, T.Get("tex_add"), T.Get("tex_add_desc"), open);
             y += 4;
-            AddButtons(p, ref y, AddTextures, out btnTexturesRemove);
+            var archives = FileButton("addon_archives", T.Get("tex_title"), "*.zip;*.rar;*.7z", true, AddTextures);
+            var folder = FolderButton(AddTextures);
+            btnTexturesRemove = Theme.Button(T.Get("addon_remove"), false, Theme.GlyphDelete);
+            ButtonRow(p, y, archives, folder, btnTexturesRemove);
+            y += 44;
             btnTexturesRemove.Click += (o, e) => RemoveAddOn(T.Get("tex_remove"), () => textures.Remove(), () => chkTextures.Checked = false);
             Note(p, ref y, T.Get("tex_note"));
         }
 
-        void AddButtons(Panel p, ref int y, Action<string[]> add, out FluentButton remove)
+        FluentButton FileButton(string text, string title, string types, bool several, Action<string[]> add)
         {
-            var archives = Theme.Button(T.Get("addon_archives"), false, Theme.GlyphImport);
-            archives.Click += (o, e) =>
+            var files = Theme.Button(T.Get(text), false, Theme.GlyphImport);
+            files.Click += (o, e) =>
             {
-                using (var d = new OpenFileDialog { Multiselect = true, Title = T.Get("addon_archives"), Filter = T.Get("addon_filter") + "|*.zip;*.rar;*.7z;ReShade_Setup*.exe" })
+                using (var d = new OpenFileDialog { Multiselect = several, Title = title, Filter = T.Get("addon_filter") + "|" + types })
                     if (d.ShowDialog(this) == DialogResult.OK) add(d.FileNames);
             };
+            return files;
+        }
+
+        FluentButton FolderButton(Action<string[]> add)
+        {
             var folder = Theme.Button(T.Get("addon_folder"), false, Theme.GlyphFolder);
             folder.Click += (o, e) =>
             {
                 using (var d = new FolderBrowserDialog { Description = T.Get("addon_folder_hint"), ShowNewFolderButton = false })
                     if (d.ShowDialog(this) == DialogResult.OK) add(new[] { d.SelectedPath });
             };
-            remove = Theme.Button(T.Get("addon_remove"), false, Theme.GlyphDelete);
-            ButtonRow(p, y, archives, folder, remove);
-            y += 44;
+            return folder;
         }
 
         void AddTextures(string[] sources)
@@ -118,23 +135,48 @@ namespace CoCHD
             before = p.Controls.Count;
             SubHead(p, ref y, T.Get("rs_setup"), null);
             Note(p, ref y, T.Get("rs_setup_note"));
-            Download(p, ref y, "ReShade", T.Get("rs_get"), ReShade.Url);
-            Download(p, ref y, "Nostalgy ReShade", T.Get("rs_nostalgy"), ReShade.NostalgyUrl);
-            Download(p, ref y, "qUINT", T.Get("rs_quint"), ReShade.QuintUrl);
-            Download(p, ref y, T.Get("rs_standard"), T.Get("rs_standard_desc"), ReShade.StandardUrl);
+            Download(p, ref y, "ReShade", T.Get("rs_get"), ReShade.Url, () => reshade.Installed, "ReShade_Setup*.exe;*.zip;*.rar;*.7z");
+            Download(p, ref y, "Nostalgy ReShade", T.Get("rs_nostalgy"), ReShade.NostalgyUrl, () => reshade.HasNostalgy);
+            Download(p, ref y, "qUINT", T.Get("rs_quint"), ReShade.QuintUrl, () => reshade.HasQuint);
+            Download(p, ref y, T.Get("rs_standard"), T.Get("rs_standard_desc"), ReShade.StandardUrl, () => reshade.HasBase);
+            Action<string[]> other = sources => AddReShade(sources, null);
+            var files = FileButton("addon_file", T.Get("rs_more"), Archives, true, other);
+            files.AccessibleName = files.Text + ": " + T.Get("rs_more");
+            Card(p, ref y, Theme.GlyphFolder, T.Get("rs_more"), T.Get("rs_more_desc"), Pair(FolderButton(other), files));
             y += 4;
-            AddButtons(p, ref y, AddReShade, out btnReShadeRemove);
+            btnReShadeRemove = Theme.Button(T.Get("addon_remove"), false, Theme.GlyphDelete);
+            ButtonRow(p, y, btnReShadeRemove);
+            y += 44;
             Note(p, ref y, T.Get("rs_trust"));
             btnReShadeRemove.Click += (o, e) => RemoveAddOn(T.Get("rs_remove"), () => reshade.Remove(), () => { });
             setupSection.AddRange(p.Controls.Cast<Control>().Skip(before));
             return p;
         }
 
-        void Download(Panel p, ref int y, string title, string text, string url)
+        const string Archives = "*.zip;*.rar;*.7z";
+
+        void Download(Panel p, ref int y, string title, string text, string url, Func<bool> added, string types = Archives)
         {
-            var open = Theme.Button(T.Get("addon_page"), false, Theme.GlyphOpen).Fit(120);
+            var row = new DownloadRow { Name = title, Added = added };
+            var open = Theme.Button(T.Get("addon_page"), false, Theme.GlyphOpen);
             open.Click += (o, e) => OpenUrl(url);
-            Card(p, ref y, Theme.GlyphLink, title, text, open);
+            var file = FileButton("addon_file", title, types, false, sources => AddReShade(sources, row));
+            open.AccessibleName = open.Text + ": " + title;
+            file.AccessibleName = file.Text + ": " + title;
+            row.Card = Card(p, ref y, Theme.GlyphLink, title, text, Pair(open, file));
+            row.Title = row.Card.Controls.OfType<InkLabel>().First();
+            downloadRows.Add(row);
+        }
+
+        static Panel Pair(FluentButton left, FluentButton right)
+        {
+            left.Fit(120);
+            right.Fit(120);
+            right.Left = left.Width + 8;
+            var box = new Panel { BackColor = Color.Transparent, Size = new Size(right.Right + 2, left.Height + 2) };     // room for rounding at 125 and 150%
+            box.Controls.Add(left);
+            box.Controls.Add(right);
+            return box;
         }
 
         void EffectCard(Panel p, ref int y, ReShadeEffect effect)
@@ -203,6 +245,13 @@ namespace CoCHD
             lblReShade.Ink = reshade.Blocked || installed && !reshade.HasBase ? Ink.Warn : Ink.Secondary;
             chkReShade.Enabled = installed && !reshade.Blocked;
             btnReShadeRemove.Enabled = reshade.CanRemove;
+            foreach (var row in downloadRows)
+            {
+                bool added = row.Added();
+                row.Title.Text = added ? T.Get("rs_there", row.Name) : row.Name;
+                row.Card.Glyph = added ? Theme.GlyphCheck : Theme.GlyphLink;
+                row.Card.Invalidate();
+            }
             presetFilling = true;
             cbPreset.Items.Clear();
             foreach (var name in reshade.Presets())
@@ -260,11 +309,14 @@ namespace CoCHD
             if (!reshade.Blocked) reshade.SetOn(chkReShade.Checked);
         }
 
-        void AddReShade(string[] sources)
+        /// <summary>Adds the chosen files. Row: the download they were chosen for, to say so when they were something else.</summary>
+        void AddReShade(string[] sources, DownloadRow row)
         {
             bool done = RunJob(T.Get("rs_working"), job => reshade.Add(sources, job));
             ShowReShade();      // an error in the second file leaves the first one added
-            if (done)
+            if (done && row != null && !row.Added())
+                MessageDialog.Show(this, Text, T.Get("rs_notthis", Path.GetFileName(sources[0]), row.Name), Severity.Warning);
+            else if (done)
                 SetStatus(T.Get(reshade.Installed ? "rs_added" : "rs_added_nodll"), reshade.Installed ? Ink.Good : Ink.Warn);
         }
 
@@ -272,7 +324,7 @@ namespace CoCHD
 
         void RemoveAddOn(string question, Action remove, Action after)
         {
-            if (Busy() || MessageBox.Show(this, question, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+            if (Busy() || !MessageDialog.Ask(this, Text, question, Severity.Warning, T.Get("addon_remove")))
                 return;
             if (!RunJob(T.Get("addon_removing"), job => remove()))
                 return;
@@ -285,7 +337,7 @@ namespace CoCHD
         bool Busy()
         {
             if (!Game.IsRunning()) return false;
-            MessageBox.Show(this, T.Get("err_running"), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageDialog.Show(this, Text, T.Get("err_running"), Severity.Warning);
             return true;
         }
 
@@ -303,7 +355,7 @@ namespace CoCHD
             if (error == null)
                 return true;
             if (!(error is OperationCanceledException))
-                MessageBox.Show(this, error is DownloadException ? error.Message : T.Get("addon_failed", error.Message), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageDialog.Show(this, Text, error is DownloadException ? error.Message : T.Get("addon_failed", error.Message), Severity.Warning);
             return false;
         }
     }
@@ -331,7 +383,7 @@ namespace CoCHD
             var label = Theme.Label(title, Theme.Body);
             label.Location = new Point(24, 22);
             var bar = new ProgressBar { Bounds = new Rectangle(24, 58, 392, 8), Style = ProgressBarStyle.Marquee };
-            var cancel = Theme.Button(T.Get("addon_cancel")).Fit(112);
+            var cancel = Theme.Button(T.Get("btn_cancel")).Fit(112);
             cancel.Location = new Point(416 - cancel.Width, 92);
             cancel.Click += (o, e) => { job.Cancel(); cancel.Enabled = false; };
             Controls.AddRange(new Control[] { label, bar, cancel });

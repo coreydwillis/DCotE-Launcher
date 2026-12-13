@@ -262,6 +262,12 @@ namespace CoCHD
             if (!reshade.Blocked) reshade.SetOn(chkReShade.Checked);
         }
 
+        string ReShadeState()
+        {
+            return chkReShade.Checked + SelectedPreset() + string.Concat(ReShade.Effects.Select(e => "\n" + SwitchOf(e).Checked +
+                (effectRows[e.Id].Slider != null ? effectRows[e.Id].Slider.Value : 0)));
+        }
+
         /// <summary>Adds the chosen files. Row: the download they were chosen for, to say so when they were something else.</summary>
         void AddReShade(string[] sources, DownloadRow row)
         {

@@ -7,7 +7,7 @@ using System.Windows.Forms;
 namespace CoCHD
 {
     /// <summary>
-    /// DCotELauncher_Setup.exe [/install | /uninstall] [/dir="..."] [/silent] [/nodesktop] [/nostartmenu] [/nolaa] [/intros] [/theme=light|dark] [/demo="..."] [/snapshot="..."]
+    /// DCotELauncher_Setup.exe [/install | /uninstall] [/dir="..."] [/silent] [/nodesktop] [/nostartmenu] [/nolaa] [/intros] [/open] [/theme=light|dark] [/demo="..."] [/snapshot="..."]
     /// Without /install or /uninstall the setup window opens.
     /// </summary>
     static class Program
@@ -107,6 +107,14 @@ namespace CoCHD
                 }
             }
 
+            // from the launcher, for the other version of the game: the folder may need admin rights
+            if (install && dir != null && !Installer.CanWrite(dir) && !Installer.IsElevated())
+            {
+                try { Process.Start(new ProcessStartInfo(Application.ExecutablePath, string.Join(" ", args.Select(Quote))) { Verb = "runas", UseShellExecute = true }); }
+                catch (System.ComponentModel.Win32Exception) { }        // the user declined the UAC prompt
+                return 0;
+            }
+
             var form = new SetupForm(dir);
             if (install && dir != null)
                 form.Shown += (o, e) => form.BeginInvoke(new Action(() => AutoInstall(form, args)));
@@ -138,7 +146,13 @@ namespace CoCHD
             try
             {
                 new Installer(_ => { }).Install(dir, Options(args, dir));
-                MessageDialog.Show(form, form.Text, T.Get("su_success"), Severity.Success);
+                if (Has(args, "/open"))
+                {
+                    // Explorer starts it, so it doesn't inherit admin rights from the setup
+                    using (Process.Start(new ProcessStartInfo("explorer.exe", "\"" + Path.Combine(dir, Game.LauncherExe) + "\"") { UseShellExecute = false })) { }
+                }
+                else
+                    MessageDialog.Show(form, form.Text, T.Get("su_success"), Severity.Success);
             }
             catch (Exception ex)
             {

@@ -104,6 +104,13 @@ namespace CoCHD
         List<string[]> shown;
         public void MarkShown() { shown = IniValues(); }
 
+        /// <summary>Everything Save writes, as one text: tells whether something was changed.</summary>
+        public string State()
+        {
+            return string.Join("\n", IniValues().Select(v => v[2]).Concat(new[] { Msaa.ToString(Inv), Subtitles.ToString(), Language, LargeAddressAware.ToString() })
+                .Concat(SkippedIntros.OrderBy(i => i, StringComparer.Ordinal)));
+        }
+
         /// <summary>What a new install sets. The game's language stays, since the setup picks it from Windows.</summary>
         public static PatchSettings Defaults(string dir, string language, string[] shippedIni)
         {
@@ -263,6 +270,8 @@ namespace CoCHD
         /// <summary>Turns the exe's Large Address Aware bit on or off; nothing is written when it's already right.</summary>
         public static void SetLargeAddressAware(string dir, bool on)
         {
+            if (Game.IsSteam(dir))
+                return;
             var exe = Path.Combine(dir, Game.Exe);
             var bytes = File.ReadAllBytes(exe);
             if (Game.IsLargeAddressAware(bytes) != on && Game.SetLargeAddressAware(bytes, on))

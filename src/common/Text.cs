@@ -95,19 +95,12 @@ namespace CoCHD
                 "{0} がありません。",
                 "Chybí {0}." } },
             { "chk_sig", new[] {
-                "CoCMainWin32.exe ist eine unbekannte Spielversion ({0}-Code nicht gefunden). Benötigt wird die GOG-Version.",
-                "CoCMainWin32.exe is an unknown game version ({0} code not found). The GOG release is required.",
-                "CoCMainWin32.exe es una versión desconocida del juego (no se encontró el código {0}). Se necesita la versión de GOG.",
-                "CoCMainWin32.exe est une version inconnue du jeu (code {0} introuvable). La version GOG est requise.",
-                "CoCMainWin32.exe は不明なバージョンです({0} のコードが見つかりません)。GOG 版が必要です。",
-                "CoCMainWin32.exe je neznámá verze hry (kód {0} nebyl nalezen). Je vyžadována verze GOG." } },
-            { "chk_steam", new[] {
-                "Das ist die Steam-Version. Ihre CoCMainWin32.exe ist verschlüsselt, deshalb funktionieren die Korrekturen noch nicht damit. Benötigt wird die GOG-Version.",
-                "This is the Steam version. Its CoCMainWin32.exe is encrypted, so the fixes don't work with it yet. The GOG release is required.",
-                "Esta es la versión de Steam. Su CoCMainWin32.exe está cifrado, así que las correcciones todavía no funcionan con ella. Se necesita la versión de GOG.",
-                "C'est la version Steam. Son CoCMainWin32.exe est chiffré, les correctifs ne fonctionnent donc pas encore avec elle. La version GOG est requise.",
-                "これは Steam 版です。CoCMainWin32.exe が暗号化されているため、修正はまだ使えません。GOG 版が必要です。",
-                "Toto je verze ze Steamu. Její CoCMainWin32.exe je zašifrovaný, takže s ní opravy zatím nefungují. Je vyžadována verze GOG." } },
+                "CoCMainWin32.exe ist eine unbekannte Spielversion ({0}-Code nicht gefunden). Benötigt wird die GOG- oder Steam-Version.",
+                "CoCMainWin32.exe is an unknown game version ({0} code not found). The GOG or Steam release is required.",
+                "CoCMainWin32.exe es una versión desconocida del juego (no se encontró el código {0}). Se necesita la versión de GOG o de Steam.",
+                "CoCMainWin32.exe est une version inconnue du jeu (code {0} introuvable). La version GOG ou Steam est requise.",
+                "CoCMainWin32.exe は不明なバージョンです({0} のコードが見つかりません)。GOG 版または Steam 版が必要です。",
+                "CoCMainWin32.exe je neznámá verze hry (kód {0} nebyl nalezen). Je vyžadována verze GOG nebo Steam." } },
             { "chk_unknown_build", new[] {
                 "unbekannter Build, kompatibel",
                 "unknown build, compatible",
@@ -2453,6 +2446,34 @@ namespace CoCHD
                 "Permet au jeu 32 bits d'utiliser 4 Go de mémoire au lieu de 2 Go.",
                 "32 ビットのゲームが 2 GB ではなく 4 GB のメモリを使えるようにします。",
                 "Umožňuje 32bitové hře používat 4 GB paměti místo 2 GB." } },
+            { "ga_laa_steam", new[] {
+                "In der Steam-Version nicht verfügbar, weil ihre Programmdatei nicht geändert werden kann.",
+                "Not available for the Steam version, because its exe can't be changed.",
+                "No disponible en la versión de Steam, porque su ejecutable no se puede modificar.",
+                "Non disponible pour la version Steam, car son exécutable ne peut pas être modifié.",
+                "Steam 版では実行ファイルを変更できないため、使用できません。",
+                "Není k dispozici pro verzi ze Steamu, protože její exe nelze změnit." } },
+            { "ed_choice", new[] {
+                "Spielversion",
+                "Game version",
+                "Versión del juego",
+                "Version du jeu",
+                "ゲームのバージョン",
+                "Verze hry" } },
+            { "ed_setup", new[] {
+                "Für die {0}-Version ist der Launcher noch nicht eingerichtet. Jetzt installieren?\n{1}",
+                "The launcher isn't set up for the {0} version yet. Install it now?\n{1}",
+                "El launcher aún no está instalado para la versión de {0}. ¿Instalarlo ahora?\n{1}",
+                "Le launcher n'est pas encore installé pour la version {0}. L'installer maintenant\u00A0?\n{1}",
+                "{0} 版にはランチャーがまだインストールされていません。今すぐインストールしますか?\n{1}",
+                "Pro verzi {0} ještě není launcher nainstalovaný. Nainstalovat ho nyní?\n{1}" } },
+            { "ed_update", new[] {
+                "Die {0}-Version hat einen älteren Launcher. Jetzt aktualisieren?\n{1}",
+                "The {0} version has an older launcher. Update it now?\n{1}",
+                "La versión de {0} tiene un launcher más antiguo. ¿Actualizarlo ahora?\n{1}",
+                "La version {0} a un launcher plus ancien. Le mettre à jour maintenant\u00A0?\n{1}",
+                "{0} 版のランチャーは古いバージョンです。今すぐ更新しますか?\n{1}",
+                "Verze {0} má starší launcher. Aktualizovat ho nyní?\n{1}" } },
             { "ga_saves", new[] {
                 "Spielstände",
                 "Saved games",
@@ -2667,6 +2688,27 @@ namespace CoCHD
                 "GitHub není dostupný. Zkuste to později." } },
 
             // status / errors
+            { "save_ask", new[] {
+                "Änderungen speichern?\n\nDeine letzten Änderungen wurden noch nicht übernommen.",
+                "Save your changes?\n\nYour latest changes haven't been applied yet.",
+                "¿Guardar los cambios?\n\nLos últimos cambios aún no se han aplicado.",
+                "Enregistrer les modifications\u00A0?\n\nVos dernières modifications n'ont pas encore été appliquées.",
+                "変更を保存しますか?\n\n最後の変更はまだ適用されていません。",
+                "Uložit změny?\n\nPoslední změny ještě nebyly použity." } },
+            { "save_yes", new[] {
+                "Speichern",
+                "Save",
+                "Guardar",
+                "Enregistrer",
+                "保存",
+                "Uložit" } },
+            { "save_no", new[] {
+                "Nicht speichern",
+                "Don't Save",
+                "No guardar",
+                "Ne pas enregistrer",
+                "保存しない",
+                "Neukládat" } },
             { "st_saved", new[] {
                 "Einstellungen gespeichert.",
                 "Settings saved.",
@@ -3004,12 +3046,12 @@ namespace CoCHD
                 "ゲームを起動できませんでした: {0}",
                 "Hru se nepodařilo spustit: {0}" } },
             { "err_nogame", new[] {
-                "Call of Cthulhu: Dark Corners of the Earth (GOG) wurde nicht gefunden.",
-                "Call of Cthulhu: Dark Corners of the Earth (GOG) was not found.",
-                "No se encontró Call of Cthulhu: Dark Corners of the Earth (GOG).",
-                "Call of Cthulhu: Dark Corners of the Earth (GOG) est introuvable.",
-                "Call of Cthulhu: Dark Corners of the Earth(GOG 版)が見つかりませんでした。",
-                "Hra Call of Cthulhu: Dark Corners of the Earth (GOG) nebyla nalezena." } },
+                "Call of Cthulhu: Dark Corners of the Earth (GOG oder Steam) wurde nicht gefunden.",
+                "Call of Cthulhu: Dark Corners of the Earth (GOG or Steam) was not found.",
+                "No se encontró Call of Cthulhu: Dark Corners of the Earth (GOG o Steam).",
+                "Call of Cthulhu: Dark Corners of the Earth (GOG ou Steam) est introuvable.",
+                "Call of Cthulhu: Dark Corners of the Earth(GOG 版または Steam 版)が見つかりませんでした。",
+                "Hra Call of Cthulhu: Dark Corners of the Earth (GOG nebo Steam) nebyla nalezena." } },
 
             // setup
             { "su_title", new[] {
@@ -3075,6 +3117,13 @@ namespace CoCHD
                 "Jeu trouvé\u00A0: version compatible, mais non testée.",
                 "ゲームが見つかりました。互換性はありますが、動作未確認のバージョンです。",
                 "Hra nalezena: kompatibilní, ale neotestovaná verze." } },
+            { "su_ok_steam", new[] {
+                "Spiel gefunden: Steam-Version. Die Unterstützung dafür ist neu.",
+                "Game found: Steam version. Support for it is new.",
+                "Juego encontrado: versión de Steam. La compatibilidad con ella es nueva.",
+                "Jeu trouvé\u00A0: version Steam. Sa prise en charge est récente.",
+                "ゲームが見つかりました。Steam 版です。Steam 版への対応は始まったばかりです。",
+                "Hra nalezena: verze ze Steamu. Její podpora je nová." } },
             { "su_install", new[] {
                 "Installieren",
                 "Install",
@@ -3139,12 +3188,12 @@ namespace CoCHD
                 "ランチャーをアンインストールしますか?\n元のファイルはすべて復元されます。",
                 "Odinstalovat launcher?\nVšechny původní soubory budou obnoveny." } },
             { "su_note", new[] {
-                "Nach „Dateien prüfen“ in GOG Galaxy das Setup erneut ausführen.",
-                "After \"Verify / Repair\" in GOG Galaxy, run the setup again.",
-                "Después de «Verificar / Reparar» en GOG Galaxy, ejecuta de nuevo el instalador.",
-                "Après «\u00A0Vérifier / Réparer\u00A0» dans GOG Galaxy, relancez le programme d'installation.",
-                "GOG Galaxy で「確認/修復」を行った後は、セットアップをもう一度実行してください。",
-                "Po \"Ověřit / Opravit\" v GOG Galaxy spusťte instalátor znovu." } },
+                "Nach einer Reparatur durch GOG Galaxy oder Steam das Setup erneut ausführen.",
+                "After GOG Galaxy or Steam repairs the game, run the setup again.",
+                "Si GOG Galaxy o Steam repara el juego, ejecuta de nuevo el instalador.",
+                "Après une réparation par GOG Galaxy ou Steam, relancez le programme d'installation.",
+                "GOG Galaxy または Steam でゲームを修復した後は、セットアップをもう一度実行してください。",
+                "Po opravě hry v GOG Galaxy nebo Steamu spusťte instalátor znovu." } },
             { "lnk_uninstall", new[] {
                 "Dark Corners of the Earth Launcher entfernen",
                 "Uninstall Dark Corners of the Earth Launcher",

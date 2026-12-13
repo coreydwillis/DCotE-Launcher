@@ -98,6 +98,7 @@ namespace CoCHD
             // what the controls make of the settings: rounding there isn't a change
             TakeValues();
             s.MarkShown();
+            MarkSaved();
             ShowPage(0);
             UpdateStatus();
             Theme.ScaleToDpi(this);
@@ -176,6 +177,7 @@ namespace CoCHD
             hero.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             hero.Paint += (o, e) => Banner.Paint(e.Graphics, hero.ClientRectangle, Theme.Window, T.Get("hero_launcher", Version.Text));
             BuildSimpleSwitch();
+            BuildEditionChoice();
             Controls.Add(hero);
 
             int mainY = Gap + HeroH + Gap, mainH = H - mainY - BottomH;
@@ -744,7 +746,8 @@ namespace CoCHD
         {
             int y;
             var p = NewPage(T.Get("nav_compatibility"), out y);
-            chkLaa = Toggle(p, ref y, Theme.GlyphMemory, T.Get("ga_laa"), T.Get("ga_laa_desc"));
+            chkLaa = Toggle(p, ref y, Theme.GlyphMemory, T.Get("ga_laa"), T.Get(check.Steam ? "ga_laa_steam" : "ga_laa_desc"));
+            chkLaa.Enabled = !check.Steam;
             chkSingleCore = Toggle(p, ref y, Theme.GlyphSpeed, T.Get("enh_core"), T.Get("enh_core_desc"));
             Note(p, ref y, T.Get("enh_restart"));
             return p;
@@ -1112,6 +1115,7 @@ namespace CoCHD
                 if (!File.Exists(u))
                     return;
                 Process.Start(new ProcessStartInfo(u, "/uninstall") { WorkingDirectory = dir });
+                leaving = true;
                 Close();
             };
             Card(p, ref y, Theme.GlyphDelete, T.Get("set_uninstall"), T.Get("set_uninstall_desc"), remove);
@@ -1614,6 +1618,34 @@ namespace CoCHD
 
         // ---- actions -------------------------------------------------------------------------------
 
+        string savedState;
+        bool leaving;
+
+        string State() { return s.State() + options.State() + ReShadeState() + (chkCustomRes.Checked ? tbResolution.Text : ""); }
+        void MarkSaved() { savedState = State(); }
+
+        /// <summary>Asks about changes that weren't applied. False: the player wants to stay.</summary>
+        bool LeaveChanges()
+        {
+            if (leaving)
+                return true;
+            TakeValues();
+            if (State() != savedState)
+            {
+                var answer = MessageDialog.AskSave(this, Text);
+                if (answer == DialogResult.Cancel || answer == DialogResult.Yes && !SaveAll())
+                    return false;
+            }
+            return leaving = true;
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (e.CloseReason == CloseReason.UserClosing && Visible && Game.DemoDir == null && !LeaveChanges())
+                e.Cancel = true;
+            base.OnFormClosing(e);
+        }
+
         bool SaveAll()
         {
             if (Game.IsRunning())
@@ -1640,6 +1672,7 @@ namespace CoCHD
                 chkInvert.Checked = options.InvertMouse;
                 FillKeys();
                 SaveReShade();
+                MarkSaved();
                 return true;
             }
             catch (Exception ex)
@@ -1656,10 +1689,15 @@ namespace CoCHD
             try
             {
                 padTimer.Stop();
+                if (check.Steam && !FromSteam)
+                {
+                    AskSteamToPlay();
+                    return;
+                }
                 // The game needs the foreground at startup. Let it take it, and only close once its
                 // window is in front - closing earlier hands the focus to whatever window was before.
                 NativeMethods.AllowSetForegroundWindow(-1);
-                var game = Process.Start(new ProcessStartInfo(Path.Combine(dir, Game.Exe)) { WorkingDirectory = Path.Combine(dir, Game.EngineDir), UseShellExecute = true });
+                var game = Process.Start(new ProcessStartInfo(Path.Combine(dir, Game.Exe)) { WorkingDirectory = Path.Combine(dir, Game.EngineDir), UseShellExecute = !check.Steam });
                 Hide();
                 var until = DateTime.Now.AddSeconds(20);
                 while (game != null && !game.HasExited && DateTime.Now < until)

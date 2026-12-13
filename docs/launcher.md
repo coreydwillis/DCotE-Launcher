@@ -57,8 +57,17 @@ A shader supplied by a mod takes priority over the **Lighting** setting.
 | **Single CPU core** | Try this for repeated crashes. It can reduce performance. Off by default |
 | **Crash reports** | Writes a text report to `Engine\crashes` when the game crashes. On by default |
 | **Crash minidumps** | Saves a small memory dump with the crash report. Off by default |
+| **Reset all settings** | Returns every page to its defaults |
 
 Reports and dumps stay on your PC.
+
+### Reset All Settings
+
+**Reset** loads the defaults of a new install on every page. Nothing is saved until you select **Apply** or **Play**, so
+you can check the result first, or select **Close** to keep your settings.
+
+- **Reset** - All launcher settings, key bindings, cheats, and values edited by hand in `CoCHD.ini`.
+- **Kept** - Your game language, mods, saved games, and the launcher's own language and update settings.
 
 ## Sound
 

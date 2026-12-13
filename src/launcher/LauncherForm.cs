@@ -14,7 +14,7 @@ namespace CoCHD
     partial class LauncherForm : Form
     {
         readonly string dir;
-        readonly PatchSettings s;
+        PatchSettings s;
         readonly GameCheck check;
 
         readonly DoubleBufferedPanel hero = new DoubleBufferedPanel();
@@ -725,8 +725,37 @@ namespace CoCHD
             chkCrashReport = Toggle(p, ref y, Theme.GlyphDocument, T.Get("diag_report"), T.Get("diag_report_desc"));
             chkCrashDump = Toggle(p, ref y, Theme.GlyphMemory, T.Get("diag_dump"), T.Get("diag_dump_desc"));
             chkCrashReport.CheckedChanged += (o, e) => chkCrashDump.Enabled = chkCrashReport.Checked;
+            SubHead(p, ref y, T.Get("reset_title"), null);
+            var reset = Theme.Button(T.Get("reset_button"), false, Theme.GlyphRefresh).Fit(120);
+            reset.Click += (o, e) => ResetSettings();
+            Card(p, ref y, Theme.GlyphSettings, T.Get("reset_all"), T.Get("reset_desc"), reset);
             Note(p, ref y, T.Get("enh_restart"));
             return p;
+        }
+
+        /// <summary>Shows the defaults on every page. Like any other change, they're saved by Apply or Play.</summary>
+        void ResetSettings()
+        {
+            if (MessageBox.Show(this, T.Get("reset_confirm"), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                return;
+            LoadDefaults();
+            SetStatus(T.Get("reset_done"), Ink.Good);
+        }
+
+        void LoadDefaults()
+        {
+            s = PatchSettings.Defaults(dir, Value(cbLanguage), ShippedIni());
+            options.Apply(GameOptions.OriginalLayout());
+            options.InvertMouse = false;
+            tbResolution.Text = "";
+            LoadValues();
+        }
+
+        static string[] ShippedIni()
+        {
+            using (var stream = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("CoCHD.ini"))
+            using (var reader = new StreamReader(stream, System.Text.Encoding.Default))
+                return reader.ReadToEnd().Replace("\r\n", "\n").TrimEnd('\n').Split('\n');
         }
 
         Control BuildAudioPage()

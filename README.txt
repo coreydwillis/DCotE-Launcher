@@ -138,7 +138,8 @@ Notes
 Versions
 --------
   0.4.11 Controller buttons follow changed key bindings. Subtitles can be turned off in
-         the launcher, and the switch shows what the game is set to.
+         the launcher, and the switch shows what the game is set to. "Reset all settings" on
+         the Compatibility page returns every page to its defaults.
   0.4.10 Guards one cause of crashes when skipping an in-game cutscene. The About page links
          to every credited project.
   0.4.9  Bodies After Death for combat and scripted deaths. All Weapons supports

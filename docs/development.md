@@ -41,6 +41,7 @@ Use `v<version> · DCoTE Launcher` for the GitHub release title so the version a
 powershell -ExecutionPolicy Bypass -File tests\e2e.ps1 -GameCopy "<clean copy of the game folder>"
 # PlayStation controller reports (no controller needed)
 powershell -ExecutionPolicy Bypass -File tests\sony_parse_test.ps1
+# Key bindings, subtitles, and the default settings (build first)
 powershell -ExecutionPolicy Bypass -File tests\options_test.ps1
 ```
 

@@ -1,5 +1,5 @@
 // DCoTE-mods - mod packs: reading them, turning them on and off, and applying the enabled ones.
-// Shared by dcotemod.exe and the Complete Launcher (C# 7.3 on .NET Framework 4: nothing newer here).
+// Shared by dcotemod.exe and the DCoTE Launcher (C# 7.3 on .NET Framework 4: nothing newer here).
 // Format: docs/mod-packs.md. MIT License - see LICENSE in the DCoTE-mods repository.
 //
 //   <game>\mods\                        the game reads <game>\mods\X instead of <game>\X through the

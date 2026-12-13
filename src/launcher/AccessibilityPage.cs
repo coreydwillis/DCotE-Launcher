@@ -17,7 +17,7 @@ namespace CoCHD
         {
             int y;
             var p = NewPage(T.Get("nav_access"), out y);
-            Note(p, ref y, T.Get("acc_wip"));
+            Note(p, ref y, T.Get("acc_note"));
 
             SubHead(p, ref y, T.Get("au_subtitles"), null);
             chkSubtitles = Toggle(p, ref y, Theme.GlyphCaptions, T.Get("acc_show"));

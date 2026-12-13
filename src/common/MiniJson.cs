@@ -1,7 +1,7 @@
 // Copied unchanged from DCoTE-mods (https://github.com/coreydwillis/DCoTE-mods, src/shared/MiniJson.cs, MIT License).
 // Update it there and copy it here, so dcotemod.exe and the launcher read mod packs the same way.
 // DCoTE-mods - a small JSON reader and writer (objects, arrays, strings, numbers, true/false/null).
-// Shared with the HD Patch launcher, which builds with C# 7.3 on .NET Framework 4, so this file uses
+// Shared with the DCoTE Launcher, which builds with C# 7.3 on .NET Framework 4, so this file uses
 // nothing newer. Objects become Dictionary<string, object>, arrays List<object>, numbers double.
 // MIT License - see LICENSE in the DCoTE-mods repository.
 using System;

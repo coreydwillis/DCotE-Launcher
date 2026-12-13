@@ -1661,13 +1661,13 @@ namespace CoCHD
                 "Accessibilité",
                 "アクセシビリティ",
                 "Přístupnost" } },
-            { "acc_wip", new[] {
-                "Diese Seite ist noch in Arbeit, weitere Optionen folgen. Änderungen gelten ab dem nächsten Spielstart.",
-                "This page is a work in progress, and more options will follow. Changes apply the next time you start the game.",
-                "Esta página está en desarrollo y habrá más opciones. Los cambios se aplican la próxima vez que inicies el juego.",
-                "Cette page est en cours de développement, d'autres options suivront. Les changements s'appliquent au prochain lancement du jeu.",
-                "このページは開発中で、今後オプションを追加します。変更は次回のゲーム起動時に反映されます。",
-                "Na této stránce se ještě pracuje a další možnosti přibudou. Změny se projeví při příštím spuštění hry." } },
+            { "acc_note", new[] {
+                "Änderungen gelten ab dem nächsten Spielstart.",
+                "Changes apply the next time you start the game.",
+                "Los cambios se aplican la próxima vez que inicies el juego.",
+                "Les changements s'appliquent au prochain lancement du jeu.",
+                "変更は次回のゲーム起動時に反映されます。",
+                "Změny se projeví při příštím spuštění hry." } },
             { "acc_show", new[] {
                 "Untertitel anzeigen",
                 "Show subtitles",

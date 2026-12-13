@@ -1382,9 +1382,14 @@ static void load_bindings(void)
         }
         for (i = 0; modern_defaults && i < MODERN_KEYS; i++)
             bind_code[modern_keys[i][0]] = modern_keys[i][2];
-        if (FAILED(SHGetFolderPathA(NULL, CSIDL_PERSONAL, NULL, 0, options_path)))
+        static const char file[] = "\\Bethesda\\Call of Cthulhu\\Options\\Configuration.Data";
+
+        if (FAILED(SHGetFolderPathA(NULL, CSIDL_PERSONAL, NULL, 0, options_path)) ||
+            strlen(options_path) + sizeof(file) > sizeof(options_path)) {
+            options_path[0] = 0;
             return;
-        lstrcatA(options_path, "\\Bethesda\\Call of Cthulhu\\Options\\Configuration.Data");
+        }
+        lstrcatA(options_path, file);
     }
     if (!GetFileAttributesExA(options_path, GetFileExInfoStandard, &a) || CompareFileTime(&a.ftLastWriteTime, &options_time) == 0)
         return;

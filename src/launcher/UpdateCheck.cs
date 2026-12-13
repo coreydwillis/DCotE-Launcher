@@ -67,8 +67,8 @@ namespace CoCHD
             });
         }
 
-        /// <summary>The latest release's tag and page, or null when GitHub can't be reached.</summary>
-        static string[] Latest()
+        /// <summary>The latest release's tag, or null when GitHub can't be reached.</summary>
+        static string Latest()
         {
             try
             {
@@ -82,14 +82,13 @@ namespace CoCHD
                     if (o == null)
                         return null;
                     string tag = MiniJson.Str(o, "tag_name");
-                    string url = MiniJson.Str(o, "html_url") ?? Product.Repo + "/releases/latest";
-                    return tag == null ? null : new[] { tag, url };
+                    return tag != null && tag.Length <= 32 ? tag : null;
                 }
             }
             catch (Exception) { return null; }
         }
 
-        static void Report(Form owner, string dir, bool manual, string today, string[] found)
+        static void Report(Form owner, string dir, bool manual, string today, string found)
         {
             IniDoc ini = null;
             try { ini = IniDoc.Load(Ini(dir)); } catch (Exception) { }
@@ -99,7 +98,7 @@ namespace CoCHD
                     MessageDialog.Show(owner, Product.Name, T.Get("upd_failed"), Severity.Warning);
                 return;     // not marked as done today: try again next start
             }
-            string latest = found[0].TrimStart('v', 'V');
+            string latest = found.TrimStart('v', 'V');
             bool newer = IsNewer(latest, Version.Text);
             bool told = ini != null && ini.Get("Launcher", "UpdateTold", "") == latest;
             if (ini != null)
@@ -117,7 +116,7 @@ namespace CoCHD
             {
                 if (MessageDialog.Ask(owner, Product.Name, T.Get("upd_available", latest, Version.Text), Severity.Info, T.Get("upd_open")))
                 {
-                    try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(found[1]) { UseShellExecute = true }); }
+                    try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Product.Repo + "/releases/latest") { UseShellExecute = true }); }
                     catch (Exception) { }
                 }
             }

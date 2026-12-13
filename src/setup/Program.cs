@@ -23,13 +23,27 @@ namespace CoCHD
             {
                 // the temporary uninstaller copy removes itself once it has exited
                 if (Has(args, "/fromtemp"))
-                    Process.Start(new ProcessStartInfo("cmd.exe", "/c ping 127.0.0.1 -n 3 >nul & del \"" + Application.ExecutablePath + "\"")
-                    {
-                        CreateNoWindow = true,
-                        WindowStyle = ProcessWindowStyle.Hidden,
-                        UseShellExecute = false,
-                    });
+                    RemoveTemporaryCopy();
             }
+        }
+
+        const string TempName = "DCotELauncher_Uninstall.exe", TempFolder = "DCotELauncher-";
+
+        static void RemoveTemporaryCopy()
+        {
+            string folder = Path.GetDirectoryName(Application.ExecutablePath);
+            if (!Path.GetFileName(folder).StartsWith(TempFolder, StringComparison.OrdinalIgnoreCase))
+                return;
+            // the path goes in a variable, so no character in it can end the command and start another
+            var psi = new ProcessStartInfo(WindowsFiles.System("cmd.exe"), "/v:off /c ping 127.0.0.1 -n 3 >nul & del \"%DCOTE_TMP%\\" + TempName + "\" & rmdir \"%DCOTE_TMP%\"")
+            {
+                CreateNoWindow = true,
+                WindowStyle = ProcessWindowStyle.Hidden,
+                UseShellExecute = false,
+                WorkingDirectory = Environment.SystemDirectory,
+            };
+            psi.EnvironmentVariables["DCOTE_TMP"] = folder;
+            using (Process.Start(psi)) { }
         }
 
         static int Run(string[] args)
@@ -58,8 +72,10 @@ namespace CoCHD
             if (uninstall && dir != null && !Has(args, "/fromtemp") &&
                 string.Equals(Path.GetFileName(exeDir), Game.PatchDir, StringComparison.OrdinalIgnoreCase))
             {
-                var tmp = Path.Combine(Path.GetTempPath(), "DCotELauncher_Uninstall.exe");
-                File.Copy(Application.ExecutablePath, tmp, true);
+                // a new folder each time: in one with a known name, another program could leave files for the copy to load
+                var tmp = Path.Combine(Path.GetTempPath(), TempFolder + Guid.NewGuid().ToString("N"), TempName);
+                Directory.CreateDirectory(Path.GetDirectoryName(tmp));
+                File.Copy(Application.ExecutablePath, tmp);
                 var rest = string.Join(" ", args.Select(Quote)) + " /fromtemp /dir=\"" + dir + "\"";
                 Process.Start(new ProcessStartInfo(tmp, rest) { UseShellExecute = false });
                 return 0;
@@ -149,7 +165,7 @@ namespace CoCHD
                 if (Has(args, "/open"))
                 {
                     // Explorer starts it, so it doesn't inherit admin rights from the setup
-                    using (Process.Start(new ProcessStartInfo("explorer.exe", "\"" + Path.Combine(dir, Game.LauncherExe) + "\"") { UseShellExecute = false })) { }
+                    using (Process.Start(new ProcessStartInfo(WindowsFiles.Explorer, "\"" + Path.Combine(dir, Game.LauncherExe) + "\"") { UseShellExecute = false })) { }
                 }
                 else
                     MessageDialog.Show(form, form.Text, T.Get("su_success"), Severity.Success);
@@ -204,7 +220,8 @@ namespace CoCHD
 
         static string Quote(string a)
         {
-            return a.Contains(" ") ? "\"" + a + "\"" : a;
+            // a backslash at the end would take the closing quote with it
+            return a.Contains(" ") ? "\"" + a + (a.EndsWith("\\") ? "\\" : "") + "\"" : a;
         }
     }
 }

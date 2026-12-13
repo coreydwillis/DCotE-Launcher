@@ -787,7 +787,7 @@ namespace CoCHD
             var p = NewPage(T.Get("nav_audio"), out y);
             var spk = Speakers.Config();
             var open = Theme.Button(T.Get("au_open"), false, Theme.GlyphOpen).Fit(140);
-            open.Click += (o, e) => { try { Process.Start("control.exe", "mmsys.cpl"); } catch (Exception) { } };
+            open.Click += (o, e) => { try { Process.Start(WindowsFiles.System("control.exe"), "mmsys.cpl"); } catch (Exception) { } };
             Optional(p, ref y, (ref int at) =>
             {
                 Card(p, ref at, Theme.GlyphSpeaker, T.Get("au_windows"), T.Get("au_windows_desc", spk == null ? T.Get("spk_unknown") : T.Get(spk)), open);
@@ -913,7 +913,7 @@ namespace CoCHD
             var download = Theme.Button(T.Get("dub_download"), false, Theme.GlyphLanguage);
             var zip = Theme.Button(T.Get("dub_zip"), false, Theme.GlyphFolder);
             var folder = Theme.Button(T.Get("dub_folder"), false, Theme.GlyphFolder);
-            download.Click += (o, e) => Process.Start(CzechDub.Download);
+            download.Click += (o, e) => OpenUrl(CzechDub.Download);
             zip.Click += (o, e) =>
             {
                 using (var dialog = new OpenFileDialog { Filter = "ZIP (*.zip)|*.zip", Title = T.Get("dub_zip") })
@@ -979,7 +979,7 @@ namespace CoCHD
                 saves.Click += (o, e) =>
                 {
                     if (Directory.Exists(savesDir))
-                        Process.Start("explorer.exe", "\"" + savesDir + "\"");
+                        WindowsFiles.OpenFolder(savesDir);
                 };
                 Card(p, ref at, "", T.Get("ga_saves"), Game.DemoDir != null ? @"C:\Users\Player\Documents\Bethesda\Call of Cthulhu" : savesDir, saves);
             });
@@ -1131,7 +1131,7 @@ namespace CoCHD
             readme.Click += (o, e) =>
             {
                 var r = Path.Combine(dir, @"_HDPatch\README.txt");
-                if (File.Exists(r)) Process.Start("notepad.exe", "\"" + r + "\"");
+                if (File.Exists(r)) Process.Start(WindowsFiles.System("notepad.exe"), "\"" + r + "\"");
             };
             AppCard(p, ref y, "launcher.png", Product.Name, T.Get("info_version", Version.Text), Product.Repo, readme);
             AppCard(p, ref y, "mod-studio.png", "DCoTE Mod Studio", T.Get("info_studio_desc"), Product.ModStudio);
@@ -1139,7 +1139,7 @@ namespace CoCHD
             var manual = Theme.Button(T.Get("info_manual"), false, Theme.GlyphBook).Fit(120);
             manual.Click += (o, e) => OpenManual();
             var folder = Theme.Button(T.Get("info_open"), false, Theme.GlyphFolder).Fit(120);
-            folder.Click += (o, e) => Process.Start("explorer.exe", "\"" + dir + "\"");
+            folder.Click += (o, e) => WindowsFiles.OpenFolder(dir);
             string state = !check.Ok ? T.Get("info_problems") + " " + string.Join(" | ", check.Problems)
                          : check.Tested ? T.Get("info_tested") : T.Get("info_untested");
             InkLabel gameDesc;
@@ -1192,7 +1192,7 @@ namespace CoCHD
             string ini = Path.Combine(dir, PatchSettings.CocHdIni);
             string found = null;
             try { found = IniDoc.Load(ini).Get("Launcher", "Manual", ""); } catch (Exception) { }
-            if (string.IsNullOrEmpty(found) || !File.Exists(found))
+            if (string.IsNullOrEmpty(found) || !found.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) || !File.Exists(found))
             {
                 found = null;
                 var places = new List<string> { dir, Path.Combine(dir, "_HDPatch") };

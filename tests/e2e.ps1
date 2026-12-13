@@ -125,7 +125,7 @@ try {
     Check (-not (Test-Path "$GameCopy\mods\.TexturePacks") -and -not (Test-Path "$GameCopy\Engine\reshade-shaders")) 'texture pack and ReShade files removed'
     Check (-not (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\CoCDCotEHDPatch')) 'Apps & Features entry removed'
     Start-Sleep 4
-    Check (-not (Test-Path (Join-Path $env:TEMP 'DCotELauncher_Uninstall.exe'))) 'temporary uninstaller removed itself'
+    Check (-not (Test-Path (Join-Path $env:TEMP 'DCotELauncher-*'))) 'temporary uninstaller removed itself'
 }
 finally {
     # reg.exe reports success on stderr: run it through cmd so PowerShell does not treat that as an error

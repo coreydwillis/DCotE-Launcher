@@ -36,13 +36,16 @@ namespace DCoTEMods.Packs
             while (i < s.Length && char.IsWhiteSpace(s[i])) i++;
         }
 
-        static object Value(string s, ref int i)
+        const int MaxDepth = 64;    // a file nested without end would use up the stack, which ends the program
+
+        static object Value(string s, ref int i, int depth = 0)
         {
+            if (depth > MaxDepth) throw Error(s, i, "nested too deeply");
             Skip(s, ref i);
             if (i >= s.Length) throw Error(s, i, "value expected");
             char c = s[i];
-            if (c == '{') return Obj(s, ref i);
-            if (c == '[') return Arr(s, ref i);
+            if (c == '{') return Obj(s, ref i, depth);
+            if (c == '[') return Arr(s, ref i, depth);
             if (c == '"') return Str(s, ref i);
             if (Word(s, ref i, "true")) return true;
             if (Word(s, ref i, "false")) return false;
@@ -62,7 +65,7 @@ namespace DCoTEMods.Packs
             return true;
         }
 
-        static Dictionary<string, object> Obj(string s, ref int i)
+        static Dictionary<string, object> Obj(string s, ref int i, int depth)
         {
             var d = new Dictionary<string, object>(StringComparer.Ordinal);
             i++;
@@ -76,7 +79,7 @@ namespace DCoTEMods.Packs
                 Skip(s, ref i);
                 if (i >= s.Length || s[i] != ':') throw Error(s, i, "':' expected");
                 i++;
-                d[k] = Value(s, ref i);
+                d[k] = Value(s, ref i, depth + 1);
                 Skip(s, ref i);
                 if (i < s.Length && s[i] == ',') { i++; continue; }
                 if (i < s.Length && s[i] == '}') { i++; return d; }
@@ -84,7 +87,7 @@ namespace DCoTEMods.Packs
             }
         }
 
-        static List<object> Arr(string s, ref int i)
+        static List<object> Arr(string s, ref int i, int depth)
         {
             var a = new List<object>();
             i++;
@@ -92,7 +95,7 @@ namespace DCoTEMods.Packs
             if (i < s.Length && s[i] == ']') { i++; return a; }
             while (true)
             {
-                a.Add(Value(s, ref i));
+                a.Add(Value(s, ref i, depth + 1));
                 Skip(s, ref i);
                 if (i < s.Length && s[i] == ',') { i++; continue; }
                 if (i < s.Length && s[i] == ']') { i++; return a; }

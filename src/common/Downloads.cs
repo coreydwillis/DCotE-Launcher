@@ -116,6 +116,16 @@ namespace CoCHD
             }) == 0;
         }
 
+        /// <summary>Refuses a zip that unpacks to more than the drive can hold.</summary>
+        public static void CheckZipSpace(string zip, string folder)
+        {
+            decimal total = 0;
+            using (var z = System.IO.Compression.ZipFile.OpenRead(zip))
+                foreach (var e in z.Entries)
+                    total += e.Length;
+            NeedSpace(folder, (long)Math.Min(total, long.MaxValue / 2));
+        }
+
         public static void NeedSpace(string folder, long bytes)
         {
             long free;
@@ -230,32 +240,6 @@ namespace CoCHD
                 }
                 folder = Path.GetDirectoryName(folder);
             }
-        }
-
-        public static bool SameContent(string a, string b)
-        {
-            if (new FileInfo(a).Length != new FileInfo(b).Length)
-                return false;
-            using (var x = File.OpenRead(a))
-            using (var y = File.OpenRead(b))
-            {
-                byte[] p = new byte[1 << 16], q = new byte[1 << 16];
-                while (true)
-                {
-                    int n = Fill(x, p), m = Fill(y, q);
-                    if (n != m) return false;
-                    if (n == 0) return true;
-                    for (int i = 0; i < n; i++)
-                        if (p[i] != q[i]) return false;
-                }
-            }
-        }
-
-        static int Fill(Stream s, byte[] buffer)
-        {
-            int at = 0, n;
-            while (at < buffer.Length && (n = s.Read(buffer, at, buffer.Length - at)) > 0) at += n;
-            return at;
         }
     }
 }

@@ -111,7 +111,7 @@ and settings stay in `~/.local/share/dcote-recomp`.
 | `shared/` | Texts, settings, game data and product details, used by both launchers |
 | `macos/` | Swift package: `LauncherCore` (game search, version check, settings, mod packs), the app, its icon and its tests |
 | `linux/` | Python package: `core` (no GTK) and `ui`, plus tests, the install script, and `build.sh`, which builds the download |
-| `tools/` | `make_demo_game.py`, a stand-in game folder with no game files, for tests and screenshots. `sync_strings.py`, which copies the texts of the Windows launcher to `shared/` |
+| `tools/` | `make_demo_game.py`, a stand-in game folder with no game files, for tests and screenshots. `sync_strings.py`, which copies the texts of the Windows launcher to `shared/`. `check_settings.py`, which checks that the launchers have the same settings |
 
 ## Test
 

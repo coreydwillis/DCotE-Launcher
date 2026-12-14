@@ -51,7 +51,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .sound: return [.headphones]
         case .mouseKeyboard: return [.modernMouse, .sensitivity, .cursorSize]
         case .controller: return [.controller, .controllerLook, .controllerInvert, .controllerRumble, .controllerLean]
-        case .game: return [.language, .skipIntros, .legalSkip, .bodyFade, .loadingScreens, .saveTime24]
+        case .game: return [.language, .czechVoices, .skipIntros, .legalSkip, .bodyFade, .loadingScreens, .saveTime24]
         case .accessibility:
             return [.subtitleColor, .subtitleSize, .subtitleBackground, .screenShake, .flashes, .viewDistortion, .controlDrift]
         case .cheats: return CheatsPage.groups.flatMap { $0.1.map(\.0) }
@@ -269,6 +269,22 @@ final class LauncherModel {
             : settingsFile.deletingLastPathComponent().appending(path: "Games")
         start(t("mac_unpacking"), t("mac_unpacking_desc"), failed: t("mac_unpack_failed")) { progress in
             self.choose(try await Installer.unpack(installer, with: Recomp.innoextract, into: games, progress: progress))
+        }
+    }
+
+    /// The Czech dub that the player downloaded: its .zip, or its unpacked folder.
+    func addCzechDub(folder: Bool) {
+        guard let gameFolder else { return }
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = folder
+        panel.canChooseFiles = !folder
+        if !folder { panel.allowedContentTypes = [.zip] }
+        panel.message = t(folder ? "dub_folder" : "dub_zip")
+        guard panel.runModal() == .OK, let chosen = panel.url else { return }
+        start(t("dub_working"), "", failed: t("dub_voice")) { progress in
+            progress(1)   // how long it takes isn't known
+            guard try await CzechDub.add(chosen, to: gameFolder) else { throw LauncherError(t("dub_invalid")) }
+            self.change([.czechVoices: 1])
         }
     }
 

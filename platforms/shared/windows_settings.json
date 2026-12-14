@@ -35,6 +35,8 @@
     "Accessibility.ViewDistortion": ["view_distortion", 1],
     "Accessibility.ControlDrift": ["control_drift", 1],
     "Audio.Headphones": ["headphone_audio", 1],
+    "Audio.Surround": ["headphone_audio", 1],
+    "Audio.CzechDub": ["czech_voices", 1],
     "Cheats.GodMode": ["cheat_god_mode", 1],
     "Cheats.InfiniteAmmo": ["cheat_infinite_ammo", 1],
     "Cheats.GiveAllWeapons": ["cheat_all_weapons", 1],
@@ -55,10 +57,7 @@
     "Language": "language",
     "SkippedIntros": "skip_intro_videos"
   },
-  "missing": {
-    "Audio.Surround": "Not there yet (#128)",
-    "Audio.CzechDub": "Not there yet (#128)"
-  },
+  "missing": {},
   "not_needed": {
     "Enhancements.SingleCore": "For old Windows systems",
     "Debug.CrashReport": "The program always writes one",

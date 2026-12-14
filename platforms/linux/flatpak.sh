@@ -1,7 +1,7 @@
 #!/bin/sh
 # Makes the download for Bazzite, SteamOS and other systems with Flatpak: out/DCoTE_Launcher_<version>_Linux.flatpak.
 # It has what build.sh made, so run that first. GTK, libadwaita and Python come from the GNOME runtime on Flathub, which
-# Flatpak gets by itself. Needs flatpak and appstreamcli with compose (Ubuntu: sudo apt install flatpak appstream appstream-compose librsvg2-bin).
+# Flatpak gets by itself. Needs flatpak and appstreamcli with compose (Ubuntu: sudo apt install flatpak appstream appstream-compose librsvg2-bin librsvg2-common).
 set -eu
 cd "$(dirname "$0")"
 id=io.github.coreydwillis.DCoTELauncher
@@ -28,7 +28,7 @@ mkdir -p "$files/share/icons/hicolor/scalable/apps" "$files/share/icons/hicolor/
 cp "$source/data/icon.svg" "$files/share/icons/hicolor/scalable/apps/$id.svg"
 rsvg-convert -w 128 -h 128 "$source/data/icon.svg" -o "$files/share/icons/hicolor/128x128/apps/$id.png"
 # the name, icon and version that an app store shows
-appstreamcli compose --prefix=/ --origin="$id" --result-root="$files" --data-dir="$files/share/app-info/xmls" \
+appstreamcli compose --print-report=full --prefix=/ --origin="$id" --result-root="$files" --data-dir="$files/share/app-info/xmls" \
     --icons-dir="$files/share/app-info/icons/flatpak" --components="$id" "$files"
 
 # The game can be on any drive, and mod packs change files in its folder. Other apps' folders are closed unless named.

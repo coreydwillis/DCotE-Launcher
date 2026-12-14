@@ -141,6 +141,7 @@ Notes
 
 Versions
 --------
+  0.5.3  One release for Windows, macOS, and Linux. Mod packs use dcotemod 0.7.0.
   0.5.2  Fast as Fuck multiplies the two jump speeds by 2 instead of 5. Removed the cheat that
          hid cutscene overlays. Film grain and 4:3 videos are on the Graphics page.
   0.5.1  Fast as Fuck sets seven player movement speeds to 5x. Snail Mail halves movement

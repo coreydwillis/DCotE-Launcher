@@ -1,0 +1,46 @@
+# Builds the launcher for Windows, macOS, and Linux from one commit, and puts the files in a draft release.
+# Start it on main after the version changed. Then write the notes in the draft and publish it.
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    uses: ./.github/workflows/windows.yml
+  platforms:
+    uses: ./.github/workflows/platforms.yml
+
+  draft:
+    needs: [windows, platforms]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: '{windows-app,macos-app,linux-app,linux-flatpak}'
+          path: files
+          merge-multiple: true
+      - name: Make the draft
+        run: |
+          set -eu
+          version=$(sed -n 's/^ *"version": "\(.*\)",*$/\1/p' platforms/shared/product.json)
+          grep -q "Text = \"$version\"" src/common/Text.cs
+          cd files
+          rm -f ./*.sha256
+          set -- DCotELauncher_Setup.exe "DCoTE_Launcher_${version}_macOS.dmg" "DCoTE_Launcher_${version}_Linux.tar.xz" "DCoTE_Launcher_${version}_SteamOS_Bazzite.flatpak"
+          for file; do sha256sum "$file" | tee "$file.sha256"; done
+          # a release that players have isn't changed
+          state=$(gh release view "v$version" --json isDraft --jq .isDraft 2> /dev/null || echo none)
+          if [ "$state" = false ]; then echo "::error::v$version is already published"; exit 1; fi
+          if [ "$state" = true ]; then gh release delete "v$version" --yes; fi
+          gh release create "v$version" --draft --target "$GITHUB_SHA" --title "v$version · DCoTE Launcher" \
+            --notes "Built by $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" "$@" ./*.sha256

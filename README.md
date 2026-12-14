@@ -74,7 +74,7 @@ It has the fixes, options, mod packs, and languages of the Windows launcher, and
 
 ## Linux
 
-A version for Linux is in development. It starts the GOG release without Wine, and has the settings, key bindings, and mod packs of the Windows launcher. It's tested with a small test program, but not with the game yet, and there is no release. See [macOS and Linux Launchers](platforms/README.md#install-on-linux).
+There is a test build for Linux. It starts the GOG release without Wine, and has the settings, key bindings, and mod packs of the Windows launcher. It's tested with a small test program, but not with the game yet. Get it from [Releases](https://github.com/coreydwillis/DCotE-Launcher/releases), and see [macOS and Linux Launchers](platforms/README.md#install-on-linux).
 
 ## Contributing
 

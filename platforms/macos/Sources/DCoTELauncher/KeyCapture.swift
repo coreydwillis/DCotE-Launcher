@@ -98,9 +98,12 @@ struct KeyCapture: View {
             if event.window?.isSheet == true, event.locationInWindow.y < 70 { return event }
             finish(.mouseLeft)
         case .rightMouseDown: finish(.mouseRight)
-        case .otherMouseDown: if event.buttonNumber == 2 { finish(.mouseMiddle) }
+        case .otherMouseDown:
+            if event.buttonNumber == 2 { finish(.mouseMiddle) }
+            if event.buttonNumber == 3 { finish(GameKey(keyboard: false, code: 9)) }
         case .scrollWheel:
-            if abs(event.scrollingDeltaY) > 1 { finish(event.scrollingDeltaY > 0 ? .wheelUp : .wheelDown) }
+            // not the rest of a scroll that began on the page behind
+            if event.momentumPhase.isEmpty, abs(event.scrollingDeltaY) > 1 { finish(event.scrollingDeltaY > 0 ? .wheelUp : .wheelDown) }
         default: return event
         }
         return nil

@@ -77,6 +77,13 @@ struct Work {
     let title: String
     var detail: String
     var progress = 0.0
+    /// The title of the message when it doesn't work
+    let failed: String
+}
+
+/// Mod packs that couldn't be applied: the player can play without them.
+struct ModsError: Error {
+    let text: String
 }
 
 @MainActor
@@ -232,7 +239,7 @@ final class LauncherModel {
     private func start(_ title: String, _ detail: String, failed: String,
                        _ action: @escaping (_ progress: @escaping @Sendable (Double) -> Void) async throws -> Void) {
         guard work == nil else { return }
-        work = Work(title: title, detail: detail)
+        work = Work(title: title, detail: detail, failed: failed)
         workTask = Task {
             do {
                 try await action { done in
@@ -243,9 +250,14 @@ final class LauncherModel {
                 work = nil
             } catch is CancellationError {
                 work = nil
-            } catch {
+            } catch let error as ModsError {
                 work = nil
-                report(failed, error.localizedDescription)
+                modErrors = error.text
+                askingPlay = true
+            } catch {
+                let title = work?.failed ?? failed
+                work = nil
+                report(title, error.localizedDescription)
             }
         }
     }
@@ -387,10 +399,10 @@ final class LauncherModel {
     // ---- playing ----
 
     /// Builds without DCoTE Recomp show the settings only.
-    var canPlay: Bool { Recomp.included && ready && work == nil && !playing }
+    var canPlay: Bool { Recomp.included && ready && work == nil && !playing && !changingMods }
 
     func play() {
-        guard canPlay, !changingMods, let game = gameFolder else { return }
+        guard canPlay, let game = gameFolder else { return }
         // also without a pack that is on: the files of packs that were turned off go away
         let applied = FileManager.default.fileExists(atPath: game.appending(path: "mods/.modpacks.txt").path)
         guard ModTool.included, applied || packs.contains(where: \.enabled) else { return run(game) }
@@ -400,12 +412,9 @@ final class LauncherModel {
                 Task { @MainActor in self.work?.detail = line }
             }
             try Task.checkCancellation()
-            if errors.isEmpty {
-                Task { self.run(game) }
-            } else {
-                self.modErrors = errors.joined(separator: "\n")
-                self.askingPlay = true
-            }
+            guard errors.isEmpty else { throw ModsError(text: errors.joined(separator: "\n")) }
+            self.work = Work(title: t("mac_preparing"), detail: t("mac_preparing_desc"), failed: t("mac_prepare_title"))
+            try await self.launch(game, progress)
         }
     }
 
@@ -415,13 +424,19 @@ final class LauncherModel {
 
     private func run(_ game: URL) {
         start(t("mac_preparing"), t("mac_preparing_desc"), failed: t("mac_prepare_title")) { progress in
-            try await Recomp.prepare(game, progress: progress)
-            try Task.checkCancellation()
-            try Recomp.start(game) {
-                self.playing = false
-                self.reloadSettings()
-            }
-            self.playing = true
+            try await self.launch(game, progress)
         }
+    }
+
+    private func launch(_ game: URL, _ progress: @escaping @Sendable (Double) -> Void) async throws {
+        // the launcher was quit and opened again while the game runs
+        if Recomp.showRunning() { return }
+        try await Recomp.prepare(game, progress: progress)
+        try Task.checkCancellation()
+        try Recomp.start(game) {
+            self.playing = false
+            self.reloadSettings()
+        }
+        playing = true
     }
 }

@@ -14,6 +14,15 @@ enum Recomp {
         Bundle(url: bundle)?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
     }
 
+    /// Brings a game that is running to the front.
+    @MainActor
+    static func showRunning() -> Bool {
+        guard let id = Bundle(url: bundle)?.bundleIdentifier,
+              let game = NSRunningApplication.runningApplications(withBundleIdentifier: id).first(where: { !$0.isTerminated }) else { return false }
+        NSApp.yieldActivation(to: game)
+        return game.activate()
+    }
+
     /// Makes the game code for this Mac from the player's copy. It's quick when that's already done.
     static func prepare(_ game: URL, progress: @escaping @Sendable (Double) -> Void) async throws {
         let result = try await Tool.run(program, ["--prepare", game.path]) { text in

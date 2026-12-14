@@ -21,7 +21,9 @@ public enum Updates {
         guard (response as? HTTPURLResponse)?.statusCode == 200,
               let doc = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let tag = doc["tag_name"] as? String, let page = (doc["html_url"] as? String).flatMap(URL.init),
-              page.host() == "github.com" else { throw URLError(.badServerResponse) }
+              page.host() == "github.com", let files = doc["assets"] as? [[String: Any]] else { throw URLError(.badServerResponse) }
+        // a release can be for Windows only
+        guard files.contains(where: { ($0["name"] as? String)?.hasSuffix("_macOS.dmg") == true }) else { return Release(version: "0", page: page) }
         return Release(version: tag.hasPrefix("v") ? String(tag.dropFirst()) : tag, page: page)
     }
 }

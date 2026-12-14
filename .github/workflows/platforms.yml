@@ -42,7 +42,7 @@ jobs:
         run: |
           run=$(sed -n 's/^ *"run": "\(.*\)",*$/\1/p' recomp.json)
           [ -n "$run" ] || exit 0
-          gh run download "$run" --repo coreydwillis/DCotE-Recomp-macOS --name recomp-linux --dir "$RUNNER_TEMP/recomp"
+          gh run download "$run" --repo coreydwillis/DCotE-Recomp --name recomp-linux --dir "$RUNNER_TEMP/recomp"
           mkdir -p helpers
           mv "$RUNNER_TEMP"/recomp/*.tar.zst helpers/recomp.tar.zst
       - uses: actions/cache@v6
@@ -148,7 +148,7 @@ jobs:
         run: |
           run=$(sed -n 's/^ *"run": "\(.*\)",*$/\1/p' recomp.json)
           [ -n "$run" ] || exit 0
-          gh run download "$run" --repo coreydwillis/DCotE-Recomp-macOS --name recomp --dir "$RUNNER_TEMP/recomp"
+          gh run download "$run" --repo coreydwillis/DCotE-Recomp --name recomp --dir "$RUNNER_TEMP/recomp"
           mkdir -p helpers
           mv "$RUNNER_TEMP"/recomp/*.zip helpers/recomp.zip
       # innoextract takes minutes to build; helpers.sh makes only what is missing or has another version

@@ -61,7 +61,7 @@ The game runs natively on macOS 26 with the macOS launcher. It has the fixes, op
 |---|---|
 | **Play on Linux** - Start the game without Wine from a native launcher, with the settings and mod packs of the Windows version. See [macOS and Linux Launchers](../platforms/README.md) | In testing, [#129](https://github.com/coreydwillis/DCotE-Launcher/issues/129) |
 | **Graphics on Linux** - The effects of the macOS version | Planned, [#131](https://github.com/coreydwillis/DCotE-Launcher/issues/131) |
-| **Play on macOS** - Include [DCoTE Recomp](https://github.com/coreydwillis/DCotE-Recomp-macOS), a fork of [Alyx-ML's native macOS version](https://github.com/Alyx-ML/Call-of-Cthulhu-Dark-Corners-of-the-Earth-MacOS-Metal), in the macOS launcher | Available |
+| **Play on macOS** - Include [DCoTE Recomp](https://github.com/coreydwillis/DCotE-Recomp), a fork of [Alyx-ML's native macOS version](https://github.com/Alyx-ML/Call-of-Cthulhu-Dark-Corners-of-the-Earth-MacOS-Metal), in the macOS launcher | Available |
 | **Fixes on macOS** - Bring the Windows fixes to the macOS version | In testing, [#118](https://github.com/coreydwillis/DCotE-Launcher/issues/118) |
 | **Proton and Wine** - Test the game, the fixes, and the launcher, and document what works ([#54](https://github.com/coreydwillis/DCotE-Launcher/issues/54)) | Planned |
 

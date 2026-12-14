@@ -46,8 +46,12 @@ namespace CoCHD
             Game.LauncherExe, ShortcutName, ShortcutFor(true),
             "Call of Cthulhu - HD Launcher.lnk", "Dark Corners of the Earth Complete Launcher.lnk",
         };
-        // settings files a reinstall/update must not reset
-        static readonly string[] UserSettings = { PatchSettings.CocHdIni };
+        // A reinstall or update keeps settings and any copy of the bundled pack the player already has.
+        static readonly string[] PreserveOnUpdate =
+        {
+            PatchSettings.CocHdIni,
+            @"mods\ModPacks\dcote-launcher-fast-as-fuck\modpack.json",
+        };
 
         readonly Action<string> log;
         public Installer(Action<string> log) { this.log = log; }
@@ -105,7 +109,7 @@ namespace CoCHD
                 string target = rel.StartsWith(@"doc\") ? Path.Combine(dir, Game.PatchDir, rel.Substring(4))
                     : rel.StartsWith(@"DCoTE-mods\") ? Path.Combine(dir, Game.PatchDir, rel)
                     : Path.Combine(dir, rel);
-                if (UserSettings.Contains(rel, StringComparer.OrdinalIgnoreCase) && File.Exists(target))
+                if (PreserveOnUpdate.Contains(rel, StringComparer.OrdinalIgnoreCase) && File.Exists(target))
                 {
                     log(T.Get("log_keep", rel));
                     continue;

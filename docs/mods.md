@@ -21,7 +21,9 @@ To add a pack by hand, select **Mods folder**, copy the pack in, and select **Re
 
 To remove a pack's changes from the game, untick it and select **Play**.
 
-The launcher comes without mod packs. Updates keep the packs you've added.
+**Fast as Fuck** is included with the launcher and starts disabled. Tick it on the **Mods** page and select **Play** to
+apply 2.5× the original player movement speeds. Untick it and select **Play** again to remove its changes. Other packs
+can override the same settings through load order. Updates keep the packs you've added.
 
 ## How the Launcher and DCoTE Mod Studio Work Together
 

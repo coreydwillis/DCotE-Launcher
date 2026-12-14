@@ -87,6 +87,17 @@ jobs:
           dotnet-version: 9.0.x
       - name: The texts are those of the Windows launcher
         run: python3 platforms/tools/sync_strings.py --check
+      # a build of the game that isn't released yet: recomp.json names its run, and helpers.sh checks its SHA-256
+      - name: DCoTE Recomp from its build
+        working-directory: platforms/macos
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(sed -n 's/^ *"run": "\(.*\)",*$/\1/p' recomp.json)
+          [ -n "$run" ] || exit 0
+          gh run download "$run" --repo coreydwillis/DCotE-Recomp-macOS --name recomp --dir "$RUNNER_TEMP/recomp"
+          mkdir -p helpers
+          mv "$RUNNER_TEMP"/recomp/*.zip helpers/recomp.zip
       - name: Programs that come with the app
         working-directory: platforms/macos
         run: |

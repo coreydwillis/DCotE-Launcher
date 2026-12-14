@@ -9,21 +9,38 @@ on macOS, and GTK 4 with libadwaita on Linux. The design follows the Windows lau
   and Steam on Linux. You can also choose the folder yourself.
 - **Check the game** - Tell the tested GOG release apart from compatible and unknown versions, the same way the
   Windows setup does.
-- **Change settings (macOS)** - Graphics, Sound, Mouse & Keyboard, Accessibility, and Game save the settings of the
-  macOS version of the game.
+- **Change settings (macOS)** - The same pages, options, key bindings, and languages as on Windows. See
+  [What's Different on macOS](#whats-different-on-macos).
 - **Play (macOS)** - Start the game with
   [DCoTE Recomp for macOS](https://github.com/coreydwillis/DCotE-Recomp-macOS), which comes with the launcher. The
   first time, it sets up the game for your Mac.
 - **Show the pages (Linux)** - An earlier set of the Windows launcher's settings. They can't be changed yet.
-- **Mods** - List the game's mod packs with their details.
+- **Mods** - On macOS, add mod packs, turn them on, and change their order. On Linux, list the game's mod packs with
+  their details.
 
-Playing on Linux, and the Windows fixes and mod packs on both systems, come later. See the [Roadmap](../docs/roadmap.md#macos-and-linux).
+Playing, fixes, and mod packs on Linux come later. See the [Roadmap](../docs/roadmap.md#macos-and-linux).
+
+## What's Different on macOS
+
+The macOS version has the options and fixes of the Windows launcher, apart from these:
+
+| Windows | macOS |
+|---|---|
+| MSAA | MetalFX and MTSR anti-aliasing and upscaling |
+| ReShade and shader profiles | Not available. Ambient occlusion, global illumination, bloom, contact shadows, tone mapping, and HDR are built in |
+| Surround sound | Stereo, or spatial audio for headphones |
+| Borderless window | Full screen already works this way |
+| Large memory, single core, and crash dumps | Not needed. The game is native code for Apple silicon |
+| Czech dub | Not available yet |
+| Simple view | Not available yet |
+
+Settings are saved right away, and apply the next time you start the game.
 
 ## Requirements
 
 | System | Needs |
 |---|---|
-| macOS | macOS 26 or later, on Apple silicon. Building needs Xcode 26 or later. The game must be the GOG release 1.0(A) |
+| macOS | macOS 26 or later, on Apple silicon. Building needs Xcode 26 or later, the .NET 9 SDK, and CMake, boost, and xz from Homebrew. The game must be the GOG release 1.0(A) |
 | Linux | Python 3.10 or later, PyGObject, GTK 4.10 or later, and libadwaita 1.4 or later |
 
 ## Install on macOS
@@ -87,7 +104,7 @@ flatpak-builder --user --install --force-clean build-dir platforms/linux/flatpak
 | `shared/` | Texts, game data and product details, used by both launchers |
 | `macos/` | Swift package: `LauncherCore` (game search, version check, settings, mod packs), the app, its icon and its tests |
 | `linux/` | Python package: `core` (no GTK) and `ui`, plus tests, the install script and the Flatpak manifest |
-| `tools/` | `make_demo_game.py`, a stand-in game folder with no game files, for tests and screenshots |
+| `tools/` | `make_demo_game.py`, a stand-in game folder with no game files, for tests and screenshots. `sync_strings.py`, which copies the texts of the Windows launcher to `shared/` |
 
 ## Test
 

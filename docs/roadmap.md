@@ -39,7 +39,7 @@ Links go to the issue that tracks each item. Plans can change, and there are no 
 | **Mods** - Pack updates and conflicts on the **Mods** page, and one source for the code shared with DCoTE Mod Studio | [#56](https://github.com/coreydwillis/DCotE-Launcher/issues/56) |
 | **Other releases** - Verify Steam in-game and investigate retail copies | [#54](https://github.com/coreydwillis/DCotE-Launcher/issues/54) |
 | **Frame rates above 60 fps** - Caps are available up to 240 FPS. The Gilman Hotel escape passed in-game. Other collision and script cases remain open. | [#53](https://github.com/coreydwillis/DCotE-Launcher/issues/53) |
-| **Languages** - Translations for the macOS and Linux previews | |
+| **Languages** - Translations for the Linux preview | |
 
 ## Accessibility
 
@@ -56,13 +56,13 @@ Ideas for later:
 
 ## macOS and Linux
 
-The game runs natively on macOS 26 with the macOS launcher. The fixes are for Windows only today. Supporting Linux is a long-term goal.
+The game runs natively on macOS 26 with the macOS launcher. It has the fixes, options, and mod packs of the Windows version. Supporting Linux is a long-term goal.
 
 | Step | Status |
 |---|---|
 | **Native launcher for Linux** - Find the game, check its version, and show its mod packs. See [macOS and Linux Launchers](../platforms/README.md) | Preview |
 | **Play on macOS** - Include [DCoTE Recomp](https://github.com/coreydwillis/DCotE-Recomp-macOS), a fork of [Alyx-ML's native macOS version](https://github.com/Alyx-ML/Call-of-Cthulhu-Dark-Corners-of-the-Earth-MacOS-Metal), in the macOS launcher | Available |
-| **Fixes on macOS** - Bring the Windows fixes to the macOS version | [#118](https://github.com/coreydwillis/DCotE-Launcher/issues/118) |
+| **Fixes on macOS** - Bring the Windows fixes to the macOS version | In testing, [#118](https://github.com/coreydwillis/DCotE-Launcher/issues/118) |
 | **Proton and Wine** - Test the game, the fixes, and the launcher, and document what works ([#54](https://github.com/coreydwillis/DCotE-Launcher/issues/54)) | Planned |
 | **Settings and playing** - Change settings, install the fixes, and start the game from the native launchers | Being researched |
 | **Native graphics and input** - Learn from decompilation and recompilation projects what a native build of the fixes would need | Being researched |

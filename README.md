@@ -46,8 +46,8 @@ For Windows:
 
 ## Install on Windows
 
-1. Download the latest `DCoTE_Launcher_<version>.zip` from [Releases](https://github.com/coreydwillis/DCotE-Launcher/releases/latest).
-2. Unzip it and run `DCotELauncher_Setup.exe`.
+1. Download `DCotELauncher_Setup.exe` from [Releases](https://github.com/coreydwillis/DCotE-Launcher/releases/latest).
+2. Run it.
 3. Select **Install**.
 
 Start the game from the **Dark Corners of the Earth Launcher** shortcut, or from GOG Galaxy. To update, run the new version's setup. To uninstall, use **Settings > Apps** in Windows.
@@ -74,7 +74,7 @@ It has the fixes, options, mod packs, and languages of the Windows launcher, and
 
 ## Linux
 
-There is a test build for Linux. It starts the GOG release without Wine, and has the settings, key bindings, and mod packs of the Windows launcher. It's tested with a small test program, but not with the game yet. Get it from [Releases](https://github.com/coreydwillis/DCotE-Launcher/releases), and see [macOS and Linux Launchers](platforms/README.md#install-on-linux).
+There is a test build for Linux. It starts the GOG release without Wine, and has the settings, key bindings, and mod packs of the Windows launcher. It's tested with a small test program, but not with the game yet. Get it from [Releases](https://github.com/coreydwillis/DCotE-Launcher/releases), and see [Install on SteamOS or Bazzite](platforms/README.md#install-on-steamos-or-bazzite), or [Install on Linux](platforms/README.md#install-on-linux) for other distributions.
 
 ## Contributing
 

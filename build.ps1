@@ -1,6 +1,6 @@
 # Builds the Dark Corners of the Earth Launcher: CoCHD.asi (MSVC x86),
 # DCotELauncher.exe (the launcher) and DCotELauncher_Setup.exe (C#, .NET Framework 4).
-# Output: out\DCotELauncher_Setup.exe (single file, everything embedded) and out\release\ (package for upload)
+# Output: out\DCotELauncher_Setup.exe (single file, everything embedded) and out\release\ (the setup and its SHA-256, for upload)
 #
 # -DCoTEMod: the dist folder of a DCoTE-mods build (https://github.com/coreydwillis/DCoTE-mods, .\build.ps1 there).
 # Its dcotemod.exe is installed into _HDPatch\DCoTE-mods, so the launcher can apply mod packs that edit level
@@ -115,28 +115,9 @@ Invoke-Checked 'setup' { & $csc @cscBase "/out:$setup" @common (Get-ChildItem "$
 $hash = (Get-FileHash $setup -Algorithm SHA256).Hash
 Write-Host ("== done: {0} ({1:N1} MB) SHA256 {2}" -f $setup, ((Get-Item $setup).Length / 1MB), $hash)
 
-# --- release package ----------------------------------------------------------------------------
-$name = "DCoTE_Launcher_$version"
-$rel = Join-Path $out "release\$name"
-if (Test-Path $rel) { Remove-Item $rel -Recurse -Force }
-New-Item -ItemType Directory -Force "$rel\Licenses" | Out-Null
-Copy-Item $setup "$rel\$setupName"
-Copy-Item "$root\README.txt" "$rel\README.txt"
-Copy-Item "$root\CREDITS.md" "$rel\CREDITS.md"
-Copy-Item "$root\THIRD-PARTY.txt" "$rel\Licenses\THIRD-PARTY.txt"
-Copy-Item "$payload\licenses\*" "$rel\Licenses\"
-Copy-Item "$root\LICENSE" "$rel\Licenses\License.txt"
+# --- the files for a release: the setup has everything in it ----------------------------------------
+$rel = Join-Path $out 'release'
+New-Item -ItemType Directory -Force $rel | Out-Null
+Copy-Item $setup $rel -Force
 "$hash *$setupName" | Set-Content "$rel\$setupName.sha256" -Encoding ASCII
-$zip = Join-Path $out "release\$name.zip"
-if (Test-Path $zip) { Remove-Item $zip }
-# entries with forward slashes (Compress-Archive in PowerShell 5.1 writes backslashes, which other tools reject)
-Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
-$za = [IO.Compression.ZipFile]::Open($zip, 'Create')
-try {
-    foreach ($f in Get-ChildItem $rel -Recurse -File) {
-        $entry = $name + '/' + $f.FullName.Substring($rel.Length + 1).Replace([char]92, [char]47)
-        [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($za, $f.FullName, $entry, 'Optimal')
-    }
-}
-finally { $za.Dispose() }
-Write-Host ("== release: {0} ({1:N1} MB)" -f $zip, ((Get-Item $zip).Length / 1MB))
+Write-Host "== release: $rel"

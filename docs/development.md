@@ -22,7 +22,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 |---|---|
 | `out\DCotELauncher_Setup.exe` | The setup, with everything embedded |
 | `out\obj\DCotELauncher.exe` | The launcher on its own |
-| `out\release\DCoTE_Launcher_<version>.zip` | The release package |
+| `out\release\` | The files for a release: the setup and its SHA-256 |
 
 The version is in `src\common\Text.cs` (`Version.Text`), both `AssemblyInfo.cs` files, `src\asi\cochd.rc`, and two
 strings in `src\asi\cochd.c`. The macOS and Linux launchers read theirs from `platforms\shared\product.json`.

@@ -85,7 +85,7 @@ The Linux version is a test build. Nobody has played the game with it yet. Downl
 Linux preview from [Releases](https://github.com/coreydwillis/DCotE-Launcher/releases), or build it yourself with
 `platforms/linux/build.sh`.
 
-On Bazzite, SteamOS, and other systems that use Flatpak, follow [Install on Bazzite](#install-on-bazzite) instead.
+On SteamOS, Bazzite, and other systems that use Flatpak, follow [Install on SteamOS or Bazzite](#install-on-steamos-or-bazzite) instead.
 
 Install the packages for your distribution:
 
@@ -105,23 +105,26 @@ DCoTE_Launcher/install.sh
 Start it from your app menu or with `dcote-launcher`. To remove it, run `DCoTE_Launcher/install.sh --uninstall`. Your saves
 and settings stay in `~/.local/share/dcote-recomp`.
 
-## Install on Bazzite
+## Install on SteamOS or Bazzite
 
-The `.flatpak` file has everything the launcher needs. It works on the KDE and GNOME editions of Bazzite, and on other
-systems with Flatpak. It's a test build, and it hasn't been tried on Bazzite or SteamOS yet.
+The `SteamOS_Bazzite.flatpak` file has everything the launcher needs. It's made for the Steam Deck and other devices with
+SteamOS, for the KDE and GNOME editions of Bazzite, and for other systems with Flatpak. It's a test build, and it hasn't
+been tried on SteamOS or Bazzite yet.
 
-1. Download the `.flatpak` file of the newest Linux preview from
+1. On SteamOS, hold the power button and select **Switch to Desktop**.
+2. Download the `SteamOS_Bazzite` file of the newest Linux preview from
    [Releases](https://github.com/coreydwillis/DCotE-Launcher/releases).
-2. Double-click the file to install it with Bazaar. If it doesn't open, enter this in a terminal:
+3. Double-click the file to install it with Discover on SteamOS, or Bazaar on Bazzite. If it doesn't open, enter this in a
+   terminal:
 
    ```sh
-   flatpak install --user ~/Downloads/DCoTE_Launcher_*_Linux*.flatpak
+   flatpak install --user ~/Downloads/DCoTE_Launcher_*_SteamOS_Bazzite*.flatpak
    ```
 
-3. Open **Dark Corners of the Earth Launcher** from your app menu.
-4. Choose the game. If you don't have it on this computer, use
+4. Open **Dark Corners of the Earth Launcher** from your app menu.
+5. Choose the game. If you don't have it on this computer, use
    [GOG's offline backup installer](#get-the-game-files-on-a-mac-or-linux).
-5. Click **Play** once on the desktop. The first start takes longer, because it prepares the game.
+6. Click **Play** once on the desktop. The first start takes longer, because it prepares the game.
 
 ### Play in Gaming Mode
 
@@ -134,7 +137,7 @@ Steam now starts the game right away, without the launcher's window. To change s
 
 ### Update or Remove
 
-To update, install the newer file the same way. To remove the launcher, uninstall it in Bazaar or enter this:
+To update, install the newer file the same way. To remove the launcher, uninstall it in Discover or Bazaar, or enter this:
 
 ```sh
 flatpak uninstall --user io.github.coreydwillis.DCoTELauncher

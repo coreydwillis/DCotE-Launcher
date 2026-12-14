@@ -1,5 +1,5 @@
 // swift-tools-version:6.2
-// Dark Corners of the Earth Launcher for macOS (preview). Build the app with ./build.sh.
+// Dark Corners of the Earth Launcher for macOS. Build the app with ./build.sh.
 import PackageDescription
 
 let package = Package(

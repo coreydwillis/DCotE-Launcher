@@ -1,5 +1,5 @@
 #!/bin/sh
-# Makes the download for Bazzite, SteamOS and other systems with Flatpak: out/DCoTE_Launcher_<version>_Linux.flatpak.
+# Makes the download for SteamOS, Bazzite and other systems with Flatpak: out/DCoTE_Launcher_<version>_SteamOS_Bazzite.flatpak.
 # It has what build.sh made, so run that first. GTK, libadwaita and Python come from the GNOME runtime on Flathub, which
 # Flatpak gets by itself. Needs flatpak and appstreamcli with compose (Ubuntu: sudo apt install flatpak appstream appstream-compose librsvg2-bin librsvg2-common).
 set -eu
@@ -39,7 +39,7 @@ flatpak build-finish "$app" --command=dcote-launcher \
     --filesystem=~/.var/app/com.heroicgameslauncher.hgl --filesystem=~/.var/app/com.usebottles.bottles \
     --filesystem=~/.var/app/com.valvesoftware.Steam
 flatpak build-export "$work/repo" "$app" stable
-flatpak build-bundle "$work/repo" "out/DCoTE_Launcher_${version}_Linux.flatpak" "$id" stable \
+flatpak build-bundle "$work/repo" "out/DCoTE_Launcher_${version}_SteamOS_Bazzite.flatpak" "$id" stable \
     --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
 rm -rf "$work"
 ls -lh out/*.flatpak

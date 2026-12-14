@@ -21,9 +21,9 @@ The launcher recognizes both 1.0(A) editions and shows an edition selector when 
 
 ## Install
 
-1. Download `DCoTE_Launcher_<version>.zip` from
-   [Releases](https://github.com/coreydwillis/DCotE-Launcher/releases) and unzip it.
-2. Run `DCotELauncher_Setup.exe`. It looks for GOG and Steam installs. To pick a folder manually, select **Browse** and pick
+1. Download `DCotELauncher_Setup.exe` from
+   [Releases](https://github.com/coreydwillis/DCotE-Launcher/releases/latest).
+2. Run it. It looks for GOG and Steam installs. To pick a folder manually, select **Browse** and pick
    the folder that contains `Engine`.
 3. Check the message under the folder. It says whether your version is tested, compatible but untested, or unsupported.
 4. Choose your options:

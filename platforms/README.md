@@ -10,11 +10,14 @@ on macOS, and GTK 4 with libadwaita on Linux. The design follows the Windows lau
 - **Check the game** - Tell the tested GOG release apart from compatible and unknown versions, the same way the
   Windows setup does.
 - **Change settings (macOS)** - Graphics, Sound, Mouse & Keyboard, Accessibility, and Game save the settings of the
-  macOS version of the game, which comes to the launcher later.
+  macOS version of the game.
+- **Play (macOS)** - Start the game with
+  [DCoTE Recomp for macOS](https://github.com/coreydwillis/DCotE-Recomp-macOS), which comes with the launcher. The
+  first time, it sets up the game for your Mac.
 - **Show the pages (Linux)** - An earlier set of the Windows launcher's settings. They can't be changed yet.
 - **Mods** - List the game's mod packs with their details.
 
-Starting the game comes later. See the [Roadmap](../docs/roadmap.md#macos-and-linux).
+Playing on Linux, and the Windows fixes and mod packs on both systems, come later. See the [Roadmap](../docs/roadmap.md#macos-and-linux).
 
 ## Requirements
 

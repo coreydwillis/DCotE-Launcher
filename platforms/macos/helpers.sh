@@ -28,10 +28,9 @@ if [ ! -x helpers/innoextract ]; then
     for n in 1 2 3; do patch -s -p1 -d "$work/innoextract-1.9" < "$work/$n.patch"; done
     cmake -S "$work/innoextract-1.9" -B "$work/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=26.0 \
         -DUSE_STATIC_LIBS=ON -DCMAKE_PREFIX_PATH="$(brew --prefix)" > "$work/log" 2>&1 || { cat "$work/log"; exit 1; }
-    # link Homebrew's static libraries: its boost names the dynamic ones of xz and zstd
-    link="$work/build/CMakeFiles/innoextract.dir/link.txt"
-    sed -E -i '' "s#($(brew --prefix)/[^ ]*)\.dylib#\1.a#g" "$link"
-    cat "$link"
+    # Homebrew's boost names xz and zstd as -l, which takes the dynamic libraries: name the static ones
+    sed -i '' -e "s# -llzma# $(brew --prefix xz)/lib/liblzma.a#g" -e "s# -lzstd# $(brew --prefix zstd)/lib/libzstd.a#g" \
+        "$work/build/CMakeFiles/innoextract.dir/link.txt"
     cmake --build "$work/build" > "$work/log" 2>&1 || { tail -50 "$work/log"; exit 1; }
     # it must run on a Mac without Homebrew
     if otool -L "$work/build/innoextract" | tail -n +2 | grep -v -E "^\s*/(usr/lib|System)/"; then

@@ -34,6 +34,19 @@ function Assert-Winner([string]$Winner) {
     $library.Clear() | Out-Null
 }
 
+function Copy-BundledPack($Setup, [string]$Id) {
+    $manifestPath = "mods/ModPacks/$Id/modpack.json"
+    $stream = $Setup.GetManifestResourceStream("payload/$manifestPath")
+    if ($null -eq $stream) { throw "Setup does not contain $Id." }
+    try {
+        $manifest = Join-Path $fixture $manifestPath
+        New-Item -ItemType Directory -Path (Split-Path $manifest) -Force | Out-Null
+        $destination = [IO.File]::Create($manifest)
+        try { $stream.CopyTo($destination) }
+        finally { $destination.Dispose() }
+    } finally { $stream.Dispose() }
+}
+
 try {
     New-Item -ItemType Directory -Path (Join-Path $fixture 'Engine') -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $Game 'Engine\CoCMainWin32.exe') -Destination (Join-Path $fixture 'Engine')
@@ -62,20 +75,20 @@ try {
     $library.Save()
     $setup = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes("$root\out\DCotELauncher_Setup.exe"))
     $id = 'dcote-launcher-fast-as-fuck'
-    $manifestPath = "mods/ModPacks/$id/modpack.json"
-    $stream = $setup.GetManifestResourceStream("payload/$manifestPath")
-    if ($null -eq $stream) { throw 'Setup does not contain the built-in movement pack.' }
-    $manifest = Join-Path $fixture $manifestPath
-    New-Item -ItemType Directory -Path (Split-Path $manifest) -Force | Out-Null
-    $destination = [IO.File]::Create($manifest)
-    try { $stream.CopyTo($destination) }
-    finally { $destination.Dispose(); $stream.Dispose() }
+    $enemyId = 'dcote-launcher-snail-mail'
+    Copy-BundledPack $setup $id
+    Copy-BundledPack $setup $enemyId
     $library.Reload()
     $pack = $library.Get($id)
     if ($null -eq $pack -or $pack.Name -cne 'Fast as Fuck' -or $library.IsEnabled($id)) {
         throw 'Expected the built-in pack to be visible and off on first install.'
     }
+    $enemyPack = $library.Get($enemyId)
+    if ($null -eq $enemyPack -or $enemyPack.Name -cne 'Snail Mail' -or $library.IsEnabled($enemyId)) {
+        throw 'Expected Snail Mail to be visible and off on first install.'
+    }
     $library.SetEnabled($id, $true)
+    $library.SetEnabled($enemyId, $true)
     $library.Save()
     $library.Reload()
     if (-not $library.IsEnabled($id)) { throw 'The built-in pack did not stay enabled.' }
@@ -90,7 +103,7 @@ try {
     foreach ($path in $speedPaths) {
         $before = [double]$get.Invoke($null, @($original, "Player/$path"))
         $after = [double]$get.Invoke($null, @($changed, "Player/$path"))
-        if ($before -le 0 -or $after -ne $before * 2.5) { throw "$path expected 2.5 times $before but got $after." }
+        if ($before -le 0 -or $after -ne $before * 5) { throw "$path expected five times $before but got $after." }
     }
     foreach ($path in 'MoveSpeedModifierInAir', 'MoveSpeedJumpDeepOne[1]', 'MoveSpeedModifierDeepOne', 'MoveSpeedModifierDeepOne[2]') {
         if ($get.Invoke($null, @($changed, "Player/$path")) -ne $get.Invoke($null, @($original, "Player/$path"))) {
@@ -98,9 +111,35 @@ try {
         }
     }
     $library.SetEnabled($id, $false)
-    $library.Apply($null, $null) | Out-Null
+    $result = $library.Apply($null, $null)
+    if ($result.Errors.Count) { throw ($result.Errors -join [Environment]::NewLine) }
     if (Test-Path -LiteralPath $overlay) { throw 'Disabling the built-in pack left a settings overlay active.' }
-    'PASS  setup includes the movement pack, all seven speeds are 2.5 times stock, and disabling restores stock settings'
+    'PASS  setup includes the movement pack, all seven speeds are five times stock, and disabling restores stock settings'
+
+    $originalAi = $xml.GetMethod('ReadFromExe').Invoke($null, @([string](Join-Path $fixture 'Engine\CoCMainWin32.exe'), 'AISpeedSettings'))
+    $aiOverlay = Join-Path $library.Overlay 'Settings\AISpeedSettings.xml'
+    $changedAi = [IO.File]::ReadAllText($aiOverlay)
+    $afterAi = @{}
+    foreach ($leaf in $xml.GetMethod('Leaves').Invoke($null, @($changedAi))) {
+        $afterAi[$leaf.Path] = $leaf.Value
+    }
+    $enemyProfiles = 4,5,6,7,10,13,24,25,26,29,35,37,42,43,44,45,48,49,51,52
+    $halved = 0
+    foreach ($leaf in $xml.GetMethod('Leaves').Invoke($null, @($originalAi))) {
+        $expected = [decimal]$leaf.Value
+        if ($leaf.Path -match '^ID(\d+)\[' -and [int]$Matches[1] -in $enemyProfiles) {
+            $expected /= 2
+            $halved++
+        }
+        if (-not $afterAi.ContainsKey($leaf.Path) -or [decimal]$afterAi[$leaf.Path] -ne $expected) {
+            throw "Unexpected value at $($leaf.Path) in Snail Mail."
+        }
+    }
+    if ($halved -ne 160) { throw "Expected 160 enemy movement settings. Found $halved." }
+    $library.SetEnabled($enemyId, $false)
+    $library.Apply($null, $null) | Out-Null
+    if (Test-Path -LiteralPath $aiOverlay) { throw 'Disabling Snail Mail left an AI speed overlay active.' }
+    'PASS  Snail Mail halves 160 speeds across 20 profiles, preserves every other AI speed, and can be disabled separately'
 } finally {
     if (Test-Path -LiteralPath $fixture) {
         $absolute = (Resolve-Path -LiteralPath $fixture).Path

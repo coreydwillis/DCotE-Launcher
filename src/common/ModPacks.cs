@@ -702,7 +702,7 @@ namespace DCoTEMods.Packs
                 path = System.IO.Path.GetFullPath(System.IO.Path.Combine(root, rel.Replace('/', System.IO.Path.DirectorySeparatorChar)));
             }
             catch (Exception ex) { return "bad logo path: " + ex.Message; }
-            if (!path.StartsWith(root + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            if (!path.StartsWith(root + System.IO.Path.DirectorySeparatorChar, StringComparison.Ordinal))
                 return "the logo must be a file in the pack folder";
             // no link anywhere from the pack folder down: a link could point out of the pack
             for (string p = path; p.Length > root.Length; p = System.IO.Path.GetDirectoryName(p))
@@ -894,6 +894,30 @@ namespace DCoTEMods.Packs
             return ModPack.MakeId(p.Id.StartsWith(".import-") || p.Id.StartsWith("import-") ? Path.GetFileNameWithoutExtension(zip) : p.Id);
         }
 
+        public const int MaxZipFiles = 50000;
+        public const long MaxZipBytes = 8L << 30;
+
+        // a small zip can unpack to far more than the drive holds: look at the sizes before writing anything
+        static void CheckZipSize(ZipArchive z, string zip, string folder)
+        {
+            string name = Path.GetFileName(zip);
+            if (z.Entries.Count > MaxZipFiles)
+                throw new ModPackException(name + " has " + z.Entries.Count + " files. A mod pack can have " + MaxZipFiles + ".");
+            decimal total = z.Entries.Sum(e => (decimal)e.Length);
+            if (total > MaxZipBytes)
+                throw new ModPackException(name + " unpacks to " + (total / (1 << 30)).ToString("0.#") + " GB. A mod pack can have " + (MaxZipBytes >> 30) + " GB.");
+            long free;
+            try
+            {
+                string full = Path.GetFullPath(folder);
+                free = new DriveInfo(Path.DirectorySeparatorChar == '/' ? full : Path.GetPathRoot(full)).AvailableFreeSpace;
+            }
+            catch (ArgumentException) { return; }   // a network path
+            catch (IOException) { return; }
+            if (total + (256L << 20) > free)
+                throw new ModPackException(name + " needs " + (total / (1 << 20)).ToString("0") + " MB, and the drive does not have enough free space.");
+        }
+
         /// <summary>A zip's pack unpacked into a temporary folder (checked as for import); the caller deletes it.</summary>
         public string UnzipToTemp(string zip) => Unzip(zip);
 
@@ -911,6 +935,7 @@ namespace DCoTEMods.Packs
                                         .OrderBy(e => e.FullName.Count(c => c == '/' || c == '\\')).FirstOrDefault();
                     if (json == null) throw new ModPackException(Path.GetFileName(zip) + " has no " + ModPack.FileName + ": it is not a mod pack");
                     string prefix = json.FullName.Substring(0, json.FullName.Length - json.Name.Length);
+                    CheckZipSize(z, zip, tmp);
                     string full = Path.GetFullPath(tmp) + Path.DirectorySeparatorChar;
                     foreach (var e in z.Entries)
                     {
@@ -919,11 +944,22 @@ namespace DCoTEMods.Packs
                         // this system's separator, also in the check below: elsewhere than on Windows, a \ would be part of a name
                         string rel = e.FullName.Substring(prefix.Length).Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
                         string dest = Path.GetFullPath(Path.Combine(tmp, rel));
-                        if (Path.IsPathRooted(rel) || !dest.StartsWith(full, StringComparison.OrdinalIgnoreCase))
+                        if (Path.IsPathRooted(rel) || !dest.StartsWith(full, StringComparison.Ordinal))
                             throw new ModPackException(Path.GetFileName(zip) + ": " + e.FullName + " points outside the pack");
                         Directory.CreateDirectory(Path.GetDirectoryName(dest));
                         using (var from = e.Open())
-                        using (var to = File.Create(dest)) from.CopyTo(to);
+                        using (var to = File.Create(dest))
+                        {
+                            // no more than the size the zip gives, which is what CheckZipSize looked at
+                            var buffer = new byte[81920];
+                            long left = e.Length;
+                            int n;
+                            while ((n = from.Read(buffer, 0, buffer.Length)) > 0)
+                            {
+                                if ((left -= n) < 0) throw new ModPackException(Path.GetFileName(zip) + ": " + e.FullName + " is larger than the zip says");
+                                to.Write(buffer, 0, n);
+                            }
+                        }
                     }
                 }
                 return tmp;
@@ -1544,10 +1580,11 @@ namespace DCoTEMods.Packs
         }
 
         /// <summary>The text made exactly capacity bytes long (the length of the game's own text, which the game
-        /// stores next to it): padded with lines of spaces, after dropping comments if it is too long.</summary>
+        /// stores next to it): padded with a comment, after dropping comments if it is too long.</summary>
         public static string Fit(string name, string text, int capacity)
         {
-            // earlier padding, but not the line break after the last tag
+            // earlier padding (an empty comment, or spaces before 0.7.2), but not the line break after the last tag
+            text = System.Text.RegularExpressions.Regex.Replace(text, @"<!--\s*-->\s*\z", "");
             int end = text.TrimEnd(' ', '\t', '\r', '\n').Length;
             if (string.CompareOrdinal(text, end, "\r\n", 0, 2) == 0) end += 2;
             else if (end < text.Length && text[end] == '\n') end++;
@@ -1559,12 +1596,61 @@ namespace DCoTEMods.Packs
             int over = Encoding.GetByteCount(text) - capacity;
             if (over <= 0)
             {
-                // the game reads line by line into 1024 bytes without a check: one long run of spaces crashes it
+                // in lines, as the game reads a line into 1024 bytes without a check; and in a comment, as it counts
+                // spaces as text, which goes into 256 bytes without a check
                 var pad = new StringBuilder(new string(' ', -over));
-                for (int i = 99; i < pad.Length; i += 100) pad[i] = '\n';
-                return text + pad;
+                for (int i = 99; i + 4 < pad.Length; i += 100) pad[i] = '\n';
+                if (pad.Length >= 7)
+                {
+                    pad.Remove(0, 4).Insert(0, "<!--");
+                    pad.Remove(pad.Length - 3, 3).Append("-->");
+                }
+                text += pad;
+                string problem = Problem(text);
+                if (problem != null) throw new ModPackException(Normalize(name) + ".xml would crash the game: " + problem);
+                return text;
             }
             throw new ModPackException(Normalize(name) + ".xml is " + over + " bytes too long for the space the game has for it (" + capacity + " bytes)");
+        }
+
+        /// <summary>Why the game's own parser (0x421C50) can't read the text, or null. It reads a line into 1024 bytes and
+        /// stops at an empty one. The text between two tags goes into 256 bytes, without line ends and comments but with
+        /// spaces, and 128 characters of it before a tag stop the game. A tag's name goes into 128 bytes. The same as
+        /// xml_safe in the launcher's cochd.c and in DCoTE Recomp.</summary>
+        public static string Problem(string text)
+        {
+            int between = 0, tag = 0, line = 0;
+            bool inTag = false, comment = false;
+            for (int i = 0; i < text.Length; i++)
+            {
+                char ch = text[i];
+                if (ch == '\n')
+                {
+                    if (i == line) return "it has an empty line";
+                    line = i + 1;
+                    continue;
+                }
+                if (i - line >= 1022) return "a line has more than 1022 characters";
+                if (ch == '\r') continue;
+                if (comment)
+                {
+                    if (ch == '-' && i + 1 < text.Length && text[i + 1] == '>') { comment = inTag = false; i++; }
+                }
+                else if (inTag)
+                {
+                    if (ch == '>') { inTag = false; between = 0; }
+                    else if (ch == '!' && tag == 0) comment = true;
+                    else if (!(ch == '/' && tag == 0) && ++tag >= 128) return "a tag has 128 characters or more";
+                }
+                else if (ch == '<')
+                {
+                    if (between >= 128) return "there are 128 characters or more between two tags";
+                    inTag = true;
+                    tag = 0;
+                }
+                else if (++between >= 256) return "there are 256 characters or more after the last tag";
+            }
+            return null;
         }
 
         public static string StripComments(string text)

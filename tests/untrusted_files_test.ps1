@@ -32,6 +32,21 @@ try {
     $space = $asm.GetType('CoCHD.Archive').GetMethod('CheckZipSpace', $any)
     Check (Fails { $space.Invoke($null, [object[]]([string]$zip, [string]$dir)) }) "a zip larger than the drive is refused ($script:why)"
 
+    $import = $lib.GetType().GetMethod('ImportZip')
+    $z = [IO.Compression.ZipFile]::Open("$dir\pack.zip", 'Create')
+    $w = New-Object IO.StreamWriter $z.CreateEntry('modpack.json').Open()
+    $w.Write('{"format": 2, "id": "huge", "name": "Huge"}'); $w.Dispose()
+    foreach ($i in 1..3) { $z.CreateEntry("files/$i.bin").Open().Dispose() }
+    $z.Dispose()
+    $b = [IO.File]::ReadAllBytes("$dir\pack.zip")
+    $seen = 0
+    for ($i = 0; $i -lt $b.Length - 46; $i++) {
+        if ($b[$i] -eq 0x50 -and $b[$i + 1] -eq 0x4B -and $b[$i + 2] -eq 1 -and $b[$i + 3] -eq 2 -and $seen++) { [BitConverter]::GetBytes([uint32]'0xFFFFFFF0').CopyTo($b, $i + 24) }
+    }
+    [IO.File]::WriteAllBytes("$dir\pack.zip", $b)
+    Check ((Fails { $import.Invoke($lib, [object[]]([string]"$dir\pack.zip")) }) -and $why -match '8 GB') "a mod pack that unpacks to 12 GB is refused ($script:why)"
+    Check (-not (Get-ChildItem "$dir\mods\ModPacks" -Force -Filter '.import-*')) 'and leaves nothing behind'
+
     $windows = $asm.GetType('CoCHD.WindowsFiles')
     Check (Test-Path $windows.GetProperty('Explorer', $any).GetValue($null)) 'explorer.exe is started by its full path'
     $bare = Get-ChildItem "$root\src" -Recurse -Filter *.cs | Select-String 'Process(StartInfo|\.Start)\("[a-z]+\.exe"'

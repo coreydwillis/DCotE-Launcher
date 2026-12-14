@@ -149,6 +149,40 @@ static BOOL run_script(DWORD at)
     }
 }
 
+/* GetWaypointsInRange(result, character, range, zone) in a level with one zone or none */
+static int zone_reads;
+static void __stdcall s_waypoints(void *result, float *at, float range) { zone_reads++; }
+static BOOL near_waypoints(int zones, int zone, DWORD *result)
+{
+    static DWORD tree[4], data[4], actor[100];
+    static float at[3];
+    void *r = NULL;
+    memset(result, 0xCC, 18 * 4);
+    tree[1] = zones;
+    tree[2] = zones ? (DWORD)at : 0;
+    data[1] = (DWORD)tree;
+    actor[0x16C / 4] = (DWORD)at;
+    __try {
+        r = ((void *(__fastcall *)(void *, void *, void *, void *, float, int))0x5C00A0)(data, NULL, result, actor, 1000.0f, zone);
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return FALSE; }
+    return r == result;
+}
+
+static void test_waypoints(void)
+{
+    DWORD r[18], none[18] = { 0 };
+    none[16] = 8;
+    none[17] = 512;
+    stub(0x47B268, s_ret);      /* atexit */
+    check(!near_waypoints(0, -1, r), "a character that fights crashes in a level without combat positions");
+    patch_waypoints((BYTE *)0x400000, 0x4E4FB0);
+    check(near_waypoints(0, -1, r) && !memcmp(r, none, sizeof(r)), "with the fix it finds none");
+    check(near_waypoints(0, 0, r) && !memcmp(r, none, sizeof(r)), "also for the first zone");
+    stub(0x5C76A0, s_waypoints);
+    check(near_waypoints(1, 1, r) && !zone_reads && !memcmp(r, none, sizeof(r)), "and outside the zones of a level");
+    check(near_waypoints(1, 0, r) && zone_reads == 1, "a zone of the level is searched as before");
+}
+
 static void test_scripts(void)
 {
     stub(0x5B19E0, s_pop); stub(0x5B1F80, s_ret); stub(0x5B35B0, s_ret); stub(0x5B0DF0, s_missing);
@@ -463,6 +497,7 @@ int main(int argc, char **argv)
     check((int)GetPrivateProfileIntA("Game", "LoadingScreenTime", 0, ini) == -1, "-1 is read from the ini");
     DeleteFileA(ini);
     test_settings();
+    test_waypoints();
     test_scripts();
     test_loading();
     test_loading_tips();

@@ -64,7 +64,7 @@ It has the fixes, options, mod packs, and languages of the Windows launcher, and
 
 ## Linux
 
-The Linux version starts the GOG release without Wine, and has the settings, key bindings, and mod packs of the Windows launcher. It's new, and nobody has reported on it with the game yet. It needs a graphics card with Vulkan 1.3 and GOG's offline backup installer.
+The Linux version starts the GOG release without Wine, and has the settings, key bindings, and mod packs of the Windows launcher. The game has been played with it on Bazzite. It needs a graphics card with Vulkan 1.3 and GOG's offline backup installer.
 
 Download a file from [Releases](https://github.com/coreydwillis/DCotE-Launcher/releases/latest):
 

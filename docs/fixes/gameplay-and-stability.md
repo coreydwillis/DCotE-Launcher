@@ -175,6 +175,31 @@ byte is 0, and at `0x5BBF39` otherwise.
 Most other script functions that look up a character don't check it either. Fix one when a crash report points to it, and
 only if the function has a way to return nothing.
 
+### Combat Positions
+
+**Test:** `tests/game_fixes_test.c`.
+
+A level has its combat positions, such as cover, in `Development\<LEVEL>.AI3`. These levels have no such file, because nobody
+fights there with a weapon in the game: `01_HOUSE`, the three parts of `02_STREETS_ONE`, `06_REFINERY_EXPLOSION`,
+`06_REFINERY_PT5`, and `09_REEF`. A character that a mod adds and turns on the player can crash the game in them.
+
+When a character starts to fight, `0x5A6720` asks `GetWaypointsInRange` at `0x5C00A0` for the positions near it. The character
+is in no zone, so the zone is -1. The function checks the zone, but the failed check only writes a message in a debug build:
+
+```
+5C00E5  3B FA                 cmp  edi,edx          ; the zone, the number of zones
+5C00E7  72 17                 jb   5C0100
+5C00E9  68 57 01 00 00        push 157h             ; the message of the debug build, then go on
+...
+5C0120  5F                    pop  edi              ; the end of the function
+```
+
+It then reads a zone before the start of an empty list, and crashes at `0x5C7390`.
+
+Replace the `push` at `0x5C00E9` with a jump to new code. It writes an empty set to the result at `[esp+1Ch]`, puts the result in
+`ebx`, and jumps to `0x5C0120`. The set has 16 words of bits, then the values 8 and 512. The game already handles a search
+that finds nothing: the character goes straight to its target.
+
 ## Loading Screens
 
 **Source:** [`src/asi/loading_screens.h`](../../src/asi/loading_screens.h). **Setting:** `[Game] LoadingScreenTime`.

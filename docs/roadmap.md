@@ -21,7 +21,7 @@ Links go to the issue that tracks each item. Plans can change, and there are no 
 - Mod packs from DCoTE Mod Studio, including packs that rebuild level scripts
 - Crash reports
 - ReShade, from your own download
-- Launchers for macOS and Linux that run the game without Wine. On Linux, it still needs to be tested with the game
+- Launchers for macOS and Linux that run the game without Wine, tested with the game on macOS 26 and Bazzite
 
 ## In Progress
 
@@ -57,11 +57,11 @@ Ideas for later:
 
 ## macOS and Linux
 
-The game runs natively on macOS 26 with the macOS launcher. It has the fixes, options, and mod packs of the Windows version. The version for Linux uses the same code and is part of each release, but nobody has reported on it with the game yet.
+The game runs natively on macOS 26 with the macOS launcher. It has the fixes, options, and mod packs of the Windows version. The version for Linux uses the same code, and the game has been played with it on Bazzite. It hasn't been tested on a Steam Deck or with the download for other distributions.
 
 | Step | Status |
 |---|---|
-| **Play on Linux** - Start the game without Wine from a native launcher, with the settings and mod packs of the Windows version. See [macOS and Linux Launchers](../platforms/README.md) | Available, needs testing with the game, [#129](https://github.com/coreydwillis/DCotE-Launcher/issues/129) |
+| **Play on Linux** - Start the game without Wine from a native launcher, with the settings and mod packs of the Windows version. See [macOS and Linux Launchers](../platforms/README.md) | Available. What's left is in [#129](https://github.com/coreydwillis/DCotE-Launcher/issues/129) |
 | **Graphics on Linux** - The effects of the macOS version | Planned, [#131](https://github.com/coreydwillis/DCotE-Launcher/issues/131) |
 | **Play on macOS** - Include [DCoTE Recomp](https://github.com/coreydwillis/DCotE-Recomp), a fork of [Alyx-ML's native macOS version](https://github.com/Alyx-ML/Call-of-Cthulhu-Dark-Corners-of-the-Earth-MacOS-Metal), in the macOS launcher | Available |
 | **Fixes on macOS** - Bring the Windows fixes to the macOS version | Available. What's left is in [#128](https://github.com/coreydwillis/DCotE-Launcher/issues/128) |

@@ -14,8 +14,8 @@ The Dark Corners of the Earth Launcher for macOS and Linux. They use each system
   the launcher. The first time, it sets up the game for your computer. Wine isn't needed.
 - **Mods** - Add mod packs, turn them on, and change their order. The two packs of the Windows launcher come with it.
 
-The Linux version is new. It passes its tests with a small test program, and nobody has reported on it with the game yet. See the
-[Roadmap](../docs/roadmap.md#macos-and-linux).
+The game has been played with both: on macOS 26, and on Bazzite with the Flatpak. A Steam Deck and the download for other
+distributions haven't been tested yet. See the [Roadmap](../docs/roadmap.md#macos-and-linux).
 
 ## What's Different from Windows
 
@@ -81,7 +81,7 @@ This hasn't been tested yet. Keep a copy of your saves.
 
 ## Install on Linux
 
-The Linux version is new, and nobody has reported on it with the game yet. Download `DCoTE_Launcher_<version>_Linux.tar.xz` from
+Download `DCoTE_Launcher_<version>_Linux.tar.xz` from
 [Releases](https://github.com/coreydwillis/DCotE-Launcher/releases/latest), or build it yourself with `platforms/linux/build.sh`.
 
 On SteamOS, Bazzite, and other systems that use Flatpak, follow [Install on SteamOS or Bazzite](#install-on-steamos-or-bazzite) instead.
@@ -107,8 +107,8 @@ and settings stay in `~/.local/share/dcote-recomp`.
 ## Install on SteamOS or Bazzite
 
 The `SteamOS_Bazzite.flatpak` file has everything the launcher needs. It's made for the Steam Deck and other devices with
-SteamOS, for the KDE and GNOME editions of Bazzite, and for other systems with Flatpak. The launcher
-opens on Bazzite, but the game showed only a blank window there with version 0.5.3.
+SteamOS, for the KDE and GNOME editions of Bazzite, and for other systems with Flatpak. The launcher and the game have been
+tested on Bazzite. On a Steam Deck, nobody has tried them yet.
 
 1. On SteamOS, hold the power button and select **Switch to Desktop**.
 2. Download `DCoTE_Launcher_<version>_SteamOS_Bazzite.flatpak` from
@@ -136,7 +136,15 @@ Steam now starts the game right away, without the launcher's window. To change s
 
 ### Update or Remove
 
-To update, install the newer file the same way. To remove the launcher, uninstall it in Discover or Bazaar, or enter this:
+Bazaar says that the launcher is already installed when you open a newer file. Update it in a terminal instead:
+
+```sh
+flatpak install --user ~/Downloads/DCoTE_Launcher_<version>_SteamOS_Bazzite.flatpak
+```
+
+You can also uninstall the launcher and then open the newer file. Keep its data if the app store asks.
+
+To remove the launcher, uninstall it in Discover or Bazaar, or enter this:
 
 ```sh
 flatpak uninstall --user io.github.coreydwillis.DCoTELauncher
@@ -158,6 +166,10 @@ The launcher can open only these folders:
 
 If the game is somewhere else, such as on another drive, click **Choose Folder** and select the game's folder. The system then
 lets the launcher open that folder. If you used version 0.5.3 or earlier, you may have to do this once after the update.
+
+App stores say that the launcher has proprietary code, or that its source isn't public. They show this for every license that
+isn't a free software license, and the launcher's license doesn't allow commercial use. The source is
+[on GitHub](https://github.com/coreydwillis/DCotE-Launcher).
 
 Controllers need Flatpak 1.16 or later. App stores also list the microphone, because Flatpak has one permission for
 playing and recording sound. The launcher and the game only play sound.

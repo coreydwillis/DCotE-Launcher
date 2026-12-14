@@ -4,7 +4,7 @@
 #   DCoTE_Recomp       the Linux version of the game's program, the build in recomp.json
 #   dcotemod           applies mod packs. Built here from DCoTE Mod Studio's sources
 # build.sh runs it. Needs CMake, g++, zstd, the .NET 9 SDK, and the static libraries of Boost and liblzma (Ubuntu: sudo apt
-# install cmake g++ zstd liblzma-dev libboost-{iostreams,filesystem,date-time,system,program-options}-dev).
+# install cmake g++ zstd zlib1g-dev libbz2-dev libzstd-dev liblzma-dev libboost-{iostreams,filesystem,date-time,system,program-options}-dev).
 set -eu
 cd "$(dirname "$0")"
 mkdir -p helpers/licenses
@@ -32,10 +32,10 @@ if [ ! -x helpers/innoextract ]; then
         > "$work/log" 2>&1 || { cat "$work/log"; exit 1; }
     cmake --build "$work/build" -j "$(nproc)" > "$work/log" 2>&1 || { tail -50 "$work/log"; exit 1; }
     # it must run on a computer without these libraries
-    if ldd "$work/build/innoextract" | grep -E "boost|lzma"; then echo "innoextract needs libraries that aren't everywhere"; exit 1; fi
+    if ldd "$work/build/innoextract" | grep -E "boost|lzma|bz2|zstd|libz\."; then echo "innoextract needs libraries that aren't everywhere"; exit 1; fi
     strip "$work/build/innoextract"
     cp "$work/innoextract-1.9/LICENSE" helpers/licenses/innoextract-zlib.txt
-    cp /usr/share/doc/liblzma-dev/copyright helpers/licenses/xz.txt
+    for l in liblzma:xz libbz2:bzip2 libzstd:zstd zlib1g:zlib; do cp "/usr/share/doc/${l%:*}-dev/copyright" "helpers/licenses/${l#*:}.txt"; done
     curl -fsSL --retry 3 -o helpers/licenses/Boost.txt https://www.boost.org/LICENSE_1_0.txt
     cp "$work/build/innoextract" helpers/
     rm -rf "$work"

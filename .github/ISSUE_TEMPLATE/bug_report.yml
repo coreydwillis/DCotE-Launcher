@@ -28,7 +28,7 @@ body:
     attributes:
       label: Launcher version
       description: Shown at the top of the launcher and on the About page.
-      placeholder: 0.5.4
+      placeholder: 0.5.5
     validations:
       required: true
   - type: dropdown

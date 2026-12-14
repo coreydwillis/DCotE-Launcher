@@ -854,7 +854,7 @@ namespace DCoTEMods.Packs
             Reload();
         }
 
-        public string Root { get { return Path.Combine(Game, PacksFolder); } }
+        public string Root { get { return Path.Combine(Game, PacksFolder.Replace('\\', Path.DirectorySeparatorChar)); } }
 
         /// <summary>The id of the pack in a .zip (its modpack.json is at the top of the zip or in one folder), and
         /// whether a pack with that id is here already. Throws when the zip holds no readable pack.</summary>
@@ -916,12 +916,14 @@ namespace DCoTEMods.Packs
                     {
                         if (!e.FullName.StartsWith(prefix, StringComparison.Ordinal) || e.FullName.EndsWith("/") || e.FullName.EndsWith("\\"))
                             continue;
-                        string rel = e.FullName.Substring(prefix.Length).Replace('/', '\\');
+                        // this system's separator, also in the check below: elsewhere than on Windows, a \ would be part of a name
+                        string rel = e.FullName.Substring(prefix.Length).Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
                         string dest = Path.GetFullPath(Path.Combine(tmp, rel));
                         if (Path.IsPathRooted(rel) || !dest.StartsWith(full, StringComparison.OrdinalIgnoreCase))
                             throw new ModPackException(Path.GetFileName(zip) + ": " + e.FullName + " points outside the pack");
                         Directory.CreateDirectory(Path.GetDirectoryName(dest));
-                        e.ExtractToFile(dest, true);
+                        using (var from = e.Open())
+                        using (var to = File.Create(dest)) from.CopyTo(to);
                     }
                 }
                 return tmp;

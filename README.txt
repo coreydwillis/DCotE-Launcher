@@ -142,6 +142,8 @@ Notes
 
 Versions
 --------
+  0.5.6  Characters that a mod turns on you no longer crash the game in levels without
+         combat positions, such as the first streets of Innsmouth.
   0.5.5  Mods that shorten the game's settings no longer crash it at start.
          Limits for mod pack zips from other people. A damaged mod
          pack no longer stops the Linux launcher.

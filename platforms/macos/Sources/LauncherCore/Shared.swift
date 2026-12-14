@@ -49,10 +49,34 @@ public enum Product {
     }
 }
 
-/// A text from strings.json, with {0}, {1} ... filled in. English only for now.
+/// The languages of the launcher, the same as on Windows.
+public enum Language {
+    public static let all: [(code: String, name: String)] = [
+        ("de", "Deutsch"), ("en", "English"), ("es", "Español"), ("fr", "Français"), ("ja", "日本語"), ("cs", "Čeština"),
+    ]
+
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var code = automatic
+
+    /// The first language of the Mac that the launcher has
+    public static var automatic: String {
+        let codes = Set(all.map(\.code))
+        return Locale.preferredLanguages.lazy.map { String($0.prefix(2)) }.first(where: codes.contains) ?? "en"
+    }
+
+    public static var current: String { lock.withLock { code } }
+
+    /// nil: the language of the Mac
+    public static func choose(_ new: String?) {
+        lock.withLock { code = new.flatMap { c in all.contains { $0.code == c } ? c : nil } ?? automatic }
+    }
+}
+
+/// A text from strings.json, with {0}, {1} ... filled in.
 public func t(_ key: String, _ args: Any...) -> String {
-    let table = Shared.json("strings.json")["en"] as? [String: Any] ?? [:]
-    var text = table[key] as? String ?? key
+    let texts = Shared.json("strings.json")
+    func text(in language: String) -> String? { (texts[language] as? [String: Any])?[key] as? String }
+    var text = text(in: Language.current) ?? text(in: "en") ?? key
     for (index, arg) in args.enumerated() {
         text = text.replacingOccurrences(of: "{\(index)}", with: "\(arg)")
     }

@@ -141,6 +141,10 @@ final class LauncherModel {
     }
 
     func choose(_ chosen: URL) {
+        if chosen.pathExtension.lowercased() == "exe" {
+            report(t("mac_bad_installer"), t("mac_bad_installer_desc"))
+            return
+        }
         let folder = GameFinder.gameFolder(chosen)
         let result = GameFinder.check(folder)
         guard usable(result) else {

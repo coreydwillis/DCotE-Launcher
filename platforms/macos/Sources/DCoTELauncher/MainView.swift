@@ -71,7 +71,8 @@ struct WelcomeView: View {
                 Text(t("mac_welcome_desc"))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
-                    .frame(maxWidth: 420)
+                    .frame(maxWidth: 460)
+                Link(t("mac_get_game"), destination: Product.url("getGame"))
             }
             .padding(.top, 28)
 

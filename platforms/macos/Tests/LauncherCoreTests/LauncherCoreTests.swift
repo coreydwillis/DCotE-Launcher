@@ -93,6 +93,11 @@ final class LauncherCoreTests: XCTestCase {
         XCTAssertTrue(found[0].check.ok)
     }
 
+    func testFindsAnExtractedGame() throws {
+        try makeGame("Games/DCoTE/app")
+        XCTAssertEqual(["folder"], GameFinder.search("macos", home: tmp).map { $0.runner })
+    }
+
     func testNothingFound() {
         XCTAssertTrue(GameFinder.search("macos", home: tmp).isEmpty)
     }

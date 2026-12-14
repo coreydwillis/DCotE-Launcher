@@ -1,6 +1,8 @@
 # Getting Started
 
-> Install the launcher, keep it up to date, and remove it again.
+> Install the launcher on Windows, keep it up to date, and remove it again.
+
+On a Mac or a Linux PC, see [macOS and Linux Launchers](../platforms/README.md).
 
 ## Before You Begin
 
@@ -17,7 +19,7 @@ The launcher recognizes both 1.0(A) editions and shows an edition selector when 
 |---|---|
 | GOG 1.0(A) | Detected and tested in-game |
 | Steam 1.0(A) | Detected on Windows. In-game checks for graphics, mods, audio, and input are tracked in [#54](https://github.com/coreydwillis/DCotE-Launcher/issues/54) |
-| Retail, Proton, and Wine | Compatibility checks are tracked in [#54](https://github.com/coreydwillis/DCotE-Launcher/issues/54) |
+| Retail, and the Windows launcher in Proton or Wine | Compatibility checks are tracked in [#54](https://github.com/coreydwillis/DCotE-Launcher/issues/54) |
 
 ## Install
 

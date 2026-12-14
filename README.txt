@@ -3,7 +3,7 @@ Dark Corners of the Earth Launcher
 
 A launcher and fix pack for Call of Cthulhu: Dark Corners of the Earth (GOG or Steam) on
 Windows 10 and 11. It fixes the game's known problems, runs it at your monitor's resolution,
-and adds controller and mod pack support.
+and adds controller and mod pack support. There are also versions for macOS and Linux.
 
 Online guide: https://github.com/coreydwillis/DCotE-Launcher/tree/main/docs
 
@@ -126,8 +126,9 @@ Sound
 Mods
 ----
   The launcher's Mods page lists the mod packs in mods\ModPacks. Ticked packs are applied
-  when you select Play, and Import adds a pack someone shared as a .zip. The launcher ships
-  without mod packs. Updates keep packs already in your mods folder.
+  when you select Play, and Import adds a pack someone shared as a .zip. Two packs come with
+  the launcher and are off by default: Fast as Fuck and Snail Mail. Updates keep the packs
+  already in your mods folder.
   To make your own mods, use DCoTE Mod Studio: https://github.com/coreydwillis/DCoTE-mods
 
 Notes

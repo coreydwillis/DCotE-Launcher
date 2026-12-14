@@ -12,7 +12,7 @@ What you tested, and how. If the change affects the game, include the level or s
 
 Leave a box empty if it doesn't apply.
 
-- [ ] `build.ps1` succeeds
+- [ ] `build.ps1` succeeds, or the macOS and Linux tests pass for a change in `platforms/`
 - [ ] `tests\e2e.ps1` passes, if the setup or installed files changed
 - [ ] New or changed pages work in light and dark mode
 - [ ] New or changed texts are updated in every language, and `tests\languages_test.ps1` passes

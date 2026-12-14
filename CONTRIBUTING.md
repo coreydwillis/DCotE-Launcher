@@ -7,6 +7,7 @@ Thank you for helping to improve the launcher. This guide covers how to report a
 | Topic | Where to go |
 |---|---|
 | The launcher, its setup, the game fixes, or playing mod packs | [Launcher issues](https://github.com/coreydwillis/DCotE-Launcher/issues) |
+| The code that runs the game on macOS and Linux | [Recomp issues](https://github.com/coreydwillis/DCotE-Recomp/issues) |
 | Making mods, DCoTE Mod Studio, or `dcotemod` | [Mod Studio issues](https://github.com/coreydwillis/DCoTE-mods/issues) |
 
 If a problem affects both, open one issue and link it from the other repository.
@@ -17,7 +18,7 @@ If a problem affects both, open one issue and link it from the other repository.
 2. Search the [open issues](https://github.com/coreydwillis/DCotE-Launcher/issues). If yours is there, add any new details to it.
 3. Otherwise, [open a bug report](https://github.com/coreydwillis/DCotE-Launcher/issues/new?template=bug_report.yml).
 
-The form asks for what happened, the steps to reproduce it, and your versions. For a crash, attach the newest report from `Engine\crashes` in the game folder.
+The form asks for what happened, the steps to reproduce it, and your versions. For a crash, attach the newest report from `Engine\crashes` in the game folder. On macOS and Linux, attach `game.log` and `convert.log`. See [where they are](docs/troubleshooting.md#on-macos-and-linux).
 
 ## Suggest a Feature
 
@@ -35,6 +36,8 @@ For a large change, open an issue first so the approach can be agreed before you
    powershell -ExecutionPolicy Bypass -File build.ps1
    powershell -ExecutionPolicy Bypass -File tests\e2e.ps1 -GameCopy "<clean copy of the game folder>"
    ```
+
+   This is for Windows. For the macOS and Linux launchers, see [platforms/README.md](platforms/README.md#test).
 
    Use a copy of the game without the launcher installed. The test installs, updates, and uninstalls the launcher in that folder.
 

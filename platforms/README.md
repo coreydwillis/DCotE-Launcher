@@ -81,9 +81,9 @@ This hasn't been tested yet. Keep a copy of your saves.
 
 ## Install on Linux
 
-There is no release for Linux yet. To try it, get the `linux-app` file of a
-[recent build](https://github.com/coreydwillis/DCotE-Launcher/actions/workflows/platforms.yml?query=branch%3Amain), which needs a
-GitHub account, or build it yourself with `platforms/linux/build.sh`.
+The Linux version is a test build. Nobody has played the game with it yet. Download the `_Linux_preview` file of the newest
+Linux preview from [Releases](https://github.com/coreydwillis/DCotE-Launcher/releases), or build it yourself with
+`platforms/linux/build.sh`.
 
 Install the packages for your distribution:
 
@@ -96,7 +96,7 @@ Install the packages for your distribution:
 Then unpack the file and install the launcher for your user:
 
 ```sh
-tar -xf DCoTE_Launcher_*_Linux.tar.xz
+tar -xf DCoTE_Launcher_*_Linux*.tar.xz
 DCoTE_Launcher/install.sh
 ```
 

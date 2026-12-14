@@ -114,13 +114,36 @@ def prepare(folder: Path, job: Job) -> None:
 
 
 def start(folder: Path) -> subprocess.Popen:
-    """Starts the game. It shows its own errors, and keeps its log."""
-    return subprocess.Popen([str(recomp()), "CoCMainWin32.exe", str(folder)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                            stderr=subprocess.DEVNULL, start_new_session=True)
+    """Starts the game. It shows its own errors, and keeps its log. The game holds a lock until it ends, see running()."""
+    import fcntl
+    data_folder().mkdir(parents=True, exist_ok=True)
+    with open(_lock_file(), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return subprocess.Popen([str(recomp()), "CoCMainWin32.exe", str(folder)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL, start_new_session=True, pass_fds=[lock.fileno()])
+
+
+def _lock_file() -> Path:
+    return data_folder() / "running.lock"
+
+
+def _locked() -> bool:
+    import fcntl
+    try:
+        with open(_lock_file()) as lock:
+            fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return True
+    except OSError:
+        pass
+    return False
 
 
 def running() -> bool:
-    """The game runs already, for example when the launcher was closed and opened again."""
+    """The game runs already, for example when the launcher was closed and opened again. In a Flatpak the launcher doesn't
+    see the processes of its earlier start, but it sees the lock."""
+    if _locked():
+        return True
     for link in Path("/proc").glob("[0-9]*/exe"):
         try:
             if os.path.basename(os.readlink(link)) == "DCoTERecomp":

@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
@@ -381,6 +382,25 @@ class ToolTests(unittest.TestCase):
             self.assertEqual([], tools.mods(folder, ["disable", name], tools.Job()))
         self.assertEqual([], tools.mods(folder, ["apply"], tools.Job()))
         self.assertFalse((folder / "mods/Resources/Test.txt").exists())
+
+
+@unittest.skipUnless(sys.platform == "linux", "the launcher for Linux")
+class RunningTests(unittest.TestCase):
+    def test_knows_that_the_game_runs(self):
+        """By the lock alone, as from another start of the Flatpak"""
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, XDG_DATA_HOME=tmp, DCOTE_HELPERS=tmp):
+            program = Path(tmp) / "DCoTE_Recomp/bin/DCoTERecomp"
+            program.parent.mkdir(parents=True)
+            program.write_text("#!/bin/sh\nexec sleep 30\n")
+            program.chmod(0o755)
+            self.assertFalse(tools.running())
+            process = tools.start(Path(tmp))
+            try:
+                self.assertTrue(tools.running())
+            finally:
+                process.kill()
+                process.wait()
+            self.assertFalse(tools.running())
 
 
 class TextAndConfigTests(unittest.TestCase):

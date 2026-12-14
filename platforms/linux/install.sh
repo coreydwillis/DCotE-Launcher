@@ -57,7 +57,7 @@ mkdir -p "$lib/dcote_launcher/data"
 cp -R "$shared" "$lib/dcote_launcher/data/shared"
 ln -sf "$lib/dcote-launcher" "$bin"
 # the full path: ~/.local/bin isn't in every desktop's PATH
-sed "s|^Exec=.*|Exec=\"$bin\"|" "$here/data/$appid.desktop" > "$desktop"
+sed "s|^Exec=dcote-launcher|Exec=\"$bin\"|" "$here/data/$appid.desktop" > "$desktop"
 cp "$here/data/$appid.metainfo.xml" "$metainfo"
 cp "$picture" "$icon"
 command -v update-desktop-database > /dev/null && update-desktop-database "$prefix/share/applications" 2> /dev/null || true

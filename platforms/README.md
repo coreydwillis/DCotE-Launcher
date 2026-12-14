@@ -36,7 +36,7 @@ Settings are saved right away, and apply the next time you start the game.
 | System | Needs |
 |---|---|
 | macOS | macOS 26 or later, on Apple silicon. Building needs Xcode 26 or later, the .NET 9 SDK, and CMake, boost, and xz from Homebrew. The game must be the GOG release 1.0(A) |
-| Linux | A 64-bit Intel or AMD processor, a graphics card with Vulkan 1.3, glibc 2.39, Python 3.10, PyGObject, GTK 4.14, and libadwaita 1.5, or later versions. Ubuntu 24.04 and Fedora 40 have them. The game must be the GOG release 1.0(A) |
+| Linux | A 64-bit Intel or AMD processor, a graphics card with Vulkan 1.3, glibc 2.39, Python 3.10, PyGObject, GTK 4.14, and libadwaita 1.5, or later versions. Ubuntu 24.04 and Fedora 40 have them. The Flatpak needs only the processor and the graphics card. The game must be the GOG release 1.0(A) |
 
 ## Install on macOS
 
@@ -85,6 +85,8 @@ The Linux version is a test build. Nobody has played the game with it yet. Downl
 Linux preview from [Releases](https://github.com/coreydwillis/DCotE-Launcher/releases), or build it yourself with
 `platforms/linux/build.sh`.
 
+On Bazzite, SteamOS, and other systems that use Flatpak, follow [Install on Bazzite](#install-on-bazzite) instead.
+
 Install the packages for your distribution:
 
 | Distribution | Command |
@@ -103,13 +105,54 @@ DCoTE_Launcher/install.sh
 Start it from your app menu or with `dcote-launcher`. To remove it, run `DCoTE_Launcher/install.sh --uninstall`. Your saves
 and settings stay in `~/.local/share/dcote-recomp`.
 
+## Install on Bazzite
+
+The `.flatpak` file has everything the launcher needs. It works on the KDE and GNOME editions of Bazzite, and on other
+systems with Flatpak. It's a test build, and it hasn't been tried on Bazzite or SteamOS yet.
+
+1. Download the `.flatpak` file of the newest Linux preview from
+   [Releases](https://github.com/coreydwillis/DCotE-Launcher/releases).
+2. Double-click the file to install it with Bazaar. If it doesn't open, enter this in a terminal:
+
+   ```sh
+   flatpak install --user ~/Downloads/DCoTE_Launcher_*_Linux*.flatpak
+   ```
+
+3. Open **Dark Corners of the Earth Launcher** from your app menu.
+4. Choose the game. If you don't have it on this computer, use
+   [GOG's offline backup installer](#get-the-game-files-on-a-mac-or-linux).
+5. Click **Play** once on the desktop. The first start takes longer, because it prepares the game.
+
+### Play in Gaming Mode
+
+1. On the desktop, right-click the launcher in your app menu and select **Add to Steam**. You can also use
+   **Games > Add a Non-Steam Game to My Library** in Steam.
+2. In Steam, open the launcher's **Properties**.
+3. Add ` --play` to the end of **Launch Options**.
+
+Steam now starts the game right away, without the launcher's window. To change settings, open the launcher on the desktop.
+
+### Update or Remove
+
+To update, install the newer file the same way. To remove the launcher, uninstall it in Bazaar or enter this:
+
+```sh
+flatpak uninstall --user io.github.coreydwillis.DCoTELauncher
+```
+
+Your saves and settings stay in `~/.var/app/io.github.coreydwillis.DCoTELauncher/data/dcote-recomp`. To keep the saves of
+the other Linux download, copy the contents of `~/.local/share/dcote-recomp` there.
+
+The launcher can open your home folder and other drives, to find the game and add mod packs to it. It can't open other
+Flatpak apps' folders, except those of Heroic, Bottles, and Steam.
+
 ## Folders
 
 | Folder | Contents |
 |---|---|
 | `shared/` | Texts, settings, game data and product details, used by both launchers |
 | `macos/` | Swift package: `LauncherCore` (game search, version check, settings, mod packs), the app, its icon and its tests |
-| `linux/` | Python package: `core` (no GTK) and `ui`, plus tests, the install script, and `build.sh`, which builds the download |
+| `linux/` | Python package: `core` (no GTK) and `ui`, plus tests, the install script, `build.sh`, which builds the download, and `flatpak.sh`, which makes a Flatpak of it |
 | `tools/` | `make_demo_game.py`, a stand-in game folder with no game files, for tests and screenshots. `sync_strings.py`, which copies the texts of the Windows launcher to `shared/`. `check_settings.py`, which checks that the launchers have the same settings |
 
 ## Test

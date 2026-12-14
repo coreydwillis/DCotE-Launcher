@@ -43,7 +43,7 @@ enum Page: String, CaseIterable, Identifiable {
         switch self {
         case .display: return [.width, .height, .windowed, .frameRate, .vsync, .fieldOfView]
         case .graphics:
-            return [.antiAliasing, .textureFiltering, .xboxBrightness, .filmGrainOff, .pillarbox, .hdr, .globalIllumination,
+            return [.antiAliasing, .textureFiltering, .xboxBrightness, .xboxLighting, .characterLighting, .characterSpecular, .lampGlow, .filmGrainOff, .pillarbox, .hdr, .globalIllumination,
                     .ambientOcclusion, .bloom, .contactShadows, .characterShadows, .toneMapping]
         case .sound: return [.headphones]
         case .mouseKeyboard: return [.modernMouse, .sensitivity, .cursorSize]

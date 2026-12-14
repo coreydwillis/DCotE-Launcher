@@ -155,6 +155,11 @@ struct GraphicsPage: View {
             Switch(.hdr, "mac_hdr", "mac_hdr_desc")
         }
         Section(t("gfx_effects")) {
+            Choice(.xboxLighting, "enh_lighting", "enh_lighting_desc", values: [(0, "PC"), (1, "Xbox")])
+            Choice(.characterLighting, "enh_characters", "enh_characters_desc", values: [(0, t("enh_characters_follow")), (1, "PC"), (2, "Xbox")])
+            Choice(.characterSpecular, "enh_specular", "enh_specular_desc", values: [0, 25, 50, 75, 100].map { ($0, "\($0)%") })
+                .disabled(model.settings[.characterLighting] == 1 || (model.settings[.characterLighting] == 0 && model.settings[.xboxLighting] == 0))
+            Switch(.lampGlow, "enh_glow", "enh_glow_desc")
             Choice(.globalIllumination, "mac_gi", "mac_gi_desc", values: Choice.levels)
             Choice(.ambientOcclusion, "mac_ao", "mac_ao_desc", values: Choice.levels)
             Choice(.bloom, "rs_bloom", values: Choice.levels)

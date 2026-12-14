@@ -19,6 +19,11 @@ public enum Setting: String, CaseIterable, Sendable {
     case toneMapping = "tone_mapping"
     case hdr
     case xboxBrightness = "xbox_brightness"
+    case xboxLighting = "xbox_lighting"
+    /// 0 follows xboxLighting, 1 is PC, 2 is Xbox
+    case characterLighting = "character_lighting"
+    case characterSpecular = "character_specular"
+    case lampGlow = "lamp_glow"
     /// 0 is the game's film grain, 1 turns it off
     case filmGrainOff = "film_grain"
     case pillarbox = "pillarbox_videos"
@@ -78,8 +83,8 @@ public enum Setting: String, CaseIterable, Sendable {
         case .controllerLook: return 60...400
         case .subtitleColor: return -1...0xFFFFFF
         case .subtitleSize: return 50...200
-        case .subtitleBackground, .screenShake, .flashes, .viewDistortion, .controlDrift: return 0...100
-        case .language: return 0...2
+        case .subtitleBackground, .screenShake, .flashes, .viewDistortion, .controlDrift, .characterSpecular: return 0...100
+        case .language, .characterLighting: return 0...2
         case .skipIntros: return 0...IntroVideo.all
         case .bodyFade: return -1...900
         case .loadingScreens: return -1...20
@@ -89,9 +94,9 @@ public enum Setting: String, CaseIterable, Sendable {
 
     public var defaultValue: Int {
         switch self {
-        case .vsync, .pillarbox, .modernMouse, .controller, .controllerRumble, .saveTime24, .legalSkip: return 1
+        case .vsync, .pillarbox, .modernMouse, .controller, .controllerRumble, .saveTime24, .legalSkip, .lampGlow: return 1
         case .frameRate: return 60
-        case .fieldOfView, .subtitleSize, .screenShake, .flashes, .viewDistortion, .controlDrift: return 100
+        case .fieldOfView, .subtitleSize, .screenShake, .flashes, .viewDistortion, .controlDrift, .characterSpecular: return 100
         case .textureFiltering: return 4
         case .sensitivity, .controllerLook: return 200
         case .subtitleColor: return -1

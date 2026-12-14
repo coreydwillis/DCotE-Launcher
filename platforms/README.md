@@ -25,9 +25,8 @@ Starting the game comes later. See the [Roadmap](../docs/roadmap.md#macos-and-li
 
 ## Install on macOS
 
-1. Download `DCoTE_Launcher_<version>_macOS_preview.dmg` from the
-   [macOS and Linux workflow](https://github.com/coreydwillis/DCotE-Launcher/actions/workflows/platforms.yml), or
-   build it yourself.
+1. Download the disk image from the newest **macOS Preview** on the
+   [Releases](https://github.com/coreydwillis/DCotE-Launcher/releases) page, or build it yourself.
 2. Open the disk image and drag the app to **Applications**.
 3. The app isn't notarized. The first time, open it, then go to **System Settings > Privacy & Security** and click
    **Open Anyway**.
@@ -39,6 +38,33 @@ platforms/macos/build.sh --dmg
 ```
 
 The app and the disk image are in `platforms/macos/out`.
+
+## Get the Game Files on a Mac
+
+You need the **offline backup installer** from GOG. The **Download and Install Now** button gives you GOG Galaxy's
+Windows installer, which can't install the game on a Mac.
+
+1. Sign in to [GOG](https://www.gog.com/account) and open the game in your library.
+2. Under **Download Offline Backup Game Installers**, download **Call of Cthulhu: Dark Corners of the Earth** 1.0(A),
+   about 1.2 GB. You get a file named `setup_call_of_cthulhu_...exe`.
+3. Install [Homebrew](https://brew.sh), then install innoextract in **Terminal**. It takes the files out of the
+   installer without running it:
+
+   ```sh
+   brew install innoextract
+   ```
+
+4. Extract the game to your **Games** folder:
+
+   ```sh
+   mkdir -p ~/Games/DCoTE
+   innoextract --gog -d ~/Games/DCoTE ~/Downloads/setup_call_of_cthulhu*.exe
+   ```
+
+5. Open the launcher and click **Use** next to the game, or choose the folder that contains **Engine**.
+
+If you have the GOG release installed on a Windows PC, you can copy its game folder to your Mac instead. The Steam
+release doesn't work on a Mac.
 
 ## Install on Linux
 

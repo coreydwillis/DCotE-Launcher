@@ -37,7 +37,8 @@
       { "runner": "heroic", "path": "~/Games/Heroic", "depth": 2 },
       { "runner": "heroic", "path": "~/Games/Heroic/Prefixes/*/drive_c", "depth": 5 },
       { "runner": "steam", "path": "~/Library/Application Support/Steam/steamapps/common", "depth": 2 },
-      { "runner": "wine", "path": "~/.wine/drive_c", "depth": 5 }
+      { "runner": "wine", "path": "~/.wine/drive_c", "depth": 5 },
+      { "runner": "folder", "path": "~/Games", "depth": 3 }
     ]
   },
   "skip": ["windows", "ProgramData", "Microsoft", "Common Files", "Internet Explorer", "Windows NT", "dosdevices", "users"]

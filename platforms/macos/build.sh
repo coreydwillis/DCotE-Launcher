@@ -2,7 +2,7 @@
 # Builds "Dark Corners of the Earth Launcher.app" (preview) for Apple silicon Macs with macOS 26 or later.
 #   ./build.sh          the app, in out/
 #   ./build.sh --dmg    the app and a disk image to share it
-# Needs Xcode 26 or later. The app is signed ad hoc, not notarized.
+# Needs Xcode 26 or later, and what helpers.sh needs. The app is signed ad hoc, not notarized.
 set -eu
 cd "$(dirname "$0")"
 root=$(cd ../.. && pwd)
@@ -12,6 +12,8 @@ value() { sed -n "s/^  \"$1\": \"\(.*\)\",*$/\1/p" "$shared/product.json"; }
 name=$(value name)
 version=$(value version)
 appid=$(value appId)
+
+./helpers.sh
 
 echo "== swift build ($version)"
 swift build -c release --arch arm64
@@ -30,7 +32,15 @@ xcrun actool AppIcon.icon --compile "$app/Contents/Resources" --app-icon AppIcon
 test -f "$app/Contents/Resources/Assets.car"
 rm -f out/icon.plist
 
-codesign --force --deep --sign - "$app"
+mkdir "$app/Contents/Helpers"
+cp helpers/innoextract "$app/Contents/Helpers/"
+cp -R helpers/licenses "$app/Contents/Resources/licenses"
+[ ! -d "helpers/DCoTE Recomp.app" ] || ditto "helpers/DCoTE Recomp.app" "$app/Contents/Helpers/DCoTE Recomp.app"
+
+# from the inside out; DCoTE Recomp is signed already
+codesign --force --sign - "$app/Contents/Helpers/innoextract"
+codesign --force --sign - "$app"
+codesign --verify --deep --strict "$app"
 echo "== $app"
 
 if [ "${1:-}" = "--dmg" ]; then

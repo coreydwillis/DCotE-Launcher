@@ -108,6 +108,49 @@ final class LauncherCoreTests: XCTestCase {
         XCTAssertEqual(game.path, GameFinder.gameFolder(game).path)
     }
 
+    // ---- GOG's installer and other programs ----
+
+    func testLastNumber() {
+        XCTAssertEqual(45.6, Tool.lastNumber(in: "\r[=> ] 12.0% 3 MiB/s\r[==> ] 45.6% 3 MiB/s", after: "%"))
+        XCTAssertEqual(0.25, Tool.lastNumber(in: "progress 0.125\nprogress 0.250\n", before: "progress "))
+        XCTAssertNil(Tool.lastNumber(in: "ready", after: "%"))
+    }
+
+    func testToolOutputAndCancel() async throws {
+        let sh = URL(fileURLWithPath: "/bin/sh")
+        let result = try await Tool.run(sh, ["-c", "echo one; echo two >&2; exit 3"]) { _ in }
+        XCTAssertEqual(3, result.status)
+        XCTAssertEqual("one\ntwo\n", result.tail)
+        let task = Task { try await Tool.run(sh, ["-c", "exec sleep 30"]) { _ in } }
+        try await Task.sleep(for: .milliseconds(300))
+        task.cancel()
+        do {
+            _ = try await task.value
+            XCTFail("not cancelled")
+        } catch is CancellationError {}
+    }
+
+    /// DCOTE_INNOEXTRACT: the program. DCOTE_INSTALLER: an installer made like GOG's, with the stand-in game.
+    func testUnpacksAnInstaller() async throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let tool = env["DCOTE_INNOEXTRACT"], let installer = env["DCOTE_INSTALLER"] else { throw XCTSkip("no installer to test") }
+        let games = tmp.appendingPathComponent("Games")
+        for name in ["DCoTE", "DCoTE 2"] {
+            let game = try await Installer.unpack(URL(fileURLWithPath: installer), with: URL(fileURLWithPath: tool), into: games) { _ in }
+            XCTAssertEqual(name, game.lastPathComponent)
+            XCTAssertTrue(GameFinder.check(game).ok)
+        }
+        let other = tmp.appendingPathComponent("other.exe")
+        try Data("MZ not an installer".utf8).write(to: other)
+        do {
+            _ = try await Installer.unpack(other, with: URL(fileURLWithPath: tool), into: games) { _ in }
+            XCTFail("unpacked something else")
+        } catch let error as LauncherError {
+            print("message: \(error.localizedDescription)")
+        }
+        XCTAssertEqual(["DCoTE", "DCoTE 2"], try FileManager.default.contentsOfDirectory(atPath: games.path).sorted())
+    }
+
     // ---- settings ----
 
     func testSettingsAreReadAsTheGameReadsThem() {

@@ -47,23 +47,11 @@ Windows installer, which can't install the game on a Mac.
 1. Sign in to [GOG](https://www.gog.com/account) and open the game in your library.
 2. Under **Download Offline Backup Game Installers**, download **Call of Cthulhu: Dark Corners of the Earth** 1.0(A),
    about 1.2 GB. You get a file named `setup_call_of_cthulhu_...exe`.
-3. Install [Homebrew](https://brew.sh), then install innoextract in **Terminal**. It takes the files out of the
-   installer without running it:
+3. Open the launcher and drop the file on its window, or click **Choose Installer or Folder**. The launcher takes the
+   game out of the installer without running it and puts it in the **DCoTE** folder in your **Games** folder.
 
-   ```sh
-   brew install innoextract
-   ```
-
-4. Extract the game to your **Games** folder:
-
-   ```sh
-   mkdir -p ~/Games/DCoTE
-   innoextract --gog -d ~/Games/DCoTE ~/Downloads/setup_call_of_cthulhu*.exe
-   ```
-
-5. Open the launcher and click **Use** next to the game, or choose the folder that contains **Engine**.
-
-If you have the GOG release installed on a Windows PC, you can copy its game folder to your Mac instead. The Steam
+If you have the GOG release installed on a Windows PC, you can copy its game folder to your Mac and drop that on the
+window instead. The Steam
 release doesn't work on a Mac.
 
 ## Install on Linux

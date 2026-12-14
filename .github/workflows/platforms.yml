@@ -65,7 +65,7 @@ jobs:
             # started here, it may take pictures of the screen; open then brings it to the front
             "$app/Contents/MacOS/DCoTELauncher" --theme $theme --demo "$RUNNER_TEMP/demo-game" --snapshot "$RUNNER_TEMP/shots" &
             pid=$!
-            sleep 1; open "$app"
+            for i in 1 2 3; do sleep 1; open "$app" && break; done   # fails while the app is still starting
             for i in $(seq 1 90); do kill -0 $pid 2>/dev/null || break; sleep 1; done
             kill $pid 2>/dev/null || true
           done

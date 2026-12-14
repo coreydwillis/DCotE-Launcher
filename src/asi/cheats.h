@@ -11,7 +11,7 @@ enum Cheat {
     CHEAT_UnlockAllContent = 1 << 6, CHEAT_ExtendedEndMovie = 1 << 7,
     CHEAT_DebugMenu = 1 << 8, CHEAT_DevContinue = 1 << 9,
     CHEAT_StartInFlyMode = 1 << 10, CHEAT_ReachArm = 1 << 11,
-    CHEAT_PickStartMap = 1 << 12, CHEAT_NoFilmEffects = 1 << 13
+    CHEAT_PickStartMap = 1 << 12
 };
 
 #define LEVEL_SWITCHES (CHEAT_UnlockDifficulty | CHEAT_UnlockCinematics | CHEAT_GiveAllWeapons)
@@ -22,8 +22,7 @@ static const struct { const char *key; unsigned flag; } cheat_settings[] = {
 #define CHEAT(key) { #key, CHEAT_##key }
     CHEAT(GodMode), CHEAT(InfiniteAmmo), CHEAT(GiveAllWeapons), CHEAT(DoubleEscapeTime),
     CHEAT(UnlockDifficulty), CHEAT(UnlockCinematics), CHEAT(UnlockAllContent), CHEAT(ExtendedEndMovie),
-    CHEAT(DebugMenu), CHEAT(DevContinue), CHEAT(StartInFlyMode), CHEAT(ReachArm), CHEAT(PickStartMap),
-    CHEAT(NoFilmEffects)
+    CHEAT(DebugMenu), CHEAT(DevContinue), CHEAT(StartInFlyMode), CHEAT(ReachArm), CHEAT(PickStartMap)
 #undef CHEAT
 };
 
@@ -362,26 +361,6 @@ static BOOL cheat_check(BYTE *base, DWORD image_size, DWORD rva, const void *exp
     return rva <= image_size && size <= image_size - rva && !memcmp(base + rva, expected, size);
 }
 
-static BYTE *film_effect_continue, *film_effect_skip;
-
-/* Keep the original flags for the branch that follows the effect-type store. */
-static __declspec(naked) void skip_film_overlay(void)
-{
-    __asm {
-        pushfd
-        cmp edx, 1
-        jne store_type
-        xor edx, edx
-    store_type:
-        popfd
-        mov [esp+14h], edx
-        je skip_call
-        jmp dword ptr [film_effect_continue]
-    skip_call:
-        jmp dword ptr [film_effect_skip]
-    }
-}
-
 static void apply_executable_cheats(BYTE *base, DWORD image_size)
 {
     static const BYTE gog_present[] = { 0x53, 0x56, 0x57, 0x8B, 0xF1, 0x8B, 0x1E };
@@ -406,7 +385,7 @@ static void apply_executable_cheats(BYTE *base, DWORD image_size)
     apply_cheat_xml(CHEAT_PickStartMap, xml, xml_end, "StartupLoading", "GameStartLevel", ' ');
     apply_cheat_xml(CHEAT_StartInFlyMode, xml, xml_end, "WindowsFlyMode", "StartInFlyMode", '1');
 
-    if (cheats & (CHEAT_InfiniteAmmo | CHEAT_UnlockAllContent | CHEAT_NoFilmEffects)) {
+    if (cheats & (CHEAT_InfiniteAmmo | CHEAT_UnlockAllContent)) {
         if (!cheat_check(base, image_size, 0x57040, gog_present, sizeof(gog_present))) {
             logm("cheats: executable patches skipped (unsupported game build)");
         } else {
@@ -414,20 +393,6 @@ static void apply_executable_cheats(BYTE *base, DWORD image_size)
                 if (cheat_check(base, image_size, 0x2A5A7, ammo_old, sizeof(ammo_old)))
                     write_code(base + 0x2A5A7, ammo_new, sizeof(ammo_new));
                 logm("cheats: InfiniteAmmo %s", cheat_check(base, image_size, 0x2A5A7, ammo_new, sizeof(ammo_new))
-                     ? "applied" : "skipped (game code differs or cannot be changed)");
-            }
-            if (cheats & CHEAT_NoFilmEffects) {
-                static const BYTE film_old[] = { 0x89, 0x54, 0x24, 0x14, 0x74, 0x0F };
-                BYTE film_new[6] = { 0xE9, 0, 0, 0, 0, 0x90 };
-                const DWORD site = 0x204DE2;
-                DWORD jump = (DWORD)(ULONG_PTR)skip_film_overlay - (DWORD)(ULONG_PTR)(base + site + 5);
-                memcpy(film_new + 1, &jump, sizeof(jump));
-                if (cheat_check(base, image_size, site, film_old, sizeof(film_old))) {
-                    film_effect_continue = base + site + 6;
-                    film_effect_skip = base + site + 6 + film_old[5];
-                    write_code(base + site, film_new, sizeof(film_new));
-                }
-                logm("cheats: NoFilmEffects %s", cheat_check(base, image_size, site, film_new, sizeof(film_new))
                      ? "applied" : "skipped (game code differs or cannot be changed)");
             }
             if (cheats & CHEAT_UnlockAllContent) {

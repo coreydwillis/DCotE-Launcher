@@ -1,4 +1,6 @@
 {
+  "_oldPacks": "SHA-256 of modpack.json (LF, no end of line at the end) in earlier versions of the built-in packs. An unedited one is updated.",
+  "oldPacks": ["A6F9D05D115C0ECAAA9729E6A2FC299539DA98EA42753A41AD8F9148F93BA10B", "77748EDB4AC3E69FFB3CE406E09DA516137D035B64746965484D8342E1C789AE"],
   "_about": "What the macOS and Linux launchers know about the game. Mirrors src/common/Game.cs: the tested builds, the code signatures the fixes need, and where Windows game runners keep their games. Paths start at the home folder (~); * matches any one folder.",
   "exe": "Engine/CoCMainWin32.exe",
   "required": ["Engine/fmodex.dll"],

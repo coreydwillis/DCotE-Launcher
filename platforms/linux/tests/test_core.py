@@ -42,6 +42,14 @@ def make_game(folder: Path, signatures=True, laa=False, engine="Engine") -> Path
     return folder
 
 
+def old_fast_pack(text):
+    for new, old in (("1.2", "1.1"), ("1180.0", "2950.0"), ("1600.0", "4000.0"),
+                     ("run, climb and lean-strafe speeds to five times the original values, and the jump and Deep One jump speeds to two times.",
+                      "run, jump, climb, lean-strafe and Deep One jump speeds to five times the original values.")):
+        text = text.replace(new, old)
+    return text
+
+
 class GameCheckTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
@@ -140,6 +148,15 @@ class ModPackTests(unittest.TestCase):
         self.assertEqual([False, False], [p.enabled for p in packs])
         self.assertEqual("Edited", packs[0].name)                 # the player's copy stays
         self.assertEqual(7, packs[1].counts["settings"])
+        there = self.game / "mods/ModPacks" / fast / "modpack.json"
+        new = there.read_text()
+        self.assertIn('"Player/MoveSpeedJump": "1180.0"', new)
+        there.write_text(old_fast_pack(new))                     # the one of 0.5.1
+        modpacks.add_built_in(self.game)
+        self.assertEqual(new, there.read_text())
+        there.write_text(old_fast_pack(new).replace("2800.0", "2000.0"))
+        modpacks.add_built_in(self.game)
+        self.assertIn("2000.0", there.read_text())               # edited
         shutil.rmtree(self.game / "mods/ModPacks" / fast)
         modpacks.add_built_in(self.game)
         self.assertEqual([snail], [p.id for p in modpacks.list_packs(self.game)])      # a deleted one doesn't come back

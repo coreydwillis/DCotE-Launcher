@@ -401,7 +401,6 @@ CHEATS = [
               ("double_escape_time", "DoubleEscapeTime")]),
     ("Unlocks", [("unlock_difficulty", "UnlockDifficulty"), ("unlock_cinematics", "UnlockCinematics"),
                  ("unlock_bonus_content", "UnlockAllContent"), ("extended_end_movie", "ExtendedEndMovie")]),
-    ("Presentation", [("no_film_effects", "NoFilmEffects")]),
     ("Developer", [("debug_menu", "DebugMenu"), ("dev_continue", "DevContinue"), ("start_in_fly_mode", "StartInFlyMode"),
                    ("reach_arm", "ReachArm"), ("pick_start_map", "PickStartMap")])]
 

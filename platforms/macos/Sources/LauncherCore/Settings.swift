@@ -64,7 +64,6 @@ public enum Setting: String, CaseIterable, Sendable {
     case unlockCinematics = "cheat_unlock_cinematics"
     case unlockBonusContent = "cheat_unlock_bonus_content"
     case extendedEndMovie = "cheat_extended_end_movie"
-    case noFilmEffects = "cheat_no_film_effects"
     case debugMenu = "cheat_debug_menu"
     case devContinue = "cheat_dev_continue"
     case startInFlyMode = "cheat_start_in_fly_mode"

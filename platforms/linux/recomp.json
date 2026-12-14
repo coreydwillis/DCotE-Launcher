@@ -1,6 +1,5 @@
 {
-  "version": "1.6.0-9",
-  "file": "DCoTE_Recomp_1.6.0-9_Linux_x86_64.tar.zst",
-  "sha256": "8d5df857bc9adbd3e6e801d10fa8069b069a2e1e2513110c612f9d90dd480f87",
-  "run": "49409429233"
+  "version": "1.6.0-10",
+  "file": "DCoTE_Recomp_1.6.0-10_Linux_x86_64.tar.zst",
+  "sha256": "0ae7b5a8492c6fcbb3276bf3615fdcde8ff5831271e337da41cc6fb37886ec41"
 }

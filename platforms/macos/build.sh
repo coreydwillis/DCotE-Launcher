@@ -1,8 +1,8 @@
 #!/bin/sh
-# Builds "Dark Corners of the Earth Launcher.app" (preview) for Apple silicon and Intel Macs.
+# Builds "Dark Corners of the Earth Launcher.app" (preview) for Apple silicon Macs with macOS 26 or later.
 #   ./build.sh          the app, in out/
 #   ./build.sh --dmg    the app and a disk image to share it
-# Needs Xcode 15 or later (or its command line tools). The app is signed ad hoc, not notarized.
+# Needs Xcode 26 or later. The app is signed ad hoc, not notarized.
 set -eu
 cd "$(dirname "$0")"
 root=$(cd ../.. && pwd)
@@ -14,8 +14,8 @@ version=$(value version)
 appid=$(value appId)
 
 echo "== swift build ($version)"
-swift build -c release --arch arm64 --arch x86_64
-bin=$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)
+swift build -c release --arch arm64
+bin=$(swift build -c release --arch arm64 --show-bin-path)
 
 app="out/$name.app"
 rm -rf out
@@ -25,14 +25,10 @@ cp -R "$shared" "$app/Contents/Resources/shared"
 sed -e "s/@NAME@/$name/g" -e "s/@VERSION@/$version/g" -e "s/@APPID@/$appid/g" Info.plist.in > "$app/Contents/Info.plist"
 
 echo "== icon"
-set_dir=out/AppIcon.iconset
-mkdir -p "$set_dir"
-for s in 16 32 128 256 512; do
-    sips -z $s $s "$root/assets/icon.png" --out "$set_dir/icon_${s}x${s}.png" > /dev/null
-    sips -z $((s * 2)) $((s * 2)) "$root/assets/icon.png" --out "$set_dir/icon_${s}x${s}@2x.png" > /dev/null
-done
-iconutil -c icns "$set_dir" -o "$app/Contents/Resources/AppIcon.icns"
-rm -rf "$set_dir"
+xcrun actool AppIcon.icon --compile "$app/Contents/Resources" --app-icon AppIcon --platform macosx --target-device mac \
+    --minimum-deployment-target 26.0 --output-partial-info-plist out/icon.plist --errors --warnings
+test -f "$app/Contents/Resources/Assets.car"
+rm -f out/icon.plist
 
 codesign --force --deep --sign - "$app"
 echo "== $app"

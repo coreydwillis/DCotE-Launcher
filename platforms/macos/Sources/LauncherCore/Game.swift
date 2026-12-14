@@ -2,9 +2,11 @@ import CryptoKit
 import Foundation
 
 /// What the version check found out about a game folder. Mirrors Game.Check in src/common/Game.cs.
-public struct GameCheck {
+public struct GameCheck: Sendable {
     public var ok = false
     public var tested = false
+    /// Engine/CoCMainWin32.exe is there, whatever its version
+    public var exeFound = false
     public var largeAddressAware = false
     public var version = ""
     public var problems: [String] = []
@@ -13,7 +15,7 @@ public struct GameCheck {
 }
 
 /// A copy of the game found on this Mac, and where.
-public struct FoundGame: Identifiable {
+public struct FoundGame: Identifiable, Sendable {
     public let id = UUID()
     public let folder: URL
     /// crossover, whisky, heroic, steam, wine, or manual
@@ -51,6 +53,13 @@ public enum GameFinder {
             current = current.appendingPathComponent(match)
         }
         return current
+    }
+
+    /// The game folder for a folder the player chose: the folder itself, or the one above when it's Engine.
+    public static func gameFolder(_ chosen: URL) -> URL {
+        let parent = chosen.deletingLastPathComponent()
+        return findFile(chosen, exePath) == nil && chosen.lastPathComponent.lowercased() == "engine" && findFile(parent, exePath) != nil
+            ? parent : chosen
     }
 
     static func isDirectory(_ url: URL) -> Bool {
@@ -122,6 +131,7 @@ public enum GameFinder {
             c.problems.append(t("chk_missing", exePath))
             return c
         }
+        c.exeFound = true
         let b = [UInt8](data)
         let signatures = info["signatures"] as? [String: [String]] ?? [:]
         for name in signatures.keys.sorted() where signatures[name]!.contains(where: { find(b, pattern($0)) < 0 }) {

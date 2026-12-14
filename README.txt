@@ -141,6 +141,8 @@ Notes
 
 Versions
 --------
+  0.5.2  Fast as Fuck multiplies the two jump speeds by 2 instead of 5. Removed the cheat that
+         hid cutscene overlays. Film grain and 4:3 videos are on the Graphics page.
   0.5.1  Fast as Fuck sets seven player movement speeds to 5x. Snail Mail halves movement
          speeds for 20 enemy profiles. Mods shows overlapping settings and which pack wins.
   0.5.0  Loading cards show their pictures and tips from the first card. New installs default

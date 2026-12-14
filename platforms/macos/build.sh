@@ -52,7 +52,9 @@ if [ "${1:-}" = "--dmg" ]; then
     cp -R "$app" "$stage/"
     ln -s /Applications "$stage/Applications"
     dmg="out/DCoTE_Launcher_${version}_macOS.dmg"
-    hdiutil create -volname "$name" -srcfolder "$stage" -ov -format UDZO "$dmg" > /dev/null
+    # hdiutil's own guess of the size is too small
+    size=$(( $(du -sm "$stage" | cut -f1) + 200 ))
+    hdiutil create -volname "$name" -srcfolder "$stage" -size "${size}m" -ov -format UDZO "$dmg" > /dev/null
     rm -rf "$stage"
     echo "== $dmg"
 fi

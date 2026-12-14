@@ -454,7 +454,7 @@ struct SubtitlePreview: View {
 // ---- cheats ----
 
 struct CheatsPage: View {
-    static let groups: [(String, [(Setting, String)])] = [
+    nonisolated static let groups: [(String, [(Setting, String)])] = [
         ("Play", [(.godMode, "GodMode"), (.infiniteAmmo, "InfiniteAmmo"), (.allWeapons, "GiveAllWeapons"), (.doubleEscapeTime, "DoubleEscapeTime")]),
         ("Unlocks", [(.unlockDifficulty, "UnlockDifficulty"), (.unlockCinematics, "UnlockCinematics"),
                      (.unlockBonusContent, "UnlockAllContent"), (.extendedEndMovie, "ExtendedEndMovie")]),

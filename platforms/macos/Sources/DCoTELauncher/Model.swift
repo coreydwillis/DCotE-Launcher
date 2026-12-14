@@ -10,6 +10,9 @@ enum Page: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    /// Hidden in the simple view, as on Windows
+    var isExtra: Bool { [.graphics, .cheats, .mods].contains(self) }
+
     var titleKey: String {
         switch self {
         case .display: return "nav_display"
@@ -96,6 +99,14 @@ final class LauncherModel {
     private(set) var check = GameCheck()
     private(set) var packs: [ModPack] = []
     var changingMods = false
+    /// KISS: shows only what is needed to play. Hidden settings keep their values and still apply
+    var simple = Options.current.demo == nil && UserDefaults.standard.bool(forKey: "simple") {
+        didSet {
+            if Options.current.demo == nil { UserDefaults.standard.set(simple, forKey: "simple") }
+            if simple, page?.isExtra == true { page = .display }
+        }
+    }
+    var pages: [Page] { simple ? Page.allCases.filter { !$0.isExtra } : Page.allCases }
     var replacing: Replacement?
     var askingReplace = false
     /// What went wrong with the mods, and the answer to playing anyway

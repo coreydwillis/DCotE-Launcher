@@ -36,6 +36,7 @@ struct PageView: View {
 // ---- display ----
 
 struct DisplayPage: View {
+    @Environment(LauncherModel.self) private var model
     private static let rates = [30, 60, 90, 120, 144, 165, 240]
 
     var body: some View {
@@ -43,7 +44,7 @@ struct DisplayPage: View {
             ResolutionRow()
             Choice(.windowed, "gfx_mode", values: [(0, t("gfx_mode_fs")), (1, t("gfx_mode_win"))])
             Choice(.frameRate, "gfx_fps", "gfx_fps_desc", values: Self.rates.map { ($0, "\($0) fps") })
-            Switch(.vsync, "gfx_vsync", "display_vsync_desc")
+            if !model.simple { Switch(.vsync, "gfx_vsync", "display_vsync_desc") }
             SliderRow(.fieldOfView, "enh_fov", "enh_fov_desc")
         }
     }
@@ -201,8 +202,10 @@ struct MouseKeyboardPage: View {
                 .disabled(model.settings[.modernMouse] == 0)
             Toggle(isOn: model.option(false) { $0.invertMouse } set: { $0.invertMouse = $1 }) { RowText("mo_invert") }
                 .disabled(model.bindings == nil)
-            Choice(.cursorSize, "enh_cursor", "enh_cursor_desc",
-                   values: [(0, t("enh_auto")), (100, "100%"), (150, "150%"), (200, "200%"), (300, "300%"), (400, "400%")])
+            if !model.simple {
+                Choice(.cursorSize, "enh_cursor", "enh_cursor_desc",
+                       values: [(0, t("enh_auto")), (100, "100%"), (150, "150%"), (200, "200%"), (300, "300%"), (400, "400%")])
+            }
         }
         Section {
             if let bindings = model.bindings {
@@ -286,7 +289,7 @@ private struct ControllerRows: View {
                 SliderRow(.controllerLook, "pad_look", step: 5) { "\($0)°/s" }
                 Switch(.controllerInvert, "pad_invert")
                 Switch(.controllerRumble, "pad_rumble", "mac_rumble_desc")
-                Switch(.controllerLean, "pad_lean", "pad_lean_desc")
+                if !model.simple { Switch(.controllerLean, "pad_lean", "pad_lean_desc") }
             }
             .disabled(model.settings[.controller] == 0)
         }
@@ -342,7 +345,7 @@ struct GamePage: View {
                     .toggleStyle(.checkbox)
                 }
             }
-            Switch(.legalSkip, "ga_legal_skip", "ga_legal_skip_desc")
+            if !model.simple { Switch(.legalSkip, "ga_legal_skip", "ga_legal_skip_desc") }
         }
         Section(t("ga_gameplay_group")) {
             Choice(.bodyFade, "ga_body_fade", "ga_body_fade_desc", values: [
@@ -350,9 +353,11 @@ struct GamePage: View {
             Choice(.loadingScreens, "ga_loading", "ga_loading_desc", values: [
                 (0, t("ga_body_original"))] + [5, 10, 20].map { ($0, t("ga_loading_seconds", $0)) } + [(-1, t("ga_loading_button"))])
         }
-        Section(t("ga_saves_group")) {
-            Switch(.saveTime24, "ga_savetime", "mac_savetime_note")
-            LabeledContent(t("ga_saves")) { Button(t("mac_show")) { model.showSaves() } }
+        if !model.simple {
+            Section(t("ga_saves_group")) {
+                Switch(.saveTime24, "ga_savetime", "mac_savetime_note")
+                LabeledContent(t("ga_saves")) { Button(t("mac_show")) { model.showSaves() } }
+            }
         }
         Section { GameFolderRow() }
     }

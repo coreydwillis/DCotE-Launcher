@@ -67,7 +67,7 @@ struct MainView: View {
     var body: some View {
         @Bindable var model = model
         NavigationSplitView {
-            List(Page.allCases, selection: $model.page) { page in
+            List(model.pages, selection: $model.page) { page in
                 Label(t(page.titleKey), systemImage: page.symbol).tag(page)
             }
             .navigationSplitViewColumnWidth(min: 190, ideal: 210)
@@ -75,6 +75,12 @@ struct MainView: View {
             PageView(page: model.page ?? .display)
                 .navigationTitle(t((model.page ?? .display).titleKey))
                 .toolbar {
+                    ToolbarItem(placement: .automatic) {
+                        Toggle("KISS", isOn: $model.simple)
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                            .help("Keep It Simple Stupid. " + t(model.simple ? "kiss_on" : "kiss_off"))
+                    }
                     ToolbarItem(placement: .primaryAction) {
                         Button { model.play() } label: {
                             Label(t("btn_play"), systemImage: "play.fill").labelStyle(.titleAndIcon)

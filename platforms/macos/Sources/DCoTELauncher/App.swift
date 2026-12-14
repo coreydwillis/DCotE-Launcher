@@ -57,7 +57,7 @@ struct LauncherCommands: Commands {
                 .disabled(model.gameFolder == nil)
         }
         CommandGroup(before: .sidebar) {
-            ForEach(Array(Page.allCases.enumerated()), id: \.element) { index, page in
+            ForEach(Array(model.pages.enumerated()), id: \.element) { index, page in
                 Button(t(page.titleKey)) { model.page = page }
                     .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
             }

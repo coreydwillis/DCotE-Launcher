@@ -32,7 +32,6 @@ The macOS version has the options and fixes of the Windows launcher, apart from 
 | Borderless window | Full screen already works this way |
 | Large memory, single core, and crash dumps | Not needed. The game is native code for Apple silicon |
 | Czech dub | Not available yet |
-| Simple view | Not available yet |
 
 Settings are saved right away, and apply the next time you start the game.
 

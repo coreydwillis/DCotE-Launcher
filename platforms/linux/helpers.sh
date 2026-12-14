@@ -30,9 +30,16 @@ if [ ! -x helpers/innoextract ]; then
     for n in 1 2 3; do patch -s -p1 -d "$work/innoextract-1.9" < "$work/$n.patch"; done
     cmake -S "$work/innoextract-1.9" -B "$work/build" -DCMAKE_BUILD_TYPE=Release -DUSE_STATIC_LIBS=ON \
         > "$work/log" 2>&1 || { cat "$work/log"; exit 1; }
+    # what Boost needs is named as -l or as .so, which takes the dynamic libraries: name the static ones
+    libs=$(g++ -print-multiarch)
+    for l in z bz2 zstd; do
+        sed -i -E "s#( -l$l|[^ ]*/lib$l\.so)( |\$)# /usr/lib/$libs/lib$l.a\2#g" "$work/build/CMakeFiles/innoextract.dir/link.txt"
+    done
     cmake --build "$work/build" -j "$(nproc)" > "$work/log" 2>&1 || { tail -50 "$work/log"; exit 1; }
     # it must run on a computer without these libraries
-    if ldd "$work/build/innoextract" | grep -E "boost|lzma|bz2|zstd|libz\."; then echo "innoextract needs libraries that aren't everywhere"; exit 1; fi
+    if ldd "$work/build/innoextract" | grep -E "boost|lzma|bz2|zstd|libz\."; then
+        cat "$work/build/CMakeFiles/innoextract.dir/link.txt"; echo "innoextract needs libraries that aren't everywhere"; exit 1
+    fi
     strip "$work/build/innoextract"
     cp "$work/innoextract-1.9/LICENSE" helpers/licenses/innoextract-zlib.txt
     for l in liblzma:xz libbz2:bzip2 libzstd:zstd zlib1g:zlib; do cp "/usr/share/doc/${l%:*}-dev/copyright" "helpers/licenses/${l#*:}.txt"; done

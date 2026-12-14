@@ -2,7 +2,7 @@ import Foundation
 
 /// A mod pack in the game's mods/ModPacks folder. Read only: turning packs on and applying them comes later.
 /// The format is described in DCoTE Mod Studio's docs/mod-packs.md; src/common/ModPacks.cs reads it on Windows.
-public struct ModPack: Identifiable {
+public struct ModPack: Identifiable, Sendable {
     public var id: String
     public var name: String
     public var version = ""

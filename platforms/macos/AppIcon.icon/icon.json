@@ -1,0 +1,52 @@
+{
+  "fill": {
+    "solid": "extended-srgb:0.11373,0.11373,0.11373,1.00000"
+  },
+  "groups": [
+    {
+      "layers": [
+        {
+          "image-name": "pupil.svg",
+          "name": "pupil"
+        },
+        {
+          "image-name": "iris.svg",
+          "name": "iris"
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "layers": [
+        {
+          "image-name": "eye.svg",
+          "name": "eye"
+        },
+        {
+          "image-name": "tentacles.svg",
+          "name": "tentacles"
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "macOS"
+    ]
+  }
+}

@@ -20,7 +20,7 @@ public enum Shared {
     }()
 
     private static let lock = NSLock()
-    private static var cache: [String: [String: Any]] = [:]
+    nonisolated(unsafe) private static var cache: [String: [String: Any]] = [:]
 
     public static func json(_ name: String) -> [String: Any] {
         lock.lock()

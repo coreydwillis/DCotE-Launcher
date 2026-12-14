@@ -3,7 +3,7 @@ import LauncherCore
 import SwiftUI
 
 /// Command-line options: --theme light|dark, --demo <game folder>, --snapshot <folder>.
-struct Options {
+struct Options: Sendable {
     var theme: String?
     var demo: String?
     var snapshot: String?
@@ -21,17 +21,53 @@ struct Options {
 @main
 struct DCoTELauncherApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @StateObject private var model = LauncherModel(options: .current)
+    @State private var model = LauncherModel(options: .current)
 
     var body: some Scene {
-        WindowGroup(t("app_title")) {
+        // one window: closing it quits the app
+        Window(t("app_title"), id: "main") {
             RootView()
-                .environmentObject(model)
-                .frame(minWidth: 820, minHeight: 600)
+                .environment(model)
+                .frame(minWidth: 720, minHeight: 480)
         }
-        .defaultSize(width: 1000, height: 760)
-        .commands {
-            CommandGroup(replacing: .newItem) {}
+        .defaultSize(width: 920, height: 660)
+        .commands { LauncherCommands(model: model) }
+
+        Settings {
+            LauncherSettings().environment(model)
+        }
+    }
+}
+
+struct LauncherCommands: Commands {
+    let model: LauncherModel
+
+    var body: some Commands {
+        CommandGroup(replacing: .appInfo) {
+            Button(t("mac_about")) { AboutPanel.show() }
+        }
+        CommandGroup(replacing: .newItem) {
+            Button(t("mac_choose")) { model.browse() }
+                .keyboardShortcut("o")
+            Button(t("mac_show")) { model.showGameFolder() }
+                .disabled(model.gameFolder == nil)
+        }
+        CommandGroup(before: .sidebar) {
+            ForEach(Array(Page.allCases.enumerated()), id: \.element) { index, page in
+                Button(t(page.titleKey)) { model.page = page }
+                    .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
+            }
+            .disabled(!model.ready)
+            Divider()
+        }
+        CommandMenu(t("nav_game")) {
+            Button(t("btn_play")) { model.play() }
+                .keyboardShortcut("r")
+                .disabled(!model.canPlay)
+        }
+        CommandGroup(replacing: .help) {
+            Link(t("mac_guide"), destination: Product.url("guide"))
+            Link(t("mac_report"), destination: Product.url("issues"))
         }
     }
 }
@@ -43,10 +79,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // also when started as a bare executable (swift run, tests)
         NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activate()
     }
+}
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        true
+/// The standard About panel, with the credits as links.
+enum AboutPanel {
+    private static let recomp = "https://github.com/Alyx-ML/Call-of-Cthulhu-Dark-Corners-of-the-Earth-MacOS-Metal"
+    private static let credits: [(name: String, url: String, what: String)] = [
+        ("Corey Willis", "https://github.com/coreydwillis", "Launcher and Mod Studio"),
+        ("BockwurstWilly", "https://github.com/BockwurstWilly/CoC-DCotE-HD-Patch", "Original HD Patch"),
+        ("Alyx-ML", recomp, "The game on Apple silicon"),
+        ("NightSightProductions", recomp + "/tree/main/Recomp-Framework", "Recomp-Framework"),
+        ("cerwym", "https://github.com/cerwym/CoCFix", "CoCFix"),
+        ("sucklead", "https://github.com/sucklead/DCoTETools", "DCoTETools"),
+    ]
+
+    @MainActor
+    static func show() {
+        let style = NSMutableParagraphStyle()
+        style.alignment = .center
+        style.paragraphSpacing = 2
+        let base: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize),
+            .foregroundColor: NSColor.labelColor,
+            .paragraphStyle: style,
+        ]
+        let text = NSMutableAttributedString()
+        for credit in credits {
+            var link = base
+            link[.link] = URL(string: credit.url)
+            text.append(NSAttributedString(string: credit.name, attributes: link))
+            text.append(NSAttributedString(string: "  \(credit.what)\n", attributes: base))
+        }
+        NSApp.orderFrontStandardAboutPanel(options: [.credits: text])
+        NSApp.activate()
     }
 }

@@ -97,6 +97,38 @@ final class LauncherCoreTests: XCTestCase {
         XCTAssertTrue(GameFinder.search("macos", home: tmp).isEmpty)
     }
 
+    func testEngineFolderMeansTheGameFolder() throws {
+        let game = try makeGame("g")
+        XCTAssertEqual(game.path, GameFinder.gameFolder(game.appendingPathComponent("Engine")).path)
+        XCTAssertEqual(game.path, GameFinder.gameFolder(game).path)
+    }
+
+    // ---- settings ----
+
+    func testSettingsAreReadAsTheGameReadsThem() {
+        let s = GameSettings(text: "# comment\r\nbloom=2\r\nanti_aliasing=9\nhdr=x\n  raw_mouse_input=1\nunknown=1\n")
+        XCTAssertEqual(2, s[.bloom])
+        XCTAssertEqual(0, s[.antiAliasing], "out of range")
+        XCTAssertEqual(0, s[.hdr], "not a number")
+        XCTAssertEqual(1, s[.rawMouse])
+    }
+
+    func testOtherLinesStay() {
+        let old = "# comment\nhdr_max_brightness=12\nbloom=2\nbloom=3\nhdr=1\n"
+        XCTAssertEqual("# comment\nhdr_max_brightness=12\nbloom=1\nhdr=1\nskip_intro=1\n",
+                       GameSettings.text(old, changing: [.bloom: 1, .skipIntro: 1]))
+    }
+
+    func testSettingsFile() throws {
+        let file = tmp.appendingPathComponent("data/Enhancements.cfg")
+        XCTAssertEqual(GameSettings(), try GameSettings.load(file))
+        try GameSettings.change([.bloom: 3], in: file)
+        try "bloom=3\nhdr=1\n".write(to: file, atomically: true, encoding: .utf8)      // the game's menu
+        let s = try GameSettings.change([.fieldOfView: 2], in: file)
+        XCTAssertEqual([3, 1, 2], [s[.bloom], s[.hdr], s[.fieldOfView]])
+        XCTAssertEqual(s, try GameSettings.load(file))
+    }
+
     func testRealGame() throws {
         guard let path = ProcessInfo.processInfo.environment["DCOTE_GAME"] else { throw XCTSkip("set DCOTE_GAME to a game folder") }
         let c = GameFinder.check(URL(fileURLWithPath: path))

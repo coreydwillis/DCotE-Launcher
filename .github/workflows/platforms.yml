@@ -48,7 +48,7 @@ jobs:
           path: ${{ runner.temp }}/shots
 
   macos:
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests
@@ -60,14 +60,17 @@ jobs:
       - name: Screenshots
         run: |
           python3 platforms/tools/make_demo_game.py "$RUNNER_TEMP/demo-game"
-          app="platforms/macos/out/Dark Corners of the Earth Launcher.app/Contents/MacOS/DCoTELauncher"
+          app="platforms/macos/out/Dark Corners of the Earth Launcher.app"
           for theme in light dark; do
-            "$app" --theme $theme --demo "$RUNNER_TEMP/demo-game" --snapshot "$RUNNER_TEMP/shots" &
+            # started here, it may take pictures of the screen; open then brings it to the front
+            "$app/Contents/MacOS/DCoTELauncher" --theme $theme --demo "$RUNNER_TEMP/demo-game" --snapshot "$RUNNER_TEMP/shots" &
             pid=$!
+            sleep 1; open "$app"
             for i in $(seq 1 90); do kill -0 $pid 2>/dev/null || break; sleep 1; done
             kill $pid 2>/dev/null || true
           done
           ls -l "$RUNNER_TEMP/shots"
+          test "$(ls "$RUNNER_TEMP/shots" | wc -l)" -eq 20
       - uses: actions/upload-artifact@v4
         with:
           name: macos-app

@@ -1,10 +1,11 @@
 import AppKit
 import LauncherCore
+import Observation
 import SwiftUI
 
-/// The launcher's pages, in the same order as on Windows.
+/// The launcher's pages.
 enum Page: String, CaseIterable, Identifiable {
-    case graphics, sound, mouseKeyboard = "mouse-keyboard", controller, game, mods, about
+    case graphics, sound, mouseKeyboard = "mouse-keyboard", controller, accessibility, game, mods
 
     var id: String { rawValue }
 
@@ -14,9 +15,9 @@ enum Page: String, CaseIterable, Identifiable {
         case .sound: return "nav_audio"
         case .mouseKeyboard: return "nav_mouse"
         case .controller: return "nav_pad"
+        case .accessibility: return "mac_access"
         case .game: return "nav_game"
         case .mods: return "nav_mods"
-        case .about: return "nav_info"
         }
     }
 
@@ -24,40 +25,86 @@ enum Page: String, CaseIterable, Identifiable {
         switch self {
         case .graphics: return "display"
         case .sound: return "speaker.wave.2"
-        case .mouseKeyboard: return "keyboard"
+        case .mouseKeyboard: return "computermouse"
         case .controller: return "gamecontroller"
-        case .game: return "gearshape"
+        case .accessibility: return "accessibility"
+        case .game: return "book.closed"
         case .mods: return "puzzlepiece.extension"
-        case .about: return "info.circle"
+        }
+    }
+
+    /// The settings on the page, for Restore Defaults.
+    var settings: [Setting] {
+        switch self {
+        case .graphics:
+            return [.antiAliasing, .fieldOfView, .filmGrainOff, .hdr, .globalIllumination, .ambientOcclusion, .contactShadows,
+                    .characterShadows, .bloom, .toneMapping]
+        case .sound: return [.headphones]
+        case .mouseKeyboard: return [.rawMouse]
+        case .accessibility: return [.subtitleSize, .sanityEffects]
+        case .game: return [.skipIntro]
+        case .controller, .mods: return []
         }
     }
 }
 
-final class LauncherModel: ObservableObject {
-    static let platform = "macOS"
+/// A problem to tell the player about.
+struct Problem {
+    let title: String
+    let message: String
+}
+
+@MainActor
+@Observable
+final class LauncherModel {
     static let demoDisplay = "~/Games/Call of Cthulhu - DCotE"
     private static let folderKey = "gameFolder"
 
     let options: Options
     let demo: URL?
+    /// The game's settings file. Screenshots and the demo use one of their own.
+    let settingsFile: URL
 
-    @Published var gameFolder: URL?
-    @Published var check = GameCheck()
-    @Published var packs: [ModPack] = []
-    @Published var found: [FoundGame] = []
-    @Published var searching = false
-    @Published var showSetup = false
-    @Published var page: Page? = .graphics
+    private(set) var gameFolder: URL?
+    private(set) var check = GameCheck()
+    private(set) var packs: [ModPack] = []
+    private(set) var settings = GameSettings()
+    var found: [FoundGame] = []
+    private(set) var searching = false
+    var showingProblem = false
+    private(set) var problem: Problem?
+    var page: Page? = .graphics
+    /// Screenshots of the first start
+    var forceWelcome = false
 
     init(options: Options) {
         self.options = options
         demo = options.demo.map { URL(fileURLWithPath: $0).standardizedFileURL }
-        if let demo = demo {
+        let data = options.demo == nil
+            ? URL.applicationSupportDirectory.appending(path: "DCoTE Recomp")
+            : FileManager.default.temporaryDirectory.appending(path: "dcote-launcher-demo-\(ProcessInfo.processInfo.processIdentifier)")
+        settingsFile = data.appending(path: "Enhancements.cfg")
+        if let demo {
             load(demo)
         } else if let saved = UserDefaults.standard.string(forKey: Self.folderKey) {
             load(URL(fileURLWithPath: saved))
         }
+        reloadSettings()
     }
+
+    private func report(_ title: String, _ message: String) {
+        problem = Problem(title: title, message: message)
+        showingProblem = true
+    }
+
+    // ---- the game folder ----
+
+    /// The macOS version needs the exact GOG exe. The demo folder has a stand-in.
+    func usable(_ check: GameCheck) -> Bool {
+        check.ok && (check.tested || demo != nil)
+    }
+
+    var ready: Bool { gameFolder != nil && usable(check) && !forceWelcome }
 
     private func load(_ folder: URL) {
         gameFolder = folder
@@ -65,114 +112,96 @@ final class LauncherModel: ObservableObject {
         packs = ModPackReader.list(folder)
     }
 
-    /// Called when the window shows.
-    func start() {
+    func start() async {
         if options.snapshot != nil {
-            runSnapshots()
-        } else if gameFolder == nil {
-            search()
+            await Snapshot.run(self)
+        } else if !ready {
+            await search()
         }
     }
 
-    func search() {
+    func search() async {
         searching = true
-        found = []
-        DispatchQueue.global(qos: .userInitiated).async {
-            let results = GameFinder.search("macos")
-            DispatchQueue.main.async {
-                self.found = results
-                self.searching = false
-            }
-        }
+        found = await Task.detached(priority: .userInitiated) { GameFinder.search("macos") }.value
+        searching = false
+    }
+
+    func reason(_ check: GameCheck) -> String {
+        t(check.exeFound ? "mac_bad_version" : "mac_bad_folder")
     }
 
     func browse() {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
-        panel.allowsMultipleSelection = false
         panel.message = t("setup_browse_title")
-        panel.prompt = t("setup_browse")
-        if panel.runModal() == .OK, let url = panel.url {
-            found = [FoundGame(folder: url, runner: "manual", check: GameFinder.check(url))]
+        if panel.runModal() == .OK, let folder = panel.url {
+            choose(folder)
         }
     }
 
-    func use(_ folder: URL) {
+    func choose(_ chosen: URL) {
+        let folder = GameFinder.gameFolder(chosen)
+        let result = GameFinder.check(folder)
+        guard usable(result) else {
+            report(t("mac_bad_title"), reason(result))
+            return
+        }
         load(folder)
         if demo == nil {
             UserDefaults.standard.set(folder.path, forKey: Self.folderKey)
         }
-        showSetup = false
     }
 
-    func changeGame() {
-        showSetup = true
-        search()
-    }
-
-    func openGameFolder() {
-        if let folder = gameFolder {
-            NSWorkspace.shared.open(folder)
+    func showGameFolder() {
+        if let gameFolder {
+            NSWorkspace.shared.activateFileViewerSelecting([gameFolder])
         }
     }
 
     /// A folder as shown: the home folder as ~, and the screenshot copy under a neutral path.
     func display(_ folder: URL?) -> String {
-        guard let folder = folder else { return "" }
-        if let demo = demo, folder.standardizedFileURL.path == demo.path {
+        guard let folder else { return "" }
+        if let demo, folder.standardizedFileURL.path == demo.path {
             return Self.demoDisplay
         }
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        return folder.path.hasPrefix(home + "/") ? "~" + folder.path.dropFirst(home.count) : folder.path
+        return (folder.path as NSString).abbreviatingWithTildeInPath
     }
 
-    // ---- screenshots (--snapshot) -----------------------------------------------------------------------
+    // ---- settings: saved as soon as they change ----
 
-    private func runSnapshots() {
-        guard let folder = options.snapshot else { return }
-        var steps: [(String, () -> Void)] = [("setup", {
-            self.showSetup = true
-            if let game = self.gameFolder {
-                self.found = [FoundGame(folder: game, runner: "crossover", check: self.check)]
-            }
-        })]
-        for page in Page.allCases {
-            steps.append((page.rawValue, {
-                self.showSetup = false
-                self.page = page
-            }))
-        }
-        let all = steps
-
-        func step(_ index: Int) {
-            guard index < all.count else {
-                NSApp.terminate(nil)
-                return
-            }
-            all[index].1()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-                Snapshot.save(name: all[index].0, folder: folder)
-                step(index + 1)
-            }
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { step(0) }
+    func reloadSettings() {
+        settings = (try? GameSettings.load(settingsFile)) ?? settings
     }
-}
 
-enum Snapshot {
-    /// Saves the window's contents as macos-<name>-<light|dark>.png.
-    static func save(name: String, folder: String) {
-        guard let window = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil }),
-              let content = window.contentView else { return }
-        let view = content.superview ?? content          // the frame view: title bar and toolbar too
-        guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
-        view.cacheDisplay(in: view.bounds, to: rep)
-        let dark = window.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        let dir = URL(fileURLWithPath: folder)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        if let png = rep.representation(using: .png, properties: [:]) {
-            try? png.write(to: dir.appendingPathComponent("macos-\(name)-\(dark ? "dark" : "light").png"))
+    func change(_ changes: [Setting: Int]) {
+        do {
+            settings = try GameSettings.change(changes, in: settingsFile)
+        } catch {
+            report(t("mac_settings_failed"), error.localizedDescription)
         }
     }
+
+    func binding(_ setting: Setting) -> Binding<Int> {
+        Binding(get: { self.settings[setting] }, set: { self.change([setting: $0]) })
+    }
+
+    /// on: the value that shows as switched on
+    func toggle(_ setting: Setting, on: Int = 1) -> Binding<Bool> {
+        Binding(get: { self.settings[setting] == on }, set: { self.change([setting: $0 ? on : 1 - on]) })
+    }
+
+    func isDefault(_ list: [Setting]) -> Bool {
+        list.allSatisfy { settings[$0] == 0 }
+    }
+
+    func restoreDefaults(_ list: [Setting]) {
+        change(Dictionary(uniqueKeysWithValues: list.map { ($0, 0) }))
+    }
+
+    // ---- playing: needs DCoTE Recomp in the app, which comes with a later version ----
+
+    var canPlay: Bool { false }
+
+    func play() {}
 }

@@ -116,6 +116,12 @@ final class LauncherCoreTests: XCTestCase {
         XCTAssertNil(Tool.lastNumber(in: "ready", after: "%"))
     }
 
+    func testUnpackErrors() {
+        XCTAssertEqual("Could not write file: No space left on device",
+                       Installer.reason("[==>  ] 12.0% 3 MiB/s\r\u{1B}[KCould not write file: No space left on device\n\r\u{1B}[KDone with 1 error.\n"))
+        XCTAssertEqual(LauncherCore.t("mac_unpack_not_game"), Installer.reason("Not a supported Inno Setup installer!\nDone with 1 error.\n"))
+    }
+
     func testToolOutputAndCancel() async throws {
         let sh = URL(fileURLWithPath: "/bin/sh")
         let result = try await Tool.run(sh, ["-c", "echo one; echo two >&2; exit 3"]) { _ in }
@@ -146,7 +152,7 @@ final class LauncherCoreTests: XCTestCase {
             _ = try await Installer.unpack(other, with: URL(fileURLWithPath: tool), into: games) { _ in }
             XCTFail("unpacked something else")
         } catch let error as LauncherError {
-            print("message: \(error.localizedDescription)")
+            XCTAssertEqual(LauncherCore.t("mac_unpack_not_game"), error.localizedDescription)
         }
         XCTAssertEqual(["DCoTE", "DCoTE 2"], try FileManager.default.contentsOfDirectory(atPath: games.path).sorted())
     }

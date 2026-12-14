@@ -16,10 +16,7 @@ public enum Installer {
                                                       "--output-dir", work.path, installer.path]) { text in
             if let percent = Tool.lastNumber(in: text, after: "%") { progress(min(percent / 100, 1)) }
         }
-        guard result.status == 0 else {
-            let lines = result.tail.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
-            throw LauncherError(lines.last { $0.lowercased().contains("error") } ?? t("mac_unpack_not_game"))
-        }
+        guard result.status == 0 else { throw LauncherError(reason(result.tail)) }
         // GOG's installers have the game in a folder of their own, next to GOG's files
         guard let folder = GameFinder.gameFolders(work, depth: 3, skip: []).first else {
             throw LauncherError(t("mac_unpack_not_game"))
@@ -32,5 +29,15 @@ public enum Installer {
         }
         try fm.moveItem(at: folder, to: target)
         return target
+    }
+
+    /// innoextract's own message, such as a full disk, or that this isn't the installer.
+    static func reason(_ output: String) -> String {
+        let lines = output.replacingOccurrences(of: "\u{1B}\\[[0-9;]*[A-Za-z]", with: "\n", options: .regularExpression)
+            .split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty && !$0.hasPrefix("[") && !$0.hasPrefix("Done with") && !$0.hasPrefix("- ") }
+        guard let last = lines.last, !last.contains("Not a supported") else { return t("mac_unpack_not_game") }
+        return last
     }
 }

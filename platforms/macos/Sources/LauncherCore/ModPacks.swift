@@ -89,7 +89,8 @@ public enum ModPackReader {
         guard let e = FileManager.default.enumerator(atPath: folder.path) else { return [] }
         var files: [String] = []
         while let path = e.nextObject() as? String {
-            if e.fileAttributes?[.type] as? FileAttributeType == .typeRegular { files.append(path) }
+            let hidden = path.hasPrefix(".") || path.hasSuffix("/.DS_Store")
+            if !hidden, e.fileAttributes?[.type] as? FileAttributeType == .typeRegular { files.append(path) }
         }
         return files.sorted()
     }

@@ -72,6 +72,14 @@ Windows installer, which can't install the game on a Mac.
 If you have the GOG release installed on a Windows PC, you can copy its game folder to your Mac and drop that on the
 window instead. The Steam release doesn't work on a Mac.
 
+## Bring Saved Games from Windows
+
+This hasn't been tested yet. Keep a copy of your saves.
+
+1. On the PC, open **Documents > Bethesda > Call of Cthulhu**.
+2. On the Mac, open the launcher's **Game** page and click **Show in Finder** next to **Saved games**.
+3. Copy the saved games from the PC folder to the same place in the Mac folder.
+
 ## Install on Linux
 
 Install the packages for your distribution:

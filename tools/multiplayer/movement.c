@@ -1,17 +1,14 @@
-/* Windows-only 01_HOUSE movement experiment. Build separately from the launcher. */
-#include <winsock2.h>
+/* Windows game adapter for the 01_HOUSE movement experiment. */
+#include "movement_link.h"
 #include <windows.h>
 #include <shlobj.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
-#define FIRST_PORT 39741
-#define PACKET_MAGIC 0x314D5044u
 #define PROXY_MARKER 987654.0f
 
-typedef struct { float x, y, z; } Position;
-typedef struct { uint32_t magic, sequence; Position position; } MovementPacket;
+typedef MpPosition Position;
 typedef void (__fastcall *TeleportFn)(void *actor, void *unused, const Position *point);
 typedef void (__fastcall *MenuInitFn)(void *menu, void *unused);
 typedef void (__fastcall *StartLevelFn)(void *game, void *unused, const char *level, int difficulty);
@@ -22,10 +19,9 @@ static GameFn get_game = (GameFn)0x0040FED0;
 static StartLevelFn start_level = (StartLevelFn)0x0040EB30;
 static MenuInitFn initialize_menu = (MenuInitFn)0x00586E60;
 static const volatile Position *player = (const volatile Position *)0x007AB350;
-static SOCKET link_socket = INVALID_SOCKET;
+static MpLink link;
 static int seat;
-static uint32_t next_sequence, remote_sequence;
-static DWORD remote_time, last_log;
+static DWORD last_log;
 static FILE *trace;
 static char profile_dir[MAX_PATH], trace_path[MAX_PATH];
 static int started, proxy_ready;
@@ -88,44 +84,10 @@ static int isolate_documents(BYTE *base, IMAGE_NT_HEADERS *nt)
     return 0;
 }
 
-static int position_in_range(Position p)
-{
-    const float limit = 100000.0f;
-    return p.x > -limit && p.x < limit && p.y > -limit && p.y < limit && p.z > -limit && p.z < limit;
-}
-
-static int open_link(void)
-{
-    WSADATA ws;
-    struct sockaddr_in local = { 0 }, peer;
-    SOCKET s;
-    u_long nonblocking = 1;
-
-    if (WSAStartup(MAKEWORD(2, 2), &ws))
-        return 0;
-    s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
-    local.sin_family = AF_INET;
-    local.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    local.sin_port = htons((u_short)(FIRST_PORT + seat - 1));
-    peer = local;
-    peer.sin_port = htons((u_short)(FIRST_PORT + 2 - seat));
-    if (s == INVALID_SOCKET || bind(s, (const struct sockaddr *)&local, sizeof(local)) == SOCKET_ERROR ||
-        connect(s, (const struct sockaddr *)&peer, sizeof(peer)) == SOCKET_ERROR ||
-        ioctlsocket(s, FIONBIO, &nonblocking) == SOCKET_ERROR) {
-        if (s != INVALID_SOCKET) closesocket(s);
-        WSACleanup();
-        return 0;
-    }
-    link_socket = s;
-    return 1;
-}
-
 static void __fastcall update_proxy(void *actor, void *unused, const Position *point)
 {
-    MovementPacket outgoing, incoming;
-    Position newest;
+    Position newest, local;
     DWORD now;
-    int i, received = 0;
     (void)unused;
 
     if (point->x != PROXY_MARKER || point->y != PROXY_MARKER + 1 || point->z != PROXY_MARKER + 2) {
@@ -140,36 +102,15 @@ static void __fastcall update_proxy(void *actor, void *unused, const Position *p
         fflush(trace);
         proxy_ready = 1;
     }
-    if (link_socket == INVALID_SOCKET && !open_link())
-        return;
-    outgoing.magic = PACKET_MAGIC;
-    outgoing.sequence = ++next_sequence;
-    outgoing.position = *player;
-    if (position_in_range(outgoing.position))
-        send(link_socket, (const char *)&outgoing, sizeof(outgoing), 0);
-
+    local = *player;
     now = GetTickCount();
-    if (now - remote_time > 1000)
-        remote_sequence = 0;
-    for (i = 0; i < 16; i++) {
-        int size = recv(link_socket, (char *)&incoming, sizeof(incoming), 0);
-        if (size == SOCKET_ERROR && WSAGetLastError() != WSAEMSGSIZE)
-            break;
-        if (size != sizeof(incoming) || incoming.magic != PACKET_MAGIC ||
-            incoming.sequence <= remote_sequence || !position_in_range(incoming.position))
-            continue;
-        newest = incoming.position;
-        remote_sequence = incoming.sequence;
-        remote_time = now;
-        received = 1;
-    }
-    if (!received)
+    if (!mp_update(&link, local, now, &newest))
         return;
     teleport(actor, NULL, &newest);
     if (trace && now - last_log >= 250) {
         fprintf(trace, "local %lu %.2f %.2f %.2f | remote %lu %.2f %.2f %.2f\n",
-                (unsigned long)next_sequence, outgoing.position.x, outgoing.position.y, outgoing.position.z,
-                (unsigned long)remote_sequence, newest.x, newest.y, newest.z);
+                (unsigned long)link.next_sequence, local.x, local.y, local.z,
+                (unsigned long)link.remote_sequence, newest.x, newest.y, newest.z);
         fflush(trace);
         last_log = now;
     }
@@ -185,7 +126,6 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved)
     const BYTE stock_call[] = { 0xe8, 0xc5, 0x9c, 0x00, 0x00 };
     BYTE replacement[5] = { 0xe8 };
     uint32_t displacement;
-    char role[8];
 
     (void)reserved;
     if (reason != DLL_PROCESS_ATTACH)
@@ -194,14 +134,13 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved)
     if (base != (BYTE *)0x00400000 || nt->FileHeader.TimeDateStamp != 0x43F60CAC ||
         memcmp(site, stock_call, sizeof(stock_call)) != 0 ||
         *menu_init != initialize_menu ||
-        GetEnvironmentVariableA("DCOTE_MP_SEAT", role, sizeof(role)) != 1 ||
-        (role[0] != '1' && role[0] != '2') ||
+        mp_configure(&link, getenv("DCOTE_MP_SEAT"), getenv("DCOTE_MP_ADDRESS"), getenv("DCOTE_MP_CODE")) != 1 ||
         GetEnvironmentVariableA("DCOTE_MP_PROFILE", profile_dir, sizeof(profile_dir)) >= sizeof(profile_dir) ||
         GetEnvironmentVariableA("DCOTE_MP_TRACE", trace_path, sizeof(trace_path)) >= sizeof(trace_path) ||
         !profile_dir[0] || !trace_path[0] || !isolate_documents(base, nt))
         return TRUE;
 
-    seat = role[0] - '0';
+    seat = link.seat;
     displacement = (uint32_t)(uintptr_t)update_proxy - (uint32_t)(uintptr_t)(site + sizeof(replacement));
     memcpy(replacement + 1, &displacement, sizeof(displacement));
     if (replace_pointer(site, replacement, sizeof(replacement)))

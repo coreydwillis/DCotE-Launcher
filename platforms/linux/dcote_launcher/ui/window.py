@@ -1,5 +1,7 @@
 """The launcher's window: the first start, then the pages. It holds what they show, and does what they ask for."""
 import os
+import ipaddress
+import secrets
 import shutil
 import tempfile
 import threading
@@ -124,6 +126,8 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.split.set_sidebar(Adw.NavigationPage(child=side, title=t("app_title")))
 
         self.play_button = button(t("btn_play"), self.play, "media-playback-start-symbolic", "suggested-action")
+        self.multiplayer_button = button("Multiplayer", self.show_multiplayer, "network-workgroup-symbolic")
+        self.multiplayer_button.set_visible(not self.demo and tools.multiplayer_script().is_file())
         kiss = Gtk.Switch(active=self.simple, valign=Gtk.Align.CENTER)
         kiss.update_property([Gtk.AccessibleProperty.LABEL], ["KISS"])
         kiss.connect("notify::active", lambda s, _p: self.set_simple(s.get_active()))
@@ -133,6 +137,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.page_title = Adw.WindowTitle()
         header = Adw.HeaderBar(title_widget=self.page_title)
         header.pack_end(self.play_button)
+        header.pack_end(self.multiplayer_button)
         header.pack_end(self.kiss)
         content = Adw.ToolbarView(content=self.stack)
         content.add_top_bar(header)
@@ -169,6 +174,7 @@ class LauncherWindow(Adw.ApplicationWindow):
 
     def _refresh_play(self) -> None:
         self.play_button.set_sensitive(self.can_play)
+        self.multiplayer_button.set_sensitive(self.can_play)
         self.play_button.set_tooltip_text(None if tools.included(tools.recomp()) else t("mac_play_later"))
 
     def set_simple(self, on: bool) -> None:
@@ -461,6 +467,42 @@ class LauncherWindow(Adw.ApplicationWindow):
                 raise tools.ModsError("\n".join(errors))
 
         self._start(t("st_mods"), "", t("mac_mods_failed"), apply, lambda _result: self._prepare(), pulse=True)
+
+    def show_multiplayer(self) -> None:
+        if not self.can_play:
+            return
+        dialog = Adw.MessageDialog(
+            transient_for=self, modal=True, heading="Multiplayer Preview",
+            body="Play 01 House with two computers on the same network. Share the same session code.",
+        )
+        fields = Gtk.ListBox(css_classes=["boxed-list"])
+        address = Adw.EntryRow(title="Host IPv4 address (Join only)")
+        code = Adw.EntryRow(title="Session code")
+        code.set_text(secrets.token_hex(4))
+        fields.append(address)
+        fields.append(code)
+        dialog.set_extra_child(fields)
+        dialog.add_response("cancel", t("btn_cancel"))
+        dialog.add_response("host", "Host")
+        dialog.add_response("join", "Join")
+        dialog.set_close_response("cancel")
+
+        def submit(_dialog, response):
+            if response not in {"host", "join"}:
+                return
+            try:
+                target = str(ipaddress.IPv4Address(address.get_text().strip())) if response == "join" else "0.0.0.0"
+                session = code.get_text().strip()
+                if len(session) != 8 or any(c not in "0123456789abcdefABCDEF" for c in session) or session == "00000000":
+                    raise ValueError("Enter a nonzero eight-digit hexadecimal session code.")
+                self._started(tools.multiplayer(self.game_dir, response, target, session))
+            except (OSError, ValueError) as error:
+                alert = Adw.MessageDialog(transient_for=self, modal=True, heading="Multiplayer could not start", body=str(error))
+                alert.add_response("close", t("btn_close"))
+                alert.present()
+
+        dialog.connect("response", submit)
+        dialog.present()
 
     def _prepare(self) -> None:
         folder = self.game_dir

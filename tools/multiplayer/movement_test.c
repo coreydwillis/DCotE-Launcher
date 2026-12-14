@@ -43,7 +43,7 @@ static void __fastcall record_proxy(void *actor, void *unused, const Position *p
         stock_calls++;
         return;
     }
-    expected = test_input(3 - seat, remote_sequence);
+    expected = test_input(3 - seat, link.remote_sequence);
     if (point->x != expected.x || point->y != expected.y || point->z != expected.z)
         failures++;
     applied++;
@@ -57,14 +57,16 @@ int main(int argc, char **argv)
 
     if (argc != 2 || strlen(argv[1]) != 1 || (argv[1][0] != '1' && argv[1][0] != '2'))
         return 2;
-    seat = argv[1][0] - '0';
+    if (mp_configure(&link, argv[1], getenv("DCOTE_MP_ADDRESS"), getenv("DCOTE_MP_CODE")) != 1)
+        return 2;
+    seat = link.seat;
     get_game = test_game;
     initialize_menu = record_menu;
     start_level = record_level;
     teleport = record_proxy;
     player = &local_input;
     trace = tmpfile();
-    if (!trace || !open_link()) {
+    if (!trace || !mp_open(&link)) {
         fprintf(stderr, "Seat %d could not initialize the test.\n", seat);
         return 2;
     }
@@ -76,15 +78,14 @@ int main(int argc, char **argv)
     }
     update_proxy(&proxy_actor, NULL, &ordinary);
     for (i = 0; i < 100; i++) {
-        Position expected = test_input(seat, next_sequence + 1);
+        Position expected = test_input(seat, link.next_sequence + 1);
         local_input = expected;
         update_proxy(&proxy_actor, NULL, &marker);
         if (memcmp(&expected, &local_input, sizeof(expected)) != 0)
             failures++;
         Sleep(15);
     }
-    closesocket(link_socket);
-    WSACleanup();
+    mp_close(&link);
     fclose(trace);
     if (failures || stock_calls != 1 || applied < 20) {
         fprintf(stderr, "Seat %d had %d errors, %d remote moves, and %d stock teleports.\n",

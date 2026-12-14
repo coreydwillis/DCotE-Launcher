@@ -9,6 +9,39 @@ enum Recomp {
     static let program = bundle.appending(path: "Contents/MacOS/DCoTERecomp")
 
     static var included: Bool { FileManager.default.isExecutableFile(atPath: program.path) }
+    static let multiplayerScript = Shared.directory.appending(path: "multiplayer/launch-native.sh")
+    static var multiplayerAvailable: Bool { FileManager.default.fileExists(atPath: multiplayerScript.path) }
+
+    static func validCode(_ code: String) -> Bool {
+        code.utf8.count == 8 && UInt32(code, radix: 16).map { $0 != 0 } == true &&
+            code.utf8.allSatisfy { (48...57).contains($0) || (65...70).contains($0) || (97...102).contains($0) }
+    }
+
+    static func validAddress(_ address: String) -> Bool {
+        let parts = address.split(separator: ".", omittingEmptySubsequences: false)
+        return address != "0.0.0.0" && parts.count == 4 && parts.allSatisfy {
+            !$0.isEmpty && $0.utf8.allSatisfy { (48...57).contains($0) } && UInt8($0) != nil
+        }
+    }
+
+    @MainActor
+    static func startMultiplayer(_ game: URL, role: String, address: String, code: String, data: URL,
+                                 ended: @escaping @MainActor @Sendable (Int32) -> Void) throws {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = [multiplayerScript.path, role, address, code, game.path, ModTool.program.path, program.path, data.path]
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        process.terminationHandler = { process in
+            let status = process.terminationStatus
+            Task { @MainActor in ended(status) }
+        }
+        if let id = Bundle(url: bundle)?.bundleIdentifier {
+            NSApp.yieldActivation(toApplicationWithBundleIdentifier: id)
+        }
+        try process.run()
+    }
 
     static var version: String {
         Bundle(url: bundle)?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""

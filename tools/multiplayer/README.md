@@ -1,8 +1,15 @@
-# Two-seat movement prototype
+# Two-seat LAN movement preview
 
-This Windows development fixture is designed to give two local game processes separate controls and a representation of the other seat in **01 House**. The prototype launcher provides **Host** and **Join**. The game hook requests the test map after the original menu initializes. The fixture omits the opening logos and intro videos.
+Use the same preview and the GOG 1.0(A) version of the game on two computers connected to the same local network. Windows runs the game through the Windows hook. Apple-silicon macOS and x86-64 Linux use the bundled native Recomp adapter.
 
-## Prepare without launching
+1. Open **Multiplayer** on macOS or Linux, or **Game → Open Multiplayer** on Windows.
+2. On the first computer, note the session code and local IPv4 address, then select **Host**.
+3. On the second computer, enter that address and the same session code, then select **Join**.
+4. Both games should skip the opening videos and enter **01 House**. Move each player and check whether the other window shows the remote character moving.
+
+The preview uses UDP port 39741 on the host. Windows may prompt to allow the game on the private network. The code identifies this test session on the LAN. Each launch uses a separate game profile. For troubleshooting, look for `movement.log` in `%LOCALAPPDATA%\DCoTE Launcher\Multiplayer` on Windows, `~/Library/Application Support/DCoTE Recomp/multiplayer` on macOS, or `~/.local/share/dcote-recomp/multiplayer` on Linux. Flatpak uses its own data folder under `~/.var/app/io.github.coreydwillis.DCoTELauncher/data`.
+
+## Prepare the Windows developer fixture
 
 Run from the launcher checkout with the original GOG 1.0(A) installation, a Mod Studio CLI build, and a launcher game hook:
 
@@ -12,7 +19,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\multiplayer\prepare.ps
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\multiplayer\lobby.ps1 -ValidateOnly
 ```
 
-Preparation copies game data to `out\multiplayer-prototype` so it can change settings and rebuild the 01 House script bundle without touching the original game. Each seat has its own Documents folder and trace. The launcher installer and release packages do not include this experiment.
+Preparation copies game data to `out\multiplayer-prototype` so it can change settings and rebuild the 01 House script bundle. Each seat has its own Documents folder and trace.
 
 ## Test by choice
 
@@ -27,9 +34,9 @@ Select **Host**, then **Join**. Both game processes should enter 01 House withou
 ## Verified and pending
 
 - The x86 hook and both prototype HFS scripts compile. Preparation verifies the original executable and stages two copies. `-ValidateOnly` checks both copies for fixture assets and leftover opening videos.
-- Run two copies of the stand-alone `out/multiplayer-prototype/build/movement_test.exe` harness with arguments `1` and `2` concurrently. Each seat produces its own movement trajectory and verifies the exact positions received through Windows loopback UDP. The harness also checks that the adapter requests the test map once after menu initialization and leaves local input and normal teleports alone.
-- The original game reached renderer initialization on a private desktop but did not reach the test map there. The visible in-game Host/Join, direct map entry, and movement checks are still pending. An earlier attempt using the game's Skip Menu option crashed during startup, so this fixture uses the original level-entry routine after menu initialization.
-- This first adapter moves a scripted proxy. Animation and collision parity, session authority, map changes, respawns, remote Internet connections, and native Recomp integration are still open. [Runtime issue](https://github.com/coreydwillis/DCotE-Recomp/issues/18)
+- Run two copies of the stand-alone `out/multiplayer-prototype/build/movement_test.exe` harness with arguments `1` and `2` concurrently. The harness verifies independent positions in both directions over loopback or the host's LAN interface and checks that the adapter requests the test map once after menu initialization. It also checks that the adapter leaves local input and normal teleports alone.
+- The Windows game reached renderer initialization on a private desktop. Visible in-game entry and movement across physical computers are pending. Both runtime adapters request the test map through the game's level-entry routine after menu initialization.
+- The preview moves a scripted proxy. Animation and collision parity, host-owned gameplay, combat, map votes, full matches, and online play remain future work. [Runtime issue](https://github.com/coreydwillis/DCotE-Recomp/issues/18)
 
 ## Lessons from TES3MP
 

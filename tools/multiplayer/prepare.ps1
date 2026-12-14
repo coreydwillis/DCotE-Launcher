@@ -2,14 +2,17 @@
 param(
     [Parameter(Mandatory)][string]$Game,
     [Parameter(Mandatory)][string]$ModTool,
-    [Parameter(Mandatory)][string]$GameHook
+    [Parameter(Mandatory)][string]$GameHook,
+    [string]$Output,
+    [string]$PrototypeHook,
+    [string]$Loader
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path (Split-Path $PSScriptRoot)
 $source = (Resolve-Path -LiteralPath $Game).Path
 $tool = (Resolve-Path -LiteralPath $ModTool).Path
 $hook = (Resolve-Path -LiteralPath $GameHook).Path
-$output = Join-Path $root 'out/multiplayer-prototype'
+if (-not $Output) { $Output = Join-Path $root 'out/multiplayer-prototype' }
 if (Test-Path -LiteralPath $output) { throw "Choose a clean checkout or move the previous fixture at $output." }
 
 $stockHash = 'F562E71E050565775F3BCF0DDBCEC07FDAC0DEDA4491EF98C956437AB61B13FE'
@@ -31,13 +34,19 @@ function Copy-Game([string]$From, [string]$To, [string[]]$Extra) {
 
 $build = Join-Path $output 'build'
 New-Item -ItemType Directory $build | Out-Null
-$vcvars = 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars32.bat'
-if (-not (Test-Path -LiteralPath $vcvars)) { throw 'Install Visual Studio 2022 x86 Build Tools.' }
-Push-Location $root
-try {
-    cmd /c ('call "' + $vcvars + '" >nul && cl /nologo /W3 /WX /O1 /MT /LD /D_CRT_SECURE_NO_WARNINGS tools\multiplayer\movement.c /Fo:out\multiplayer-prototype\build\ /link /OUT:out\multiplayer-prototype\build\DCoTEMovement.asi ws2_32.lib shell32.lib && cl /nologo /W3 /WX /O1 /MT /D_CRT_SECURE_NO_WARNINGS tools\multiplayer\movement_test.c /Fo:out\multiplayer-prototype\build\ /Fe:out\multiplayer-prototype\build\movement_test.exe ws2_32.lib shell32.lib')
-    if ($LASTEXITCODE -ne 0) { throw 'The x86 prototype build failed.' }
-} finally { Pop-Location }
+if ($PrototypeHook) {
+    Copy-Item -LiteralPath $PrototypeHook -Destination "$build/DCoTEMovement.asi"
+} else {
+    $vcvars = 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars32.bat'
+    if ($Output -ne (Join-Path $root 'out/multiplayer-prototype') -or -not (Test-Path -LiteralPath $vcvars)) {
+        throw 'Use the default output with the Visual Studio 2022 x86 Build Tools, or supply a prebuilt PrototypeHook.'
+    }
+    Push-Location $root
+    try {
+        cmd /c ('call "' + $vcvars + '" >nul && cl /nologo /W3 /WX /O1 /MT /LD /D_CRT_SECURE_NO_WARNINGS tools\multiplayer\movement.c /Fo:out\multiplayer-prototype\build\ /link /OUT:out\multiplayer-prototype\build\DCoTEMovement.asi ws2_32.lib shell32.lib && cl /nologo /W3 /WX /O1 /MT /D_CRT_SECURE_NO_WARNINGS tools\multiplayer\movement_test.c /Fo:out\multiplayer-prototype\build\ /Fe:out\multiplayer-prototype\build\movement_test.exe ws2_32.lib shell32.lib')
+        if ($LASTEXITCODE -ne 0) { throw 'The x86 prototype build failed.' }
+    } finally { Pop-Location }
+}
 
 $first = Join-Path $output 'seat-1/game'
 # Exclude original game add-ons, old patch data, and every stock intro/logo variant.
@@ -49,10 +58,13 @@ Copy-Game $source $first $ignore
 Copy-Item -LiteralPath $exe -Destination "$first/Engine/CoCMainWin32.exe" -Force
 $asiFolder = Join-Path $first 'Engine/scripts'
 New-Item -ItemType Directory -Path $asiFolder -Force | Out-Null
-Copy-Item -LiteralPath (Join-Path $root 'payload/Engine/dinput8.dll') -Destination "$first/Engine/dinput8.dll" -Force
+if (-not $Loader) { $Loader = Join-Path $root 'payload/Engine/dinput8.dll' }
+Copy-Item -LiteralPath $Loader -Destination "$first/Engine/dinput8.dll" -Force
 Copy-Item -LiteralPath $hook -Destination "$asiFolder/CoCHD.asi"
 Copy-Item -LiteralPath "$build/DCoTEMovement.asi" -Destination $asiFolder
-$ini = [IO.File]::ReadAllText((Join-Path $root 'payload/Engine/scripts/CoCHD.ini'))
+$template = Join-Path $PSScriptRoot 'CoCHD-preview.ini'
+if (-not (Test-Path -LiteralPath $template)) { $template = Join-Path $root 'payload/Engine/scripts/CoCHD.ini' }
+$ini = [IO.File]::ReadAllText($template)
 $ini = $ini -replace '(?m)^Mode=fullscreen','Mode=windowed' -replace '(?m)^Resolution=auto','Resolution=960x720' `
     -replace '(?m)^Log=0','Log=1' -replace '(?m)^LoadingScreenTime=10','LoadingScreenTime=0'
 [IO.File]::WriteAllText("$asiFolder/CoCHD.ini", $ini)

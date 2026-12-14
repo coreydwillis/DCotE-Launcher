@@ -12,11 +12,16 @@ on:
 permissions:
   contents: read
 
+# a new push to a pull request stops the build of the old one
+concurrency:
+  group: platforms-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
   linux:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install GTK 4 and libadwaita
         run: |
           sudo apt-get update
@@ -42,7 +47,7 @@ jobs:
               python3 -m dcote_launcher --theme $theme --demo "$RUNNER_TEMP/demo-game" --snapshot "$RUNNER_TEMP/shots"
           done
           ls -l "$RUNNER_TEMP/shots"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux-screenshots
           path: ${{ runner.temp }}/shots
@@ -51,7 +56,7 @@ jobs:
   test-installer:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Make the installer
         shell: pwsh
         run: |
@@ -71,7 +76,7 @@ jobs:
           Source: "platforms\README.md"; DestDir: "{tmp}"
           "@
           & $iscc test.iss
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: test-installer
           path: setup_test.exe
@@ -81,8 +86,8 @@ jobs:
     runs-on: macos-26
     needs: test-installer
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 9.0.x
       - name: The texts are those of the Windows launcher
@@ -98,12 +103,17 @@ jobs:
           gh run download "$run" --repo coreydwillis/DCotE-Recomp-macOS --name recomp --dir "$RUNNER_TEMP/recomp"
           mkdir -p helpers
           mv "$RUNNER_TEMP"/recomp/*.zip helpers/recomp.zip
+      # innoextract takes minutes to build; helpers.sh makes only what is missing or has another version
+      - uses: actions/cache@v6
+        with:
+          path: platforms/macos/helpers
+          key: helpers-${{ hashFiles('platforms/macos/helpers.sh', 'platforms/macos/recomp.json') }}
       - name: Programs that come with the app
         working-directory: platforms/macos
         run: |
           brew install --quiet boost xz
           ./helpers.sh
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: test-installer
           path: ${{ runner.temp }}/installer
@@ -140,11 +150,11 @@ jobs:
           done
           ls -l "$RUNNER_TEMP/shots"
           test "$(ls "$RUNNER_TEMP/shots" | wc -l)" -eq 24
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: macos-app
           path: platforms/macos/out/*.dmg
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: macos-screenshots
           path: ${{ runner.temp }}/shots

@@ -1,0 +1,63 @@
+# Multiplayer design for DCoTE
+
+This is a proposal for private cross-platform multiplayer in Call of Cthulhu: Dark Corners of the Earth. It covers co-op and competitive play on selected existing maps. The first milestone is two independently controlled actors in the same level. Network transport can connect two computers, but the game still has to simulate, render, and track the second player. [Tracking issue](https://github.com/coreydwillis/DCotE-Launcher/issues/162)
+
+## Platform baseline
+
+| Project | Current role | Multiplayer implication |
+|---|---|---|
+| DCoTE Launcher | Windows 10/11 launches the original GOG or Steam game with the game hook. The SwiftUI launcher on Apple silicon macOS 26+ and GTK launcher on x86-64 Linux package and start DCoTE Recomp. | Use the launcher for Host, Join, map selection and compatibility checks. Windows needs a game-hook adapter. GOG 1.0(A) is the common first target. |
+| DCoTE Recomp | Runs the supported GOG game natively on Apple silicon with Metal and on Linux with SDL3 and DXVK. The Bazzite Flatpak game path has been exercised. Broader Linux validation is still tracked. | Put native gameplay hooks and simulation integration here. Confirm playable headless operation separately from the existing diagnostics. |
+| DCoTE Mod Studio | Windows, macOS, and Linux editor and CLI. Levels can inspect original maps and author data-only mod packs. Native Run uses Recomp. The SteamOS/Bazzite Studio Flatpak can bundle its own copy of Recomp. | Use Levels to place spawn points, pickups, and boundaries and validate multiplayer overlays. Test sandbox paths and matching runtime versions. |
+
+Sources for platform status are the [Launcher README](https://github.com/coreydwillis/DCotE-Launcher), [Mod Studio platform guide](https://github.com/coreydwillis/DCoTE-mods/blob/main/docs/macos-linux.md), [Recomp README](https://github.com/coreydwillis/DCotE-Recomp), and the [Linux game test report](https://github.com/coreydwillis/DCotE-Launcher/issues/129). The Launcher platform guide still contains earlier wording that predates the Bazzite confirmation.
+
+## Where the code belongs
+
+- **Launcher** owns setup, Host and Join, rules/map selection, release compatibility, and connection diagnostics. Each existing frontend can launch the game with a common session descriptor. Start with a CLI path so the Windows, SwiftUI, and GTK screens can follow once the game connection works.
+- **Recomp and the Windows game hook** own input, world simulation, entity lifetime, save boundaries, and replication. Keep engine-specific calls and structures behind a narrow adapter. Test the same original game data through both adapters early.
+- **Mod Studio** owns map authoring and validation. Reuse original level geometry from each player's installation. A versioned overlay describes the playable area, spawn transforms, pickups, supported interactions, script policy, and content requirements.
+- **Shared networking code** starts as a small, asset-free C/C++ module with a stable C-facing boundary. Once Windows and Recomp both consume it, move transport, serialization and protocol tests to an independently licensed repository if a single shared package reduces releases and synchronization work. Keep runtime-specific bindings with their engines. A separate lobby application or engine fork would add deployment work before the core feasibility question is answered.
+
+## Transport and hosting
+
+| Candidate | Fit |
+|---|---|
+| [Valve GameNetworkingSockets](https://github.com/ValveSoftware/GameNetworkingSockets) | Recommended first. Open-source BSD-3-Clause C++ transport with a C interface, encryption, reliable and unreliable messaging, IPv6 and network-condition simulation. Prove a pinned dependency build for the Windows x86 hook, Linux x86-64 and macOS arm64. |
+| [ENet](https://github.com/lsalzman/enet) | MIT-licensed reliable UDP library and a smaller fallback if the first transport is hard to integrate. For Internet use, plan peer verification, encryption and discovery separately. |
+| [Godot SceneMultiplayer](https://docs.godotengine.org/en/stable/classes/class_scenemultiplayer.html) | Useful for a Godot game. Godot documents its high-level protocol as an internal implementation detail. Keep the Godot editor as an authoring tool and use an engine-independent wire protocol for the two game runtimes. |
+| [Nakama](https://heroiclabs.com/docs/nakama/concepts/multiplayer/session-based/) | Optional later backend for parties, lobby discovery, or matchmaking. It can coordinate sessions hosted by a separately running game server. Private direct-IP testing needs neither a backend nor a player account. |
+
+Start with a listen host and LAN or explicit IP/port. Add an unattended Linux dedicated server before public competitive matches. Internet direct-IP hosting may need a forwarded UDP port or a user-managed VPN. If private remote groups need invitations without forwarding ports, evaluate signaling and STUN/TURN separately. Valve's open-source transport does not provide access to Steam's authentication or relay infrastructure. For public testing, define server identity verification and private join authentication separately from packet encryption. [Valve's P2P notes](https://github.com/ValveSoftware/GameNetworkingSockets/blob/master/README_P2P.md) · [Steam Datagram Relay documentation](https://partner.steamgames.com/doc/features/multiplayer/steamdatagramrelay)
+
+## Simulation and protocol
+
+1. **Prove the second actor.** Find level-ready, spawn/despawn, collision, input, animation, camera, inventory, damage, and save hooks. Demonstrate independent local and remote movement, camera and HUD ownership, and repeatable spawn/reset on one level. Mod Studio character spawning is useful for a visible proxy, and player control is a separate milestone.
+2. **Give the host final authority.** Clients send sequenced inputs. The host owns world simulation, actors, physics interactions, AI, shots, damage, pickups, and scoring. Clients interpolate remote actors and reconcile their local movement against host snapshots. Keep the host simulation clock independent of render rate where the engine supports it. Start measuring at a known-good 60 Hz engine baseline with roughly 20 snapshots per second and adjust after profiling. Avoid requiring the original engine to produce identical simulation results on every CPU and OS. [Snapshot interpolation](https://gafferongames.com/post/snapshot_interpolation/)
+3. **Separate message types.** Use reliable messages for join, ready, spawn/despawn, map transition, objectives, and final results. Use sequenced, disposable updates for transforms and time-sensitive inputs. Use stable per-session entity IDs, input sequence/tick acknowledgement, bounded messages, and explicit read validation. Use occasional full snapshots or an explicit resync path for reconnects. Defer shooter rewind until hit consistency is measured, then bound the amount of rewind the server accepts.
+4. **Check compatibility before load.** The handshake includes protocol and adapter compatibility versions, supported game build, map ID, mode, and a digest of gameplay-affecting assets and rules. Cosmetic settings may be local if tested to have no gameplay effect. Enforce mod agreement and disable local cheats for competitive sessions. On a mismatch, show the component that differs. Keep credentials outside command lines and logs, and use separate writable session state and save paths.
+
+## First modes and maps
+
+| Mode | Initial scope | Later scope |
+|---|---|---|
+| Free-for-all deathmatch | 2–4 players on a bounded part of Innsmouth Town Square from `02_STREETS_ONE_PT1`. Candidate backup is Jail Break `04_JAIL_BREAK`. Configure spawn points, pickups, respawn, scoreboard, and timed or score-limited rounds. | Team Deathmatch after the shared round rules work, expanded rotation, and dedicated hosting for public matches. |
+| Co-op | Two players in a self-contained scenario in `01_HOUSE` or another level that can start safely. One shared objective, a host-driven AI encounter, doors and pickups, and a shared checkpoint. | Adapt campaign chapters individually after auditing Jack-only references, dialogues, cinematics, quest items, scripted deaths and transitions. |
+
+Deathmatch should load the chosen stock map and its multiplayer overlay directly. Limit play to the authored arena and keep campaign starts, exits, quest scripts and saves out of the round. Verify the map enters and resets cleanly regardless of previous campaign progress. Town Square is a geography candidate rather than a confirmed arena. Its map family lacks the combat-position data discussed in the Recomp fix, so it is a better first candidate for an AI-free round than for a co-op AI encounter. [Level scripts and split maps](https://github.com/coreydwillis/DCoTE-mods/blob/main/docs/studio/levels.md) · [Recomp combat-position fix](https://github.com/coreydwillis/DCotE-Recomp/pull/16)
+
+Co-op should first use a listen host with a persistent checkpoint owned by the host. Both players should see each interaction and objective update once. A guest disconnect must not strand a key item or trigger. At a party wipe, reload the shared checkpoint. If the host leaves, end the session cleanly and resume from that checkpoint after hosting again. Host migration and playing the full unmodified campaign are later decisions.
+
+## Gates and ownership
+
+| Gate | What must be demonstrated | Tracker |
+|---|---|---|
+| Runtime feasibility | Two independent actors, a level that loads and resets, isolated camera and save state, and a written decision on headless feasibility. | [Runtime adapter](https://github.com/coreydwillis/DCotE-Recomp/issues/18) |
+| Cross-platform link | Windows x86 client and Linux x86-64 runtime exchange data on a common protocol, followed by macOS arm64. Version mismatch fails before map load. | [Transport and protocol](https://github.com/coreydwillis/DCotE-Recomp/issues/17) |
+| First map | A stock map starts from supplied game data and loads the same data-only overlay on each supported runtime. Play area, collision, starts, and exits validate. | [Mod Studio tooling](https://github.com/coreydwillis/DCoTE-mods/issues/80) |
+| Playable deathmatch | Two clients complete and replay a round. Hits, pickups, score and respawns agree. Check four connections and reconnect next. | [Deathmatch](https://github.com/coreydwillis/DCotE-Recomp/issues/21) |
+| Playable co-op | Two players advance and finish the same objective, recover from a wipe, and reconnect without duplicating rewards or touching campaign saves. | [Co-op](https://github.com/coreydwillis/DCotE-Recomp/issues/19) |
+| User-facing flow | Host and Join work from the native launcher and CLI, with an understandable failure for incompatible data or runtime. | [Launcher](https://github.com/coreydwillis/DCotE-Launcher/issues/163) |
+| Cross-play validation | Test every mixed OS pair, at least one same-platform pair for each OS, Linux Flatpak, and a loss/jitter soak. For a first WAN test, try 100 ms round-trip time, 20 ms jitter and 2% packet loss. Log disconnect causes, tick timing and bandwidth. Prove a dedicated server can run unattended before public competition. | [Hosting and release gates](https://github.com/coreydwillis/DCotE-Recomp/issues/20) |
+
+Each player and server operator supplies a supported copy of the game. Distribute project code, protocol data, and original overlay definitions. Keep stock maps, audio, textures, executables and generated native game code on the owner's system. Recomp currently documents its framework as MIT and notes that CoC-Recomp and MTSR lack a stated license. Confirm upstream permission and distribution terms before publishing any new Recomp-derived multiplayer runtime or server package. [Recomp licensing notes](https://github.com/coreydwillis/DCotE-Recomp#readme)

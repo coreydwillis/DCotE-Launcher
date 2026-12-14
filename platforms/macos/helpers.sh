@@ -28,6 +28,10 @@ if [ ! -x helpers/innoextract ]; then
     for n in 1 2 3; do patch -s -p1 -d "$work/innoextract-1.9" < "$work/$n.patch"; done
     cmake -S "$work/innoextract-1.9" -B "$work/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=26.0 \
         -DUSE_STATIC_LIBS=ON -DCMAKE_PREFIX_PATH="$(brew --prefix)" > "$work/log" 2>&1 || { cat "$work/log"; exit 1; }
+    # link Homebrew's static libraries: its boost names the dynamic ones of xz and zstd
+    link="$work/build/CMakeFiles/innoextract.dir/link.txt"
+    sed -E -i '' "s#($(brew --prefix)/[^ ]*)\.dylib#\1.a#g" "$link"
+    cat "$link"
     cmake --build "$work/build" > "$work/log" 2>&1 || { tail -50 "$work/log"; exit 1; }
     # it must run on a Mac without Homebrew
     if otool -L "$work/build/innoextract" | tail -n +2 | grep -v -E "^\s*/(usr/lib|System)/"; then
@@ -36,6 +40,7 @@ if [ ! -x helpers/innoextract ]; then
     strip "$work/build/innoextract"
     cp "$work/innoextract-1.9/LICENSE" helpers/licenses/innoextract-zlib.txt
     cp "$(brew --prefix xz)/COPYING.0BSD" helpers/licenses/xz-0BSD.txt 2> /dev/null || cp "$(brew --prefix xz)/COPYING" helpers/licenses/xz.txt
+    cp "$(brew --prefix zstd)/LICENSE" helpers/licenses/zstd-BSD.txt
     curl -fsSL -o helpers/licenses/Boost.txt https://www.boost.org/LICENSE_1_0.txt
     cp "$work/build/innoextract" helpers/
     rm -rf "$work"

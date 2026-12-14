@@ -13,7 +13,7 @@ gi.require_version("Adw", "1")
 gi.require_version("Graphene", "1.0")
 from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk  # noqa: E402
 
-from ..core import config, data, game, i18n, modpacks, options as game_options, settings, tools  # noqa: E402
+from ..core import config, data, dub, game, i18n, modpacks, options as game_options, settings, tools  # noqa: E402
 from ..core.i18n import t  # noqa: E402
 from .pages import PAGES, Page, game_folder_row  # noqa: E402
 from .widgets import Rows, action, button, esc, group, open_folder, open_uri  # noqa: E402
@@ -370,6 +370,32 @@ class LauncherWindow(Adw.ApplicationWindow):
             self.change_options(edit)
 
     # ---- mod packs ----
+
+    def browse_dub(self, folder: bool) -> None:
+        """The Czech dub that the player downloaded: its .zip, or its unpacked folder."""
+        if folder:
+            def done(dialog, result):
+                try:
+                    chosen = dialog.select_folder_finish(result)
+                except GLib.Error:
+                    return                    # cancelled
+                if chosen and chosen.get_path():
+                    self.add_dub(Path(chosen.get_path()))
+
+            Gtk.FileDialog(title=t("dub_folder"), modal=True).select_folder(self, None, done)
+        else:
+            self._browse_file(t("dub_zip"), "zip", self.add_dub)
+
+    def add_dub(self, source: Path) -> None:
+        def done(found):
+            if found:
+                self.change({"czech_voices": 1})
+            else:
+                self.report(t("dub_voice"), t("dub_invalid"))
+
+        if self.game_dir:
+            self._start(t("dub_working"), "", t("dub_voice"), lambda job: dub.add(self.game_dir, source, job), done,
+                        pulse=source.is_dir())
 
     def show_mods(self) -> None:
         folder = game.find_file(self.game_dir, "mods/ModPacks") or self.game_dir / "mods/ModPacks"

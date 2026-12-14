@@ -160,6 +160,48 @@ final class LauncherCoreTests: XCTestCase {
 
     // ---- settings ----
 
+    func testCzechDub() async throws {
+        let game = try makeGame("g"), voices = game.appendingPathComponent("mods/.VoicePacks/Czech/Pc Sound/Voice")
+        func make(_ name: String, _ files: [String: String]) throws -> URL {
+            let folder = tmp.appendingPathComponent(name)
+            for (file, text) in files {
+                let url = folder.appendingPathComponent(file)
+                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try Data(text.utf8).write(to: url)
+            }
+            return folder
+        }
+        func zip(_ folder: URL) async throws -> URL {
+            let file = tmp.appendingPathComponent(folder.lastPathComponent + ".zip")
+            let result = try await Tool.run(URL(fileURLWithPath: "/usr/bin/ditto"), ["-c", "-k", folder.path, file.path]) { _ in }
+            XCTAssertEqual(result.status, 0)
+            return file
+        }
+        func exists(_ name: String) -> Bool { FileManager.default.fileExists(atPath: voices.appendingPathComponent(name).path) }
+
+        let music = try await zip(make("music", ["Pc Sound/Music/a.ogg": "OggS"])), none = try await zip(make("none", ["a.txt": "x"]))
+        for wrong in [music, none] {
+            let added = try await CzechDub.add(wrong, to: game)
+            XCTAssertFalse(added)
+        }
+        XCTAssertFalse(CzechDub.isAvailable(game))
+
+        let good = ["Pc Sound/Voice/GLOBAL/000001.ogg": "OggS one", "Pc Sound/Voice/01_HOUSE/000002.ogg": "OggS two"]
+        let first = try await CzechDub.add(zip(make("good", good.merging(["Pc Sound/Voice/GLOBAL/run.exe": "MZ"]) { a, _ in a })), to: game)
+        XCTAssertTrue(first && CzechDub.isAvailable(game) && exists("GLOBAL/000001.ogg") && !exists("GLOBAL/run.exe"))
+
+        let broken = try make("broken", good.merging(["Pc Sound/Voice/GLOBAL/000003.ogg": "not a sound"]) { a, _ in a })
+        do {
+            _ = try await CzechDub.add(broken, to: game)
+            XCTFail("a file that is no sound was added")
+        } catch is LauncherError {}
+        XCTAssertTrue(exists("GLOBAL/000001.ogg"))
+
+        let second = try await CzechDub.add(make("new", ["Voice/GLOBAL/000009.ogg": "OggS", "Voice/01_HOUSE/000002.ogg": "OggS"]), to: game)
+        XCTAssertTrue(second && exists("GLOBAL/000009.ogg") && !exists("GLOBAL/000001.ogg"))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: game.appendingPathComponent("mods/.VoicePacks").path), ["Czech"])
+    }
+
     func testSettingsAreReadAsTheGameReadsThem() {
         let s = GameSettings(text: "# comment\r\nbloom=2\r\nanti_aliasing=9\nhdr=x\n  modern_mouse=0\nsubtitle_color=-1\nunknown=1\n")
         XCTAssertEqual(2, s[.bloom])

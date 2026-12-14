@@ -298,6 +298,30 @@ private struct ControllerRows: View {
 
 // ---- game ----
 
+/// The voices: the game's own, or the Czech dub after the player has added it.
+private struct VoiceRows: View {
+    @Environment(LauncherModel.self) private var model
+
+    var body: some View {
+        let added = CzechDub.isAvailable(model.gameFolder)
+        Picker(selection: Binding { added ? model.settings[.czechVoices] : 0 } set: { model.change([.czechVoices: $0]) }) {
+            Text(t("dub_original")).tag(0)
+            if added { Text(verbatim: "Čeština (dabing)").tag(1) }
+        } label: {
+            RowText("dub_voice", "dub_note")
+        }
+        if !model.simple {
+            HStack {
+                Spacer()
+                Link(t("dub_download"), destination: Product.url("czechDub"))
+                Button(t("dub_zip")) { model.addCzechDub(folder: false) }
+                Button(t("dub_folder")) { model.addCzechDub(folder: true) }
+            }
+            .disabled(model.gameFolder == nil || model.working)
+        }
+    }
+}
+
 struct GamePage: View {
     @Environment(LauncherModel.self) private var model
     @State private var custom = false
@@ -325,6 +349,7 @@ struct GamePage: View {
     var body: some View {
         Section {
             Choice(.language, "ga_lang", values: [(0, "English"), (1, "Deutsch"), (2, "Français")])
+            VoiceRows()
         }
         Section(t("ga_startup_group")) {
             Picker(selection: introChoice) {

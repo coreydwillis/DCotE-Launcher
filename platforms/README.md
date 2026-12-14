@@ -28,7 +28,6 @@ The macOS and Linux versions have the options and fixes of the Windows launcher,
 | 5.1 surround, or stereo for headphones | 5.1 surround, or spatial audio for headphones | 5.1 surround, or spatial audio for headphones |
 | Borderless window | Full screen already works this way | Full screen already works this way |
 | Large memory, single core, and crash dumps | Not needed. The game is native code for Apple silicon | Not needed. The game is native 64-bit code |
-| Czech dub | Not available yet | Not available yet |
 
 Settings are saved right away, and apply the next time you start the game.
 

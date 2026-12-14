@@ -14,7 +14,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 REPO = HERE.parent.parent.parent
 
-from dcote_launcher.core import config, data, game, i18n, modpacks, options, settings, tools  # noqa: E402
+from dcote_launcher.core import config, data, dub, game, i18n, modpacks, options, settings, tools  # noqa: E402
 
 SIGS = [bytes.fromhex(s.replace("??", "90").replace(" ", "")) for s in (
     "8B 4C 24 18 BF 01 00 00 00 C7",
@@ -236,6 +236,60 @@ class OptionsTests(unittest.TestCase):
         self.assertEqual((True, 0xC8), options.key_of(103))      # arrow up
         self.assertEqual((True, 0x9D), options.key_of(97))       # right Ctrl
         self.assertIsNone(options.key_of(240))
+
+
+class DubTests(unittest.TestCase):
+    """The Czech dub, with made-up files: the same cases as tests/czech_dub_test.ps1"""
+    GOOD = {"Pc Sound/Voice/GLOBAL/000001.ogg": b"OggS one", "pc sound/voice/01_house/000002.ogg": b"OggS two"}
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.game = make_game(self.tmp / "game")
+        self.voices = self.game / "mods/.VoicePacks/Czech/Pc Sound/Voice"
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def add(self, files, job=None):
+        import zipfile
+        file = self.tmp / "dub.zip"
+        with zipfile.ZipFile(file, "w") as z:
+            for name, content in files.items():
+                z.writestr(name, content)
+        return dub.add(self.game, file, job or tools.Job())
+
+    def test_zip(self):
+        self.assertFalse(self.add({"Pc Sound/Music/a.ogg": b"OggS"}))
+        self.assertFalse(dub.available(self.game))
+        self.assertTrue(self.add({**self.GOOD, "Pc Sound/Voice/GLOBAL/run.exe": b"MZ", "Pc Sound/Voice/../../../evil.ogg": b"OggS"}))
+        self.assertTrue(dub.available(self.game))
+        self.assertEqual(b"OggS one", (self.voices / "GLOBAL/000001.ogg").read_bytes())
+        self.assertTrue((self.voices / "01_house/000002.ogg").exists())      # in the same Voice folder
+        self.assertEqual([], [f for f in self.tmp.rglob("*") if f.name in ("run.exe", "evil.ogg")])
+
+    def test_old_one_stays(self):
+        self.assertTrue(self.add(self.GOOD))
+        with self.assertRaises(tools.LauncherError):
+            self.add({**self.GOOD, "Pc Sound/Voice/GLOBAL/000003.ogg": b"not a sound"})
+        job = tools.Job()
+        job.cancel()
+        with self.assertRaises(tools.Cancelled):
+            self.add(self.GOOD, job)
+        (self.tmp / "dub.zip").write_bytes(b"no zip")
+        with self.assertRaises(tools.LauncherError):
+            dub.add(self.game, self.tmp / "dub.zip", tools.Job())
+        self.assertTrue((self.voices / "GLOBAL/000001.ogg").exists())
+        self.assertEqual(["Czech"], [f.name for f in (self.game / "mods/.VoicePacks").iterdir()])
+
+    def test_folder(self):
+        self.assertTrue(self.add(self.GOOD))
+        for name in ("GLOBAL/000009.ogg", "01_HOUSE/000002.ogg"):
+            file = self.tmp / "folder/Voice" / name
+            file.parent.mkdir(parents=True)
+            file.write_bytes(b"OggS new")
+        self.assertTrue(dub.add(self.game, self.tmp / "folder", tools.Job()))
+        self.assertTrue((self.voices / "GLOBAL/000009.ogg").exists())
+        self.assertFalse((self.voices / "GLOBAL/000001.ogg").exists())
 
 
 @unittest.skipIf(os.name == "nt", "needs sh")

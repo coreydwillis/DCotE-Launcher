@@ -48,6 +48,7 @@ public enum Setting: String, CaseIterable, Sendable {
     case controlDrift = "control_drift"
     // game
     case language
+    case czechVoices = "czech_voices"
     case saveTime24 = "save_time_24h"
     case legalSkip = "skip_legal_video"
     /// Bits: see IntroVideo

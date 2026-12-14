@@ -8,7 +8,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
-from ..core import data, options, settings, tools  # noqa: E402
+from ..core import data, dub, options, settings, tools  # noqa: E402
 from ..core.i18n import t  # noqa: E402
 from .keys import KeyDialog, typed  # noqa: E402
 from .widgets import Rows, action, button, esc, group  # noqa: E402
@@ -279,10 +279,23 @@ def _game(page: Page):
         check.connect("toggled", toggled)
         videos.append(rows.shown_when(row, lambda: get() == -1))
 
+    # the voices: the game's own, or the Czech dub after the player has added it
+    rows.keys.append("czech_voices")
+    voices = rows.choice_of(t("dub_voice"), t("dub_note"),
+                            lambda: [(0, t("dub_original"))] + [(1, "Čeština (dabing)")] * dub.available(win.game_dir),
+                            lambda: win.settings["czech_voices"] if dub.available(win.game_dir) else 0,
+                            lambda value: win.change({"czech_voices": value}))
+    get_dub = action(t("dub_download"), "", button(t("dub_zip"), lambda: win.browse_dub(False)),
+                     button(t("dub_folder"), lambda: win.browse_dub(True)))
+    get_dub.add_prefix(Gtk.Image(icon_name="adw-external-link-symbolic"))
+    get_dub.set_activatable(True)
+    get_dub.connect("activated", lambda _row: win.open_uri(dub.download_page()))
+
     saves = group(t("ga_saves_group"), "", rows.switch("save_time_24h", "ga_savetime", "mac_savetime_note"),
                   action(t("ga_saves"), "", button(t("mac_show"), win.show_saves)))
     page.add(
-        group("", "", rows.choice("language", "ga_lang", "", [(0, "English"), (1, "Deutsch"), (2, "Français")])),
+        group("", "", rows.choice("language", "ga_lang", "", [(0, "English"), (1, "Deutsch"), (2, "Français")]), voices,
+              rows.shown_when(get_dub, lambda: not win.simple)),
         group(t("ga_startup_group"), "", intro, *videos,
               rows.shown_when(rows.switch("skip_legal_video", "ga_legal_skip", "ga_legal_skip_desc"), lambda: not win.simple)),
         group(t("ga_gameplay_group"), "",

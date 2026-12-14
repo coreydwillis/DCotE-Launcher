@@ -39,6 +39,7 @@
   "view_distortion": [0, 100, 100],
   "control_drift": [0, 100, 100],
   "language": [0, 2, 0],
+  "czech_voices": [0, 1, 0],
   "save_time_24h": [0, 1, 1],
   "skip_legal_video": [0, 1, 1],
   "skip_intro_videos": [0, 31, 3],

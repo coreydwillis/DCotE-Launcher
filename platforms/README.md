@@ -23,7 +23,7 @@ The macOS and Linux versions have the options and fixes of the Windows launcher,
 
 | Windows | macOS | Linux |
 |---|---|---|
-| MSAA | MetalFX and MTSR anti-aliasing and upscaling | Not available yet |
+| MSAA | MetalFX and MTSR anti-aliasing and upscaling | MSAA |
 | ReShade and shader profiles | Not available. Ambient occlusion, global illumination, bloom, contact shadows, tone mapping, and HDR are built in | Not available |
 | Surround sound | Stereo, or spatial audio for headphones | Stereo, or spatial audio for headphones |
 | Borderless window | Full screen already works this way | Full screen already works this way |

@@ -138,6 +138,8 @@ def _graphics(page: Page):
                       or (win.settings["character_lighting"] == 0 and win.settings["xbox_lighting"] == 1))
     page.add(
         group(t("gfx_quality"), "",
+              # in the program for Linux, 1 to 3 are the game's own MSAA
+              rows.choice("anti_aliasing", "gfx_aa", "gfx_msaa_desc", [(0, t("gfx_off")), (1, "2x MSAA"), (2, "4x MSAA"), (3, "8x MSAA")]),
               rows.choice("anisotropic_filtering", "gfx_af", "",
                           [(0, t("gfx_af_off")), (2, t("gfx_af_x", 4)), (3, t("gfx_af_x", 8)), (4, t("gfx_af_x", 16))]),
               rows.choice("xbox_brightness", "enh_brightness", "enh_brightness_desc", [(0, "PC"), (1, "Xbox")]),

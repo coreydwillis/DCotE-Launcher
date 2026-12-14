@@ -175,6 +175,9 @@ since `main` and a translation didn't. `build.ps1` and every pull request run it
 
 The macOS and Linux launchers have the same languages. `platforms\tools\sync_strings.py` copies the texts.
 
+When you add a setting, also add it to `platforms\shared\windows_settings.json`: its name on macOS and Linux, or why it
+isn't there. `platforms\tools\check_settings.py` compares the settings and their defaults.
+
 ## Repository Layout
 
 | Path | Contents |

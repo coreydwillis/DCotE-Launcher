@@ -1,4 +1,5 @@
-# Checks that the launcher and Mod Studio use the same mod-pack code.
+# Checks that the launcher and Mod Studio use the same mod-pack code, and that the macOS and Linux launchers have the
+# settings and texts of the Windows launcher.
 name: Shared Sources
 
 on:
@@ -18,3 +19,7 @@ jobs:
       - name: Compare the code shared with DCoTE Mod Studio
         shell: pwsh
         run: ./tests/shared_sources_test.ps1
+      - name: The macOS and Linux launchers have the texts of Windows
+        run: python3 platforms/tools/sync_strings.py --check
+      - name: The macOS and Linux launchers have the settings of Windows
+        run: python3 platforms/tools/check_settings.py

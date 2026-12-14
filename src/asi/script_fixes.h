@@ -55,6 +55,14 @@ static __declspec(naked) void no_waypoints(void)
     }
 }
 
+static void put_jump(BYTE *at, void *to)
+{
+    BYTE jump[5] = { 0xE9 };
+    DWORD rel = (DWORD)to - ((DWORD)at + 5);
+    memcpy(jump + 1, &rel, 4);
+    write_code(at, jump, 5);
+}
+
 static void patch_waypoints(BYTE *base, DWORD size)
 {
     /* cmp edi, edx; jb; push 157h (the failed check) ... pop edi; pop esi; mov eax, ebx; pop ebx; add esp, 0Ch; ret 10h */
@@ -64,13 +72,62 @@ static void patch_waypoints(BYTE *base, DWORD size)
         !cheat_check(base, size, 0x1C0120, end, sizeof(end)))
         return;
     waypoints_end = base + 0x1C0120;
-    {
-        BYTE jump[5] = { 0xE9 };
-        DWORD rel = (DWORD)no_waypoints - ((DWORD)base + 0x1C00E9 + 5);
-        memcpy(jump + 1, &rel, 4);
-        write_code(base + 0x1C00E9, jump, 5);
-    }
+    put_jump(base + 0x1C00E9, no_waypoints);
     logm("scripts: GetWaypointsInRange guard installed");
+}
+
+/* Each character has a list of 8 attackers and one of 8 melee threats. The checks for a full list do nothing in the
+ * release build, so a ninth attacker wrote before its list, and a ninth threat over the list's own count. Leave it out:
+ * an attacker's place is free again a moment after its last attack, and the threats are counted anew each time. */
+static BYTE *attacker_add, *threat_add;
+
+/* 0x592971: eax is the first free place of the list, or -1 */
+static __declspec(naked) void check_attackers(void)
+{
+    __asm {
+        test eax, eax
+        js full
+        xorps xmm0, xmm0
+        mov edi, eax
+        jmp dword ptr [attacker_add]
+    full:
+        pop edi
+        pop esi
+        pop ebp
+        pop ecx
+        ret 8
+    }
+}
+
+/* 0x592D4C: the list at esi has 7 threats or more */
+static __declspec(naked) void check_threats(void)
+{
+    __asm {
+        cmp dword ptr [esi + 0E0h], 8
+        jae full
+        jmp dword ptr [threat_add]
+    full:
+        pop esi
+        ret 4
+    }
+}
+
+static void patch_attackers(BYTE *base, DWORD size)
+{
+    /* xorps xmm0, xmm0; mov edi, eax; lea eax, [eax+eax*4]; lea eax, [esi+eax*4+18h] */
+    static const BYTE attacker[] = { 0x0F, 0x57, 0xC0, 0x8B, 0xF8, 0x8D, 0x04, 0x80, 0x8D, 0x44, 0x86, 0x18 };
+    /* cmp dword [esi+0E0h], 7; jb; push 3E2h */
+    static const BYTE threat[] = {
+        0x83, 0xBE, 0xE0, 0x00, 0x00, 0x00, 0x07, 0x72, 0x17, 0x68, 0xE2, 0x03, 0x00, 0x00
+    };
+    if (!cheat_check(base, size, 0x192971, attacker, sizeof(attacker)) ||
+        !cheat_check(base, size, 0x192D43, threat, sizeof(threat)))
+        return;
+    attacker_add = base + 0x192976;
+    threat_add = base + 0x192D63;
+    put_jump(base + 0x192971, check_attackers);
+    put_jump(base + 0x192D4C, check_threats);
+    logm("scripts: attacker and threat list guards installed");
 }
 
 static void patch_script_fixes(BYTE *base, DWORD size)
@@ -83,6 +140,7 @@ static void patch_script_fixes(BYTE *base, DWORD size)
         0xE8, 0xD2, 0x4E, 0xFF, 0xFF, 0x80, 0x78, 0x41, 0x00, 0x75, 0x15, 0xB9, 0x54, 0xA5, 0x8A, 0x00
     };
     patch_waypoints(base, size);
+    patch_attackers(base, size);
     if (!cheat_check(base, size, 0x1B60E3, lookup_and_read, sizeof(lookup_and_read)) ||
         !cheat_check(base, size, 0x1B60F8, result_setup, sizeof(result_setup)))
         return;

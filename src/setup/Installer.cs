@@ -51,6 +51,23 @@ namespace CoCHD
         const string MovementPackManifest = @"mods\ModPacks\dcote-launcher-fast-as-fuck\modpack.json";
         const string EnemyPackManifest = @"mods\ModPacks\dcote-launcher-snail-mail\modpack.json";
 
+        /// <summary>Deletes a built-in pack on uninstall. A copy the player has edited stays.</summary>
+        void RemoveBuiltInPack(string dir, string name)
+        {
+            var path = Path.Combine(dir, name);
+            if (!File.Exists(path))
+                return;
+            using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(Resource + name.Replace('\\', '/')))
+            using (var ms = new MemoryStream())
+            {
+                s.CopyTo(ms);
+                if (!File.ReadAllBytes(path).SequenceEqual(ms.ToArray()))
+                    return;
+            }
+            Delete(path);
+            Trees.DeleteEmpty(Path.GetDirectoryName(path), dir);
+        }
+
         static bool KeepExistingPayload(string relative, string path)
         {
             if (!File.Exists(path))
@@ -321,6 +338,8 @@ namespace CoCHD
             RemoveLegacyLauncher(dir);
             RemoveLegacyWidescreenPlugin(dir);
             RemoveModPacks(dir);
+            foreach (var name in new[] { MovementPackManifest, EnemyPackManifest })
+                RemoveBuiltInPack(dir, name);
             // the launcher's copies of the Czech dub and (up to 0.4.22) of a texture pack, and the ReShade files it added (its list is in _HDPatch)
             Trees.Delete(Path.Combine(dir, @"mods\.VoicePacks"));
             Trees.Delete(Path.Combine(dir, @"mods\.TexturePacks"));

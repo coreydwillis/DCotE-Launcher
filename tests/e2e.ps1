@@ -113,10 +113,15 @@ try {
     'Engine\reshade-shaders\Shaders\a.fx' | Set-Content "$GameCopy\_HDPatch\ReShade-files.txt"
 
     "== uninstall (Apps & Features path: the copy in _HDPatch)"
+    $edited = "$GameCopy\mods\ModPacks\dcote-launcher-snail-mail\modpack.json"
+    Add-Content -LiteralPath $edited -Value ' '      # a pack the player has changed
     $p = Start-Process "$GameCopy\_HDPatch\DCotELauncher_Setup.exe" -ArgumentList '/uninstall', '/silent' -Wait -PassThru
     Start-Sleep -Milliseconds 500
     while (Get-Process DCotELauncher_Uninstall -ErrorAction SilentlyContinue) { Start-Sleep -Milliseconds 300 }
     Get-Content $log -Encoding UTF8 | Select-String '^!!' | ForEach-Object { "      log: $_" }
+    Check (Test-Path $edited) 'an edited built-in pack stays'
+    Remove-Item (Split-Path $edited) -Recurse
+    Check (-not (Test-Path "$GameCopy\mods\ModPacks\dcote-launcher-fast-as-fuck")) 'an unchanged built-in pack is removed'
     $after = Snap $GameCopy
     $diff = Compare-Object $before $after | ForEach-Object { '{0} {1}' -f $_.SideIndicator, $_.InputObject }
     Check (@($diff).Count -eq 0) 'game folder byte-identical to the start'

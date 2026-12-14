@@ -10,7 +10,7 @@ This is a proposal for private cross-platform multiplayer in Call of Cthulhu: Da
 | DCoTE Recomp | Runs the supported GOG game natively on Apple silicon with Metal and on Linux with SDL3 and DXVK. The Bazzite Flatpak game path has been exercised. Broader Linux validation is still tracked. | Put native gameplay hooks and simulation integration here. Confirm playable headless operation separately from the existing diagnostics. |
 | DCoTE Mod Studio | Windows, macOS, and Linux editor and CLI. Levels can inspect original maps and author data-only mod packs. Native Run uses Recomp. The SteamOS/Bazzite Studio Flatpak can bundle its own copy of Recomp. | Use Levels to place spawn points, pickups, and boundaries and validate multiplayer overlays. Test sandbox paths and matching runtime versions. |
 
-Sources for platform status are the [Launcher README](https://github.com/coreydwillis/DCotE-Launcher), [Mod Studio platform guide](https://github.com/coreydwillis/DCoTE-mods/blob/main/docs/macos-linux.md), [Recomp README](https://github.com/coreydwillis/DCotE-Recomp), and the [Linux game test report](https://github.com/coreydwillis/DCotE-Launcher/issues/129). The Launcher platform guide still contains earlier wording that predates the Bazzite confirmation.
+Sources for platform status are the [Launcher README](https://github.com/coreydwillis/DCotE-Launcher), [Mod Studio platform guide](https://github.com/coreydwillis/DCoTE-mods/blob/main/docs/macos-linux.md), [Recomp README](https://github.com/coreydwillis/DCotE-Recomp), and the [Linux game test report](https://github.com/coreydwillis/DCotE-Launcher/issues/129). The planned modes, characters and rules are in [Multiplayer Modes](multiplayer-modes.md).
 
 ## Where the code belongs
 

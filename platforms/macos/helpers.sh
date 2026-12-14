@@ -48,13 +48,13 @@ fi
 
 value() { sed -n "s/^ *\"$1\": \"\(.*\)\",*$/\1/p" recomp.json; }
 version=$(value version)
-if [ -n "$version" ] && [ "$(cat helpers/recomp-version 2> /dev/null)" != "$version" ]; then
+if [ -n "$version" ] && [ "$(cat helpers/recomp-version 2> /dev/null)" != "$(value sha256)" ]; then
     echo "== DCoTE Recomp $version"
     get "https://github.com/coreydwillis/DCotE-Recomp-macOS/releases/download/$version/$(value file)" "$(value sha256)" helpers/recomp.zip
     rm -rf "helpers/DCoTE Recomp.app"
     ditto -x -k helpers/recomp.zip helpers
     rm helpers/recomp.zip
-    echo "$version" > helpers/recomp-version
+    value sha256 > helpers/recomp-version
 fi
 
 mods=1e8651f   # DCoTE-mods, v0.6.15 with the padding of shortened settings

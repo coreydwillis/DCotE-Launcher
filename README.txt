@@ -142,7 +142,7 @@ Notes
 
 Versions
 --------
-  0.5.4  Linux: the game's window no longer stays blank, and the Flatpak asks for fewer permissions.
+  0.5.4  Linux: the Flatpak asks for fewer permissions.
          The setup's file name has the version and the system, as the other downloads do.
   0.5.3  One release for Windows, macOS, and Linux. Mod packs use dcotemod 0.7.0.
   0.5.2  Fast as Fuck multiplies the two jump speeds by 2 instead of 5. Removed the cheat that

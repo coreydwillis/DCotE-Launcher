@@ -107,8 +107,8 @@ and settings stay in `~/.local/share/dcote-recomp`.
 ## Install on SteamOS or Bazzite
 
 The `SteamOS_Bazzite.flatpak` file has everything the launcher needs. It's made for the Steam Deck and other devices with
-SteamOS, for the KDE and GNOME editions of Bazzite, and for other systems with Flatpak. It hasn't been
-tried on SteamOS or Bazzite yet.
+SteamOS, for the KDE and GNOME editions of Bazzite, and for other systems with Flatpak. The launcher
+opens on Bazzite, but the game showed only a blank window there with version 0.5.3.
 
 1. On SteamOS, hold the power button and select **Switch to Desktop**.
 2. Download `DCoTE_Launcher_<version>_SteamOS_Bazzite.flatpak` from

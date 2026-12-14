@@ -68,12 +68,16 @@ public enum ModPackReader {
             let process = Process(), pipe = Pipe()
             process.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
             process.arguments = ["-p", zip.path, path]
+            process.standardInput = FileHandle.nullDevice    // else it can ask for a password
             process.standardOutput = pipe
             process.standardError = FileHandle.nullDevice
             guard (try? process.run()) != nil else { return nil }
-            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            // a small zip can unpack to far more than the memory
+            var data = Data()
+            while data.count <= 4 << 20, let part = try? pipe.fileHandleForReading.read(upToCount: 1 << 16), !part.isEmpty { data += part }
+            if data.count > 4 << 20 { process.terminate() }
             process.waitUntilExit()
-            if let doc = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let id = doc["id"] as? String { return id }
+            if data.count <= 4 << 20, let doc = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let id = doc["id"] as? String { return id }
         }
         return nil
     }

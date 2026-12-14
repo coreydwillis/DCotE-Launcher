@@ -170,13 +170,21 @@ def _norm_ai(value) -> str:
     return "yes" if v in ("yes", "y", "true", "1") else "no" if v in ("no", "n", "false", "0") else ""
 
 
+# What a file from someone else can raise: not JSON, nested too deeply, or a number where a list should be
+_BAD_FILE = (OSError, ValueError, TypeError, AttributeError, RecursionError)
+
+
 def read_pack(folder: Path) -> ModPack:
     try:
-        doc = json.loads((folder / "modpack.json").read_text(encoding="utf-8-sig"))
-        if not isinstance(doc, dict):
-            raise ValueError("modpack.json is not an object")
-    except (OSError, ValueError) as e:
+        return _read_pack(folder)
+    except _BAD_FILE as e:
         return ModPack(id=folder.name, name=folder.name, broken=str(e))
+
+
+def _read_pack(folder: Path) -> ModPack:
+    doc = json.loads((folder / "modpack.json").read_text(encoding="utf-8-sig"))
+    if not isinstance(doc, dict):
+        raise ValueError("modpack.json is not an object")
     return ModPack(
         id=str(doc.get("id") or folder.name),
         name=str(doc.get("name") or folder.name),
@@ -247,7 +255,7 @@ def list_packs(game_folder) -> List[ModPack]:
             doc = json.loads(state.read_text(encoding="utf-8-sig"))
             enabled = {str(x) for x in doc.get("enabled") or []}
             order = [str(x) for x in doc.get("order") or []]
-        except (OSError, ValueError, AttributeError):
+        except _BAD_FILE:
             pass
     for p in packs:
         p.enabled = p.id in enabled

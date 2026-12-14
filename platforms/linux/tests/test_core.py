@@ -201,6 +201,17 @@ class ModPackTests(unittest.TestCase):
         p = next(p for p in modpacks.list_packs(self.game) if p.id == "bad")
         self.assertEqual("can't be read", p.summary())
 
+    def test_wrong_kinds_of_values(self):
+        """A pack from someone else can't keep the launcher from starting."""
+        packs = self.game / "mods/ModPacks"
+        for i, text in enumerate(['{"tags": 5}', '{"settings": 1}', '{"settings": [{"values": 3}]}', '{"levels": 7}', "[" * 100000, "[]", "\ufeff5"]):
+            (packs / f"odd{i}").mkdir()
+            (packs / f"odd{i}" / "modpack.json").write_text(text, encoding="utf-8")
+        (packs / "modpacks.json").write_text('{"enabled": 1, "order": 2}')
+        odd = [p for p in modpacks.list_packs(self.game) if p.id.startswith("odd")]
+        self.assertEqual(7, len(odd))
+        self.assertTrue(all(p.broken for p in odd))
+
     def test_no_game(self):
         self.assertEqual([], modpacks.list_packs(None))
 
@@ -473,6 +484,21 @@ class TextAndConfigTests(unittest.TestCase):
     def test_versions(self):
         self.assertTrue(tools.is_newer("0.10.0", "0.9.1"))
         self.assertFalse(tools.is_newer("0.5.1", "0.5.1"))
+
+    def test_newest_release(self):
+        import io
+        repo = data.product()["repo"]
+
+        def ask(page, *files, flatpak=""):
+            answer = io.BytesIO(json.dumps({"tag_name": "v9.0.0", "html_url": page, "assets": [{"name": f} for f in files]}).encode())
+            with mock.patch("urllib.request.urlopen", return_value=answer), mock.patch.dict(os.environ, {"FLATPAK_ID": flatpak}):
+                return tools.newest_release()
+        page = repo + "/releases/tag/v9.0.0"
+        self.assertEqual(("9.0.0", page), ask(page, "DCoTE_Launcher_9.0.0_Linux.tar.xz"))
+        self.assertIsNone(ask(page, "DCoTE_Launcher_9.0.0_Linux.tar.xz", flatpak="x"))
+        self.assertEqual(("9.0.0", page), ask(page, "DCoTE_Launcher_9.0.0_SteamOS_Bazzite.flatpak", flatpak="x"))
+        with self.assertRaises(ValueError):
+            ask("https://github.com/someone/else", "DCoTE_Launcher_9.0.0_Linux.tar.xz")
 
     def test_languages(self):
         texts = data.load("strings.json")

@@ -142,6 +142,9 @@ Notes
 
 Versions
 --------
+  0.5.5  Mods that shorten the game's settings no longer crash it at start.
+         Limits for mod pack zips from other people. A damaged mod
+         pack no longer stops the Linux launcher.
   0.5.4  Linux: a fix for the game's blank window on Wayland, and fewer Flatpak permissions.
          Mod packs use dcotemod 0.7.1.
          The setup's file name has the version and the system, as the other downloads do.

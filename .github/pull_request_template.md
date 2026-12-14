@@ -8,6 +8,10 @@ Related issue:
 
 What you tested, and how. If the change affects the game, include the level or scene.
 
+## Other Systems
+
+For a fix: does the problem also exist on Windows, macOS, and Linux? Link the fix for each one, or say why it applies to one system only.
+
 ## Checklist
 
 Leave a box empty if it doesn't apply.

@@ -50,6 +50,7 @@ The maintainer reviews every contributed pull request before it's merged.
 
 - **No game content** - Don't submit game files, art, video, sound, scripts, or extracts from them, in pull requests or issues. File names, offsets, and short byte patterns are fine.
 - **Compatible licenses** - Only include code you wrote or code under a compatible license. Credit it in [CREDITS.md](CREDITS.md) and [THIRD-PARTY.txt](THIRD-PARTY.txt). Don't change the required notice in [LICENSE](LICENSE).
+- **Fixes for every system** - Check whether a fix also applies to the other systems. The launcher has separate code for Windows (`src`), macOS, and Linux (`platforms`). The game fixes are in `src\asi` for Windows, and in [DCoTE Recomp](https://github.com/coreydwillis/DCotE-Recomp) for macOS and Linux. Fix them together and link the pull requests. If a fix is for one system only, say why in the pull request.
 - **Safe installs** - Back up any game file the setup changes, and restore it on uninstall.
 - **Languages in sync** - The launcher is in English, German, Spanish, French, Japanese, and Czech. When you add or change a text in `src\common\Text.cs`, do it in every language in the same pull request. See [Languages](docs/development.md#languages). A check on GitHub fails when one is missing or outdated.
 - **Consistent design** - Build launcher pages from the controls in `src\common\Theme.cs`.

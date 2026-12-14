@@ -9,17 +9,18 @@ on macOS, and GTK 4 with libadwaita on Linux. The design follows the Windows lau
   and Steam on Linux. You can also choose the folder yourself.
 - **Check the game** - Tell the tested GOG release apart from compatible and unknown versions, the same way the
   Windows setup does.
-- **Show the pages** - Graphics, Sound, Mouse & Keyboard, Controller, and Game show an earlier set of the Windows
-  launcher's settings. They can't be changed yet.
+- **Change settings (macOS)** - Graphics, Sound, Mouse & Keyboard, Accessibility, and Game save the settings of the
+  macOS version of the game, which comes to the launcher later.
+- **Show the pages (Linux)** - An earlier set of the Windows launcher's settings. They can't be changed yet.
 - **Mods** - List the game's mod packs with their details.
 
-Installing the fixes, changing settings, and starting the game come later. See the [Roadmap](../docs/roadmap.md#macos-and-linux).
+Starting the game comes later. See the [Roadmap](../docs/roadmap.md#macos-and-linux).
 
 ## Requirements
 
 | System | Needs |
 |---|---|
-| macOS | macOS 13 or later, on Apple silicon or Intel. Building needs Xcode 15 or later |
+| macOS | macOS 26 or later, on Apple silicon. Building needs Xcode 26 or later. The game must be the GOG release 1.0(A) |
 | Linux | Python 3.10 or later, PyGObject, GTK 4.10 or later, and libadwaita 1.4 or later |
 
 ## Install on macOS
@@ -28,7 +29,8 @@ Installing the fixes, changing settings, and starting the game come later. See t
    [macOS and Linux workflow](https://github.com/coreydwillis/DCotE-Launcher/actions/workflows/platforms.yml), or
    build it yourself.
 2. Open the disk image and drag the app to **Applications**.
-3. The app isn't notarized. The first time, Control-click it and select **Open**.
+3. The app isn't notarized. The first time, open it, then go to **System Settings > Privacy & Security** and click
+   **Open Anyway**.
 
 To build it:
 
@@ -67,7 +69,7 @@ flatpak-builder --user --install --force-clean build-dir platforms/linux/flatpak
 | Folder | Contents |
 |---|---|
 | `shared/` | Texts, game data and product details, used by both launchers |
-| `macos/` | Swift package: `LauncherCore` (game search, version check, mod packs), the app and its tests |
+| `macos/` | Swift package: `LauncherCore` (game search, version check, settings, mod packs), the app, its icon and its tests |
 | `linux/` | Python package: `core` (no GTK) and `ui`, plus tests, the install script and the Flatpak manifest |
 | `tools/` | `make_demo_game.py`, a stand-in game folder with no game files, for tests and screenshots |
 

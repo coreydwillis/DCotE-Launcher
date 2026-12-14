@@ -21,15 +21,17 @@ enum Snapshot {
         }
         openSettings()
         await save("settings", folder)
-        NSApp.keyWindow?.close()
+        front?.close()
         AboutPanel.show()
         await save("about", folder)
         NSApp.terminate(nil)
     }
 
+    private static var front: NSWindow? { NSApp.orderedWindows.first(where: \.isVisible) }
+
     private static func save(_ name: String, _ folder: String) async {
         try? await Task.sleep(for: .seconds(1.5))
-        guard let window = NSApp.keyWindow ?? NSApp.windows.first(where: \.isVisible) else { return }
+        guard let window = front else { return }
         let dark = window.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         let dir = URL(fileURLWithPath: folder)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

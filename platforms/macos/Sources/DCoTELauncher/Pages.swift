@@ -21,12 +21,10 @@ struct PageView: View {
                 case .mods: EmptyView()
                 }
                 if !page.settings.isEmpty {
-                    Section {
-                        HStack {
-                            Spacer()
-                            Button(t("mac_defaults")) { model.restoreDefaults(page.settings) }
-                                .disabled(model.isDefault(page.settings))
-                        }
+                    Section {} footer: {
+                        Button(t("mac_defaults")) { model.restoreDefaults(page.settings) }
+                            .disabled(model.isDefault(page.settings))
+                            .frame(maxWidth: .infinity, alignment: .trailing)
                     }
                 }
             }

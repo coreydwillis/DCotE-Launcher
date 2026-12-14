@@ -27,7 +27,7 @@ enum Snapshot {
         NSApp.terminate(nil)
     }
 
-    private static var front: NSWindow? { NSApp.orderedWindows.first(where: \.isVisible) }
+    private static var front: NSWindow? { NSApp.keyWindow ?? NSApp.orderedWindows.first(where: \.isVisible) }
 
     private static func save(_ name: String, _ folder: String) async {
         try? await Task.sleep(for: .seconds(1.5))

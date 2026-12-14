@@ -13,8 +13,9 @@ grep -q "<release version=\"$version\"" "data/$id.metainfo.xml" || { echo "$vers
 
 work=out/flatpak app=out/flatpak/app files=out/flatpak/app/files
 rm -rf "$work"
-mkdir -p "$work"
-flatpak build-init "$app" "$id" org.gnome.Sdk org.gnome.Platform "$runtime"
+mkdir -p "$files" "$app/var"
+# what flatpak build-init writes, which asks for the whole GNOME SDK. Nothing is compiled here
+printf '[Application]\nname=%s\nruntime=org.gnome.Platform/x86_64/%s\nsdk=org.gnome.Sdk/x86_64/%s\n' "$id" "$runtime" "$runtime" > "$app/metadata"
 
 lib=$files/share/dcote-launcher
 mkdir -p "$lib" "$files/bin" "$files/share/applications" "$files/share/metainfo" "$files/share/licenses/$id"

@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "id": "dcote-launcher-fast-as-fuck",
+  "name": "Fast as Fuck",
+  "version": "1.1",
+  "author": "DCoTE Launcher",
+  "description": "A built-in mod that sets the player's crawl, walk, run, jump, climb, lean-strafe and Deep One jump speeds to five times the original values.",
+  "settings": [
+    {
+      "xml": "settings",
+      "values": {
+        "Player/MoveSpeedCrawl": "900.0",
+        "Player/MoveSpeedWalk": "1900.0",
+        "Player/MoveSpeedRun": "2800.0",
+        "Player/MoveSpeedJump": "2950.0",
+        "Player/MoveSpeedClimb": "125.0",
+        "Player/StrafeSpeedLean": "75.0",
+        "Player/MoveSpeedJumpDeepOne[2]": "4000.0"
+      }
+    }
+  ]
+}

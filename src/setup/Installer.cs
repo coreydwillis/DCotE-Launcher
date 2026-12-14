@@ -4,7 +4,9 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Security.Principal;
+using System.Text;
 using Microsoft.Win32;
 
 namespace CoCHD
@@ -46,8 +48,25 @@ namespace CoCHD
             Game.LauncherExe, ShortcutName, ShortcutFor(true),
             "Call of Cthulhu - HD Launcher.lnk", "Dark Corners of the Earth Complete Launcher.lnk",
         };
-        // settings files a reinstall/update must not reset
-        static readonly string[] UserSettings = { PatchSettings.CocHdIni };
+        const string MovementPackManifest = @"mods\ModPacks\dcote-launcher-fast-as-fuck\modpack.json";
+        const string EnemyPackManifest = @"mods\ModPacks\dcote-launcher-snail-mail\modpack.json";
+
+        static bool KeepExistingPayload(string relative, string path)
+        {
+            if (!File.Exists(path))
+                return false;
+            if (string.Equals(relative, PatchSettings.CocHdIni, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(relative, EnemyPackManifest, StringComparison.OrdinalIgnoreCase))
+                return true;
+            if (!string.Equals(relative, MovementPackManifest, StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            // Update the unmodified 2.5x preview pack. Keep any player-edited copy.
+            const string previewHash = "A6F9D05D115C0ECAAA9729E6A2FC299539DA98EA42753A41AD8F9148F93BA10B";
+            string manifest = File.ReadAllText(path).Replace("\r\n", "\n").TrimEnd();
+            using (var sha = SHA256.Create())
+                return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(manifest))).Replace("-", "") != previewHash;
+        }
 
         readonly Action<string> log;
         public Installer(Action<string> log) { this.log = log; }
@@ -105,7 +124,7 @@ namespace CoCHD
                 string target = rel.StartsWith(@"doc\") ? Path.Combine(dir, Game.PatchDir, rel.Substring(4))
                     : rel.StartsWith(@"DCoTE-mods\") ? Path.Combine(dir, Game.PatchDir, rel)
                     : Path.Combine(dir, rel);
-                if (UserSettings.Contains(rel, StringComparer.OrdinalIgnoreCase) && File.Exists(target))
+                if (KeepExistingPayload(rel, target))
                 {
                     log(T.Get("log_keep", rel));
                     continue;

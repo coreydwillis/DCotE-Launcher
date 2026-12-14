@@ -92,9 +92,9 @@ $gogLauncher = Join-Path $obj 'CoCDCoTELauncher.exe'
 Invoke-Checked 'GOG Settings forwarder' { & $csc @cscBase /nowarn:0649 "/out:$gogLauncher" @common "$src\compat\GogLauncher.cs" }
 
 Write-Host '== DCotELauncher_Setup.exe'
-# payload\Engine\... is installed into the game folder as is; the asi and launcher come from the build
+# Engine and built-in mod pack files are installed into the game folder.
 $resources = @()
-foreach ($f in Get-ChildItem "$payload\Engine" -File -Recurse) {
+foreach ($f in Get-ChildItem "$payload\Engine", "$payload\mods" -File -Recurse) {
     $rel = $f.FullName.Substring($payload.Length + 1).Replace('\', '/')
     $resources += "/resource:$($f.FullName),payload/$rel"
 }

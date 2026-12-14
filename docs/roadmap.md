@@ -11,6 +11,7 @@ Links go to the issue that tracks each item. Plans can change, and there are no 
 - Fullscreen, borderless, and windowed modes that survive Alt+Tab, with a 60 fps cap
 - Field of view from 50% to 160%
 - Anti-aliasing, anisotropic filtering, shader packs, and optional film grain
+- Fixture glow for supported lights ([#66](https://github.com/coreydwillis/DCotE-Launcher/issues/66))
 - Working in-game brightness and screen flashes
 - Mouse look that is the same at any frame rate, and key bindings in the launcher
 - Xbox, DualShock 4, and DualSense controllers, with analog walking and lean
@@ -25,7 +26,7 @@ Links go to the issue that tracks each item. Plans can change, and there are no 
 | Item | Issue |
 |---|---|
 | Comparing Xbox and PC lighting on characters and props | [#65](https://github.com/coreydwillis/DCotE-Launcher/issues/65) |
-| In-game checks of the lamp glow | [#66](https://github.com/coreydwillis/DCotE-Launcher/issues/66) |
+| In-game checks of blue and red lamp glow | [#97](https://github.com/coreydwillis/DCotE-Launcher/issues/97) |
 | A crash when skipping some in-game cutscenes | [#63](https://github.com/coreydwillis/DCotE-Launcher/issues/63) |
 | Previews of the launcher for macOS and Linux | [#57](https://github.com/coreydwillis/DCotE-Launcher/issues/57) |
 

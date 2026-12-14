@@ -13,13 +13,22 @@ The launcher's **Mods** page lists the mod packs in `<game>\mods\ModPacks`. Othe
 4. Select **Play**. The launcher applies the ticked packs to your copy of the game, then starts it.
 
 Select a pack to see its author, version, description, credits, and changes. The details also say whether it needs a new
-game, and whether its author used AI to make its art. If enabled packs include the same loose file, the details list its path and the pack that supplies it at the current load order. Move or untick a pack to see the preview update before applying anything.
+game, and whether its author used AI to make its art. If enabled packs include the same loose file or edit the same
+setting, the details show the path and which pack takes precedence in the current load order. Move or untick a pack
+to see the preview update before applying anything.
 
 To add a pack by hand, select **Mods folder**, copy the pack in, and select **Refresh**.
 
 To remove a pack's changes from the game, untick it and select **Play**.
 
-The launcher comes without mod packs. Updates keep the packs you've added.
+Two built-in packs start disabled. Tick either one on the **Mods** page and select **Play**.
+
+- **Fast as Fuck** sets seven player movement speeds to 5× their original values.
+- **Snail Mail** halves movement speeds for 20 enemy profiles, including cultists, hybrids, Deep Ones, and polyps.
+  Shared profiles such as generic humans and police keep their original speeds.
+
+Untick a pack and select **Play** again to remove its changes. Other packs can override the same settings through load
+order. Updates keep the packs you've added.
 
 ## How the Launcher and DCoTE Mod Studio Work Together
 

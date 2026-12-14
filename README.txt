@@ -141,6 +141,8 @@ Notes
 
 Versions
 --------
+  0.5.1  Fast as Fuck sets seven player movement speeds to 5x. Snail Mail halves movement
+         speeds for 20 enemy profiles. Mods shows overlapping settings and which pack wins.
   0.5.0  Loading cards show their pictures and tips from the first card. New installs default
          to 10-second loading screens. Added a 30 FPS cap, red and custom subtitle colors,
          and a preview of loose files that overlap between enabled mod packs.

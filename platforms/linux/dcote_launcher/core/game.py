@@ -151,12 +151,25 @@ def game_folders(root: Path, depth: int, skip: set) -> Iterable[Path]:
         stack.extend((c, level + 1) for c in children if c.name not in skip)
 
 
+def _alone(folder: Path) -> bool:
+    """A Flatpak sees a folder that the player chose as /run/user/<id>/doc/<key>/<name>, with nothing else in <key>."""
+    return folder.parent in (Path(os.environ.get("XDG_RUNTIME_DIR", "/run/user")) / "doc", Path("/run/flatpak/doc"))
+
+
+def real_path(folder: Path) -> str:
+    """The folder as the player knows it, also when a Flatpak sees it somewhere else."""
+    try:
+        return os.getxattr(folder, "user.document-portal.host-path").rstrip(b"\0").decode() or str(folder)
+    except (OSError, AttributeError, UnicodeDecodeError):
+        return str(folder)
+
+
 def game_folder(chosen: Path) -> Path:
     """The folder that contains Engine, also when the player chose Engine itself or a folder around the game."""
     exe = data.game_info()["exe"]
     if find_file(chosen, exe) is not None:
         return chosen
-    if chosen.name.lower() == "engine" and find_file(chosen.parent, exe) is not None:
+    if chosen.name.lower() == "engine" and not _alone(chosen.parent) and find_file(chosen.parent, exe) is not None:
         return chosen.parent
     return next(iter(game_folders(chosen, 2, set())), chosen)
 

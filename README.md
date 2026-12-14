@@ -46,7 +46,7 @@ For Windows:
 
 ## Install on Windows
 
-1. Download `DCotELauncher_Setup.exe` from [Releases](https://github.com/coreydwillis/DCotE-Launcher/releases/latest).
+1. Download `DCoTE_Launcher_<version>_Windows_Setup.exe` from [Releases](https://github.com/coreydwillis/DCotE-Launcher/releases/latest).
 2. Run it.
 3. Select **Install**.
 

@@ -126,6 +126,10 @@ Write-Host ("== done: {0} ({1:N1} MB) SHA256 {2}" -f $setup, ((Get-Item $setup).
 # --- the files for a release: the setup has everything in it ----------------------------------------
 $rel = Join-Path $out 'release'
 New-Item -ItemType Directory -Force $rel | Out-Null
-Copy-Item $setup $rel -Force
-"$hash *$setupName" | Set-Content "$rel\$setupName.sha256" -Encoding ASCII
+# named like the files for the other systems: <app>_<version>_<system>
+$version = [regex]::Match((Get-Content "$src\common\Text.cs" -Raw), 'Text = "([^"]+)"').Groups[1].Value
+$relName = "DCoTE_Launcher_${version}_Windows_Setup.exe"
+Get-ChildItem $rel -File | Remove-Item
+Copy-Item $setup "$rel\$relName"
+"$hash *$relName" | Set-Content "$rel\$relName.sha256" -Encoding ASCII
 Write-Host "== release: $rel"

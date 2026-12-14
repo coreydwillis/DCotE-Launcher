@@ -31,13 +31,18 @@ rsvg-convert -w 128 -h 128 "$source/data/icon.svg" -o "$files/share/icons/hicolo
 appstreamcli compose --print-report=full --prefix=/ --origin="$id" --result-root="$files" --data-dir="$files/share/app-info/xmls" \
     --icons-dir="$files/share/app-info/icons/flatpak" --components="$id" "$files"
 
-# The game can be on any drive, and mod packs change files in its folder. Other apps' folders are closed unless named.
-# all devices: the graphics card and controllers
+# Only what the launcher needs. A game in another folder is opened with the file chooser, which gives access to that folder.
+#   X11           only on a desktop without Wayland, and in SteamOS's Gaming Mode
+#   ~/Games       where GOG's installer is unpacked, and where Heroic and Lutris keep games
+#   the others    the list of Heroic's games, the folders of Bottles and Wine, and GOG's installer in Downloads
 flatpak build-finish "$app" --command=dcote-launcher \
-    --socket=wayland --socket=x11 --share=ipc --socket=pulseaudio --device=all --share=network \
-    --filesystem=home --filesystem=/run/media --filesystem=/media --filesystem=/mnt --filesystem=/var/mnt \
-    --filesystem=~/.var/app/com.heroicgameslauncher.hgl --filesystem=~/.var/app/com.usebottles.bottles \
-    --filesystem=~/.var/app/com.valvesoftware.Steam
+    --socket=wayland --socket=fallback-x11 --share=ipc --socket=pulseaudio --device=dri --share=network \
+    --filesystem=~/Games:create --filesystem=xdg-download:ro \
+    --filesystem=xdg-config/heroic/gog_store:ro --filesystem=~/.var/app/com.heroicgameslauncher.hgl/config/heroic/gog_store:ro \
+    --filesystem=~/.var/app/com.usebottles.bottles/data/bottles/bottles --filesystem=~/.wine/drive_c
+# controllers. Flatpak 1.16 knows "input", but the version that builds this may not. An older one ignores it
+sed -i 's/^devices=dri;$/devices=dri;input;/' "$app/metadata"
+grep -q '^devices=dri;input;$' "$app/metadata"
 flatpak build-export "$work/repo" "$app" stable
 flatpak build-bundle "$work/repo" "out/DCoTE_Launcher_${version}_SteamOS_Bazzite.flatpak" "$id" stable \
     --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo

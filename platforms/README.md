@@ -107,8 +107,8 @@ and settings stay in `~/.local/share/dcote-recomp`.
 ## Install on SteamOS or Bazzite
 
 The `SteamOS_Bazzite.flatpak` file has everything the launcher needs. It's made for the Steam Deck and other devices with
-SteamOS, for the KDE and GNOME editions of Bazzite, and for other systems with Flatpak. It hasn't been
-tried on SteamOS or Bazzite yet.
+SteamOS, for the KDE and GNOME editions of Bazzite, and for other systems with Flatpak. The launcher
+opens on Bazzite, but the game showed only a blank window there with version 0.5.3.
 
 1. On SteamOS, hold the power button and select **Switch to Desktop**.
 2. Download `DCoTE_Launcher_<version>_SteamOS_Bazzite.flatpak` from
@@ -145,8 +145,22 @@ flatpak uninstall --user io.github.coreydwillis.DCoTELauncher
 Your saves and settings stay in `~/.var/app/io.github.coreydwillis.DCoTELauncher/data/dcote-recomp`. To keep the saves of
 the other Linux download, copy the contents of `~/.local/share/dcote-recomp` there.
 
-The launcher can open your home folder and other drives, to find the game and add mod packs to it. It can't open other
-Flatpak apps' folders, except those of Heroic, Bottles, and Steam.
+### Flatpak Permissions
+
+The launcher can open only these folders:
+
+| Folder | Why |
+|---|---|
+| `~/Games` | The game that comes out of GOG's installer, and games from Heroic and Lutris |
+| `~/Downloads`, to read | GOG's offline backup installer |
+| Heroic's list of games, to read | To find the game |
+| The folders of Bottles, and `~/.wine/drive_c` | To find the game in them, and add mod packs to it |
+
+If the game is somewhere else, such as on another drive, click **Choose Folder** and select the game's folder. The system then
+lets the launcher open that folder. If you used version 0.5.3 or earlier, you may have to do this once after the update.
+
+Controllers need Flatpak 1.16 or later. App stores also list the microphone, because Flatpak has one permission for
+playing and recording sound. The launcher and the game only play sound.
 
 ## Folders
 

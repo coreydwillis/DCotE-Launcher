@@ -50,7 +50,7 @@ jobs:
         run: |
           python platforms\tools\make_demo_game.py "$env:RUNNER_TEMP\game"
           $shots = "$env:RUNNER_TEMP\shots"
-          foreach ($exe in 'out\release\DCotELauncher_Setup.exe', 'out\obj\DCotELauncher.exe') {
+          foreach ($exe in (Get-Item 'out\release\DCoTE_Launcher_*_Windows_Setup.exe').FullName, 'out\obj\DCotELauncher.exe') {
             $p = Start-Process $exe -ArgumentList "/snapshot=$shots", "/demo=$env:RUNNER_TEMP\game", '/theme=dark', '/lang=en' -PassThru
             if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "$exe didn't finish" }
           }

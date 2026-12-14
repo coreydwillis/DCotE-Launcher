@@ -134,7 +134,11 @@ jobs:
         run: |
           dbus-run-session flatpak install --user --noninteractive platforms/linux/out/*.flatpak
           flatpak info --user "$ID"
-          flatpak info --user --show-permissions "$ID"
+          flatpak info --user --show-permissions "$ID" | tee permissions.txt
+          # an app store warns about X11 without "fallback-x11", all devices, the whole home folder, and drives
+          grep -q "^sockets=.*fallback-x11" permissions.txt
+          if grep -E "^devices=.*all|^filesystems=(.*;)?(home|host|~|/[^;:]*)(:[a-z]+)?(;|$)" permissions.txt; then exit 1; fi
+          flatpak info --user --show-metadata "$ID" | grep "^devices=dri;input;$"
       - name: Use it
         run: |
           python3 platforms/tools/make_demo_game.py "$HOME/Games/demo"
@@ -148,12 +152,14 @@ jobs:
           # so does the program for mod packs
           inside "$helpers/dcotemod/dcotemod mods list --game ~/Games/demo" 2>&1 | grep "is not the game folder"
           # the game's program starts, and refuses the stand-in game
+          # GOG's installer is unpacked into ~/Games, and other folders are closed
+          inside "mkdir ~/Games/new && rmdir ~/Games/new && ! ls ~/.bashrc"
           out=$(inside "$helpers/DCoTE_Recomp/bin/DCoTERecomp --prepare ~/Games/demo" || true)
           echo "$out"
           case "$out" in *"error Engine/CoCMainWin32.exe is not the GOG release"*) ;; *) exit 1 ;; esac
           timeout 180 xvfb-run -a -s "-screen 0 1280x900x24" dbus-run-session flatpak run --user --env=GSK_RENDERER=cairo --env=GDK_BACKEND=x11 \
-            "$ID" --theme dark --demo "$HOME/Games/demo" --snapshot "$HOME/shots" 2>&1 | tee launcher.txt
-          test "$(ls "$HOME/shots" | wc -l)" -eq 10
+            "$ID" --theme dark --demo "$HOME/Games/demo" --snapshot "$HOME/Games/shots" 2>&1 | tee launcher.txt
+          test "$(ls "$HOME/Games/shots" | wc -l)" -eq 10
           ! grep -E "Traceback|CRITICAL" launcher.txt
       - uses: actions/upload-artifact@v7
         with:
@@ -162,7 +168,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: linux-flatpak-screenshots
-          path: ~/shots
+          path: ~/Games/shots
 
   # An installer made like GOG's (the same Inno Setup generation), with the stand-in game in it
   test-installer:

@@ -3176,8 +3176,56 @@ static BOOL xml_root_is(const char *t, DWORD n, const char *root)
     return FALSE;
 }
 
-/* The game reads its settings line by line into 1024 bytes, without a check, and stops at the first line without any
- * character. Make the text as long as the game's own (len) with lines of spaces, and give empty lines a space. */
+/* Whether the game's own parser (0x421C50) can read the text. It reads a line into 1024 bytes, without a check, and stops
+ * at the first line without any character. The text between two tags goes into 256 bytes, without line ends and comments
+ * but with spaces, and 128 characters of it before a tag stop the game (int 3 at 0x421C06). A tag's name goes into 128
+ * bytes. The same as SettingsXml.Problem in ModPacks.cs and xml_safe in DCoTE Recomp. */
+static BOOL xml_safe(const char *t, DWORD len)
+{
+    DWORD i, line = 0, text = 0, tag = 0;
+    BOOL in_tag = FALSE, comment = FALSE;
+
+    for (i = 0; i < len && t[i]; i++) {
+        char ch = t[i];
+
+        if (ch == '\n') {
+            if (i == line)
+                return FALSE;
+            line = i + 1;
+            continue;
+        }
+        if (i - line >= 1022)
+            return FALSE;
+        if (ch == '\r')
+            continue;
+        if (comment) {
+            if (ch == '-' && i + 1 < len && t[i + 1] == '>') {
+                comment = in_tag = FALSE;
+                i++;
+            }
+        } else if (in_tag) {
+            if (ch == '>') {
+                in_tag = FALSE;
+                text = 0;
+            } else if (ch == '!' && !tag) {
+                comment = TRUE;
+            } else if (!(ch == '/' && !tag) && ++tag >= 128) {
+                return FALSE;
+            }
+        } else if (ch == '<') {
+            if (text >= 128)
+                return FALSE;
+            in_tag = TRUE;
+            tag = 0;
+        } else if (++text >= 256) {
+            return FALSE;
+        }
+    }
+    return TRUE;
+}
+
+/* Make the text as long as the game's own (len) with a comment, in lines, and give empty lines a space. Spaces alone would
+ * count as text (xml_safe). */
 static BOOL xml_fit(char *t, DWORD size, DWORD len)
 {
     DWORD i, line = 0;
@@ -3185,7 +3233,11 @@ static BOOL xml_fit(char *t, DWORD size, DWORD len)
     while (size && strchr(" \t\r\n", t[size - 1]))
         size--;
     for (i = size; i < len; i++)
-        t[i] = (i - size) % 100 == 99 ? '\n' : ' ';
+        t[i] = (i - size) % 100 == 99 && i + 4 < len ? '\n' : ' ';
+    if (len >= size + 7) {
+        memcpy(t + size, "<!--", 4);
+        memcpy(t + len - 3, "-->", 3);
+    }
     for (i = 0; i < len; i++) {
         if (t[i] == '\n' && i == line) {
             if (!i) {
@@ -3198,13 +3250,7 @@ static BOOL xml_fit(char *t, DWORD size, DWORD len)
             line = i + 1;
         }
     }
-    for (i = line = 0; i < len; i++) {
-        if (t[i] == '\n')
-            line = i + 1;
-        else if (i - line >= 1022)
-            return FALSE;
-    }
-    return TRUE;
+    return xml_safe(t, len);
 }
 
 static void import_mod_xmls(void)
@@ -3248,7 +3294,7 @@ static void import_mod_xmls(void)
             continue;
         }
         if (!xml_fit(buf, size, len)) {
-            logm("mods: %s.xml skipped: it has a line of more than 1022 characters, which crashes the game", mod_xmls[i].name);
+            logm("mods: %s.xml skipped: it would crash the game (a line of more than 1022 characters, or 128 or more between two tags)", mod_xmls[i].name);
             free(buf);
             continue;
         }

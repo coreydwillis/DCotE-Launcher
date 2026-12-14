@@ -105,6 +105,20 @@ static void test_settings(void)
     check(read_lines(t) == 6000 && strstr(t, "<DCoTESettings>") && strstr(t, "<A>1</A>") && strstr(t, "</DCoTESettings>"),
           "then the game reads all of it, whatever the padding and empty lines");
 
+    /* the game's parser itself, 0x421D80: 4352 spaces would run over its return address */
+    memset(t, 0, sizeof(t));
+    strcpy(t, "<DCoTESettings>\r\n<A>1</A>\r\n</DCoTESettings>\r\n");
+    check(xml_fit(t, (DWORD)strlen(t), 6000) && strstr(t, "<!--") && !strcmp(t + 5997, "-->"), "the rest is a comment");
+    {
+        static BYTE doc[0x40000];
+        check(((BYTE (__fastcall *)(void *, void *, char *))0x421D80)(doc, NULL, t), "the game's parser reads a much shorter text");
+    }
+    memset(t, 0, sizeof(t));
+    strcpy(t, "<A>");
+    memset(t + 3, ' ', 130);
+    strcpy(t + 133, "</A>");
+    check(!xml_fit(t, (DWORD)strlen(t), 6000), "128 characters between two tags are refused");
+
     memcpy(stock, (void *)(0x400000 + mod_xmls[0].start), sizeof(stock));
     memset(t, 0, sizeof(t));
     memcpy(t, stock, sizeof(stock));

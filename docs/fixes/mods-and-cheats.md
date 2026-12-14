@@ -55,7 +55,11 @@ does nothing in the released game. One long run of spaces overwrites the stack, 
 `0xC0000409` at `0x47C695`. A line without any character returns the same result as the end of the text, so the game skips
 the rest of the settings.
 
-`tests/game_fixes_test.c` shows both with the game's own reader.
+The parser at `0x421C50` has a limit too. The characters between two tags go into 256 bytes, without line ends and comments
+but with spaces, also after the last tag. 128 of them before a tag stop the game. So the launcher fills the free space with an
+XML comment, in lines, and refuses a text that the parser can't read.
+
+`tests/game_fixes_test.c` shows this with the game's own reader and parser.
 
 ## Cheats
 

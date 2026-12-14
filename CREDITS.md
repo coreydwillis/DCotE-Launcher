@@ -35,11 +35,11 @@ Required Notice: Copyright 2026 BockwurstWilly (https://github.com/BockwurstWill
 
 ## Alyx-ML and NightSightProductions
 
-The macOS launcher runs the game with [DCoTE Recomp for macOS](https://github.com/coreydwillis/DCotE-Recomp-macOS), a fork of [Alyx-ML's native macOS version](https://github.com/Alyx-ML/Call-of-Cthulhu-Dark-Corners-of-the-Earth-MacOS-Metal). It's built on Recomp-Framework by NightSightProductions, which is licensed under MIT. Alyx-ML's own parts, `CoC-Recomp` and `MTSR`, have no license yet. The license texts of the other code it includes are in the app.
+The macOS and Linux launchers run the game with [DCoTE Recomp](https://github.com/coreydwillis/DCotE-Recomp-macOS), a fork of [Alyx-ML's native macOS version](https://github.com/Alyx-ML/Call-of-Cthulhu-Dark-Corners-of-the-Earth-MacOS-Metal). It's built on Recomp-Framework by NightSightProductions, which is licensed under MIT. Alyx-ML's own parts, `CoC-Recomp` and `MTSR`, have no license yet. On Linux, it uses [DXVK](https://github.com/doitsujin/dxvk) for Direct3D (zlib license) and [SDL](https://www.libsdl.org/) (zlib license). The license texts of the other code it includes are in the app.
 
 ## innoextract
 
-The macOS launcher takes the game out of GOG's offline backup installer with [innoextract](https://constexpr.org/innoextract/) 1.9 by Daniel Scharrer (zlib license), built with changes from its repository for newer libraries.
+The macOS and Linux launchers take the game out of GOG's offline backup installer with [innoextract](https://constexpr.org/innoextract/) 1.9 by Daniel Scharrer (zlib license), built with changes from its repository for newer libraries.
 
 ## CoCFix
 

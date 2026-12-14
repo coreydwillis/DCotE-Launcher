@@ -193,6 +193,13 @@ final class LauncherCoreTests: XCTestCase {
         XCTAssertEqual([120, 125, 0, 31, 0], [changed[.fieldOfView], changed[.subtitleSize], changed[.viewDistortion], changed[.skipIntros], changed[.vsync]])
     }
 
+    /// The Linux launcher reads the settings from this list.
+    func testSharedListOfSettings() {
+        let shared = Shared.json("settings.json").compactMapValues { $0 as? [Int] }
+        let here = Dictionary(uniqueKeysWithValues: Setting.allCases.map { ($0.rawValue, [$0.range.lowerBound, $0.range.upperBound, $0.defaultValue]) })
+        XCTAssertEqual(here, shared)
+    }
+
     func testDefaultsAreInRange() {
         for setting in Setting.allCases { XCTAssertTrue(setting.range.contains(setting.defaultValue), setting.rawValue) }
     }

@@ -1,4 +1,4 @@
-# Builds and tests the macOS and Linux launchers (previews) and takes their screenshots.
+# Builds and tests the macOS and Linux launchers and takes their screenshots.
 name: macOS and Linux
 
 on:
@@ -20,20 +20,59 @@ concurrency:
 jobs:
   linux:
     runs-on: ubuntu-24.04
+    needs: test-installer
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 9.0.x
       - name: Install GTK 4 and libadwaita
+        timeout-minutes: 6
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 xvfb adwaita-icon-theme fonts-cantarell
+          apt() { sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 "$@"; }
+          apt update
+          apt install -y --no-install-recommends python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 xvfb adwaita-icon-theme fonts-cantarell zstd \
+            liblzma-dev libboost-iostreams-dev libboost-filesystem-dev libboost-date-time-dev libboost-system-dev libboost-program-options-dev
+      # as on macOS: a build of the game that isn't released yet, and its SHA-256 is checked
+      - name: DCoTE Recomp from its build
+        working-directory: platforms/linux
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(sed -n 's/^ *"run": "\(.*\)",*$/\1/p' recomp.json)
+          [ -n "$run" ] || exit 0
+          gh run download "$run" --repo coreydwillis/DCotE-Recomp-macOS --name recomp-linux --dir "$RUNNER_TEMP/recomp"
+          mkdir -p helpers
+          mv "$RUNNER_TEMP"/recomp/*.tar.zst helpers/recomp.tar.zst
+      - uses: actions/cache@v6
+        with:
+          path: platforms/linux/helpers
+          key: helpers-linux-${{ hashFiles('platforms/linux/helpers.sh', 'platforms/linux/recomp.json') }}
+      - name: Programs that come with the launcher
+        run: platforms/linux/helpers.sh
+      - uses: actions/download-artifact@v8
+        with:
+          name: test-installer
+          path: ${{ runner.temp }}/installer
       - name: Unit tests
-        run: python3 -m unittest discover -v platforms/linux/tests
-      - name: Install script
         run: |
-          platforms/linux/install.sh --prefix "$RUNNER_TEMP/prefix"
+          export DCOTE_INNOEXTRACT="$PWD/platforms/linux/helpers/innoextract" DCOTE_INSTALLER="$RUNNER_TEMP/installer/setup_test.exe"
+          export DCOTE_DCOTEMOD="$PWD/platforms/linux/helpers/dcotemod/dcotemod"
+          python3 -m unittest discover -v platforms/linux/tests
+      - name: Build the download
+        run: platforms/linux/build.sh
+      - name: Install the download
+        run: |
+          mkdir "$RUNNER_TEMP/download"
+          tar -xf platforms/linux/out/*.tar.xz -C "$RUNNER_TEMP/download"
+          cd "$RUNNER_TEMP/download/DCoTE_Launcher"
+          ./install.sh --prefix "$RUNNER_TEMP/prefix"
           test -x "$RUNNER_TEMP/prefix/bin/dcote-launcher"
-          platforms/linux/install.sh --prefix "$RUNNER_TEMP/prefix" --uninstall
-          test ! -e "$RUNNER_TEMP/prefix/bin/dcote-launcher"
+          # the game's program starts, and refuses the stand-in game
+          python3 "$GITHUB_WORKSPACE/platforms/tools/make_demo_game.py" "$RUNNER_TEMP/not-the-game"
+          out=$("$RUNNER_TEMP/prefix/share/dcote-launcher/helpers/DCoTE_Recomp/bin/DCoTERecomp" --prepare "$RUNNER_TEMP/not-the-game" || true)
+          echo "$out"
+          case "$out" in "error Engine/CoCMainWin32.exe is not the GOG release"*) ;; *) exit 1 ;; esac
       - name: Screenshots
         env:
           GSK_RENDERER: cairo
@@ -41,12 +80,22 @@ jobs:
           NO_AT_BRIDGE: '1'
         run: |
           python3 platforms/tools/make_demo_game.py "$RUNNER_TEMP/demo-game"
-          cd platforms/linux
           for theme in light dark; do
-            timeout 120 xvfb-run -a -s "-screen 0 1280x900x24" \
-              python3 -m dcote_launcher --theme $theme --demo "$RUNNER_TEMP/demo-game" --snapshot "$RUNNER_TEMP/shots"
+            timeout 120 xvfb-run -a -s "-screen 0 1280x900x24" "$RUNNER_TEMP/prefix/bin/dcote-launcher" \
+              --theme $theme --demo "$RUNNER_TEMP/demo-game" --snapshot "$RUNNER_TEMP/shots" 2>&1 | tee -a "$RUNNER_TEMP/launcher.txt"
           done
           ls -l "$RUNNER_TEMP/shots"
+          test "$(ls "$RUNNER_TEMP/shots" | wc -l)" -eq 20
+          # Python goes on after an error in a handler, and GTK after a wrong call
+          ! grep -E "Traceback|CRITICAL" "$RUNNER_TEMP/launcher.txt"
+      - name: Uninstall
+        run: |
+          "$RUNNER_TEMP/download/DCoTE_Launcher/install.sh" --prefix "$RUNNER_TEMP/prefix" --uninstall
+          test -z "$(find "$RUNNER_TEMP/prefix" -type f -o -type l | grep -v mimeinfo.cache)"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-app
+          path: platforms/linux/out/*.tar.xz
       - uses: actions/upload-artifact@v7
         with:
           name: linux-screenshots

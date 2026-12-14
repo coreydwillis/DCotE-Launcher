@@ -1,6 +1,6 @@
 """Reads the mod packs in the game's mods/ModPacks folder, in the order the Windows launcher keeps.
 
-Read only: turning packs on and applying them comes later. The pack format is described in DCoTE Mod Studio's
+Read only: dcotemod turns packs on and applies them (tools.py). The pack format is described in DCoTE Mod Studio's
 docs/mod-packs.md, and src/common/ModPacks.cs reads it on Windows.
 """
 import json

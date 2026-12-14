@@ -1,25 +1,10 @@
-/* The launcher's look on GNOME: libadwaita does the rest, following light or dark style and the accent color. */
+/* libadwaita does the rest, following light or dark style and the accent color. */
 
-.hero {
+.subtitle-room {
   border-radius: 12px;
-  padding: 18px 24px;
-  background-image: linear-gradient(to right, mix(@accent_bg_color, #101010, 0.45), #101010 80%);
+  background-image: linear-gradient(to bottom right, #2F3A34, #6B7A63, #27302B);
 }
 
-.hero label {
-  color: #ffffff;
-}
-
-.hero .kicker {
-  font-size: 0.8em;
-  letter-spacing: 1px;
-  opacity: 0.85;
-}
-
-.hero .subtitle {
-  opacity: 0.85;
-}
-
-.motto {
-  font-style: italic;
+.subtitle-text {
+  padding: 6px;
 }

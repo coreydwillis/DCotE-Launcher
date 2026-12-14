@@ -41,7 +41,7 @@ Links go to the issue that tracks each item. Plans can change, and there are no 
 | **Mods** - Pack updates and conflicts on the **Mods** page, and one source for the code shared with DCoTE Mod Studio | [#56](https://github.com/coreydwillis/DCotE-Launcher/issues/56) |
 | **Other releases** - Verify Steam in-game and investigate retail copies | [#54](https://github.com/coreydwillis/DCotE-Launcher/issues/54) |
 | **Frame rates above 60 fps** - Caps are available up to 240 FPS. The Gilman Hotel escape passed in-game. Other collision and script cases remain open. | [#53](https://github.com/coreydwillis/DCotE-Launcher/issues/53) |
-| **Multiplayer** - [Research and design](multiplayer.md) for two-player co-op and 2–16 player deathmatch using selected existing maps | [#162](https://github.com/coreydwillis/DCotE-Launcher/issues/162) |
+| **Multiplayer** - [Design](multiplayer.md) for cross-platform 2–16 player deathmatch, two-player co-op and more modes. Start in 01 House with a map-specific roster, pistol starts, weapons and healing pickups, then expand the stock map pool and add votes between rounds. | [#162](https://github.com/coreydwillis/DCotE-Launcher/issues/162) · [Round flow](https://github.com/coreydwillis/DCotE-Recomp/issues/22) |
 
 ## Accessibility
 

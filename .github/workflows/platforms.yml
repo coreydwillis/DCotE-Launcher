@@ -142,7 +142,9 @@ jobs:
           # every program finds its libraries in the runtime
           inside "for f in $helpers/innoextract $helpers/DCoTE_Recomp/bin/* $helpers/DCoTE_Recomp/lib/*.so* $helpers/DCoTE_Recomp/Helpers/*; do ldd \$f; done" > libraries.txt 2>&1
           ! grep "not found" libraries.txt
-          inside "$helpers/DCoTE_Recomp/Helpers/clang --version && $helpers/innoextract --version && $helpers/dcotemod/dcotemod mods list --game ~/Games/demo"
+          inside "$helpers/DCoTE_Recomp/Helpers/clang --version && $helpers/innoextract --version"
+          # so does the program for mod packs
+          inside "$helpers/dcotemod/dcotemod mods list --game ~/Games/demo" 2>&1 | grep "is not the game folder"
           # the game's program starts, and refuses the stand-in game
           out=$(inside "$helpers/DCoTE_Recomp/bin/DCoTERecomp --prepare ~/Games/demo" || true)
           echo "$out"

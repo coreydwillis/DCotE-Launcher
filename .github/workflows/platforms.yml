@@ -249,6 +249,7 @@ jobs:
             "$helpers/../Resources/dcotemod/dcotemod" mods $command --game "$RUNNER_TEMP/mods-game"
           done
           test -f "$RUNNER_TEMP/mods-game/mods/Resources/Test.txt"
+          test "$(ls "$helpers/../Resources/shared/ModPacks" | wc -l)" -eq 2
           # the game's program starts, and refuses the stand-in game
           python3 ../tools/make_demo_game.py "$RUNNER_TEMP/not-the-game"
           out=$("$helpers/DCoTE Recomp.app/Contents/MacOS/DCoTERecomp" --prepare "$RUNNER_TEMP/not-the-game" || true)

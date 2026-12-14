@@ -128,9 +128,26 @@ class ModPackTests(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.game, ignore_errors=True)
 
-    def test_no_bundled_packs(self):
+    def test_built_in_packs(self):
+        self.assertEqual([], modpacks.list_packs(self.game))
+        snail, fast = "dcote-launcher-snail-mail", "dcote-launcher-fast-as-fuck"
+        own = self.game / "mods/ModPacks" / snail / "modpack.json"
+        own.parent.mkdir()
+        own.write_text(json.dumps({"id": snail, "name": "Edited"}))
+        modpacks.add_built_in(self.game)
         packs = modpacks.list_packs(self.game)
-        self.assertEqual([], packs)
+        self.assertEqual([snail, fast], [p.id for p in packs])
+        self.assertEqual([False, False], [p.enabled for p in packs])
+        self.assertEqual("Edited", packs[0].name)                 # the player's copy stays
+        self.assertEqual(7, packs[1].counts["settings"])
+        shutil.rmtree(self.game / "mods/ModPacks" / fast)
+        modpacks.add_built_in(self.game)
+        self.assertEqual([snail], [p.id for p in modpacks.list_packs(self.game)])      # a deleted one doesn't come back
+
+    def test_built_in_packs_without_a_mods_folder(self):
+        shutil.rmtree(self.game / "mods")
+        modpacks.add_built_in(self.game)
+        self.assertEqual(2, len(modpacks.list_packs(self.game)))
 
     def test_saved_order_and_enabled(self):
         for pack_id in ("god-mode", "all-weapons"):

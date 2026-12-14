@@ -1,6 +1,6 @@
 import Foundation
 
-/// A mod pack in the game's mods/ModPacks folder. Read only here: dcotemod turns packs on and applies them.
+/// A mod pack in the game's mods/ModPacks folder. dcotemod turns packs on and applies them. Only addBuiltIn writes here.
 /// The format is described in DCoTE Mod Studio's docs/mod-packs.md; src/common/ModPacks.cs reads it on Windows.
 public struct ModPack: Identifiable, Sendable {
     public var id: String
@@ -146,6 +146,28 @@ public enum ModPackReader {
             "files": pack.files.count,
         ]
         return pack
+    }
+
+    /// Puts the launcher's own packs, turned off, in the game's mods/ModPacks folder. Each one only once: a pack that the
+    /// player edited or deleted stays that way. The list of the added ones is in the folder, so a new copy of the game gets
+    /// them. A folder that can't be changed goes without them.
+    public static func addBuiltIn(_ game: URL) {
+        let fm = FileManager.default, source = Shared.builtInPacks
+        let folder = GameFinder.findFile(game, "mods/ModPacks")
+            ?? (GameFinder.findFile(game, "mods") ?? game.appendingPathComponent("mods")).appendingPathComponent("ModPacks")
+        let addedFile = folder.appendingPathComponent(".built-in")
+        let added = (try? String(contentsOf: addedFile, encoding: .utf8))?.split(whereSeparator: \.isWhitespace).map(String.init) ?? []
+        let new = ((try? fm.contentsOfDirectory(atPath: source.path)) ?? []).sorted().filter {
+            !added.contains($0) && fm.fileExists(atPath: source.appendingPathComponent("\($0)/modpack.json").path)
+        }
+        guard !new.isEmpty else { return }
+        do {
+            try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+            for name in new where GameFinder.findFile(folder, name) == nil {
+                try fm.copyItem(at: source.appendingPathComponent(name), to: folder.appendingPathComponent(name))
+            }
+            try ((added + new).joined(separator: "\n") + "\n").write(to: addedFile, atomically: true, encoding: .utf8)
+        } catch {}
     }
 
     /// The game's mod packs: first in the saved order, then the rest by name.

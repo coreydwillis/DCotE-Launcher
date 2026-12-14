@@ -12,7 +12,7 @@ The Dark Corners of the Earth Launcher for macOS and Linux. They use each system
   [What's Different from Windows](#whats-different-from-windows).
 - **Play** - Start the game with [DCoTE Recomp](https://github.com/coreydwillis/DCotE-Recomp), which comes with
   the launcher. The first time, it sets up the game for your computer. Wine isn't needed.
-- **Mods** - Add mod packs, turn them on, and change their order.
+- **Mods** - Add mod packs, turn them on, and change their order. The two packs of the Windows launcher come with it.
 
 The Linux version is new. It's tested with a small test program, but not with the game yet. See the
 [Roadmap](../docs/roadmap.md#macos-and-linux).

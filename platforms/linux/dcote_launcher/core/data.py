@@ -21,6 +21,12 @@ def shared_dir() -> Path:
     raise FileNotFoundError("The launcher's shared data (strings.json, game.json) was not found.")
 
 
+def built_in_packs() -> Path:
+    """The mod packs that come with the launcher: in the installed shared data, or the repository's payload/mods."""
+    bundled = shared_dir() / "ModPacks"
+    return bundled if bundled.is_dir() else shared_dir().parent.parent / "payload/mods/ModPacks"
+
+
 @lru_cache(maxsize=None)
 def load(name: str) -> dict:
     with open(shared_dir() / name, encoding="utf-8") as f:

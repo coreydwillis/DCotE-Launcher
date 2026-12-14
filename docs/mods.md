@@ -28,8 +28,8 @@ Two built-in packs start disabled. Tick either one on the **Mods** page and sele
   Shared profiles such as generic humans and police keep their original speeds.
 
 Untick a pack and select **Play** again to remove its changes. Other packs can override the same settings through load
-order. Updates keep the packs you've added. Uninstalling the launcher removes the two built-in packs, unless
-you've edited them.
+order. Updates keep the packs you've added. Uninstalling the Windows launcher removes the two built-in packs,
+unless you've edited them. The macOS and Linux launchers add them once, and don't bring back a pack you've deleted.
 
 ## How the Launcher and DCoTE Mod Studio Work Together
 

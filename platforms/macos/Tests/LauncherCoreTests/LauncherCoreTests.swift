@@ -289,11 +289,20 @@ final class LauncherCoreTests: XCTestCase {
         XCTAssertTrue(c.tested, c.version)
     }
 
-    func testNoBundledModPacks() throws {
-        let game = tmp.appendingPathComponent("game")
-        try FileManager.default.createDirectory(at: game.appendingPathComponent("mods"), withIntermediateDirectories: true)
+    func testBuiltInModPacks() throws {
+        let game = tmp.appendingPathComponent("game"), folder = game.appendingPathComponent("mods/ModPacks")
+        let snail = "dcote-launcher-snail-mail", fast = "dcote-launcher-fast-as-fuck"
+        try FileManager.default.createDirectory(at: folder.appendingPathComponent(snail), withIntermediateDirectories: true)
+        try Data(#"{"id": "\#(snail)", "name": "Edited"}"#.utf8).write(to: folder.appendingPathComponent("\(snail)/modpack.json"))
+        ModPackReader.addBuiltIn(game)
         let packs = ModPackReader.list(game)
-        XCTAssertTrue(packs.isEmpty)
+        XCTAssertEqual([snail, fast], packs.map(\.id))
+        XCTAssertEqual([false, false], packs.map(\.enabled))
+        XCTAssertEqual("Edited", packs.first?.name)                // the player's copy stays
+        XCTAssertEqual(7, packs.last?.counts["settings"])
+        try FileManager.default.removeItem(at: folder.appendingPathComponent(fast))
+        ModPackReader.addBuiltIn(game)
+        XCTAssertEqual([snail], ModPackReader.list(game).map(\.id))      // a deleted one doesn't come back
     }
 
     func testModPackOverlaps() throws {

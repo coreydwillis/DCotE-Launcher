@@ -55,6 +55,7 @@ find "$lib" -name __pycache__ -type d -prune -exec rm -rf {} +
 rm -rf "$lib/dcote_launcher/data"
 mkdir -p "$lib/dcote_launcher/data"
 cp -R "$shared" "$lib/dcote_launcher/data/shared"
+[ -d "$shared/ModPacks" ] || cp -R "$here/../../payload/mods/ModPacks" "$lib/dcote_launcher/data/shared/"
 ln -sf "$lib/dcote-launcher" "$bin"
 # the full path: ~/.local/bin isn't in every desktop's PATH
 sed "s|^Exec=dcote-launcher|Exec=\"$bin\"|" "$here/data/$appid.desktop" > "$desktop"

@@ -28,7 +28,7 @@ body:
     attributes:
       label: Launcher version
       description: Shown at the top of the launcher and on the About page.
-      placeholder: 0.4.9
+      placeholder: 0.5.3
     validations:
       required: true
   - type: dropdown
@@ -65,4 +65,4 @@ body:
     attributes:
       label: Crash report, log, or screenshots
       description: |
-        Optional. Drag files here. For a crash, attach the newest `.txt` file from `Engine\crashes` in the game folder. Look through files before you share them, because issues are public.
+        Optional. Drag files here. For a crash, attach the newest `.txt` file from `Engine\crashes` in the game folder. On macOS and Linux, attach `game.log` and `convert.log` from the [data folder](https://github.com/coreydwillis/DCotE-Launcher/blob/main/docs/troubleshooting.md#on-macos-and-linux). Look through files before you share them, because issues are public.

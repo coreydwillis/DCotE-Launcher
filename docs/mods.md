@@ -33,8 +33,8 @@ unless you've edited them. The macOS and Linux launchers add them once, and don'
 
 ## How the Launcher and DCoTE Mod Studio Work Together
 
-[DCoTE Mod Studio](https://github.com/coreydwillis/DCoTE-mods) is the mod maker for the game. It comes as a
-Windows app and a command-line tool, `dcotemod`.
+[DCoTE Mod Studio](https://github.com/coreydwillis/DCoTE-mods) is the mod maker for the game. It comes as an
+app for Windows, macOS, and Linux, and a command-line tool, `dcotemod`.
 
 | Step | Where | What happens |
 |---|---|---|

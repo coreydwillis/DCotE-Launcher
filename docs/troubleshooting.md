@@ -88,6 +88,18 @@ For other problems in the game, turn on the log:
 3. Start the game and reproduce the problem. The log is `Engine\scripts\CoCHD.log`.
 4. Set `Log=0` again when you're done.
 
+### On macOS and Linux
+
+When the game stops, attach `game.log` and `convert.log` from this folder:
+
+| System | Folder |
+|---|---|
+| macOS | `~/Library/Application Support/DCoTE Recomp` |
+| Linux | `~/.local/share/dcote-recomp` |
+| SteamOS and Bazzite (Flatpak) | `~/.var/app/io.github.coreydwillis.DCoTELauncher/data/dcote-recomp` |
+
+In Finder, select **Go > Go to Folder** and enter the path.
+
 Logs can contain folder names from your PC. Look through files before you share them.
 
 ## Report a Problem

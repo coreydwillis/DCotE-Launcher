@@ -14,7 +14,7 @@ The Dark Corners of the Earth Launcher for macOS and Linux. They use each system
   the launcher. The first time, it sets up the game for your computer. Wine isn't needed.
 - **Mods** - Add mod packs, turn them on, and change their order. The two packs of the Windows launcher come with it.
 
-The Linux version is new. It's tested with a small test program, but not with the game yet. See the
+The Linux version is new. It passes its tests with a small test program, and nobody has reported on it with the game yet. See the
 [Roadmap](../docs/roadmap.md#macos-and-linux).
 
 ## What's Different from Windows
@@ -152,6 +152,7 @@ Flatpak apps' folders, except those of Heroic, Bottles, and Steam.
 
 | Folder | Contents |
 |---|---|
+| `dcotemod.commit` | The commit of DCoTE Mod Studio that `dcotemod` is built from, also for Windows |
 | `shared/` | Texts, settings, game data and product details, used by both launchers |
 | `macos/` | Swift package: `LauncherCore` (game search, version check, settings, mod packs), the app, its icon and its tests |
 | `linux/` | Python package: `core` (no GTK) and `ui`, plus tests, the install script, `build.sh`, which builds the download, and `flatpak.sh`, which makes a Flatpak of it |

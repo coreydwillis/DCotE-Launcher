@@ -214,7 +214,7 @@ Patch, so it can update older installs. It removes launcher and setup files left
 
 The macOS and Linux launchers are in `platforms/`. See [platforms/README.md](../platforms/README.md) to build, test, and
 install them. The [macOS and Linux workflow](../.github/workflows/platforms.yml) builds and tests both on every pull
-request that changes them.
+request that changes them, and the [Windows workflow](../.github/workflows/windows.yml) does the same for Windows.
 
 ## Related
 

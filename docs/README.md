@@ -5,12 +5,15 @@
 New here? Start with [Getting Started](getting-started.md). To make mods rather than play them, see
 [DCoTE Mod Studio](https://github.com/coreydwillis/DCoTE-mods).
 
+These guides are for Windows. On a Mac or a Linux PC, see [macOS and Linux Launchers](../platforms/README.md).
+
 ## Play
 
 - [Getting Started](getting-started.md): install, update, and uninstall, and what the setup changes.
 - [Using the Launcher](launcher.md): every page and setting, and using the launcher with a controller.
 - [Controllers](controller.md): supported controllers, the button layout, and analog walking.
 - [Mods](mods.md): play mod packs, and how the launcher and DCoTE Mod Studio work together.
+- [macOS and Linux Launchers](../platforms/README.md): install them, get the game files, and what's different from Windows.
 - [Troubleshooting](troubleshooting.md): known issues, fixes, crash reports, and logs.
 
 ## Reference

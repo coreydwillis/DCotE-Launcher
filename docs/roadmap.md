@@ -20,6 +20,8 @@ Links go to the issue that tracks each item. Plans can change, and there are no 
 - Bodies After Death, loading screen time, intro video choices, and cheats
 - Mod packs from DCoTE Mod Studio, including packs that rebuild level scripts
 - Crash reports
+- ReShade, from your own download
+- Launchers for macOS and Linux that run the game without Wine. On Linux, it still needs to be tested with the game
 
 ## In Progress
 
@@ -28,7 +30,7 @@ Links go to the issue that tracks each item. Plans can change, and there are no 
 | Comparing Xbox and PC lighting on characters and props | [#65](https://github.com/coreydwillis/DCotE-Launcher/issues/65) |
 | In-game checks of blue and red lamp glow | [#97](https://github.com/coreydwillis/DCotE-Launcher/issues/97) |
 | A crash when skipping some in-game cutscenes | [#63](https://github.com/coreydwillis/DCotE-Launcher/issues/63) |
-| The launcher for macOS and Linux | [#57](https://github.com/coreydwillis/DCotE-Launcher/issues/57) |
+| Tests and missing features on macOS and Linux | [#57](https://github.com/coreydwillis/DCotE-Launcher/issues/57) |
 
 ## Planned
 
@@ -55,14 +57,14 @@ Ideas for later:
 
 ## macOS and Linux
 
-The game runs natively on macOS 26 with the macOS launcher. It has the fixes, options, and mod packs of the Windows version. The version for Linux uses the same code and is in testing.
+The game runs natively on macOS 26 with the macOS launcher. It has the fixes, options, and mod packs of the Windows version. The version for Linux uses the same code and is part of each release, but nobody has reported on it with the game yet.
 
 | Step | Status |
 |---|---|
-| **Play on Linux** - Start the game without Wine from a native launcher, with the settings and mod packs of the Windows version. See [macOS and Linux Launchers](../platforms/README.md) | In testing, [#129](https://github.com/coreydwillis/DCotE-Launcher/issues/129) |
+| **Play on Linux** - Start the game without Wine from a native launcher, with the settings and mod packs of the Windows version. See [macOS and Linux Launchers](../platforms/README.md) | Available, needs testing with the game, [#129](https://github.com/coreydwillis/DCotE-Launcher/issues/129) |
 | **Graphics on Linux** - The effects of the macOS version | Planned, [#131](https://github.com/coreydwillis/DCotE-Launcher/issues/131) |
 | **Play on macOS** - Include [DCoTE Recomp](https://github.com/coreydwillis/DCotE-Recomp), a fork of [Alyx-ML's native macOS version](https://github.com/Alyx-ML/Call-of-Cthulhu-Dark-Corners-of-the-Earth-MacOS-Metal), in the macOS launcher | Available |
-| **Fixes on macOS** - Bring the Windows fixes to the macOS version | In testing, [#118](https://github.com/coreydwillis/DCotE-Launcher/issues/118) |
+| **Fixes on macOS** - Bring the Windows fixes to the macOS version | Available. What's left is in [#128](https://github.com/coreydwillis/DCotE-Launcher/issues/128) |
 | **Proton and Wine** - Test the game, the fixes, and the launcher, and document what works ([#54](https://github.com/coreydwillis/DCotE-Launcher/issues/54)) | Planned |
 
 If you have experience with decompilation or recompilation projects, or with running Windows games on macOS and Linux,

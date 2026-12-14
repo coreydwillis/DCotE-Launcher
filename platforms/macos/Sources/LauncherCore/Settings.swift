@@ -84,7 +84,7 @@ public enum Setting: String, CaseIterable, Sendable {
         case .subtitleColor: return -1...0xFFFFFF
         case .subtitleSize: return 50...200
         case .subtitleBackground, .screenShake, .flashes, .viewDistortion, .controlDrift, .characterSpecular: return 0...100
-        case .language, .characterLighting: return 0...2
+        case .language, .characterLighting, .headphones: return 0...2
         case .skipIntros: return 0...IntroVideo.all
         case .bodyFade: return -1...900
         case .loadingScreens: return -1...20

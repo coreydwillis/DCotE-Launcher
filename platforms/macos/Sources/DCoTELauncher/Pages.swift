@@ -182,7 +182,7 @@ struct GraphicsPage: View {
 struct SoundPage: View {
     var body: some View {
         Section {
-            Choice(.headphones, "au_output", "mac_headphones_desc", values: [(0, t("au_output_default")), (1, t("mac_headphones"))])
+            Choice(.headphones, "au_output", "mac_headphones_desc", values: [(0, t("au_output_default")), (1, t("mac_headphones")), (2, t("spk_51"))])
         } footer: {
             Text(t("mac_sound_note"))
         }

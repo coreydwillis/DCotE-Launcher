@@ -155,7 +155,7 @@ def _graphics(page: Page):
 
 def _sound(page: Page):
     page.add(group("", t("mac_sound_note"), page.rows.choice(
-        "headphone_audio", "au_output", "mac_headphones_desc", [(0, t("au_output_default")), (1, t("mac_headphones"))])))
+        "headphone_audio", "au_output", "mac_headphones_desc", [(0, t("au_output_default")), (1, t("mac_headphones")), (2, t("spk_51"))])))
 
 
 # ---- mouse and keyboard ----

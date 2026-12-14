@@ -14,7 +14,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 REPO = HERE.parent.parent.parent
 
-from dcote_launcher.core import config, game, i18n, modpacks  # noqa: E402
+from dcote_launcher.core import config, data, game, i18n, modpacks, options, settings, tools  # noqa: E402
 
 SIGS = [bytes.fromhex(s.replace("??", "90").replace(" ", "")) for s in (
     "8B 4C 24 18 BF 01 00 00 00 C7",
@@ -172,7 +172,178 @@ class ModPackTests(unittest.TestCase):
         self.assertIn("512 KB", modpacks.check_logo_bytes(png(128, 128) + b"\0" * (513 * 1024)))
 
 
+class SettingsTests(unittest.TestCase):
+    """The same as testSettings... of the macOS launcher: both write the file that the game reads."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_read_as_the_game_reads_them(self):
+        s = settings.Settings("# vsync=0\nframe_rate=120\nwindowed=7\nbloom=x\nsubtitle_color=-1\nunknown=3\n")
+        self.assertEqual((120, 0, 0, -1, 1), tuple(s[k] for k in ("frame_rate", "windowed", "bloom", "subtitle_color", "vsync")))
+
+    def test_other_lines_stay(self):
+        text = settings.changed_text("# by hand\r\nframe_rate=60\nfuture=9\nframe_rate=90\n", {"frame_rate": 999, "bloom": 1})
+        self.assertEqual("# by hand\nframe_rate=240\nfuture=9\nbloom=1\n", text)
+
+    def test_file(self):
+        file = self.tmp / "new/Enhancements.cfg"
+        self.assertEqual(60, settings.load(file)["frame_rate"])
+        self.assertEqual(90, settings.change(file, {"frame_rate": 90})["frame_rate"])
+        self.assertEqual(1, settings.change(file, {"windowed": 1})["windowed"])
+        self.assertEqual("frame_rate=90\nwindowed=1\n", file.read_text())
+        self.assertEqual(["Enhancements.cfg"], [f.name for f in file.parent.iterdir()])
+
+    def test_defaults_are_in_range(self):
+        for key in settings.keys():
+            low, high, default = settings.limits(key)
+            self.assertTrue(low <= default <= high, key)
+
+    def test_every_setting_on_a_page_exists(self):
+        import re
+        source = (HERE.parent / "dcote_launcher/ui/pages.py").read_text(encoding="utf-8")
+        used = set(re.findall(r'rows\.(?:choice|switch|slider)\(\s*"(\w+)"', source)) | set(re.findall(r'settings\["(\w+)"\]', source))
+        self.assertGreater(len(used), 25)
+        self.assertEqual(set(), used - set(settings.keys()) - {"cheat_"})
+
+
+class OptionsTests(unittest.TestCase):
+    def test_key_bindings(self):
+        o = options.GameOptions(options.sample())
+        self.assertTrue(o.has(options.MODERN) and o.subtitles and not o.invert_mouse)
+        self.assertEqual("F", options.key_name(o["action"]))
+        self.assertEqual("Ä", options.key_name((True, 0x28), lambda code: "Ä" if code == 0x28 else None))
+        o.assign((True, 0x21), "jump")                          # F was Action, which gets the space bar
+        self.assertEqual(((True, 0x21), (True, 0x39)), (o["jump"], o["action"]))
+        o.assign(options.NO_KEY, "jump")
+        self.assertEqual(t_none := i18n.t("key_none"), options.key_name(o["jump"]), t_none)
+        o.invert_mouse, o.subtitles = True, False
+        again = options.GameOptions(bytes(o.b))
+        self.assertTrue(again.invert_mouse and again.subtitles is False)
+        o.apply(options.ORIGINAL)
+        self.assertTrue(o.has(options.ORIGINAL))
+
+    def test_not_the_options(self):
+        for content in (b"", b"x" * 200, options.sample()[:-1]):
+            with self.assertRaises(ValueError):
+                options.GameOptions(content)
+
+    def test_linux_keys(self):
+        self.assertEqual((True, 0x11), options.key_of(17))       # W
+        self.assertEqual((True, 0xC8), options.key_of(103))      # arrow up
+        self.assertEqual((True, 0x9D), options.key_of(97))       # right Ctrl
+        self.assertIsNone(options.key_of(240))
+
+
+@unittest.skipIf(os.name == "nt", "needs sh")
+class ToolTests(unittest.TestCase):
+    """The programs, as scripts that answer as the real ones do"""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        os.environ["DCOTE_HELPERS"] = str(self.tmp / "helpers")
+
+    def tearDown(self):
+        del os.environ["DCOTE_HELPERS"]
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def program(self, path: Path, script: str):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("#!/bin/sh\n" + script)
+        path.chmod(0o755)
+
+    def test_prepare(self):
+        self.assertFalse(tools.included(tools.recomp()))
+        self.program(tools.recomp(), '[ "$1" = --prepare ] || exit 9\necho progress 0.5; echo progress 1; echo ready\n')
+        self.assertTrue(tools.included(tools.recomp()))
+        seen = []
+        tools.prepare(self.tmp, tools.Job(seen.append))
+        self.assertEqual(1.0, seen[-1])
+        self.program(tools.recomp(), "echo progress 0.1; echo 'error No space left'; exit 1\n")
+        with self.assertRaisesRegex(tools.LauncherError, "^No space left$"):
+            tools.prepare(self.tmp, tools.Job())
+
+    def test_cancel(self):
+        import threading
+        import time
+        self.program(tools.recomp(), "echo progress 0.1; exec sleep 30\n")
+        job = tools.Job(lambda _part: threading.Thread(target=job.cancel).start())
+        began = time.monotonic()
+        with self.assertRaises(tools.Cancelled):
+            tools.prepare(self.tmp, job)
+        self.assertLess(time.monotonic() - began, 10)
+
+    def test_mod_errors(self):
+        self.program(tools.dcotemod(), 'echo "$@" > "$0.args"; echo "ERROR: no such pack"; exit 1\n')
+        self.assertEqual(["no such pack"], tools.mods(self.tmp, ["enable", "a"], tools.Job()))
+        self.assertEqual(f"mods enable a --game {self.tmp}\n", Path(str(tools.dcotemod()) + ".args").read_text())
+
+    def test_unpack(self):
+        make_game(self.tmp / "in/app")
+        self.program(tools.innoextract(), 'while [ "$1" != --output-dir ]; do shift; done\nprintf "[==] 50.0%%\\r"\ncp -R ' + str(self.tmp / "in") + '/. "$2"\n')
+        seen = []
+        for expected in ("DCoTE", "DCoTE 2"):
+            folder = tools.unpack(self.tmp / "setup.exe", self.tmp / "Games", tools.Job(seen.append))
+            self.assertEqual(expected, folder.name)
+            self.assertTrue(game.check(folder).ok)
+        self.assertEqual([0.5, 0.5], seen)
+        self.program(tools.innoextract(), "echo 'Not a supported Inno Setup installer!'; exit 2\n")
+        with self.assertRaisesRegex(tools.LauncherError, "offline backup installer"):
+            tools.unpack(self.tmp / "x.exe", self.tmp / "Games", tools.Job())
+        self.assertEqual(["DCoTE", "DCoTE 2"], sorted(f.name for f in (self.tmp / "Games").iterdir()))
+
+    @unittest.skipUnless(os.environ.get("DCOTE_INSTALLER"), "set DCOTE_INNOEXTRACT and DCOTE_INSTALLER")
+    def test_real_installer(self):
+        tools.helpers().mkdir(parents=True)
+        shutil.copy(os.environ["DCOTE_INNOEXTRACT"], tools.innoextract())
+        folder = tools.unpack(Path(os.environ["DCOTE_INSTALLER"]), self.tmp / "Games", tools.Job())
+        self.assertTrue(game.check(folder).ok)
+
+    @unittest.skipUnless(os.environ.get("DCOTE_DCOTEMOD"), "set DCOTE_DCOTEMOD to the program")
+    def test_real_dcotemod(self):
+        import zipfile
+        tools.helpers().mkdir(parents=True)
+        (tools.helpers() / "dcotemod").symlink_to(Path(os.environ["DCOTE_DCOTEMOD"]).parent)
+        folder = make_game(self.tmp / "game")
+        (folder / "Scripts").mkdir()
+        (folder / "Scripts/01_house.bat").write_text("")        # dcotemod knows the game by it
+        for name in ("one", "two"):
+            with zipfile.ZipFile(self.tmp / f"{name}.zip", "w") as z:
+                z.writestr("modpack.json", json.dumps({"format": 2, "id": name, "name": name.title(), "version": "1.0"}))
+                z.writestr("files/Resources/Test.txt", name)
+            self.assertEqual(name, tools.pack_id(self.tmp / f"{name}.zip"))
+            self.assertEqual([], tools.mods(folder, ["import", str(self.tmp / f"{name}.zip")], tools.Job()))
+            self.assertEqual([], tools.mods(folder, ["enable", name], tools.Job()))
+        self.assertEqual([("one", True), ("two", True)], [(p.id, p.enabled) for p in modpacks.list_packs(folder)])
+        self.assertEqual([], tools.mods(folder, ["move", "two", "up"], tools.Job()))
+        self.assertEqual(["two", "one"], [p.id for p in modpacks.list_packs(folder)])
+        self.assertTrue(tools.need_applying(folder))
+        self.assertEqual([], tools.mods(folder, ["apply"], tools.Job()))
+        self.assertEqual("one", (folder / "mods/Resources/Test.txt").read_text())     # the lower pack wins
+        for name in ("one", "two"):
+            self.assertEqual([], tools.mods(folder, ["disable", name], tools.Job()))
+        self.assertEqual([], tools.mods(folder, ["apply"], tools.Job()))
+        self.assertFalse((folder / "mods/Resources/Test.txt").exists())
+
+
 class TextAndConfigTests(unittest.TestCase):
+    def test_versions(self):
+        self.assertTrue(tools.is_newer("0.10.0", "0.9.1"))
+        self.assertFalse(tools.is_newer("0.5.1", "0.5.1"))
+
+    def test_languages(self):
+        texts = data.load("strings.json")
+        for code, _name in i18n.LANGUAGES:
+            self.assertEqual(set(texts["en"]), set(texts[code]), code)
+        i18n.choose("fr")
+        self.assertEqual("Jouer", i18n.t("btn_play"))
+        i18n.choose("en")
+        self.assertEqual("Found on This Computer", i18n.t("mac_found"))     # the text for Linux
+        self.assertEqual("Add Your Game", i18n.t("mac_welcome"))
+
     def test_no_dashes_in_new_texts(self):
         table = json.loads((REPO / "platforms/shared/strings.json").read_text(encoding="utf-8"))
         for key, text in table["en"].items():

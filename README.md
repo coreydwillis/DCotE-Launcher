@@ -60,7 +60,7 @@ The macOS launcher runs the game natively on Apple silicon, with no Windows or W
 2. Open the app. macOS stops it the first time. Go to **System Settings > Privacy & Security** and click **Open Anyway**.
 3. Drop the offline backup installer on the window, and click **Play**.
 
-It has the fixes, options, mod packs, and languages of the Windows launcher, and its own graphics options. See [What's Different on macOS](platforms/README.md#whats-different-on-macos).
+It has the fixes, options, mod packs, and languages of the Windows launcher, and its own graphics options. See [What's Different from Windows](platforms/README.md#whats-different-from-windows).
 
 ## Documentation
 
@@ -74,7 +74,7 @@ It has the fixes, options, mod packs, and languages of the Windows launcher, and
 
 ## Linux
 
-A preview of the launcher for Linux is in development. It finds your game and shows its mod packs. It can't install the fixes or start the game yet. See [macOS and Linux Launchers](platforms/README.md).
+A version for Linux is in development. It starts the GOG release without Wine, and has the settings, key bindings, and mod packs of the Windows launcher. It's tested with a small test program, but not with the game yet, and there is no release. See [macOS and Linux Launchers](platforms/README.md#install-on-linux).
 
 ## Contributing
 

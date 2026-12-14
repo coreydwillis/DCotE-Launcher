@@ -133,7 +133,7 @@ def _expand(path: str, home: Path) -> List[Path]:
     return sorted(Path(p) for p in glob.glob(glob.escape(full).replace(glob.escape("*"), "*")) if os.path.isdir(p))
 
 
-def _game_folders(root: Path, depth: int, skip: set) -> Iterable[Path]:
+def game_folders(root: Path, depth: int, skip: set) -> Iterable[Path]:
     """Folders under root, at most depth levels down, that hold Engine/CoCMainWin32.exe."""
     exe = data.game_info()["exe"]
     stack = [(root, 0)]
@@ -149,6 +149,16 @@ def _game_folders(root: Path, depth: int, skip: set) -> Iterable[Path]:
         except OSError:
             continue
         stack.extend((c, level + 1) for c in children if c.name not in skip)
+
+
+def game_folder(chosen: Path) -> Path:
+    """The folder that contains Engine, also when the player chose Engine itself or a folder around the game."""
+    exe = data.game_info()["exe"]
+    if find_file(chosen, exe) is not None:
+        return chosen
+    if chosen.name.lower() == "engine" and find_file(chosen.parent, exe) is not None:
+        return chosen.parent
+    return next(iter(game_folders(chosen, 2, set())), chosen)
 
 
 def _heroic_paths(installed: Path) -> List[Path]:
@@ -182,7 +192,7 @@ def search(platform_key: str = "linux", home: Optional[Path] = None) -> List[Fou
                         add(path, place["runner"])
             continue
         for root in _expand(place["path"], home):
-            for folder in _game_folders(root, place.get("depth", 3), skip):
+            for folder in game_folders(root, place.get("depth", 3), skip):
                 add(folder, place["runner"])
     found.sort(key=lambda g: (not g.check.ok, not g.check.tested))
     return found

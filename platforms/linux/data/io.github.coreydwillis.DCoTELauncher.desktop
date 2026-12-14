@@ -2,7 +2,7 @@
 Type=Application
 Name=Dark Corners of the Earth Launcher
 GenericName=Game Launcher
-Comment=Find Call of Cthulhu: Dark Corners of the Earth and see its settings and mod packs (preview)
+Comment=Play Call of Cthulhu: Dark Corners of the Earth, change its settings, and add mod packs
 Exec=dcote-launcher
 Icon=io.github.coreydwillis.DCoTELauncher
 Terminal=false

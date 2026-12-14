@@ -25,7 +25,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 | `out\release\DCoTE_Launcher_<version>.zip` | The release package |
 
 The version is in `src\common\Text.cs` (`Version.Text`), both `AssemblyInfo.cs` files, `src\asi\cochd.rc`, and two
-strings in `src\asi\cochd.c`. The macOS and Linux previews read theirs from `platforms\shared\product.json`.
+strings in `src\asi\cochd.c`. The macOS and Linux launchers read theirs from `platforms\shared\product.json`.
 
 `src\common\ModPacks.cs` and `MiniJson.cs` are copied from DCoTE Mod Studio's `src/shared`. Change them there and copy
 them here, so the launcher and `dcotemod.exe` read mod packs the same way. `tests\shared_sources_test.ps1` compares them, and
@@ -173,7 +173,7 @@ since `main` and a translation didn't. `build.ps1` and every pull request run it
 - **Fix a translation** - Change only that language. The check allows it.
 - **Add a language** - Add it to `T.Languages`, then add its line to every text in the same position. If Segoe UI doesn't have its script, add a font in `Theme.cs`, as for Japanese.
 
-The macOS and Linux previews are in English only.
+The macOS and Linux launchers have the same languages. `platforms\tools\sync_strings.py` copies the texts.
 
 ## Repository Layout
 
@@ -185,7 +185,7 @@ The macOS and Linux previews are in English only.
 | `src/compat/` | `CoCDCoTELauncher.exe`, which opens the launcher from GOG Galaxy's **Settings** entry |
 | `src/setup/` | `DCotELauncher_Setup.exe`, which installs, updates, and uninstalls |
 | `assets/` | The icon |
-| `platforms/` | The macOS and Linux previews |
+| `platforms/` | The macOS and Linux launchers |
 | `payload/` | The ASI loader, the default `CoCHD.ini`, and licenses |
 | `tests/` | The end-to-end test and offline tests |
 | `tools/` | In-game tests, the simulated controller, and the screenshot and icon scripts |
@@ -198,7 +198,7 @@ Patch, so it can update older installs. It removes launcher and setup files left
 
 ## macOS and Linux
 
-The macOS and Linux previews are in `platforms/`. See [platforms/README.md](../platforms/README.md) to build, test, and
+The macOS and Linux launchers are in `platforms/`. See [platforms/README.md](../platforms/README.md) to build, test, and
 install them. The [macOS and Linux workflow](../.github/workflows/platforms.yml) builds and tests both on every pull
 request that changes them.
 

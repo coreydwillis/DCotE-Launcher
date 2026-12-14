@@ -5,7 +5,8 @@
 # -DCoTEMod: the dist folder of a DCoTE-mods build (https://github.com/coreydwillis/DCoTE-mods, .\build.ps1 there).
 # Its dcotemod.exe is installed into _HDPatch\DCoTE-mods, so the launcher can apply mod packs that edit level
 # scripts. Defaults to ..\DCoTE-mods\dist next to this repository.
-param([string]$DCoTEMod)
+# -HookOnly: builds only CoCHD.asi, which DCoTE Mod Studio comes with. It doesn't need dcotemod.exe.
+param([string]$DCoTEMod, [switch]$HookOnly)
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $src = Join-Path $root 'src'
@@ -14,8 +15,12 @@ $out = Join-Path $root 'out'
 $obj = Join-Path $out 'obj'
 New-Item -ItemType Directory -Force $obj | Out-Null
 
-$vcvars = 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars32.bat'
-$csc = 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\MSBuild\Current\Bin\Roslyn\csc.exe'
+# the newest Visual Studio or Build Tools with the C++ tools
+$vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+$vs = if (Test-Path $vswhere) { & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath }
+if (-not $vs) { throw 'Visual Studio Build Tools with "Desktop development with C++" is needed.' }
+$vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvars32.bat'
+$csc = Join-Path $vs 'MSBuild\Current\Bin\Roslyn\csc.exe'
 $fw = 'C:\Windows\Microsoft.NET\Framework\v4.0.30319'
 
 function Invoke-Checked([string]$what, [scriptblock]$cmd) {
@@ -24,6 +29,7 @@ function Invoke-Checked([string]$what, [scriptblock]$cmd) {
 }
 
 # --- dcotemod.exe (checked first, so a release never ships without it) ----------------------------
+if (-not $HookOnly) {
 if (-not $DCoTEMod) { $DCoTEMod = Join-Path (Split-Path $root -Parent) 'DCoTE-mods\dist' }
 $dcotemodFiles = 'dcotemod.exe', 'functiontable.csv', 'fixtable.csv', 'LICENSE.txt', 'LICENSE-sucklead-DCoTETools.txt', 'CREDITS.md',
                   'LICENSE-NAudio.txt', 'LICENSE-NVorbis.txt', 'LICENSE-OggVorbisEncoder.txt', 'LICENSE-libvorbis.txt'
@@ -35,6 +41,7 @@ foreach ($f in $dcotemodFiles) {
 $dcotemodVersion = & (Join-Path $DCoTEMod 'dcotemod.exe') version
 if ($LASTEXITCODE -ne 0) { throw "dcotemod.exe in $DCoTEMod does not run (exit $LASTEXITCODE)" }
 Write-Host "== bundling $dcotemodVersion"
+}
 
 # --- CoCHD.asi ----------------------------------------------------------------------------------
 Write-Host '== CoCHD.asi'
@@ -47,6 +54,7 @@ $version = ([regex]::Match((Get-Content "$src\common\Text.cs" -Raw), 'Text = "([
 $hook = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $obj 'CoCHD.asi'))
 $hookVersion = '{0}.{1}.{2}' -f $hook.FileMajorPart, $hook.FileMinorPart, $hook.FileBuildPart
 if ($hookVersion -ne $version) { throw "CoCHD.asi version $hookVersion must match launcher $version. Check FILEVERSION in cochd.rc." }
+if ($HookOnly) { Write-Host "== done: $(Join-Path $obj 'CoCHD.asi') $hookVersion"; return }
 
 # --- icon (generated, so the package carries no game artwork): assets\icon.svg, the DCoTE Mod Studio icon in amber and violet --
 $ico = Join-Path $obj 'cochd.ico'

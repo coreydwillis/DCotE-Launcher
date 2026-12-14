@@ -28,7 +28,7 @@ Links go to the issue that tracks each item. Plans can change, and there are no 
 | Comparing Xbox and PC lighting on characters and props | [#65](https://github.com/coreydwillis/DCotE-Launcher/issues/65) |
 | In-game checks of blue and red lamp glow | [#97](https://github.com/coreydwillis/DCotE-Launcher/issues/97) |
 | A crash when skipping some in-game cutscenes | [#63](https://github.com/coreydwillis/DCotE-Launcher/issues/63) |
-| Previews of the launcher for macOS and Linux | [#57](https://github.com/coreydwillis/DCotE-Launcher/issues/57) |
+| The launcher for macOS and Linux | [#57](https://github.com/coreydwillis/DCotE-Launcher/issues/57) |
 
 ## Planned
 

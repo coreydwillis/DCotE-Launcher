@@ -7,7 +7,7 @@
 You need:
 
 - Windows 10 or 11, with Windows PowerShell 5.1
-- Visual Studio 2022 Build Tools with **Desktop development with C++** (MSVC x86 and the C# compiler)
+- Visual Studio 2022 Build Tools, or later, with **Desktop development with C++** (MSVC x86 and the C# compiler)
 - .NET Framework 4.x, which is part of Windows
 - A build of [DCoTE Mod Studio](https://github.com/coreydwillis/DCoTE-mods) (run its `build.ps1`). The build
   looks for it in `..\DCoTE-mods\dist`. If it's elsewhere, pass `-DCoTEMod <dist folder>`.
@@ -33,7 +33,18 @@ runs on GitHub for every pull request.
 
 ## Releases
 
-Use `v<version> · DCoTE Launcher` for the GitHub release title so the version appears in the repository sidebar.
+One release has the files for Windows, macOS, and Linux. All of them are built on GitHub:
+
+1. Change the version (see [Build From Source](#build-from-source)), add it to `README.txt` and the Linux `metainfo.xml`, and
+   merge to `main`.
+2. Open [**Actions > Release**](https://github.com/coreydwillis/DCotE-Launcher/actions/workflows/release.yml) and select
+   **Run workflow**. It builds and tests every system, and makes a draft release with the files and their SHA-256.
+3. Write the notes in the draft, then publish it.
+
+The title is `v<version> · DCoTE Launcher`, so the version appears in the repository sidebar.
+
+`platforms/dcotemod.commit` names the commit of DCoTE Mod Studio that `dcotemod` is built from, for every system. Change it
+when a new Mod Studio release changes mod packs.
 
 ## Test
 

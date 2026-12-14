@@ -81,9 +81,8 @@ This hasn't been tested yet. Keep a copy of your saves.
 
 ## Install on Linux
 
-The Linux version is a test build. Nobody has played the game with it yet. Download the `_Linux_preview` file of the newest
-Linux preview from [Releases](https://github.com/coreydwillis/DCotE-Launcher/releases), or build it yourself with
-`platforms/linux/build.sh`.
+The Linux version is new, and nobody has reported on it with the game yet. Download `DCoTE_Launcher_<version>_Linux.tar.xz` from
+[Releases](https://github.com/coreydwillis/DCotE-Launcher/releases/latest), or build it yourself with `platforms/linux/build.sh`.
 
 On SteamOS, Bazzite, and other systems that use Flatpak, follow [Install on SteamOS or Bazzite](#install-on-steamos-or-bazzite) instead.
 
@@ -108,12 +107,12 @@ and settings stay in `~/.local/share/dcote-recomp`.
 ## Install on SteamOS or Bazzite
 
 The `SteamOS_Bazzite.flatpak` file has everything the launcher needs. It's made for the Steam Deck and other devices with
-SteamOS, for the KDE and GNOME editions of Bazzite, and for other systems with Flatpak. It's a test build, and it hasn't
-been tried on SteamOS or Bazzite yet.
+SteamOS, for the KDE and GNOME editions of Bazzite, and for other systems with Flatpak. It hasn't been
+tried on SteamOS or Bazzite yet.
 
 1. On SteamOS, hold the power button and select **Switch to Desktop**.
-2. Download the `SteamOS_Bazzite` file of the newest Linux preview from
-   [Releases](https://github.com/coreydwillis/DCotE-Launcher/releases).
+2. Download `DCoTE_Launcher_<version>_SteamOS_Bazzite.flatpak` from
+   [Releases](https://github.com/coreydwillis/DCotE-Launcher/releases/latest).
 3. Double-click the file to install it with Discover on SteamOS, or Bazaar on Bazzite. If it doesn't open, enter this in a
    terminal:
 

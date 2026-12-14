@@ -21,14 +21,31 @@ Sources for platform status are the [Launcher README](https://github.com/coreydw
 
 ## Transport and hosting
 
-| Candidate | Fit |
-|---|---|
-| [Valve GameNetworkingSockets](https://github.com/ValveSoftware/GameNetworkingSockets) | Recommended first. Open-source BSD-3-Clause C++ transport with a C interface, encryption, reliable and unreliable messaging, IPv6 and network-condition simulation. Prove a pinned dependency build for the Windows x86 hook, Linux x86-64 and macOS arm64. |
-| [ENet](https://github.com/lsalzman/enet) | MIT-licensed reliable UDP library and a smaller fallback if the first transport is hard to integrate. For Internet use, plan peer verification, encryption and discovery separately. |
-| [Godot SceneMultiplayer](https://docs.godotengine.org/en/stable/classes/class_scenemultiplayer.html) | Useful for a Godot game. Godot documents its high-level protocol as an internal implementation detail. Keep the Godot editor as an authoring tool and use an engine-independent wire protocol for the two game runtimes. |
-| [Nakama](https://heroiclabs.com/docs/nakama/concepts/multiplayer/session-based/) | Optional later backend for parties, lobby discovery, or matchmaking. It can coordinate sessions hosted by a separately running game server. Private direct-IP testing needs neither a backend nor a player account. |
+Use [GameNetworkingSockets](https://github.com/ValveSoftware/GameNetworkingSockets), the open-source part of Steam's networking. It's the only option here that is free, works for GOG and Steam copies alike, and builds for all three systems, including the 32-bit Windows game. Steam's own service isn't an option for a mod without its own place on Steam.
 
-Start with a listen host and LAN or explicit IP/port. Add an unattended Linux dedicated server before public competitive matches. Internet direct-IP hosting may need a forwarded UDP port or a user-managed VPN. If private remote groups need invitations without forwarding ports, evaluate signaling and STUN/TURN separately. Valve's open-source transport does not provide access to Steam's authentication or relay infrastructure. For public testing, define server identity verification and private join authentication separately from packet encryption. [Valve's P2P notes](https://github.com/ValveSoftware/GameNetworkingSockets/blob/master/README_P2P.md) · [Steam Datagram Relay documentation](https://partner.steamgames.com/doc/features/multiplayer/steamdatagramrelay)
+| Option | Cost and license | 32-bit Windows, Apple silicon, Linux | Connects players without port forwarding | Fit |
+|---|---|---|---|---|
+| GameNetworkingSockets 1.6.1 | Free, BSD-3-Clause | Yes. Microsoft's vcpkg builds it for all three | Yes, with a small server to introduce players | **Use this.** Encrypted, reliable and fast messages, and a simulation of bad connections for tests |
+| Steamworks and Steam Datagram Relay | $100 for an app ID of our own, and our own app on Steam | Yes | Yes, through Valve's relays | **No.** It needs the Steam client and an app ID. The game's app ID belongs to its publisher, and GOG players would be left out. 480 is the ID of Valve's example game |
+| Epic Online Services | Free, closed source | Yes | Yes, as a service of Epic | **Possible later.** It covers only games developed by you or for you, so ask Epic about mods first. It ties the project to Epic's terms |
+| [libdatachannel](https://github.com/paullouisageneau/libdatachannel) | Free, MPL-2.0 | Yes | Yes, with a small server to introduce players | **Fallback** if GameNetworkingSockets can't connect enough players. It's a web standard (WebRTC) |
+| [ENet](https://github.com/lsalzman/enet) | Free, MIT | Yes | No | **Fallback** for local networks only. No encryption |
+| [yojimbo](https://github.com/mas-bandwidth/yojimbo) | Free, BSD-3-Clause | Not checked | No | Made for dedicated servers. Adds nothing over the first choice |
+| [iroh](https://github.com/n0-computer/iroh) | Free, Apache-2.0 | No 32-bit Windows from C | Yes, with free public relays | Can't run in the Windows hook |
+| [Nakama](https://github.com/heroiclabs/nakama) | Free, Apache-2.0 | Has no C or C++ client listed | Not its job | Accounts, parties and matchmaking, if public play ever needs them. Needs a server and a database |
+
+### Steps
+
+1. **Local network and direct address.** A player hosts, the others enter the address. For the internet, the host forwards one UDP port or the group uses a free VPN such as Tailscale. No server of ours.
+2. **Invite codes.** The host gets a short code to share, and no port forwarding is needed. GameNetworkingSockets connects the players directly. This needs a small server that passes on a few messages at the start, and a public STUN server so each player learns their own address. Game data doesn't go through it.
+3. **A relay for the rest.** Some routers refuse direct connections. A TURN relay passes on the encrypted game data for them. [Cloudflare's](https://developers.cloudflare.com/realtime/turn/faq/) is free up to 1,000 GB, or a community member can run the open-source [coturn](https://github.com/coturn/coturn).
+4. **Dedicated servers** on Linux, before public competitive matches and public raids. Their owners share an address, so they need neither codes nor a relay.
+
+Steps 2 and 3 need an account with a hosting service and someone who looks after it. Decide that after step 1 is fun to play. Joining has to keep working without those servers, so a match never depends on them.
+
+For public testing, define how a server proves who it is and how private matches check who joins. Encryption alone does neither.
+
+Sources: [GameNetworkingSockets peer-to-peer notes](https://github.com/ValveSoftware/GameNetworkingSockets/blob/master/README_P2P.md) · [Steam Datagram Relay](https://partner.steamgames.com/doc/features/multiplayer/steamdatagramrelay) · [Steamworks API](https://partner.steamgames.com/doc/sdk/api) · [Steam app fee](https://partner.steamgames.com/doc/gettingstarted/appfee) · [Epic's developer agreement](https://onlineservices.epicgames.com/services/terms/agreements) · [Epic on Windows](https://dev.epicgames.com/docs/epic-online-services/platforms/windows)
 
 ## Simulation and protocol
 

@@ -418,6 +418,20 @@ final class LauncherModel {
     /// Builds without DCoTE Recomp show the settings only.
     var canPlay: Bool { Recomp.included && ready && work == nil && !playing && !changingMods }
 
+    func startMultiplayer(role: String, address: String, code: String) {
+        guard canPlay, ModTool.included, let game = gameFolder else { return }
+        let logs = dataFolder.appending(path: "multiplayer")
+        do {
+            try Recomp.startMultiplayer(game, role: role, address: address, code: code, data: logs) { status in
+                self.playing = false
+                if status != 0 { self.report("Multiplayer closed", "See movement.log in the latest folder under \(logs.path).") }
+            }
+            playing = true
+        } catch {
+            report("Multiplayer could not start", error.localizedDescription)
+        }
+    }
+
     func play() {
         guard canPlay, let game = gameFolder else { return }
         // also without a pack that is on: the files of packs that were turned off go away

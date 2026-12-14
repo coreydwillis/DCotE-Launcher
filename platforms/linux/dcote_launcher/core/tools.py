@@ -47,6 +47,18 @@ def dcotemod() -> Path:
     return helpers() / "dcotemod/dcotemod"
 
 
+def multiplayer_script() -> Path:
+    return data.shared_dir() / "multiplayer/launch-native.sh"
+
+
+def multiplayer(folder: Path, role: str, address: str, code: str) -> subprocess.Popen:
+    return subprocess.Popen(
+        ["/bin/sh", str(multiplayer_script()), role, address, code, str(folder),
+         str(dcotemod()), str(recomp()), str(data_folder() / "multiplayer")],
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+
+
 def innoextract() -> Path:
     return helpers() / "innoextract"
 

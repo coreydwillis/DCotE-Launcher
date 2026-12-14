@@ -63,6 +63,9 @@ struct WorkView: View {
 
 struct MainView: View {
     @Environment(LauncherModel.self) private var model
+    @State private var multiplayer = false
+    @State private var hostAddress = ""
+    @State private var sessionCode = ""
 
     var body: some View {
         @Bindable var model = model
@@ -75,6 +78,15 @@ struct MainView: View {
             PageView(page: model.page ?? .display)
                 .navigationTitle(t((model.page ?? .display).titleKey))
                 .toolbar {
+                    if model.demo == nil && Recomp.multiplayerAvailable {
+                        ToolbarItem(placement: .automatic) {
+                            Button("Multiplayer", systemImage: "person.2") {
+                                sessionCode = String(format: "%08x", UInt32.random(in: 1...UInt32.max))
+                                multiplayer = true
+                            }
+                            .disabled(!model.canPlay)
+                        }
+                    }
                     ToolbarItem(placement: .automatic) {
                         // a toolbar leaves out the toggle's own label, and draws its border right around the switch
                         HStack(spacing: 8) {
@@ -97,6 +109,29 @@ struct MainView: View {
                         .disabled(!model.canPlay)
                         .help(Recomp.included ? t("btn_play") : t("mac_play_later"))
                     }
+                }
+                .sheet(isPresented: $multiplayer) {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text("Multiplayer Preview").font(.headline)
+                        Text("Play 01 House with two computers on the same network. Share the same session code.")
+                            .foregroundStyle(.secondary)
+                        TextField("Host IPv4 address (Join only)", text: $hostAddress)
+                        TextField("Session code", text: $sessionCode)
+                        HStack {
+                            Button(t("btn_cancel"), role: .cancel) { multiplayer = false }
+                            Spacer()
+                            Button("Host") {
+                                multiplayer = false
+                                model.startMultiplayer(role: "host", address: "0.0.0.0", code: sessionCode)
+                            }
+                            .disabled(!Recomp.validCode(sessionCode))
+                            Button("Join") {
+                                multiplayer = false
+                                model.startMultiplayer(role: "join", address: hostAddress, code: sessionCode)
+                            }
+                            .disabled(!Recomp.validCode(sessionCode) || !Recomp.validAddress(hostAddress))
+                        }
+                    }.padding(20).frame(width: 380)
                 }
         }
     }

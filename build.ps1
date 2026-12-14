@@ -56,6 +56,11 @@ $hookVersion = '{0}.{1}.{2}' -f $hook.FileMajorPart, $hook.FileMinorPart, $hook.
 if ($hookVersion -ne $version) { throw "CoCHD.asi version $hookVersion must match launcher $version. Check FILEVERSION in cochd.rc." }
 if ($HookOnly) { Write-Host "== done: $(Join-Path $obj 'CoCHD.asi') $hookVersion"; return }
 
+Write-Host '== DCoTEMovement.asi'
+Invoke-Checked 'DCoTEMovement.asi' {
+    cmd /c "call `"$vcvars`" >nul 2>nul && cd /d `"$obj`" && cl /nologo /W3 /WX /O1 /LD /MT /D_CRT_SECURE_NO_WARNINGS `"$root\tools\multiplayer\movement.c`" /link ws2_32.lib shell32.lib /OUT:DCoTEMovement.asi"
+}
+
 # --- icon (generated, so the package carries no game artwork): assets\icon.svg, the DCoTE Mod Studio icon in amber and violet --
 $ico = Join-Path $obj 'cochd.ico'
 . (Join-Path $PSScriptRoot 'tools\Draw-Icon.ps1')
@@ -109,6 +114,11 @@ foreach ($f in Get-ChildItem "$payload\Engine", "$payload\mods" -File -Recurse) 
 # dcotemod.exe (DCoTE-mods, MIT) with the tables it reads and its license notices: installed into _HDPatch\DCoTE-mods
 foreach ($f in $dcotemodFiles) { $resources += "/resource:$(Join-Path $DCoTEMod $f),payload/DCoTE-mods/$f" }
 $resources += "/resource:$obj\CoCHD.asi,payload/Engine/scripts/CoCHD.asi"
+$resources += "/resource:$obj\DCoTEMovement.asi,payload/doc/Multiplayer/DCoTEMovement.asi"
+$resources += "/resource:$payload\Engine\scripts\CoCHD.ini,payload/doc/Multiplayer/CoCHD-preview.ini"
+foreach ($file in 'lobby.ps1', 'prepare.ps1', 'scripts/01_house/house1.hfs', 'scripts/01_house/multiplayer/proxy.hfs') {
+    $resources += "/resource:$(Join-Path "$root\tools\multiplayer" $file),payload/doc/Multiplayer/$file"
+}
 $resources += "/resource:$launcher,payload/Engine/DCotELauncher.exe"
 $resources += "/resource:$gogLauncher,payload/Engine/CoCDCoTELauncher.exe"
 $resources += "/resource:$root\README.txt,payload/doc/README.txt"

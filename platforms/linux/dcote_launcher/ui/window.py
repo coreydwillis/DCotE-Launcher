@@ -159,7 +159,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         for name, _title, _icon, extra in PAGES:
             self.nav_rows[name].set_visible(not (extra and self.simple))
             self.pages[name].refresh()
-        self.kiss.set_tooltip_text("Keep It Simple Stupid. " + t("kiss_on" if self.simple else "kiss_off"))
+        self.kiss.set_tooltip_text("Keep It Simple Stupid")
         self._refresh_play()
 
     def _refresh_play(self) -> None:

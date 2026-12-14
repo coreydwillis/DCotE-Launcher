@@ -179,8 +179,8 @@ only if the function has a way to return nothing.
 
 **Test:** `tests/game_fixes_test.c`.
 
-A level has its combat positions, such as cover, in `Development\<LEVEL>.AI3`. These levels have no such file, because nobody
-fights there with a weapon in the game: `01_HOUSE`, the three parts of `02_STREETS_ONE`, `06_REFINERY_EXPLOSION`,
+A level has its combat positions, such as cover, in `Development\<LEVEL>.AI3`. These levels have no such file:
+`01_HOUSE`, the three parts of `02_STREETS_ONE`, `06_REFINERY_EXPLOSION`,
 `06_REFINERY_PT5`, and `09_REEF`. A character that a mod adds and turns on the player can crash the game in them.
 
 When a character starts to fight, `0x5A6720` asks `GetWaypointsInRange` at `0x5C00A0` for the positions near it. The character

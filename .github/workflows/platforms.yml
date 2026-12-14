@@ -179,7 +179,16 @@ jobs:
         run: |
           helpers="out/Dark Corners of the Earth Launcher.app/Contents/Helpers"
           "$helpers/innoextract" --version
-          "$helpers/../Resources/dcotemod/dcotemod" mods list --game "$RUNNER_TEMP/installer" || true
+          # a mod pack is imported, turned on, and applied
+          python3 ../tools/make_demo_game.py "$RUNNER_TEMP/mods-game"
+          mkdir "$RUNNER_TEMP/mods-game/Scripts" && touch "$RUNNER_TEMP/mods-game/Scripts/01_house.bat"
+          mkdir -p pack/files/Resources && echo test > pack/files/Resources/Test.txt
+          echo '{"format": 2, "id": "test", "name": "Test"}' > pack/modpack.json
+          (cd pack && zip -qr ../test.zip .)
+          for command in "import test.zip" "enable test" apply; do
+            "$helpers/../Resources/dcotemod/dcotemod" mods $command --game "$RUNNER_TEMP/mods-game"
+          done
+          test -f "$RUNNER_TEMP/mods-game/mods/Resources/Test.txt"
           # the game's program starts, and refuses the stand-in game
           python3 ../tools/make_demo_game.py "$RUNNER_TEMP/not-the-game"
           out=$("$helpers/DCoTE Recomp.app/Contents/MacOS/DCoTERecomp" --prepare "$RUNNER_TEMP/not-the-game" || true)

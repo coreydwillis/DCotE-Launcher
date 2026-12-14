@@ -185,8 +185,10 @@ $text = $fit.Invoke($null, [object[]]('settings', "<DCoTESettings>`n`n`n<A>1</A>
 $lines = $text -split "`n"
 Check ($text.Length -eq 5000 -and -not ($lines | Where-Object { $_.Length -gt 1000 }) -and -not ($lines[0..($lines.Count - 2)] -eq '')) 'a shortened settings XML has no line that crashes the game'
 Check ($fit.Invoke($null, [object[]]('settings', $text, 5000)) -ceq $text) 'and stays the same when it is written again'
-$longer = $fit.Invoke($null, [object[]]('settings', $text.Replace('<A>1</A>', '<A>' + '1' * 900 + '</A>'), 5000))
+$longer = $fit.Invoke($null, [object[]]('settings', $text.Replace('<A>1</A>', '<A>' + '1' * 100 + '</A>'), 5000))
 Check ($longer.Length -eq 5000) 'the padding makes room for longer values'
+$refused = try { $fit.Invoke($null, [object[]]('settings', $text.Replace('<A>1</A>', '<A>' + '1' * 128 + '</A>'), 5000)); $false } catch { $_.Exception.GetBaseException().Message -match 'would crash the game' }
+Check ($refused -eq $true) 'a value of 128 characters, which stops the game, is refused'
 $stripped = $fit.Invoke($null, [object[]]('settings', "<A>`n<!-- $('x' * 300) -->`n<B>1</B>`n</A>`n", 100))
 Check ($stripped.Length -eq 100 -and $stripped -notmatch "`n`n" -and $stripped.Contains('<B>1</B>')) 'a removed comment leaves no empty line'
 

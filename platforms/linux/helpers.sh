@@ -52,7 +52,7 @@ value() { sed -n "s/^ *\"$1\": \"\(.*\)\",*$/\1/p" recomp.json; }
 version=$(value version)
 if [ "$(cat helpers/recomp-version 2> /dev/null)" != "$(value sha256)" ]; then
     echo "== DCoTE Recomp $version"
-    get "https://github.com/coreydwillis/DCotE-Recomp-macOS/releases/download/$version/$(value file)" "$(value sha256)" helpers/recomp.tar.zst
+    get "https://github.com/coreydwillis/DCotE-Recomp/releases/download/$version/$(value file)" "$(value sha256)" helpers/recomp.tar.zst
     rm -rf helpers/DCoTE_Recomp
     tar --zstd -xf helpers/recomp.tar.zst -C helpers
     rm helpers/recomp.tar.zst

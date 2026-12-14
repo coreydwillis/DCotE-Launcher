@@ -18,6 +18,7 @@ struct RootView: View {
             Snapshot.openSettings = { openSettings() }
             await model.start()
         }
+        .sheet(isPresented: $model.working) { WorkView() }
         // the game's menus write the same file
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             model.reloadSettings()
@@ -26,6 +27,24 @@ struct RootView: View {
         } message: { problem in
             Text(problem.message)
         }
+    }
+}
+
+struct WorkView: View {
+    @Environment(LauncherModel.self) private var model
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(model.work?.title ?? "").font(.headline)
+            ProgressView(value: model.work?.progress ?? 1)
+            Text(model.work?.detail ?? "").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Button(t("mac_cancel"), role: .cancel) { model.working = false }
+                .keyboardShortcut(.cancelAction)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .padding(20)
+        .frame(width: 400)
+        .interactiveDismissDisabled()
     }
 }
 
@@ -49,7 +68,7 @@ struct MainView: View {
                         }
                         .buttonStyle(.glassProminent)
                         .disabled(!model.canPlay)
-                        .help(model.canPlay ? t("btn_play") : t("mac_play_later"))
+                        .help(Recomp.included ? t("btn_play") : t("mac_play_later"))
                     }
                 }
         }
@@ -94,7 +113,7 @@ struct WelcomeView: View {
                 Button(t("mac_search")) { Task { await model.search() } }
                     .buttonStyle(.glass)
                     .disabled(model.searching)
-                Button(t("mac_choose")) { model.browse() }
+                Button(t("mac_choose_any")) { model.browse() }
                     .buttonStyle(.glassProminent)
                     .keyboardShortcut(.defaultAction)
             }

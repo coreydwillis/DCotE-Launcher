@@ -47,13 +47,55 @@ jobs:
           name: linux-screenshots
           path: ${{ runner.temp }}/shots
 
-  macos:
-    runs-on: macos-26
+  # An installer made like GOG's (the same Inno Setup generation), with the stand-in game in it
+  test-installer:
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Make the installer
+        shell: pwsh
+        run: |
+          python platforms/tools/make_demo_game.py demo
+          choco install innosetup --version 5.6.1 --allow-downgrade --force -y --no-progress
+          $iscc = Get-ChildItem "C:\Program Files (x86)\Inno Setup 5\ISCC.exe"
+          Set-Content test.iss @"
+          [Setup]
+          AppName=Test
+          AppVersion=1
+          AppPublisher=GOG.com
+          DefaultDirName={pf}\Test
+          OutputDir=.
+          OutputBaseFilename=setup_test
+          [Files]
+          Source: "demo\*"; DestDir: "{app}"; Flags: recursesubdirs
+          Source: "platforms\README.md"; DestDir: "{tmp}"
+          "@
+          & $iscc test.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-installer
+          path: setup_test.exe
+          if-no-files-found: error
+
+  macos:
+    runs-on: macos-26
+    needs: test-installer
+    steps:
+      - uses: actions/checkout@v4
+      - name: Programs that come with the app
+        working-directory: platforms/macos
+        run: |
+          brew install --quiet boost xz
+          ./helpers.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: test-installer
+          path: ${{ runner.temp }}/installer
       - name: Unit tests
         working-directory: platforms/macos
-        run: swift test
+        run: |
+          export DCOTE_INNOEXTRACT="$PWD/helpers/innoextract" DCOTE_INSTALLER="$RUNNER_TEMP/installer/setup_test.exe"
+          swift test
       - name: Build the app
         working-directory: platforms/macos
         run: ./build.sh --dmg

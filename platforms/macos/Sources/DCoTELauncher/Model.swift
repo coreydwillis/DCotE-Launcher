@@ -2,6 +2,7 @@ import AppKit
 import LauncherCore
 import Observation
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The launcher's pages.
 enum Page: String, CaseIterable, Identifiable {
@@ -54,6 +55,13 @@ struct Problem {
     let message: String
 }
 
+/// Something that takes a while, shown in a sheet that can cancel it.
+struct Work {
+    let title: String
+    let detail: String
+    var progress = 0.0
+}
+
 @MainActor
 @Observable
 final class LauncherModel {
@@ -73,6 +81,9 @@ final class LauncherModel {
     private(set) var searching = false
     var showingProblem = false
     private(set) var problem: Problem?
+    private(set) var work: Work?
+    private var workTask: Task<Void, Never>?
+    private(set) var playing = false
     var page: Page? = .graphics
     /// Screenshots of the first start
     var forceWelcome = false
@@ -133,8 +144,9 @@ final class LauncherModel {
     func browse() {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.message = t("setup_browse_title")
+        panel.canChooseFiles = true
+        panel.allowedContentTypes = [UTType(filenameExtension: "exe") ?? .data]
+        panel.message = t("mac_browse_title")
         if panel.runModal() == .OK, let folder = panel.url {
             choose(folder)
         }
@@ -142,7 +154,7 @@ final class LauncherModel {
 
     func choose(_ chosen: URL) {
         if chosen.pathExtension.lowercased() == "exe" {
-            report(t("mac_bad_installer"), t("mac_bad_installer_desc"))
+            unpack(chosen)
             return
         }
         let folder = GameFinder.gameFolder(chosen)
@@ -154,6 +166,44 @@ final class LauncherModel {
         load(folder)
         if demo == nil {
             UserDefaults.standard.set(folder.path, forKey: Self.folderKey)
+        }
+    }
+
+    // ---- things that take a while ----
+
+    var working: Bool {
+        get { work != nil }
+        set { if !newValue { workTask?.cancel() } }
+    }
+
+    private func start(_ title: String, _ detail: String, failed: String,
+                       _ action: @escaping (_ progress: @escaping @Sendable (Double) -> Void) async throws -> Void) {
+        guard work == nil else { return }
+        work = Work(title: title, detail: detail)
+        workTask = Task {
+            do {
+                try await action { done in
+                    Task { @MainActor in
+                        if let now = self.work?.progress, done > now { self.work?.progress = done }
+                    }
+                }
+                work = nil
+            } catch is CancellationError {
+                work = nil
+            } catch {
+                work = nil
+                report(failed, error.localizedDescription)
+            }
+        }
+    }
+
+    /// GOG's offline backup installer: its files go to the player's Games folder.
+    func unpack(_ installer: URL) {
+        let games = demo == nil
+            ? FileManager.default.homeDirectoryForCurrentUser.appending(path: "Games")
+            : settingsFile.deletingLastPathComponent().appending(path: "Games")
+        start(t("mac_unpacking"), t("mac_unpacking_desc"), failed: t("mac_unpack_failed")) { progress in
+            self.choose(try await Installer.unpack(installer, with: Recomp.innoextract, into: games, progress: progress))
         }
     }
 
@@ -203,9 +253,21 @@ final class LauncherModel {
         change(Dictionary(uniqueKeysWithValues: list.map { ($0, 0) }))
     }
 
-    // ---- playing: needs DCoTE Recomp in the app, which comes with a later version ----
+    // ---- playing ----
 
-    var canPlay: Bool { false }
+    /// Builds without DCoTE Recomp show the settings only.
+    var canPlay: Bool { Recomp.included && ready && work == nil && !playing }
 
-    func play() {}
+    func play() {
+        guard canPlay, let game = gameFolder else { return }
+        start(t("mac_preparing"), t("mac_preparing_desc"), failed: t("mac_prepare_title")) { progress in
+            try await Recomp.prepare(game, progress: progress)
+            try Task.checkCancellation()
+            try Recomp.start(game) {
+                self.playing = false
+                self.reloadSettings()
+            }
+            self.playing = true
+        }
+    }
 }

@@ -112,6 +112,9 @@ enum AboutPanel {
             text.append(NSAttributedString(string: credit.name, attributes: link))
             text.append(NSAttributedString(string: "  \(credit.what)\n", attributes: base))
         }
+        if Recomp.included {
+            text.append(NSAttributedString(string: "DCoTE Recomp \(Recomp.version)", attributes: base))
+        }
         NSApp.orderFrontStandardAboutPanel(options: [.credits: text])
         NSApp.activate()
     }

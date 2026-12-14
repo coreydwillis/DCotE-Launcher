@@ -36,7 +36,7 @@ def find_file(folder: Path, relative: str) -> Optional[Path]:
     current = folder
     for part in relative.replace("\\", "/").split("/"):
         exact = current / part
-        if exact.exists():
+        if os.path.exists(exact):             # False, too, in a folder that can't be read
             current = exact
             continue
         try:

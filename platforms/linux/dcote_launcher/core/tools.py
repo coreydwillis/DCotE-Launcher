@@ -117,10 +117,34 @@ def start(folder: Path) -> subprocess.Popen:
     """Starts the game. It shows its own errors, and keeps its log. The game holds a lock until it ends, see running()."""
     import fcntl
     data_folder().mkdir(parents=True, exist_ok=True)
+    log = data_folder() / "game.log"
+    if log.exists():                          # failure() reads only the log of this start
+        os.replace(log, data_folder() / "game.log.prev")
     with open(_lock_file(), "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         return subprocess.Popen([str(recomp()), "CoCMainWin32.exe", str(folder)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                 stderr=subprocess.DEVNULL, start_new_session=True, pass_fds=[lock.fileno()])
+
+
+def failure(status: int) -> Optional[str]:
+    """Why the game ended, from its log, or None when the player quit. The game's own code can end with any status, and it
+    can stop with a message and the status 0, for example when it has no graphics."""
+    try:
+        log = (data_folder() / "game.log").read_text(errors="replace")[-200000:]
+    except OSError:
+        log = ""
+    said = re.findall(r"^(?:\[rt\] fatal|\[user32\] MessageBox \"[^\"\n]*\"): (.+)", log, re.M)
+    quit_itself = re.search(r"^\[(?:crt\] _?exit\(|k32\] (?:TerminateProcess|ExitProcess)|rt\] guest entry point returned)", log, re.M)
+    started = re.search(r"^\[d3d9\] \d+x\d+, ", log, re.M)
+    if status >= 0 and (quit_itself or not status) and (started or not said):
+        return None
+    if said:
+        return said[-1].strip()
+    crash = re.findall(r"^\[rt\] (signal .+)", log, re.M)
+    if crash:
+        return crash[-1]
+    lines = [line.strip() for line in log.splitlines() if line.strip()]
+    return f"{lines[-1] if lines else recomp().name} ({status})"
 
 
 def _lock_file() -> Path:

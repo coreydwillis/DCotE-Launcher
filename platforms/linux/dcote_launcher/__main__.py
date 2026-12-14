@@ -39,9 +39,21 @@ def main(argv=None) -> int:
             if options.theme:
                 scheme = Adw.ColorScheme.FORCE_DARK if options.theme == "dark" else Adw.ColorScheme.FORCE_LIGHT
                 Adw.StyleManager.get_default().set_color_scheme(scheme)
-            LauncherWindow(self, options).present()
+            window = LauncherWindow(self, options)
+            window.present()
+            play = Gio.SimpleAction.new("play", None)
+            play.connect("activate", lambda *_: window.play())
+            self.add_action(play)
 
-    return App().run([sys.argv[0]])
+    app = App()
+    if options.play and not options.demo:
+        app.register(None)
+        if app.get_is_remote():               # the launcher is open: its window starts the game
+            app.activate()
+            app.activate_action("play", None)
+            app.get_dbus_connection().flush_sync(None)
+            return 0
+    return app.run([sys.argv[0]])
 
 
 if __name__ == "__main__":

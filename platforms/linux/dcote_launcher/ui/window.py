@@ -480,20 +480,38 @@ class LauncherWindow(Adw.ApplicationWindow):
             self.set_visible(False)           # in Steam's Gaming Mode only one window shows
 
         def wait():
-            if process:
-                process.wait()
+            reason = tools.failure(process.wait()) if process else None
             while tools.running():
                 time.sleep(2)
+            return reason
 
-        def ended(*_):
+        def ended(reason, _error=None):
             self.playing = False
-            if self.play_only:
+            if self.play_only and not reason:
                 self.close()
                 return
             self.set_visible(True)
             self.reload()
+            if reason:
+                self._game_failed(reason)
 
         self._in_background(wait, ended)
+
+    def _game_failed(self, reason: str) -> None:
+        dialog = Adw.AlertDialog(heading=t("linux_game_ended"), body=reason[:600] + "\n\n" + t("linux_game_ended_desc"))
+        dialog.add_response("folder", t("linux_log_folder"))
+        dialog.add_response("close", t("btn_close"))
+        dialog.set_default_response("close")
+        dialog.set_close_response("close")
+
+        def answered(_dialog, answer):
+            if answer == "folder":
+                open_folder(self, tools.data_folder())
+            elif self.play_only:
+                self.close()
+
+        dialog.connect("response", answered)
+        dialog.present(self)
 
     # ---- things that take a while ----
 

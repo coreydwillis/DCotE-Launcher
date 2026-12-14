@@ -348,6 +348,21 @@ class ToolTests(unittest.TestCase):
             tools.prepare(self.tmp, job)
         self.assertLess(time.monotonic() - began, 10)
 
+    def test_failure(self):
+        os.environ["XDG_DATA_HOME"] = str(self.tmp / "data")
+        self.addCleanup(os.environ.pop, "XDG_DATA_HOME")
+        log = tools.data_folder() / "game.log"
+        log.parent.mkdir(parents=True)
+        for status, text, reason in (
+                (0, "[d3d9] 1280x800, full screen\n[crt] exit(0) from 0x1\n", None),
+                (3, "[d3d9] 1280x800, full screen\n[crt] exit(3) from 0x1\n", None),
+                (0, '[user32] MessageBox "Error": no graphics\n[crt] exit(0) from 0x1\n', "no graphics"),
+                (-6, "[rt] fatal: The game needs a graphics driver\n", "The game needs a graphics driver"),
+                (-11, "[d3d9] 1280x800, full screen\n\n[rt] signal 11 at host address 0x0\n[rt]   host pc 0x1\n", "signal 11 at host address 0x0"),
+                (1, "can't load the game code\n", "can't load the game code (1)")):
+            log.write_text(text)
+            self.assertEqual(reason, tools.failure(status), text)
+
     def test_mod_errors(self):
         self.program(tools.dcotemod(), 'echo "$@" > "$0.args"; echo "ERROR: no such pack"; exit 1\n')
         self.assertEqual(["no such pack"], tools.mods(self.tmp, ["enable", "a"], tools.Job()))

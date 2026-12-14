@@ -319,7 +319,7 @@ class LauncherWindow(Adw.ApplicationWindow):
             return ""
         if self.demo and Path(folder) == self.demo:
             return DEMO_DISPLAY
-        home, text = str(Path.home()), str(folder)
+        home, text = str(Path.home()), game.real_path(Path(folder))
         return "~" + text[len(home):] if text.startswith(home + os.sep) else text
 
     def show_game_folder(self) -> None:

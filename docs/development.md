@@ -22,7 +22,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 |---|---|
 | `out\DCotELauncher_Setup.exe` | The setup, with everything embedded |
 | `out\obj\DCotELauncher.exe` | The launcher on its own |
-| `out\release\` | The files for a release: the setup and its SHA-256 |
+| `out\release\` | The files for a release: the setup, named `DCoTE_Launcher_<version>_Windows_Setup.exe`, and its SHA-256 |
 
 The version is in `src\common\Text.cs` (`Version.Text`), both `AssemblyInfo.cs` files, `src\asi\cochd.rc`, and two
 strings in `src\asi\cochd.c`. The macOS and Linux launchers read theirs from `platforms\shared\product.json`.
@@ -33,7 +33,7 @@ runs on GitHub for every pull request.
 
 ## Releases
 
-One release has the files for Windows, macOS, and Linux. All of them are built on GitHub:
+One release has the files for Windows, macOS, and Linux, each named `DCoTE_Launcher_<version>_<system>`. All of them are built on GitHub:
 
 1. Change the version (see [Build From Source](#build-from-source)), add it to `README.txt` and the Linux `metainfo.xml`, and
    merge to `main`.

@@ -124,6 +124,23 @@ class SearchTests(unittest.TestCase):
         found = game.search("macos", self.home)
         self.assertEqual(["crossover"], [f.runner for f in found])
 
+    def test_folder_from_the_file_chooser(self):
+        """A Flatpak gets only the folder that was chosen: Engine alone isn't the game"""
+        docs = self.home / "doc"
+        whole, engine = make_game(docs / "1a2b/CoC"), make_game(docs / "3c4d") / "Engine"
+        before = os.environ.get("XDG_RUNTIME_DIR")
+        os.environ["XDG_RUNTIME_DIR"] = str(self.home)
+        try:
+            self.assertEqual(whole, game.game_folder(whole))
+            self.assertEqual(whole, game.game_folder(whole / "Engine"))
+            self.assertEqual(engine, game.game_folder(engine))
+        finally:
+            if before is None:
+                del os.environ["XDG_RUNTIME_DIR"]
+            else:
+                os.environ["XDG_RUNTIME_DIR"] = before
+        self.assertEqual(str(whole), game.real_path(whole))
+
     def test_nothing_found(self):
         self.assertEqual([], game.search("linux", self.home))
 

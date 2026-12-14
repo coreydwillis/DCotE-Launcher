@@ -23,7 +23,7 @@ The launcher recognizes both 1.0(A) editions and shows an edition selector when 
 
 ## Install
 
-1. Download `DCotELauncher_Setup.exe` from
+1. Download `DCoTE_Launcher_<version>_Windows_Setup.exe` from
    [Releases](https://github.com/coreydwillis/DCotE-Launcher/releases/latest).
 2. Run it. It looks for GOG and Steam installs. To pick a folder manually, select **Browse** and pick
    the folder that contains `Engine`.
@@ -47,7 +47,7 @@ opens the new launcher.
 
 ## Update
 
-Run the new version's `DCotELauncher_Setup.exe` and select **Update**. Your settings, key bindings, mod packs, and
+Run the new version's `DCoTE_Launcher_<version>_Windows_Setup.exe` and select **Update**. Your settings, key bindings, mod packs, and
 the backup of the original files are kept.
 
 GOG Galaxy's **Verify / Repair** restores the original launcher and exe. Run the setup again to put the launcher back.

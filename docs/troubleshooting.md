@@ -35,7 +35,7 @@ Record the edition, scene, frame-rate setting, measured FPS, and whether the sam
 
 ## The Launcher Is Gone After a GOG Galaxy Repair
 
-**Verify / Repair** restores the original launcher and exe. Run `DCotELauncher_Setup.exe` again and select **Update**.
+**Verify / Repair** restores the original launcher and exe. Run `DCoTE_Launcher_<version>_Windows_Setup.exe` again and select **Update**.
 Your settings are kept.
 
 ## The Setup Says the Game Version Is Unknown

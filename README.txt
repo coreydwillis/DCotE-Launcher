@@ -9,7 +9,7 @@ Online guide: https://github.com/coreydwillis/DCotE-Launcher/tree/main/docs
 
 Install
 -------
-  Run DCotELauncher_Setup.exe. It looks for GOG and Steam installs, checks the game files and installs.
+  Run DCoTE_Launcher_<version>_Windows_Setup.exe. It looks for GOG and Steam installs, checks the game files and installs.
   Then start the game from "Dark Corners of the Earth Launcher" (desktop or Start
   menu), or from GOG Galaxy as usual. The fixes are active either way.
   DCotELauncher.exe is installed in Engine. GOG Galaxy's "Settings" entry opens it through
@@ -142,6 +142,8 @@ Notes
 
 Versions
 --------
+  0.5.4  Linux: the game's window no longer stays blank, and the Flatpak asks for fewer permissions.
+         The setup's file name has the version and the system, as the other downloads do.
   0.5.3  One release for Windows, macOS, and Linux. Mod packs use dcotemod 0.7.0.
   0.5.2  Fast as Fuck multiplies the two jump speeds by 2 instead of 5. Removed the cheat that
          hid cutscene overlays. Film grain and 4:3 videos are on the Graphics page.

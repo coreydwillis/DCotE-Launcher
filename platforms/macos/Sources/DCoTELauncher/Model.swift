@@ -175,6 +175,7 @@ final class LauncherModel {
     private func load(_ folder: URL) {
         gameFolder = folder
         check = GameFinder.check(folder)
+        if usable(check) { ModPackReader.addBuiltIn(folder) }
         packs = ModPackReader.list(folder)
     }
 

@@ -1,9 +1,10 @@
 """Reads the mod packs in the game's mods/ModPacks folder, in the order the Windows launcher keeps.
 
-Read only: dcotemod turns packs on and applies them (tools.py). The pack format is described in DCoTE Mod Studio's
+dcotemod turns packs on and applies them (tools.py). Only add_built_in writes here. The pack format is described in DCoTE Mod Studio's
 docs/mod-packs.md, and src/common/ModPacks.cs reads it on Windows.
 """
 import json
+import shutil
 import struct
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -193,6 +194,28 @@ def read_pack(folder: Path) -> ModPack:
         logo=str(doc.get("logo") or ""),
         folder=folder,
     )
+
+
+def add_built_in(game_folder: Path) -> None:
+    """Puts the launcher's own packs, turned off, in the game's mods/ModPacks folder. Each one only once: a pack that the
+    player edited or deleted stays that way. The list of the added ones is in the folder, so a new copy of the game gets them."""
+    source = data.built_in_packs()
+    if not source.is_dir():
+        return
+    folder = find_file(game_folder, "mods/ModPacks") or (find_file(game_folder, "mods") or game_folder / "mods") / "ModPacks"
+    added_file = folder / ".built-in"
+    try:
+        added = added_file.read_text(encoding="utf-8").split() if added_file.exists() else []
+        new = sorted(p.name for p in source.iterdir() if (p / "modpack.json").is_file() and p.name not in added)
+        if not new:
+            return
+        folder.mkdir(parents=True, exist_ok=True)
+        for name in new:
+            if find_file(folder, name) is None:
+                shutil.copytree(source / name, folder / name)
+        added_file.write_text("\n".join(added + new) + "\n", encoding="utf-8")
+    except OSError:
+        pass                                  # a folder that can't be changed: the game works without them
 
 
 def list_packs(game_folder) -> List[ModPack]:

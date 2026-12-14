@@ -13,5 +13,6 @@ cp "$root/assets/icon.svg" "out/$name/data/"
 find "out/$name" -name __pycache__ -type d -prune -exec rm -rf {} +
 mkdir -p "out/$name/dcote_launcher/data"
 cp -R ../shared "out/$name/dcote_launcher/data/shared"
+cp -R "$root/payload/mods/ModPacks" "out/$name/dcote_launcher/data/shared/"
 tar -C out -cf - "$name" | xz -T0 -6 > "out/${name}_${version}_Linux.tar.xz"
 ls -lh out/*.tar.xz

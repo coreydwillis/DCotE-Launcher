@@ -19,6 +19,13 @@ public enum Shared {
             .appendingPathComponent("shared")
     }()
 
+    /// The mod packs that come with the launcher: in the app's shared data, or the repository's payload/mods.
+    public static let builtInPacks: URL = {
+        let bundled = directory.appendingPathComponent("ModPacks")
+        return FileManager.default.fileExists(atPath: bundled.path) ? bundled
+            : directory.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("payload/mods/ModPacks")
+    }()
+
     private static let lock = NSLock()
     nonisolated(unsafe) private static var cache: [String: [String: Any]] = [:]
 

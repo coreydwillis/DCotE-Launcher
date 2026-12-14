@@ -258,6 +258,8 @@ class LauncherWindow(Adw.ApplicationWindow):
 
     def _load_game(self, folder: Path) -> None:
         self.game_dir, self.game_check = folder, game.check(folder)
+        if self.usable(self.game_check):
+            modpacks.add_built_in(folder)
 
     def choose(self, chosen: Path) -> None:
         """The player's folder, or GOG's installer, which the game comes out of."""

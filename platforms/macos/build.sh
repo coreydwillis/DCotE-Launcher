@@ -24,6 +24,7 @@ rm -rf out
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin/DCoTELauncher" "$app/Contents/MacOS/"
 cp -R "$shared" "$app/Contents/Resources/shared"
+cp -R "$root/payload/mods/ModPacks" "$app/Contents/Resources/shared/"
 sed -e "s/@NAME@/$name/g" -e "s/@VERSION@/$version/g" -e "s/@APPID@/$appid/g" Info.plist.in > "$app/Contents/Info.plist"
 
 echo "== icon"

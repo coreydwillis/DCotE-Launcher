@@ -51,8 +51,7 @@ Windows installer, which can't install the game on a Mac.
    game out of the installer without running it and puts it in the **DCoTE** folder in your **Games** folder.
 
 If you have the GOG release installed on a Windows PC, you can copy its game folder to your Mac and drop that on the
-window instead. The Steam
-release doesn't work on a Mac.
+window instead. The Steam release doesn't work on a Mac.
 
 ## Install on Linux
 

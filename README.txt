@@ -142,6 +142,8 @@ Notes
 
 Versions
 --------
+  0.5.7  More than 8 characters that attack you at once no longer crash the game.
+         A preview of two-player movement in 01 House over a local network.
   0.5.6  Characters that a mod turns on you no longer crash the game in levels without
          combat positions, such as the first streets of Innsmouth.
   0.5.5  Mods that shorten the game's settings no longer crash it at start.

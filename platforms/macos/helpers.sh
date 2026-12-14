@@ -2,7 +2,8 @@
 # Gets the programs that go in the app's Contents/Helpers, into helpers/:
 #   innoextract        reads GOG's offline backup installer. Built here, with the patches Homebrew uses
 #   DCoTE Recomp.app   the macOS version of the game's program, the release in recomp.json
-# build.sh runs it. Needs CMake, and boost and xz from Homebrew (brew install cmake boost xz).
+#   dcotemod           applies mod packs. Built here from DCoTE Mod Studio's sources
+# build.sh runs it. Needs CMake, boost and xz from Homebrew (brew install cmake boost xz), and the .NET 9 SDK.
 set -eu
 cd "$(dirname "$0")"
 mkdir -p helpers/licenses
@@ -54,4 +55,19 @@ if [ -n "$version" ] && [ "$(cat helpers/recomp-version 2> /dev/null)" != "$vers
     ditto -x -k helpers/recomp.zip helpers
     rm helpers/recomp.zip
     echo "$version" > helpers/recomp-version
+fi
+
+mods=1e8651f   # DCoTE-mods, v0.6.15 with the padding of shortened settings
+if [ "$(cat helpers/dcotemod-version 2> /dev/null)" != "$mods" ]; then
+    echo "== dcotemod $mods"
+    work=$(mktemp -d)
+    git clone -q https://github.com/coreydwillis/DCoTE-mods "$work"
+    git -C "$work" checkout -q "$mods"
+    rm -rf helpers/dcotemod
+    dotnet publish "$work/src/DCoTEMod/DCoTEMod.csproj" -c Release -r osx-arm64 --self-contained -p:PublishSingleFile=true \
+        -p:DebugType=none -o helpers/dcotemod > "$work/log" 2>&1 || { tail -50 "$work/log"; exit 1; }
+    cp "$work/LICENSE" helpers/licenses/dcotemod-MIT.txt
+    cp -R "$work/third_party/notices" helpers/licenses/dcotemod
+    rm -rf "$work"
+    echo "$mods" > helpers/dcotemod-version
 fi

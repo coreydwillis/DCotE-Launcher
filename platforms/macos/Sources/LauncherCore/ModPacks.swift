@@ -1,6 +1,6 @@
 import Foundation
 
-/// A mod pack in the game's mods/ModPacks folder. Read only: turning packs on and applying them comes later.
+/// A mod pack in the game's mods/ModPacks folder. Read only here: dcotemod turns packs on and applies them.
 /// The format is described in DCoTE Mod Studio's docs/mod-packs.md; src/common/ModPacks.cs reads it on Windows.
 public struct ModPack: Identifiable, Sendable {
     public var id: String
@@ -53,6 +53,22 @@ public struct ModPack: Identifiable, Sendable {
 }
 
 public enum ModPackReader {
+    /// The ID of the pack in a zip: its modpack.json is at the top or in one folder.
+    public static func id(inZip zip: URL) -> String? {
+        for path in ["modpack.json", "*/modpack.json"] {
+            let process = Process(), pipe = Pipe()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
+            process.arguments = ["-p", zip.path, path]
+            process.standardOutput = pipe
+            process.standardError = FileHandle.nullDevice
+            guard (try? process.run()) != nil else { return nil }
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            if let doc = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let id = doc["id"] as? String { return id }
+        }
+        return nil
+    }
+
     static func normalizeAI(_ value: Any?) -> String {
         let v = "\(value ?? "")".trimmingCharacters(in: .whitespaces).lowercased()
         if ["yes", "y", "true", "1"].contains(v) { return "yes" }

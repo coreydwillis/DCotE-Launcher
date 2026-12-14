@@ -159,6 +159,20 @@ public struct GameOptions: Equatable, Sendable {
         GameAction.all.allSatisfy { self[$0] == layout[$0.id] }
     }
 
+    /// A file as the game writes it, for the demo, screenshots and tests
+    public static var sample: Data {
+        var b = [UInt8](repeating: 0, count: blockEnd + 1 + 8)
+        b[blockStart] = 0x2A
+        b[blockEnd] = 0x2A
+        b[subtitlesAt] = 1
+        func number(_ n: Int) -> [UInt8] { (0..<4).map { UInt8(truncatingIfNeeded: n >> (8 * $0)) } }
+        for (index, entry) in GameAction.all.flatMap({ action in action.textIDs.map { ($0, modern[action.id]!) } }).enumerated() {
+            b += number(index) + [entry.1.keyboard ? 1 : 0] + number(entry.1.code) + number(0) + number(entry.0)
+        }
+        b.replaceSubrange(0..<8, with: number(b.count) + number(0x8765_4321))
+        return Data(b)
+    }
+
     // ---- the file ----
 
     public static func load(_ file: URL) -> GameOptions? {

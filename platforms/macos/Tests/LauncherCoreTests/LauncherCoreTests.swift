@@ -31,6 +31,7 @@ final class LauncherCoreTests: XCTestCase {
     var tmp: URL!
 
     override func setUpWithError() throws {
+        Language.choose("en")
         tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
     }
@@ -160,17 +161,17 @@ final class LauncherCoreTests: XCTestCase {
     // ---- settings ----
 
     func testSettingsAreReadAsTheGameReadsThem() {
-        let s = GameSettings(text: "# comment\r\nbloom=2\r\nanti_aliasing=9\nhdr=x\n  raw_mouse_input=1\nunknown=1\n")
+        let s = GameSettings(text: "# comment\r\nbloom=2\r\nanti_aliasing=9\nhdr=x\n  modern_mouse=0\nsubtitle_color=-1\nunknown=1\n")
         XCTAssertEqual(2, s[.bloom])
         XCTAssertEqual(0, s[.antiAliasing], "out of range")
         XCTAssertEqual(0, s[.hdr], "not a number")
-        XCTAssertEqual(1, s[.rawMouse])
+        XCTAssertEqual([0, -1, 60], [s[.modernMouse], s[.subtitleColor], s[.frameRate]])
     }
 
     func testOtherLinesStay() {
         let old = "# comment\nhdr_max_brightness=12\nbloom=2\nbloom=3\nhdr=1\n"
-        XCTAssertEqual("# comment\nhdr_max_brightness=12\nbloom=1\nhdr=1\nskip_intro=1\n",
-                       GameSettings.text(old, changing: [.bloom: 1, .skipIntro: 1]))
+        XCTAssertEqual("# comment\nhdr_max_brightness=12\nbloom=1\nhdr=1\nskip_intro_videos=0\n",
+                       GameSettings.text(old, changing: [.bloom: 1, .skipIntros: 0]))
     }
 
     func testSettingsFile() throws {
@@ -178,9 +179,58 @@ final class LauncherCoreTests: XCTestCase {
         XCTAssertEqual(GameSettings(), try GameSettings.load(file))
         try GameSettings.change([.bloom: 3], in: file)
         try "bloom=3\nhdr=1\n".write(to: file, atomically: true, encoding: .utf8)      // the game's menu
-        let s = try GameSettings.change([.fieldOfView: 2], in: file)
-        XCTAssertEqual([3, 1, 2], [s[.bloom], s[.hdr], s[.fieldOfView]])
+        let s = try GameSettings.change([.fieldOfView: 120], in: file)
+        XCTAssertEqual([3, 1, 120], [s[.bloom], s[.hdr], s[.fieldOfView]])
         XCTAssertEqual(s, try GameSettings.load(file))
+    }
+
+    func testStepsOfAnEarlierVersion() {
+        let old = "field_of_view=2\nsubtitle_size=1\nsanity_effects=4\nskip_intro=1\nraw_mouse_input=0\nbloom=1\n"
+        let s = GameSettings(text: old)
+        XCTAssertEqual([120, 125, 0, 31, 1], [s[.fieldOfView], s[.subtitleSize], s[.viewDistortion], s[.skipIntros], s[.modernMouse]])
+        // they stay when something else changes
+        let changed = GameSettings(text: GameSettings.text(old, changing: [.vsync: 0]))
+        XCTAssertEqual([120, 125, 0, 31, 0], [changed[.fieldOfView], changed[.subtitleSize], changed[.viewDistortion], changed[.skipIntros], changed[.vsync]])
+    }
+
+    func testDefaultsAreInRange() {
+        for setting in Setting.allCases { XCTAssertTrue(setting.range.contains(setting.defaultValue), setting.rawValue) }
+    }
+
+    func testKeyBindings() throws {
+        let file = tmp.appendingPathComponent("Configuration.Data")
+        try GameOptions.sample.write(to: file)
+        var options = try XCTUnwrap(GameOptions.load(file))
+        XCTAssertTrue(options.has(GameOptions.modern))
+        XCTAssertEqual([false, true], [options.invertMouse, options.subtitles])
+        let reload = try XCTUnwrap(GameAction.all.first { $0.id == "reload" }), jump = try XCTUnwrap(GameAction.all.first { $0.id == "jump" })
+        let r = options[reload], space = options[jump]
+        options.assign(try XCTUnwrap(space), to: reload)          // the other action gets the old key
+        XCTAssertEqual([space, r], [options[reload], options[jump]])
+        options = try XCTUnwrap(try GameOptions.change(in: file) { $0.apply(GameOptions.original); $0.invertMouse = true })
+        XCTAssertEqual(options, GameOptions.load(file))
+        XCTAssertTrue(options.has(GameOptions.original) && options.invertMouse)
+        XCTAssertNil(GameOptions(Data("something else".utf8)))
+    }
+
+    func testUpdateVersions() {
+        XCTAssertTrue(Updates.isNewer("0.10.0", than: "0.9.1"))
+        XCTAssertFalse(Updates.isNewer("0.5.1", than: "0.5.1"))
+        XCTAssertFalse(Updates.isNewer("0.5.1", than: "0.6.0"))
+    }
+
+    func testEveryLanguageHasTheSameTexts() {
+        let texts = Shared.json("strings.json")
+        func table(_ code: String) -> [String: String] { texts[code] as? [String: String] ?? [:] }
+        let german = Set(table("de").keys)
+        XCTAssertTrue(german.contains("mac_welcome") && german.contains("cheat_GodMode"))
+        for language in Language.all {
+            XCTAssertEqual([], german.subtracting(table(language.code).keys).sorted(), language.code)
+        }
+        Language.choose("fr")
+        XCTAssertEqual("Jouer", t("btn_play"))
+        Language.choose("en")
+        XCTAssertEqual("Play", t("btn_play"))
     }
 
     func testRealGame() throws {

@@ -82,6 +82,11 @@ jobs:
     needs: test-installer
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+      - name: The texts are those of the Windows launcher
+        run: python3 platforms/tools/sync_strings.py --check
       - name: Programs that come with the app
         working-directory: platforms/macos
         run: |
@@ -104,6 +109,7 @@ jobs:
         run: |
           helpers="out/Dark Corners of the Earth Launcher.app/Contents/Helpers"
           "$helpers/innoextract" --version
+          "$helpers/../Resources/dcotemod/dcotemod" mods list --game "$RUNNER_TEMP/installer" || true
           # the game's program starts, and refuses the stand-in game
           python3 ../tools/make_demo_game.py "$RUNNER_TEMP/not-the-game"
           out=$("$helpers/DCoTE Recomp.app/Contents/MacOS/DCoTERecomp" --prepare "$RUNNER_TEMP/not-the-game" || true)
@@ -122,7 +128,7 @@ jobs:
             kill $pid 2>/dev/null || true
           done
           ls -l "$RUNNER_TEMP/shots"
-          test "$(ls "$RUNNER_TEMP/shots" | wc -l)" -eq 20
+          test "$(ls "$RUNNER_TEMP/shots" | wc -l)" -eq 24
       - uses: actions/upload-artifact@v4
         with:
           name: macos-app

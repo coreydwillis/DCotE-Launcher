@@ -2,11 +2,13 @@ import AppKit
 import LauncherCore
 import SwiftUI
 
-/// Command-line options: --theme light|dark, --demo <game folder>, --snapshot <folder>.
+/// Command-line options: --theme light|dark, --demo <game folder>, --snapshot <folder>,
+/// --language <code>.
 struct Options: Sendable {
     var theme: String?
     var demo: String?
     var snapshot: String?
+    var language: String?
 
     static let current: Options = {
         let args = CommandLine.arguments
@@ -14,7 +16,7 @@ struct Options: Sendable {
             guard let i = args.firstIndex(of: name), i + 1 < args.count else { return nil }
             return args[i + 1]
         }
-        return Options(theme: value("--theme"), demo: value("--demo"), snapshot: value("--snapshot"))
+        return Options(theme: value("--theme"), demo: value("--demo"), snapshot: value("--snapshot"), language: value("--language"))
     }()
 }
 
@@ -43,8 +45,10 @@ struct LauncherCommands: Commands {
     let model: LauncherModel
 
     var body: some Commands {
+        let _ = model.language
         CommandGroup(replacing: .appInfo) {
             Button(t("mac_about")) { AboutPanel.show() }
+            Button(t("mac_check_updates")) { Task { await model.checkForUpdates(asked: true) } }
         }
         CommandGroup(replacing: .newItem) {
             Button(t("mac_choose")) { model.browse() }

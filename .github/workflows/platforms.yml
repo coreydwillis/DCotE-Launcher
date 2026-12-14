@@ -102,7 +102,7 @@ jobs:
           name: linux-screenshots
           path: ${{ runner.temp }}/shots
 
-  # The same launcher as a Flatpak, for Bazzite and SteamOS. It is installed and used here as a player does
+  # The same launcher as a Flatpak, for SteamOS and Bazzite. It is installed and used here as a player does
   flatpak:
     runs-on: ubuntu-24.04
     needs: linux

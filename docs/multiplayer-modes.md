@@ -104,8 +104,8 @@ and ammo is scarce.
 
 | Limit | Effect |
 |---|---|
-| The AI code checks for 8 active AI characters | Plan for 8 bots or enemies at once until tests show otherwise |
-| A character list holds 50 entries | Players, bots and bodies may share it |
+| A level holds 50 characters, and nothing stops more than 8 from being active | Players, bots and bodies may share the 50. Frame rate sets the real number |
+| Each character has room for 8 attackers and 8 nearby threats, and the game doesn't check when they're full | More than 8 on one target can corrupt memory. Needs a small fix before matches with more than 8 bots or enemies |
 | One level part loads at a time | A match or raid stays in one part |
 | `01_HOUSE`, `02_STREETS_ONE`, `06_REFINERY_EXPLOSION`, `06_REFINERY_PT5` and `09_REEF` have no combat positions | AI there goes straight for its target and takes no cover. Better for matches without bots |
 | The game has one player, Jack | Other players' gear, wounds and sanity need their own state |

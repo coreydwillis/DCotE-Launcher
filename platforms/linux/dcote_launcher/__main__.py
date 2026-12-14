@@ -1,4 +1,4 @@
-"""Starts the launcher: python -m dcote_launcher [--theme light|dark] [--demo <game folder>] [--snapshot <folder>] [--language <code>]"""
+"""Starts the launcher: python -m dcote_launcher [--play] [--theme light|dark] [--demo <game folder>] [--snapshot <folder>] [--language <code>]"""
 import argparse
 import sys
 from pathlib import Path
@@ -6,6 +6,7 @@ from pathlib import Path
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="dcote-launcher", description="Dark Corners of the Earth Launcher")
+    parser.add_argument("--play", action="store_true", help="start the game right away, and close the launcher after it")
     parser.add_argument("--theme", choices=("light", "dark"), help="use light or dark style, whatever the system uses")
     parser.add_argument("--demo", metavar="FOLDER", help="screenshots: use this copy of the game and show it under a neutral path")
     parser.add_argument("--snapshot", metavar="FOLDER", help="save a picture of every page as linux-<page>-<light|dark>.png, then quit")

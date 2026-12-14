@@ -102,6 +102,64 @@ jobs:
           name: linux-screenshots
           path: ${{ runner.temp }}/shots
 
+  # The same launcher as a Flatpak, for Bazzite and SteamOS. It is installed and used here as a player does
+  flatpak:
+    runs-on: ubuntu-24.04
+    needs: linux
+    env:
+      ID: io.github.coreydwillis.DCoTELauncher
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-app
+          path: ${{ runner.temp }}/download
+      - name: Install Flatpak
+        timeout-minutes: 6
+        run: |
+          apt() { sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 "$@"; }
+          sudo rm -f /etc/apt/sources.list.d/microsoft*
+          apt update
+          apt install -y --no-install-recommends flatpak appstream appstream-compose librsvg2-bin xvfb dbus desktop-file-utils
+          sudo sysctl -q kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Build the Flatpak
+        run: |
+          mkdir -p platforms/linux/out
+          tar -xf "$RUNNER_TEMP"/download/*.tar.xz -C platforms/linux/out
+          desktop-file-validate "platforms/linux/data/$ID.desktop"
+          platforms/linux/flatpak.sh
+      - name: Install it
+        timeout-minutes: 15
+        run: |
+          dbus-run-session flatpak install --user --noninteractive platforms/linux/out/*.flatpak
+          flatpak info --user "$ID"
+          flatpak info --user --show-permissions "$ID"
+      - name: Use it
+        run: |
+          python3 platforms/tools/make_demo_game.py "$HOME/Games/demo"
+          inside() { dbus-run-session flatpak run --user --command=sh "$ID" -c "$1"; }
+          helpers=/app/share/dcote-launcher/helpers
+          # every program finds its libraries in the runtime
+          inside "for f in $helpers/innoextract $helpers/DCoTE_Recomp/bin/* $helpers/DCoTE_Recomp/lib/*.so* $helpers/DCoTE_Recomp/Helpers/*; do ldd \$f; done" > libraries.txt 2>&1
+          ! grep "not found" libraries.txt
+          inside "$helpers/DCoTE_Recomp/Helpers/clang --version && $helpers/innoextract --version && $helpers/dcotemod/dcotemod mods list --game ~/Games/demo"
+          # the game's program starts, and refuses the stand-in game
+          out=$(inside "$helpers/DCoTE_Recomp/bin/DCoTERecomp --prepare ~/Games/demo" || true)
+          echo "$out"
+          case "$out" in *"error Engine/CoCMainWin32.exe is not the GOG release"*) ;; *) exit 1 ;; esac
+          timeout 180 xvfb-run -a -s "-screen 0 1280x900x24" dbus-run-session flatpak run --user --env=GSK_RENDERER=cairo --env=GDK_BACKEND=x11 \
+            "$ID" --theme dark --demo "$HOME/Games/demo" --snapshot "$HOME/shots" 2>&1 | tee launcher.txt
+          test "$(ls "$HOME/shots" | wc -l)" -eq 10
+          ! grep -E "Traceback|CRITICAL" launcher.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-flatpak
+          path: platforms/linux/out/*.flatpak
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-flatpak-screenshots
+          path: ~/shots
+
   # An installer made like GOG's (the same Inno Setup generation), with the stand-in game in it
   test-installer:
     runs-on: windows-latest

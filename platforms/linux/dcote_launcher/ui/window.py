@@ -45,6 +45,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.options = None                   # the game's own options, once the game has saved them
         self.packs, self.found = [], []
         self.changing_mods = self.searching = self.playing = False
+        self.play_only = False                # --play: the window goes away with the game
         self.work = None                      # what takes a while now
         self.game_dir, self.game_check = None, game.GameCheck()
         folder = self.demo or (Path(self.cfg["game"]) if self.cfg.get("game") else None)
@@ -62,7 +63,11 @@ class LauncherWindow(Adw.ApplicationWindow):
         else:
             if not self.ready:
                 self.search()
-            self.check_updates(asked=False)
+            self.play_only = args.play and self.can_play
+            if self.play_only:
+                GLib.idle_add(lambda: self.play() or False)
+            else:
+                self.check_updates(asked=False)
 
     # ---- the window ----
 
@@ -469,6 +474,8 @@ class LauncherWindow(Adw.ApplicationWindow):
     def _started(self, process) -> None:
         self.playing = True
         self._refresh_play()
+        if self.play_only:
+            self.set_visible(False)           # in Steam's Gaming Mode only one window shows
 
         def wait():
             if process:
@@ -478,6 +485,10 @@ class LauncherWindow(Adw.ApplicationWindow):
 
         def ended(*_):
             self.playing = False
+            if self.play_only:
+                self.close()
+                return
+            self.set_visible(True)
             self.reload()
 
         self._in_background(wait, ended)

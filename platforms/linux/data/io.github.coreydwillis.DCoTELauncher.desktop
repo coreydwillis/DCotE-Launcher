@@ -9,3 +9,8 @@ Terminal=false
 Categories=Game;
 Keywords=Call of Cthulhu;DCotE;mods;launcher;
 StartupNotify=true
+Actions=Play;
+
+[Desktop Action Play]
+Name=Play
+Exec=dcote-launcher --play

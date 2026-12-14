@@ -76,10 +76,18 @@ struct MainView: View {
                 .navigationTitle(t((model.page ?? .display).titleKey))
                 .toolbar {
                     ToolbarItem(placement: .automatic) {
-                        Toggle("KISS", isOn: $model.simple)
-                            .toggleStyle(.switch)
-                            .controlSize(.small)
-                            .help("Keep It Simple Stupid. " + t(model.simple ? "kiss_on" : "kiss_off"))
+                        // a toolbar leaves out the toggle's own label, and draws its border right around the switch
+                        HStack(spacing: 8) {
+                            Text("KISS").font(.callout.weight(.semibold)).fixedSize().accessibilityHidden(true)
+                            Toggle("KISS", isOn: $model.simple)
+                                .labelsHidden()
+                                .toggleStyle(.switch)
+                                .controlSize(.small)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .contentShape(.rect)
+                        .help("Keep It Simple Stupid")
                     }
                     ToolbarItem(placement: .primaryAction) {
                         Button { model.play() } label: {

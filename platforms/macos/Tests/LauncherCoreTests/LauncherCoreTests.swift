@@ -247,6 +247,23 @@ final class LauncherCoreTests: XCTestCase {
         XCTAssertTrue(packs.isEmpty)
     }
 
+    func testModPackOverlaps() throws {
+        let packs = tmp.appendingPathComponent("game/mods/ModPacks")
+        for (id, value) in [("one", "1"), ("two", "2"), ("off", "3")] {
+            let files = packs.appendingPathComponent("\(id)/files/Pc Sound")
+            try FileManager.default.createDirectory(at: files, withIntermediateDirectories: true)
+            try Data().write(to: files.appendingPathComponent(id == "one" ? "Door.ogg" : "door.ogg"))
+            let json = #"{"id": "\#(id)", "name": "Pack \#(id)", "settings": [{"xml": "Weapons.xml", "values": {"gun/ammo": "\#(value)"}}]}"#
+            try Data(json.utf8).write(to: packs.appendingPathComponent("\(id)/modpack.json"))
+        }
+        try Data(#"{"order": ["two", "off", "one"], "enabled": ["one", "two"]}"#.utf8).write(to: packs.appendingPathComponent("modpacks.json"))
+        let list = ModPackReader.list(tmp.appendingPathComponent("game"))
+        XCTAssertEqual(["two", "off", "one"], list.map(\.id))
+        XCTAssertEqual([["Pc Sound/door.ogg (from Pack one)"], [], ["Pc Sound/door.ogg (from Pack one)"]], list.map(\.fileOverlaps))
+        XCTAssertEqual(["Settings/Weapons.xml / gun/ammo (from Pack one)"], list[0].settingOverlaps)
+        XCTAssertTrue(list[1].settingOverlaps.isEmpty)
+    }
+
     func testStrings() {
         XCTAssertEqual("Version 1.0", t("info_version", "1.0"))
         XCTAssertEqual("Dark Corners of the Earth Launcher", Product.value("name"))

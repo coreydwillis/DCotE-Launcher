@@ -17,6 +17,12 @@ public struct ModPack: Identifiable, Sendable {
     public var enabled = false
     public var counts: [String: Int] = [:]
     public var broken = ""
+    /// The files that the pack replaces, and the settings that it changes, for overlaps
+    public var files: [String] = []
+    public var settings: [String] = []
+    /// What packs that are on change too, with the name of the pack whose change is used
+    public var fileOverlaps: [String] = []
+    public var settingOverlaps: [String] = []
 
     public init(id: String, name: String) {
         self.id = id
@@ -48,6 +54,8 @@ public struct ModPack: Identifiable, Sendable {
         if !tags.isEmpty { lines.append(t("mods_tags", tags.joined(separator: ", "))) }
         if !attribution.isEmpty { lines += ["", t("mods_credits"), attribution] }
         if !changes.isEmpty { lines += ["", t("mods_changes")] + changes.map { "  " + $0 } }
+        if !fileOverlaps.isEmpty { lines += ["", t("mods_overlap")] + fileOverlaps.map { "  " + $0 } }
+        if !settingOverlaps.isEmpty { lines += ["", t("mods_setting_overlap")] + settingOverlaps.map { "  " + $0 } }
         return lines.joined(separator: "\n")
     }
 }
@@ -76,13 +84,30 @@ public enum ModPackReader {
         return ""
     }
 
-    static func fileCount(_ folder: URL) -> Int {
-        guard let e = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isRegularFileKey]) else { return 0 }
-        var n = 0
-        for case let url as URL in e where (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true {
-            n += 1
+    /// The files in the folder, as paths in it.
+    static func files(_ folder: URL) -> [String] {
+        guard let e = FileManager.default.enumerator(atPath: folder.path) else { return [] }
+        var files: [String] = []
+        while let path = e.nextObject() as? String {
+            if e.fileAttributes?[.type] as? FileAttributeType == .typeRegular { files.append(path) }
         }
-        return n
+        return files.sorted()
+    }
+
+    /// Fills in the overlaps of the packs that are on: the last one in the order supplies the file or the setting.
+    static func findOverlaps(_ packs: inout [ModPack], _ changes: KeyPath<ModPack, [String]>, _ overlaps: WritableKeyPath<ModPack, [String]>) {
+        var owners: [String: [Int]] = [:], shown: [String: String] = [:]
+        for i in packs.indices where packs[i].enabled && packs[i].broken.isEmpty {
+            for path in packs[i][keyPath: changes] {
+                let key = path.lowercased()
+                if owners[key]?.last != i { owners[key, default: []].append(i) }
+                if shown[key] == nil { shown[key] = path }
+            }
+        }
+        for (key, indices) in owners.sorted(by: { $0.key < $1.key }) where indices.count > 1 {
+            let line = t("mods_overlap_winner", shown[key] ?? key, packs[indices[indices.count - 1]].name)
+            for i in indices { packs[i][keyPath: overlaps].append(line) }
+        }
     }
 
     public static func read(_ folder: URL) -> ModPack {
@@ -105,12 +130,19 @@ public enum ModPackReader {
         pack.tags = (doc["tags"] as? [Any] ?? []).map { "\($0)" }
         pack.changes = (doc["changes"] as? [Any] ?? []).map { "\($0)" }
         let settings = doc["settings"] as? [[String: Any]] ?? []
+        pack.files = files(folder.appendingPathComponent("files"))
+        pack.settings = settings.flatMap { edit -> [String] in
+            var xml = edit["xml"] as? String ?? "settings"
+            if xml.lowercased().hasSuffix(".xml") { xml.removeLast(4) }
+            let paths = (edit["values"] as? [String: Any]).map { $0.keys.sorted() } ?? [edit["path"] as? String ?? ""]
+            return paths.map { "Settings/\(xml).xml / " + $0.replacingOccurrences(of: "\\", with: "/").trimmingCharacters(in: CharacterSet(charactersIn: "/")) }
+        }
         pack.counts = [
             "scripts": (doc["scripts"] as? [Any])?.count ?? 0,
             "settings": settings.reduce(0) { $0 + max(1, ($1["values"] as? [String: Any])?.count ?? 0) },
             "levels": (doc["levels"] as? [String: Any])?.count ?? 0,
             "text": (doc["text"] as? [String: Any])?.count ?? 0,
-            "files": fileCount(folder.appendingPathComponent("files")),
+            "files": pack.files.count,
         ]
         return pack
     }
@@ -141,6 +173,8 @@ public enum ModPackReader {
             let ra = rank[a.id] ?? rank.count, rb = rank[b.id] ?? rank.count
             return ra != rb ? ra < rb : a.name.lowercased() < b.name.lowercased()
         }
+        findOverlaps(&packs, \.files, \.fileOverlaps)
+        findOverlaps(&packs, \.settings, \.settingOverlaps)
         return packs
     }
 }

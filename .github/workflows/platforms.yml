@@ -99,6 +99,16 @@ jobs:
       - name: Build the app
         working-directory: platforms/macos
         run: ./build.sh --dmg
+      - name: Check the programs in the app
+        working-directory: platforms/macos
+        run: |
+          helpers="out/Dark Corners of the Earth Launcher.app/Contents/Helpers"
+          "$helpers/innoextract" --version
+          # the game's program starts, and refuses the stand-in game
+          python3 ../tools/make_demo_game.py "$RUNNER_TEMP/not-the-game"
+          out=$("$helpers/DCoTE Recomp.app/Contents/MacOS/DCoTERecomp" --prepare "$RUNNER_TEMP/not-the-game" || true)
+          echo "$out"
+          case "$out" in "error Engine/CoCMainWin32.exe is not the GOG release"*) ;; *) exit 1 ;; esac
       - name: Screenshots
         run: |
           python3 platforms/tools/make_demo_game.py "$RUNNER_TEMP/demo-game"

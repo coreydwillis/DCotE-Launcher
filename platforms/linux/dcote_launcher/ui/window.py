@@ -113,7 +113,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.nav.connect("row-selected", self._page_selected)
         self.nav.connect("row-activated", lambda *_: self.split.set_show_content(True))
         side = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=self.nav, hscrollbar_policy=Gtk.PolicyType.NEVER))
-        header = Adw.HeaderBar(title_widget=Adw.WindowTitle(title="Dark Corners of the Earth"))
+        header = Adw.HeaderBar(title_widget=Adw.WindowTitle(title="DCoTE Launcher"))
         header.pack_end(self._menu())
         side.add_top_bar(header)
         self.split.set_sidebar(Adw.NavigationPage(child=side, title=t("app_title")))
@@ -623,9 +623,10 @@ class LauncherWindow(Adw.ApplicationWindow):
         yield False
 
     def _save_png(self, file: str) -> None:
-        w, h = self.root.get_width(), self.root.get_height()
+        picture = Gtk.WidgetPaintable.new(self)           # the window, which has the background
+        w, h = picture.get_intrinsic_width(), picture.get_intrinsic_height()
         snapshot = Gtk.Snapshot()
-        Gtk.WidgetPaintable.new(self.root).snapshot(snapshot, w, h)
+        picture.snapshot(snapshot, w, h)
         node = snapshot.to_node()
         if node:
             self.get_renderer().render_texture(node, Graphene.Rect().init(0, 0, w, h)).save_to_png(file)

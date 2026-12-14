@@ -30,8 +30,9 @@ jobs:
         timeout-minutes: 6
         run: |
           apt() { sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 "$@"; }
+          sudo rm -f /etc/apt/sources.list.d/microsoft*   # not needed here, and sometimes it refuses runners
           apt update
-          apt install -y --no-install-recommends python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 xvfb adwaita-icon-theme fonts-cantarell zstd \
+          apt install -y --no-install-recommends python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 xvfb adwaita-icon-theme librsvg2-common fonts-cantarell zstd \
             zlib1g-dev libbz2-dev libzstd-dev liblzma-dev libboost-iostreams-dev libboost-filesystem-dev libboost-date-time-dev libboost-system-dev libboost-program-options-dev
       # as on macOS: a build of the game that isn't released yet, and its SHA-256 is checked
       - name: DCoTE Recomp from its build

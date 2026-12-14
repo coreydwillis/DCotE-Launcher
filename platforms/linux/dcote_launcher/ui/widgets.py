@@ -60,6 +60,15 @@ def open_folder(window: Gtk.Window, path) -> None:
     Gtk.FileLauncher.new(Gio.File.new_for_path(str(path))).launch(window, None, None, None)
 
 
+def whole_value(row: Adw.ComboRow) -> None:
+    """Shows all of the row's value. libadwaita cuts it off before it wraps the text on the left."""
+    factory = Gtk.SignalListItemFactory()
+    factory.connect("setup", lambda _f, item: item.set_child(Gtk.Label(xalign=1)))
+    factory.connect("bind", lambda _f, item: item.get_child().set_label(item.get_item().get_string()))
+    row.set_list_factory(row.get_factory())   # the list keeps its check mark
+    row.set_factory(factory)
+
+
 class Rows:
     """The rows of one page. refresh() puts the current values in them."""
 
@@ -94,6 +103,7 @@ class Rows:
     def choice_of(self, title: str, detail: str, values: Callable[[], Values], get: Callable[[], int], put: Callable[[int], None]) -> Adw.ComboRow:
         row = Adw.ComboRow()
         describe(row, title, detail)
+        whole_value(row)
         shown: List[Values] = [[]]
 
         def refresh():

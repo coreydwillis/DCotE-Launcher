@@ -8,7 +8,9 @@ version=$(sed -n 's/^ *"version": "\(.*\)",*$/\1/p' ../shared/product.json)
 name=DCoTE_Launcher
 rm -rf out
 mkdir -p "out/$name"
-cp -R dcote_launcher helpers data install.sh dcote-launcher "$root/LICENSE" "out/$name/"
+cp -R dcote_launcher data install.sh dcote-launcher "$root/LICENSE" "out/$name/"
+mkdir -p "out/$name/helpers"
+cp -R helpers/DCoTE_Recomp helpers/dcotemod helpers/innoextract helpers/licenses "out/$name/helpers/"
 cp "$root/assets/icon.svg" "out/$name/data/"
 find "out/$name" -name __pycache__ -type d -prune -exec rm -rf {} +
 mkdir -p "out/$name/dcote_launcher/data"

@@ -105,7 +105,7 @@ jobs:
   # The same launcher as a Flatpak, for Bazzite and SteamOS. It is installed and used here as a player does
   flatpak:
     runs-on: ubuntu-24.04
-    permissions: {actions: read, contents: read}
+    needs: linux
     env:
       ID: io.github.coreydwillis.DCoTELauncher
     steps:
@@ -113,8 +113,6 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: linux-app
-          run-id: 49302097659
-          github-token: ${{ github.token }}
           path: ${{ runner.temp }}/download
       - name: Install Flatpak
         timeout-minutes: 6

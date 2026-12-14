@@ -1,9 +1,16 @@
 import Foundation
 
-/// The settings of the macOS version of the game, named as in its settings file (coc_enh_keys in DCoTE Recomp's enhance.c).
+/// The settings of the macOS version of the game, named as in its settings file: coc_enh_keys in enhance.c and
+/// coc_cfg_keys in settings.c of DCoTE Recomp. Keep the ranges and defaults the same there.
 public enum Setting: String, CaseIterable, Sendable {
+    // display
+    case width = "resolution_width", height = "resolution_height"
+    case windowed, vsync
+    case frameRate = "frame_rate"
+    case fieldOfView = "field_of_view_percent"
+    // graphics
     case antiAliasing = "anti_aliasing"
-    case fieldOfView = "field_of_view"
+    case textureFiltering = "anisotropic_filtering"
     case globalIllumination = "global_illumination"
     case ambientOcclusion = "ambient_occlusion"
     case contactShadows = "contact_shadows"
@@ -11,21 +18,117 @@ public enum Setting: String, CaseIterable, Sendable {
     case bloom
     case toneMapping = "tone_mapping"
     case hdr
+    case xboxBrightness = "xbox_brightness"
+    case xboxLighting = "xbox_lighting"
+    /// 0 follows xboxLighting, 1 is PC, 2 is Xbox
+    case characterLighting = "character_lighting"
+    case characterSpecular = "character_specular"
+    case lampGlow = "lamp_glow"
     /// 0 is the game's film grain, 1 turns it off
     case filmGrainOff = "film_grain"
+    case pillarbox = "pillarbox_videos"
+    // sound
     case headphones = "headphone_audio"
-    case rawMouse = "raw_mouse_input"
-    case subtitleSize = "subtitle_size"
-    case sanityEffects = "sanity_effects"
-    case skipIntro = "skip_intro"
+    // mouse and controller
+    case modernMouse = "modern_mouse"
+    case sensitivity = "mouse_sensitivity"
+    case cursorSize = "cursor_size"
+    case controller
+    case controllerLook = "controller_look_speed"
+    case controllerInvert = "controller_invert"
+    case controllerRumble = "controller_rumble"
+    case controllerLean = "controller_analog_lean"
+    // accessibility
+    case subtitleColor = "subtitle_color"
+    case subtitleSize = "subtitle_size_percent"
+    case subtitleBackground = "subtitle_background"
+    case screenShake = "screen_shake"
+    case flashes
+    case viewDistortion = "view_distortion"
+    case controlDrift = "control_drift"
+    // game
+    case language
+    case saveTime24 = "save_time_24h"
+    case legalSkip = "skip_legal_video"
+    /// Bits: see IntroVideo
+    case skipIntros = "skip_intro_videos"
+    case bodyFade = "body_fade_seconds"
+    case loadingScreens = "loading_screen_time"
+    // cheats
+    case godMode = "cheat_god_mode"
+    case infiniteAmmo = "cheat_infinite_ammo"
+    case allWeapons = "cheat_all_weapons"
+    case doubleEscapeTime = "cheat_double_escape_time"
+    case unlockDifficulty = "cheat_unlock_difficulty"
+    case unlockCinematics = "cheat_unlock_cinematics"
+    case unlockBonusContent = "cheat_unlock_bonus_content"
+    case extendedEndMovie = "cheat_extended_end_movie"
+    case noFilmEffects = "cheat_no_film_effects"
+    case debugMenu = "cheat_debug_menu"
+    case devContinue = "cheat_dev_continue"
+    case startInFlyMode = "cheat_start_in_fly_mode"
+    case reachArm = "cheat_reach_arm"
+    case pickStartMap = "cheat_pick_start_map"
 
-    /// Values go from 0 to this. The default of each one is 0, the game's own look.
-    public var maximum: Int {
+    public var range: ClosedRange<Int> {
         switch self {
-        case .antiAliasing: return 8
-        case .fieldOfView, .subtitleSize, .sanityEffects: return 4
-        case .globalIllumination, .ambientOcclusion, .bloom: return 3
-        default: return 1
+        case .width, .height: return 0...16384
+        case .frameRate: return 30...240
+        case .fieldOfView: return 50...160
+        case .antiAliasing: return 0...8
+        case .textureFiltering: return 0...4
+        case .globalIllumination, .ambientOcclusion, .bloom: return 0...3
+        case .sensitivity: return 10...1000
+        case .cursorSize: return 0...800
+        case .controllerLook: return 60...400
+        case .subtitleColor: return -1...0xFFFFFF
+        case .subtitleSize: return 50...200
+        case .subtitleBackground, .screenShake, .flashes, .viewDistortion, .controlDrift, .characterSpecular: return 0...100
+        case .language, .characterLighting: return 0...2
+        case .skipIntros: return 0...IntroVideo.all
+        case .bodyFade: return -1...900
+        case .loadingScreens: return -1...20
+        default: return 0...1
+        }
+    }
+
+    public var defaultValue: Int {
+        switch self {
+        case .vsync, .pillarbox, .modernMouse, .controller, .controllerRumble, .saveTime24, .legalSkip, .lampGlow: return 1
+        case .frameRate: return 60
+        case .fieldOfView, .subtitleSize, .screenShake, .flashes, .viewDistortion, .controlDrift, .characterSpecular: return 100
+        case .textureFiltering: return 4
+        case .sensitivity, .controllerLook: return 200
+        case .subtitleColor: return -1
+        case .subtitleBackground: return 80
+        case .skipIntros: return IntroVideo.recommended
+        case .bodyFade: return 300
+        case .loadingScreens: return 10
+        default: return 0
+        }
+    }
+
+    /// The settings that the file had before version 1.6.0-2 have the names of enhance.c's menu steps.
+    fileprivate static let before: Set<Setting> = [
+        .antiAliasing, .textureFiltering, .globalIllumination, .ambientOcclusion, .contactShadows, .characterShadows, .bloom,
+        .toneMapping, .hdr, .filmGrainOff, .headphones,
+    ]
+}
+
+/// The videos at the start of the game. The raw values are the bits of skip_intro_videos, as in Windows' CoCHD.ini names.
+public enum IntroVideo: Int, CaseIterable, Sendable {
+    case legal = 1, bethesda = 2, headfirst = 4, warning = 8, callOfCthulhu = 16
+
+    public static let all = 31
+    public static let recommended = legal.rawValue | bethesda.rawValue
+
+    public var titleKey: String {
+        switch self {
+        case .legal: return "intro_legal"
+        case .bethesda: return "intro_beth_logo"
+        case .headfirst: return "intro_hf_logo"
+        case .warning: return "intro_warning"
+        case .callOfCthulhu: return "intro_cocdcote_logo"
         }
     }
 }
@@ -39,17 +142,30 @@ public struct GameSettings: Equatable, Sendable {
 
     /// Lines that aren't a setting, or have a value out of range, are passed over, as the game does.
     public init(text: String) {
+        var old: [String: Int] = [:]
         for line in text.split(whereSeparator: \.isNewline) {
-            if let (key, value) = Self.parse(line), let setting = Setting(rawValue: key),
-               let number = Int(value), (0...setting.maximum).contains(number) {
-                values[setting] = number
+            guard let (key, value) = Self.parse(line), let number = Int(value) else { continue }
+            if let setting = Setting(rawValue: key) {
+                if setting.range.contains(number) { values[setting] = number }
+            } else {
+                old[key] = number
             }
         }
+        // a file from before 1.6.0-2: its steps, where the player changed them
+        guard values.keys.allSatisfy({ Setting.before.contains($0) }) else { return }
+        if let step = old["field_of_view"], (1...4).contains(step) { values[.fieldOfView] = 100 + 10 * step }
+        if let step = old["subtitle_size"], (1...4).contains(step) { values[.subtitleSize] = 100 + 25 * step }
+        if let step = old["sanity_effects"], (1...4).contains(step) { values[.viewDistortion] = 100 - 25 * step }
+        if old["skip_intro"] == 1 { values[.skipIntros] = IntroVideo.all }
     }
 
     public subscript(setting: Setting) -> Int {
-        get { values[setting] ?? 0 }
-        set { values[setting] = min(max(newValue, 0), setting.maximum) }
+        get { values[setting] ?? setting.defaultValue }
+        set { values[setting] = min(max(newValue, setting.range.lowerBound), setting.range.upperBound) }
+    }
+
+    public static func == (a: GameSettings, b: GameSettings) -> Bool {
+        Setting.allCases.allSatisfy { a[$0] == b[$0] }
     }
 
     private static func parse(_ line: Substring) -> (String, String)? {
@@ -60,13 +176,17 @@ public struct GameSettings: Equatable, Sendable {
 
     /// The file's text with some settings changed. Every other line stays, such as the HDR calibration.
     static func text(_ old: String, changing settings: [Setting: Int]) -> String {
-        var left = settings
+        let current = GameSettings(text: old)
+        // values that came from an older file are written with their new names
+        var left = current.values.filter { !Setting.before.contains($0.key) }
+        left.merge(settings) { _, new in new }
+        var written = Set<Setting>()
         var lines = old.split(whereSeparator: \.isNewline).compactMap { line -> String? in
-            guard let (key, _) = parse(line), let setting = Setting(rawValue: key), settings[setting] != nil else {
-                return String(line)
-            }
+            guard let (key, _) = parse(line), let setting = Setting(rawValue: key) else { return String(line) }
             // a key that is there twice is written once
-            return left.removeValue(forKey: setting).map { "\(key)=\($0)" }
+            guard !written.contains(setting) else { return nil }
+            written.insert(setting)
+            return left.removeValue(forKey: setting).map { "\(key)=\($0)" } ?? String(line)
         }
         lines += left.sorted { $0.key.rawValue < $1.key.rawValue }.map { "\($0.key.rawValue)=\($0.value)" }
         return lines.joined(separator: "\n") + "\n"

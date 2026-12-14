@@ -176,6 +176,8 @@ class TextAndConfigTests(unittest.TestCase):
     def test_no_dashes_in_new_texts(self):
         table = json.loads((REPO / "platforms/shared/strings.json").read_text(encoding="utf-8"))
         for key, text in table["en"].items():
+            if key == "key_none":  # the sign for an action without a key
+                continue
             self.assertNotRegex(text, "[–—]", key)
 
     def test_texts(self):

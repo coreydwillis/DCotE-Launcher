@@ -60,7 +60,7 @@ The macOS launcher runs the game natively on Apple silicon, with no Windows or W
 2. Open the app. macOS stops it the first time. Go to **System Settings > Privacy & Security** and click **Open Anyway**.
 3. Drop the offline backup installer on the window, and click **Play**.
 
-It has its own graphics options. The Windows fixes and mod packs aren't on macOS yet. See [macOS and Linux Launchers](platforms/README.md).
+It has the fixes, options, mod packs, and languages of the Windows launcher, and its own graphics options. See [What's Different on macOS](platforms/README.md#whats-different-on-macos).
 
 ## Documentation
 

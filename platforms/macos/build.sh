@@ -34,11 +34,14 @@ rm -f out/icon.plist
 
 mkdir "$app/Contents/Helpers"
 cp helpers/innoextract "$app/Contents/Helpers/"
+cp -R helpers/dcotemod "$app/Contents/Resources/dcotemod"
 cp -R helpers/licenses "$app/Contents/Resources/licenses"
 [ ! -d "helpers/DCoTE Recomp.app" ] || ditto "helpers/DCoTE Recomp.app" "$app/Contents/Helpers/DCoTE Recomp.app"
 
 # from the inside out; DCoTE Recomp is signed already
 codesign --force --sign - "$app/Contents/Helpers/innoextract"
+find "$app/Contents/Resources/dcotemod" -name '*.dylib' -exec codesign --force --sign - {} +
+codesign --force --sign - "$app/Contents/Resources/dcotemod/dcotemod"
 codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
 echo "== $app"
@@ -49,7 +52,9 @@ if [ "${1:-}" = "--dmg" ]; then
     cp -R "$app" "$stage/"
     ln -s /Applications "$stage/Applications"
     dmg="out/DCoTE_Launcher_${version}_macOS.dmg"
-    hdiutil create -volname "$name" -srcfolder "$stage" -ov -format UDZO "$dmg" > /dev/null
+    # hdiutil's own guess of the size is too small
+    size=$(( $(du -sm "$stage" | cut -f1) + 200 ))
+    hdiutil create -volname "$name" -srcfolder "$stage" -size "${size}m" -ov -format UDZO "$dmg" > /dev/null
     rm -rf "$stage"
     echo "== $dmg"
 fi

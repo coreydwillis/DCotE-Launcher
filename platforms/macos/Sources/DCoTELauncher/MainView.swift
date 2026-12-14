@@ -18,6 +18,7 @@ struct RootView: View {
             Snapshot.openSettings = { openSettings() }
             await model.start()
         }
+        .id(model.language)   // every text again in the new language
         .sheet(isPresented: $model.working) { WorkView() }
         // the game's menus write the same file
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -26,6 +27,18 @@ struct RootView: View {
         .alert(model.problem?.title ?? "", isPresented: $model.showingProblem, presenting: model.problem) { _ in
         } message: { problem in
             Text(problem.message)
+        }
+        .alert(t("mac_mods_failed"), isPresented: $model.askingPlay) {
+            Button(t("btn_play")) { model.playAnyway() }
+            Button(t("btn_cancel"), role: .cancel) {}
+        } message: {
+            Text(t("mac_mods_anyway", model.modErrors))
+        }
+        .alert(t("info_updates"), isPresented: $model.showingUpdate, presenting: model.update) { release in
+            Link(t("upd_open"), destination: release.page)
+            Button(t("btn_cancel"), role: .cancel) {}
+        } message: { release in
+            Text(t("upd_available", release.version, Product.value("version")))
         }
     }
 }
@@ -38,7 +51,7 @@ struct WorkView: View {
             Text(model.work?.title ?? "").font(.headline)
             ProgressView(value: model.work?.progress ?? 1)
             Text(model.work?.detail ?? "").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            Button(t("mac_cancel"), role: .cancel) { model.working = false }
+            Button(t("btn_cancel"), role: .cancel) { model.working = false }
                 .keyboardShortcut(.cancelAction)
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
@@ -54,14 +67,20 @@ struct MainView: View {
     var body: some View {
         @Bindable var model = model
         NavigationSplitView {
-            List(Page.allCases, selection: $model.page) { page in
+            List(model.pages, selection: $model.page) { page in
                 Label(t(page.titleKey), systemImage: page.symbol).tag(page)
             }
             .navigationSplitViewColumnWidth(min: 190, ideal: 210)
         } detail: {
-            PageView(page: model.page ?? .graphics)
-                .navigationTitle(t((model.page ?? .graphics).titleKey))
+            PageView(page: model.page ?? .display)
+                .navigationTitle(t((model.page ?? .display).titleKey))
                 .toolbar {
+                    ToolbarItem(placement: .automatic) {
+                        Toggle("KISS", isOn: $model.simple)
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                            .help("Keep It Simple Stupid. " + t(model.simple ? "kiss_on" : "kiss_off"))
+                    }
                     ToolbarItem(placement: .primaryAction) {
                         Button { model.play() } label: {
                             Label(t("btn_play"), systemImage: "play.fill").labelStyle(.titleAndIcon)
@@ -153,15 +172,31 @@ struct LauncherSettings: View {
     var body: some View {
         Form {
             GameFolderRow()
-            LabeledContent(t("mac_all_settings")) {
-                Button(t("mac_all_defaults")) { asking = true }
-                    .disabled(model.isDefault(Setting.allCases))
+            Picker(t("info_lang"), selection: model.languageChoice) {
+                Text(t("mac_lang_auto")).tag("auto")
+                Divider()
+                ForEach(Language.all, id: \.code) { Text($0.name).tag($0.code) }
+            }
+            Toggle(isOn: model.checksForUpdates) {
+                Text(t("info_updates"))
+                Text(t("info_updates_desc"))
+            }
+            LabeledContent(t("info_version", Product.value("version"))) {
+                Button(t("info_check_now")) { Task { await model.checkForUpdates(asked: true) } }
+            }
+            LabeledContent {
+                Button(t("reset_button") + "…", role: .destructive) { asking = true }
+            } label: {
+                Text(t("reset_all"))
+                Text(t("reset_desc"))
             }
         }
         .formStyle(.grouped)
         .confirmationDialog(t("mac_all_defaults_ask"), isPresented: $asking) {
-            Button(t("mac_defaults"), role: .destructive) { model.restoreDefaults(Setting.allCases) }
+            Button(t("reset_button"), role: .destructive) { model.restoreEverything() }
+            Button(t("btn_cancel"), role: .cancel) {}
         }
+        .id(model.language)
         .frame(width: 560)
         .fixedSize(horizontal: false, vertical: true)
     }

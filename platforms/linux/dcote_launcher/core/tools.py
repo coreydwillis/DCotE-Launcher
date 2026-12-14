@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import threading
 import zipfile
+import zlib
 from pathlib import Path
 from typing import Callable, List, Optional
 
@@ -207,7 +208,7 @@ def pack_id(zip_file: Path) -> Optional[str]:
             name = min(names, key=len)
             doc = json.loads(z.read(name).decode("utf-8-sig"))
             return str(doc.get("id") or (name.split("/")[0] if "/" in name else zip_file.stem))
-    except (OSError, ValueError, AttributeError, zipfile.BadZipFile, KeyError):
+    except (OSError, ValueError, AttributeError, zipfile.BadZipFile, zlib.error, KeyError, RuntimeError):
         return None
 
 
@@ -250,17 +251,19 @@ def _unpack_reason(output: str) -> str:
 # ---- updates ----
 
 def newest_release():
-    """(version, page) of the newest release that has a Linux file, or None. Asks GitHub; nothing about the player is sent."""
+    """(version, page) of the newest release that has a file like this one, or None. Asks GitHub; nothing about the player is sent."""
     import json
     import urllib.request
-    owner = data.product()["repo"].replace("https://github.com/", "https://api.github.com/repos/")
+    repo = data.product()["repo"]
+    owner = repo.replace("https://github.com/", "https://api.github.com/repos/")
     request = urllib.request.Request(owner + "/releases/latest", headers={"User-Agent": "DCoTE-Launcher"})
     with urllib.request.urlopen(request, timeout=15) as answer:
         doc = json.load(answer)
     page = str(doc["html_url"])
-    if not page.startswith("https://github.com/"):
+    if not page.startswith(repo + "/"):       # it opens in the browser
         raise ValueError(page)
-    if not any("_Linux" in str(a.get("name")) for a in doc.get("assets", [])):
+    kind = "_SteamOS_Bazzite." if os.environ.get("FLATPAK_ID") else "_Linux."
+    if not any(kind in str(a.get("name")) for a in doc.get("assets", [])):
         return None                           # a release can be for another system only
     return str(doc["tag_name"]).lstrip("v"), page
 

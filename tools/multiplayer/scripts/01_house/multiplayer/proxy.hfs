@@ -1,0 +1,11 @@
+SetStatus(Me, "Friendly", 1F);
+SetStatus(Me, "Hittable", 0F);
+SetCharacterPhysicsEnabled(Me, 0);
+
+Point peerPosition;
+peerPosition = MakePoint(987654F, 987655F, 987656F);
+while (0 == 0)
+{
+    TeleportToPosition(peerPosition);
+    Wait(0.05F);
+}

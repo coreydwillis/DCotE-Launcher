@@ -1,0 +1,10 @@
+D_SetLevelName("01_HOUSE");
+D_CloseLoadingScreen();
+D_DisableInterface(0);
+D_PlayerUnlock();
+D_FadeScreen(0F, 0F, 0F, 0F, 0F);
+
+CreateModel("MultiplayerProxyModel", 18, 0);
+Character peer;
+peer = AddCharacter("MultiplayerPeer", "MultiplayerProxyModel", "01_HOUSE/Multiplayer/Proxy.hfs");
+ActivateCharacter(peer);

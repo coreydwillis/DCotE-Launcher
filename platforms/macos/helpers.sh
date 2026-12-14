@@ -57,7 +57,7 @@ if [ -n "$version" ] && [ "$(cat helpers/recomp-version 2> /dev/null)" != "$(val
     value sha256 > helpers/recomp-version
 fi
 
-mods=1e8651f   # DCoTE-mods, v0.6.15 with the padding of shortened settings
+mods=0a3b2f4f66d9   # DCoTE-mods, v0.6.15 with the padding of shortened settings and the import of packs outside Windows
 if [ "$(cat helpers/dcotemod-version 2> /dev/null)" != "$mods" ]; then
     echo "== dcotemod $mods"
     work=$(mktemp -d)

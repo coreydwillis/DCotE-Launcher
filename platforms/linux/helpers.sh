@@ -59,7 +59,7 @@ if [ "$(cat helpers/recomp-version 2> /dev/null)" != "$(value sha256)" ]; then
     value sha256 > helpers/recomp-version
 fi
 
-mods=1e8651f   # DCoTE-mods, the same as in ../macos/helpers.sh
+mods=0a3b2f4f66d9   # DCoTE-mods, the same as in ../macos/helpers.sh
 if [ "$(cat helpers/dcotemod-version 2> /dev/null)" != "$mods" ]; then
     echo "== dcotemod $mods"
     work=$(mktemp -d)

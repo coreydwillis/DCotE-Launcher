@@ -183,6 +183,63 @@ static void test_waypoints(void)
     check(near_waypoints(1, 0, r) && zone_reads == 1, "a zone of the level is searched as before");
 }
 
+/* a character's lists: 8 attackers of 5 values from [6], their count at [46], 8 threats from [48], their count at [56] */
+static DWORD lists[60];
+static void add_attackers(int n)
+{
+    int i;
+    memset(lists, 0, sizeof(lists));
+    for (i = 0; i < 8; i++)
+        lists[6 + 5 * i] = (DWORD)-1;
+    for (i = 1; i <= n; i++)
+        ((void (__fastcall *)(void *, void *, DWORD, int))0x592930)(lists, NULL, 100 + i, 1);
+}
+
+static BOOL attackers_ok(int n)
+{
+    int i;
+    for (i = 0; i < 6; i++)
+        if (lists[i])
+            return FALSE;
+    for (i = 0; i < n; i++)
+        if (lists[6 + 5 * i] != (DWORD)(101 + i))
+            return FALSE;
+    return lists[46] == (DWORD)n;
+}
+
+static BOOL threats_ok(int n, int expected)
+{
+    int i;
+    memset(lists, 0, sizeof(lists));
+    for (i = 1; i <= n; i++)
+        ((void (__fastcall *)(void *, void *, DWORD))0x592D40)(lists, NULL, 200 + i);
+    for (i = 0; i < expected; i++)
+        if (lists[48 + i] != (DWORD)(201 + i))
+            return FALSE;
+    return lists[56] == (DWORD)expected;
+}
+
+static void test_attackers(void)
+{
+    add_attackers(8);
+    check(attackers_ok(8) && threats_ok(8, 8), "a character has room for 8 attackers and 8 threats");
+    add_attackers(9);
+    check(!attackers_ok(8) && !threats_ok(9, 8), "a ninth overwrites other values");
+    patch_attackers((BYTE *)0x400000, 0x4E4FB0);
+    add_attackers(8);
+    check(attackers_ok(8) && threats_ok(7, 7) && threats_ok(8, 8), "with the fix 8 still fit");
+    add_attackers(9);
+    check(attackers_ok(8) && threats_ok(9, 8), "and a ninth is left out");
+    add_attackers(49);
+    check(attackers_ok(8) && threats_ok(49, 8), "also with 49");
+    add_attackers(8);
+    ((void (__fastcall *)(void *, void *, DWORD, int))0x592930)(lists, NULL, 103, 1);
+    check(attackers_ok(8) && lists[6 + 5 * 2 + 3] == 2, "a known attacker is counted again in a full list");
+    ((void (__fastcall *)(void *, void *, DWORD))0x592AB0)(lists, NULL, 103);
+    ((void (__fastcall *)(void *, void *, DWORD, int))0x592930)(lists, NULL, 300, 1);
+    check(lists[46] == 8 && lists[6 + 5 * 2] == 300, "a free place is used again");
+}
+
 static void test_scripts(void)
 {
     stub(0x5B19E0, s_pop); stub(0x5B1F80, s_ret); stub(0x5B35B0, s_ret); stub(0x5B0DF0, s_missing);
@@ -498,6 +555,7 @@ int main(int argc, char **argv)
     DeleteFileA(ini);
     test_settings();
     test_waypoints();
+    test_attackers();
     test_scripts();
     test_loading();
     test_loading_tips();

@@ -200,6 +200,24 @@ Replace the `push` at `0x5C00E9` with a jump to new code. It writes an empty set
 `ebx`, and jumps to `0x5C0120`. The set has 16 words of bits, then the values 8 and 512. The game already handles a search
 that finds nothing: the character goes straight to its target.
 
+### Attackers and Threats
+
+**Test:** `tests/game_fixes_test.c`.
+
+Each character keeps two lists with room for 8 entries: who attacks it, and which melee threats are near. The checks for a full
+list do nothing in the released game. When a ninth character joins in, the game overwrites other values and can crash.
+
+| Function | List | What a ninth entry did |
+|---|---|---|
+| `0x592930` | Attackers, from `+18h`, 20 bytes each | With no free place, the number of the place is -1. It wrote to `+4` through `+14h` |
+| `0x592D40` | Threats, from `+C0h`, 4 bytes each | It wrote over the count at `+E0h`. The next one was written far outside the list |
+
+At `0x592971`, jump to new code that returns when `eax` is -1. At `0x592D4C`, jump to new code that returns when the count is 8.
+An attacker's place is free again a moment after its last attack, and the game counts the threats anew each time, so nothing is
+lost for long.
+
+The game's limit of 50 characters in a level stays.
+
 ## Loading Screens
 
 **Source:** [`src/asi/loading_screens.h`](../../src/asi/loading_screens.h). **Setting:** `[Game] LoadingScreenTime`.

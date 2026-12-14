@@ -1,9 +1,9 @@
 # macOS and Linux Launchers
 
-Previews of the Dark Corners of the Earth Launcher for macOS and Linux. They use each system's own interface: SwiftUI
+The Dark Corners of the Earth Launcher for macOS, and a preview of it for Linux. They use each system's own interface: SwiftUI
 on macOS, and GTK 4 with libadwaita on Linux. The design follows the Windows launcher.
 
-## What the Previews Do
+## What They Do
 
 - **Find the game** - Search CrossOver, Whisky, Heroic, and Wine on macOS, and Wine prefixes, Heroic, Lutris, Bottles,
   and Steam on Linux. You can also choose the folder yourself.
@@ -28,8 +28,8 @@ Playing on Linux, and the Windows fixes and mod packs on both systems, come late
 
 ## Install on macOS
 
-1. Download the disk image from the newest **macOS Preview** on the
-   [Releases](https://github.com/coreydwillis/DCotE-Launcher/releases) page, or build it yourself.
+1. Download `DCoTE_Launcher_<version>_macOS.dmg` from the
+   [latest release](https://github.com/coreydwillis/DCotE-Launcher/releases/latest), or build it yourself.
 2. Open the disk image and drag the app to **Applications**.
 3. The app isn't notarized. The first time, open it, then go to **System Settings > Privacy & Security** and click
    **Open Anyway**.

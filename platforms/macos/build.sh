@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds "Dark Corners of the Earth Launcher.app" (preview) for Apple silicon Macs with macOS 26 or later.
+# Builds "Dark Corners of the Earth Launcher.app" for Apple silicon Macs with macOS 26 or later.
 #   ./build.sh          the app, in out/
 #   ./build.sh --dmg    the app and a disk image to share it
 # Needs Xcode 26 or later, and what helpers.sh needs. The app is signed ad hoc, not notarized.
@@ -48,7 +48,7 @@ if [ "${1:-}" = "--dmg" ]; then
     mkdir -p "$stage"
     cp -R "$app" "$stage/"
     ln -s /Applications "$stage/Applications"
-    dmg="out/DCoTE_Launcher_${version}_macOS_preview.dmg"
+    dmg="out/DCoTE_Launcher_${version}_macOS.dmg"
     hdiutil create -volname "$name" -srcfolder "$stage" -ov -format UDZO "$dmg" > /dev/null
     rm -rf "$stage"
     echo "== $dmg"

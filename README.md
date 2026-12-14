@@ -5,13 +5,13 @@
 <h1 align="center">Dark Corners of the Earth Launcher</h1>
 
 <p align="center">
-  A launcher and fix pack for Call of Cthulhu: Dark Corners of the Earth on Windows 10 and 11.
+  A launcher for Call of Cthulhu: Dark Corners of the Earth on Windows and macOS, with a fix pack for Windows.
 </p>
 
 <p align="center">
   <a href="https://github.com/coreydwillis/DCotE-Launcher/releases/latest"><img src="https://img.shields.io/github/v/release/coreydwillis/DCotE-Launcher?label=release" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue" alt="License: PolyForm Noncommercial 1.0.0"></a>
-  <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d4" alt="Platform: Windows 10 and 11">
+  <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20%7C%20macOS%2026-0078d4" alt="Platforms: Windows 10 and 11, macOS 26">
   <img src="https://img.shields.io/badge/.NET%20Framework-4-512bd4" alt=".NET Framework 4">
 </p>
 
@@ -22,6 +22,8 @@
 The launcher replaces the game's original launcher. It fixes the problems the PC version is known for, runs the game at your monitor's resolution, and adds controller and mod pack support. Uninstalling it restores the game's original files.
 
 ## Features
+
+These are the features on Windows. See [macOS](#macos) for what works on a Mac.
 
 - **Fixes** - No crash on Alt+Tab, a default 60 FPS cap for game compatibility, and working brightness and screen flashes.
 - **Display** - Your monitor's full resolution, with centered 4:3 menus and HUD on wide screens. Fullscreen, borderless, or windowed mode, field of view, VSync, and frame-rate caps from 30 to 240 FPS.
@@ -37,16 +39,28 @@ See [Using the Launcher](docs/launcher.md) for every page and setting.
 
 ## Requirements
 
+For Windows:
+
 - Windows 10 or 11
 - The GOG or Steam release of the game. GOG 1.0(A) is the current in-game testing baseline.
 
-## Install
+## Install on Windows
 
 1. Download the latest `DCoTE_Launcher_<version>.zip` from [Releases](https://github.com/coreydwillis/DCotE-Launcher/releases/latest).
 2. Unzip it and run `DCotELauncher_Setup.exe`.
 3. Select **Install**.
 
 Start the game from the **Dark Corners of the Earth Launcher** shortcut, or from GOG Galaxy. To update, run the new version's setup. To uninstall, use **Settings > Apps** in Windows.
+
+## macOS
+
+The macOS launcher runs the game natively on Apple silicon, with no Windows or Wine. It needs macOS 26 or later and GOG's offline backup installer.
+
+1. Download `DCoTE_Launcher_<version>_macOS.dmg` from [Releases](https://github.com/coreydwillis/DCotE-Launcher/releases/latest), open it, and drag the app to **Applications**.
+2. Open the app. macOS stops it the first time. Go to **System Settings > Privacy & Security** and click **Open Anyway**.
+3. Drop the offline backup installer on the window, and click **Play**.
+
+It has its own graphics options. The Windows fixes and mod packs aren't on macOS yet. See [macOS and Linux Launchers](platforms/README.md).
 
 ## Documentation
 
@@ -58,9 +72,9 @@ Start the game from the **Dark Corners of the Earth Launcher** shortcut, or from
 - [Roadmap](docs/roadmap.md) - What works today and what's planned.
 - [Fix Guides](docs/fixes/README.md) - How each fix was made, so you can add it to your own mod.
 
-## macOS and Linux
+## Linux
 
-Previews of the launcher for macOS and Linux are in development. They find your game and show its mod packs. They can't install the fixes or start the game yet. See [macOS and Linux Launchers](platforms/README.md).
+A preview of the launcher for Linux is in development. It finds your game and shows its mod packs. It can't install the fixes or start the game yet. See [macOS and Linux Launchers](platforms/README.md).
 
 ## Contributing
 

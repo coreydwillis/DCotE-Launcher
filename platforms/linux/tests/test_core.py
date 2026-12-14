@@ -308,6 +308,8 @@ class ToolTests(unittest.TestCase):
         tools.helpers().mkdir(parents=True)
         (tools.helpers() / "dcotemod").symlink_to(Path(os.environ["DCOTE_DCOTEMOD"]).parent)
         folder = make_game(self.tmp / "game")
+        (folder / "Scripts").mkdir()
+        (folder / "Scripts/01_house.bat").write_text("")        # dcotemod knows the game by it
         for name in ("one", "two"):
             with zipfile.ZipFile(self.tmp / f"{name}.zip", "w") as z:
                 z.writestr("modpack.json", json.dumps({"format": 2, "id": name, "name": name.title(), "version": "1.0"}))

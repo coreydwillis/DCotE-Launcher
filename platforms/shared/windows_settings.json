@@ -45,7 +45,6 @@
     "Cheats.UnlockCinematics": ["cheat_unlock_cinematics", 1],
     "Cheats.UnlockAllContent": ["cheat_unlock_bonus_content", 1],
     "Cheats.ExtendedEndMovie": ["cheat_extended_end_movie", 1],
-    "Cheats.NoFilmEffects": ["cheat_no_film_effects", 1],
     "Cheats.DebugMenu": ["cheat_debug_menu", 1],
     "Cheats.DevContinue": ["cheat_dev_continue", 1],
     "Cheats.StartInFlyMode": ["cheat_start_in_fly_mode", 1],

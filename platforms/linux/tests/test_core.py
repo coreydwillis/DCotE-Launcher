@@ -42,6 +42,14 @@ def make_game(folder: Path, signatures=True, laa=False, engine="Engine") -> Path
     return folder
 
 
+def old_fast_pack(text):
+    for new, old in (("1.2", "1.1"), ("1180.0", "2950.0"), ("1600.0", "4000.0"),
+                     ("run, climb and lean-strafe speeds to five times the original values, and the jump and Deep One jump speeds to two times.",
+                      "run, jump, climb, lean-strafe and Deep One jump speeds to five times the original values.")):
+        text = text.replace(new, old)
+    return text
+
+
 class GameCheckTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
@@ -140,6 +148,15 @@ class ModPackTests(unittest.TestCase):
         self.assertEqual([False, False], [p.enabled for p in packs])
         self.assertEqual("Edited", packs[0].name)                 # the player's copy stays
         self.assertEqual(7, packs[1].counts["settings"])
+        there = self.game / "mods/ModPacks" / fast / "modpack.json"
+        new = there.read_text()
+        self.assertIn('"Player/MoveSpeedJump": "1180.0"', new)
+        there.write_text(old_fast_pack(new))                     # the one of 0.5.1
+        modpacks.add_built_in(self.game)
+        self.assertEqual(new, there.read_text())
+        there.write_text(old_fast_pack(new).replace("2800.0", "2000.0"))
+        modpacks.add_built_in(self.game)
+        self.assertIn("2000.0", there.read_text())               # edited
         shutil.rmtree(self.game / "mods/ModPacks" / fast)
         modpacks.add_built_in(self.game)
         self.assertEqual([snail], [p.id for p in modpacks.list_packs(self.game)])      # a deleted one doesn't come back
@@ -347,6 +364,21 @@ class ToolTests(unittest.TestCase):
         with self.assertRaises(tools.Cancelled):
             tools.prepare(self.tmp, job)
         self.assertLess(time.monotonic() - began, 10)
+
+    def test_failure(self):
+        os.environ["XDG_DATA_HOME"] = str(self.tmp / "data")
+        self.addCleanup(os.environ.pop, "XDG_DATA_HOME")
+        log = tools.data_folder() / "game.log"
+        log.parent.mkdir(parents=True)
+        for status, text, reason in (
+                (0, "[d3d9] 1280x800, full screen\n[crt] exit(0) from 0x1\n", None),
+                (3, "[d3d9] 1280x800, full screen\n[crt] exit(3) from 0x1\n", None),
+                (0, '[user32] MessageBox "Error": no graphics\n[crt] exit(0) from 0x1\n', "no graphics"),
+                (-6, "[rt] fatal: The game needs a graphics driver\n", "The game needs a graphics driver"),
+                (-11, "[d3d9] 1280x800, full screen\n\n[rt] signal 11 at host address 0x0\n[rt]   host pc 0x1\n", "signal 11 at host address 0x0"),
+                (1, "can't load the game code\n", "can't load the game code (1)")):
+            log.write_text(text)
+            self.assertEqual(reason, tools.failure(status), text)
 
     def test_mod_errors(self):
         self.program(tools.dcotemod(), 'echo "$@" > "$0.args"; echo "ERROR: no such pack"; exit 1\n')

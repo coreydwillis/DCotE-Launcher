@@ -103,7 +103,8 @@ try {
     foreach ($path in $speedPaths) {
         $before = [double]$get.Invoke($null, @($original, "Player/$path"))
         $after = [double]$get.Invoke($null, @($changed, "Player/$path"))
-        if ($before -le 0 -or $after -ne $before * 5) { throw "$path expected five times $before but got $after." }
+        $times = if ($path -like 'MoveSpeedJump*') { 2 } else { 5 }   # a higher jump leaves the level
+        if ($before -le 0 -or $after -ne $before * $times) { throw "$path expected $times times $before but got $after." }
     }
     foreach ($path in 'MoveSpeedModifierInAir', 'MoveSpeedJumpDeepOne[1]', 'MoveSpeedModifierDeepOne', 'MoveSpeedModifierDeepOne[2]') {
         if ($get.Invoke($null, @($changed, "Player/$path")) -ne $get.Invoke($null, @($original, "Player/$path"))) {
@@ -114,7 +115,7 @@ try {
     $result = $library.Apply($null, $null)
     if ($result.Errors.Count) { throw ($result.Errors -join [Environment]::NewLine) }
     if (Test-Path -LiteralPath $overlay) { throw 'Disabling the built-in pack left a settings overlay active.' }
-    'PASS  setup includes the movement pack, all seven speeds are five times stock, and disabling restores stock settings'
+    'PASS  setup includes the movement pack, five speeds are five times stock and the jumps two times, and disabling restores stock settings'
 
     $originalAi = $xml.GetMethod('ReadFromExe').Invoke($null, @([string](Join-Path $fixture 'Engine\CoCMainWin32.exe'), 'AISpeedSettings'))
     $aiOverlay = Join-Path $library.Overlay 'Settings\AISpeedSettings.xml'

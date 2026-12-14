@@ -3,6 +3,7 @@
 dcotemod turns packs on and applies them (tools.py). Only add_built_in writes here. The pack format is described in DCoTE Mod Studio's
 docs/mod-packs.md, and src/common/ModPacks.cs reads it on Windows.
 """
+import hashlib
 import json
 import shutil
 import struct
@@ -198,13 +199,14 @@ def read_pack(folder: Path) -> ModPack:
 
 def add_built_in(game_folder: Path) -> None:
     """Puts the launcher's own packs, turned off, in the game's mods/ModPacks folder. Each one only once: a pack that the
-    player edited or deleted stays that way. The list of the added ones is in the folder, so a new copy of the game gets them."""
+    player edited or deleted stays that way, and an unedited one of an earlier launcher is updated. The list of the added ones is in the folder, so a new copy of the game gets them."""
     source = data.built_in_packs()
     if not source.is_dir():
         return
     folder = find_file(game_folder, "mods/ModPacks") or (find_file(game_folder, "mods") or game_folder / "mods") / "ModPacks"
     added_file = folder / ".built-in"
     try:
+        _update_built_in(source, folder)
         added = added_file.read_text(encoding="utf-8").split() if added_file.exists() else []
         new = sorted(p.name for p in source.iterdir() if (p / "modpack.json").is_file() and p.name not in added)
         if not new:
@@ -216,6 +218,16 @@ def add_built_in(game_folder: Path) -> None:
         added_file.write_text("\n".join(added + new) + "\n", encoding="utf-8")
     except OSError:
         pass                                  # a folder that can't be changed: the game works without them
+
+
+def _update_built_in(source: Path, folder: Path) -> None:
+    for new in source.glob("*/modpack.json"):
+        old = find_file(folder, new.parent.name + "/modpack.json")
+        if old is None:
+            continue
+        text = old.read_bytes().replace(b"\r\n", b"\n").rstrip()
+        if hashlib.sha256(text).hexdigest().upper() in data.game_info()["oldPacks"]:
+            old.write_bytes(new.read_bytes())
 
 
 def list_packs(game_folder) -> List[ModPack]:

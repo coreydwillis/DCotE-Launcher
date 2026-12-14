@@ -53,7 +53,6 @@
   "cheat_unlock_cinematics": [0, 1, 0],
   "cheat_unlock_bonus_content": [0, 1, 0],
   "cheat_extended_end_movie": [0, 1, 0],
-  "cheat_no_film_effects": [0, 1, 0],
   "cheat_debug_menu": [0, 1, 0],
   "cheat_dev_continue": [0, 1, 0],
   "cheat_start_in_fly_mode": [0, 1, 0],

@@ -30,7 +30,6 @@ namespace CoCHD
         {
             new[] { "GodMode", "InfiniteAmmo", "GiveAllWeapons", "DoubleEscapeTime" },
             new[] { "UnlockDifficulty", "UnlockCinematics", "UnlockAllContent", "ExtendedEndMovie" },
-            new[] { "NoFilmEffects" },
             new[] { "DebugMenu", "DevContinue", "StartInFlyMode", "ReachArm", "PickStartMap" },
         };
         public readonly HashSet<string> EnabledCheats = new HashSet<string>();

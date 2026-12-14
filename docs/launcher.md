@@ -284,7 +284,6 @@ All cheats are off by default. They work with the tested GOG release.
 |---|---|
 | **Gameplay** | God mode, infinite ammo, all weapons, and double escape time in the air-filled tunnels |
 | **Unlocks** | Difficulty levels, the cinematics gallery, bonus content, and the extended ending |
-| **Cutscenes** | Hides film grain and letterboxing in real-time cutscenes |
 | **Developer options** | Debug menu (F1), developer continue, fly mode, reach arm, and a starting map for **New Game** |
 
 - **Difficulty levels and cinematics** - Start a new game once to unlock them. Unlocks can stay in your profile after you

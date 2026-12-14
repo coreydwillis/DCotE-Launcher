@@ -78,11 +78,15 @@ namespace CoCHD
             if (!string.Equals(relative, MovementPackManifest, StringComparison.OrdinalIgnoreCase))
                 return false;
 
-            // Update the unmodified 2.5x preview pack. Keep any player-edited copy.
-            const string previewHash = "A6F9D05D115C0ECAAA9729E6A2FC299539DA98EA42753A41AD8F9148F93BA10B";
+            // Update the unmodified packs of the 2.5x preview and of 0.5.1 (all speeds 5x). Keep any player-edited copy.
+            string[] oldHashes =
+            {
+                "A6F9D05D115C0ECAAA9729E6A2FC299539DA98EA42753A41AD8F9148F93BA10B",
+                "77748EDB4AC3E69FFB3CE406E09DA516137D035B64746965484D8342E1C789AE",
+            };
             string manifest = File.ReadAllText(path).Replace("\r\n", "\n").TrimEnd();
             using (var sha = SHA256.Create())
-                return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(manifest))).Replace("-", "") != previewHash;
+                return !oldHashes.Contains(BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(manifest))).Replace("-", ""));
         }
 
         readonly Action<string> log;

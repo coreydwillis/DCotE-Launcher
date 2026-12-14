@@ -905,7 +905,7 @@ namespace CoCHD
             int y;
             var p = NewPage(T.Get("nav_cheats"), out y);
             Note(p, ref y, T.Get("cheat_restart"));
-            string[] headings = { "cheat_Play", "cheat_Unlocks", "cheat_Presentation", "cheat_Developer" };
+            string[] headings = { "cheat_Play", "cheat_Unlocks", "cheat_Developer" };
             for (int i = 0; i < PatchSettings.CheatGroups.Length; i++)
             {
                 SubHead(p, ref y, T.Get(headings[i]), null);

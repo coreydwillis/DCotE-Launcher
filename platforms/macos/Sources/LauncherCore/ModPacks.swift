@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// A mod pack in the game's mods/ModPacks folder. dcotemod turns packs on and applies them. Only addBuiltIn writes here.
@@ -149,12 +150,13 @@ public enum ModPackReader {
     }
 
     /// Puts the launcher's own packs, turned off, in the game's mods/ModPacks folder. Each one only once: a pack that the
-    /// player edited or deleted stays that way. The list of the added ones is in the folder, so a new copy of the game gets
+    /// player edited or deleted stays that way, and an unedited one of an earlier launcher is updated. The list of the added ones is in the folder, so a new copy of the game gets
     /// them. A folder that can't be changed goes without them.
     public static func addBuiltIn(_ game: URL) {
         let fm = FileManager.default, source = Shared.builtInPacks
         let folder = GameFinder.findFile(game, "mods/ModPacks")
             ?? (GameFinder.findFile(game, "mods") ?? game.appendingPathComponent("mods")).appendingPathComponent("ModPacks")
+        updateBuiltIn(source, folder)
         let addedFile = folder.appendingPathComponent(".built-in")
         let added = (try? String(contentsOf: addedFile, encoding: .utf8))?.split(whereSeparator: \.isWhitespace).map(String.init) ?? []
         let new = ((try? fm.contentsOfDirectory(atPath: source.path)) ?? []).sorted().filter {
@@ -168,6 +170,17 @@ public enum ModPackReader {
             }
             try ((added + new).joined(separator: "\n") + "\n").write(to: addedFile, atomically: true, encoding: .utf8)
         } catch {}
+    }
+
+    private static func updateBuiltIn(_ source: URL, _ folder: URL) {
+        let known = Shared.json("game.json")["oldPacks"] as? [String] ?? []
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: source.path)) ?? [] {
+            guard let old = GameFinder.findFile(folder, name + "/modpack.json"), let new = try? Data(contentsOf: source.appendingPathComponent("\(name)/modpack.json")),
+                  let text = try? String(contentsOf: old, encoding: .utf8) else { continue }
+            let plain = text.replacingOccurrences(of: "\r\n", with: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+            let hash = SHA256.hash(data: Data(plain.utf8)).map { String(format: "%02X", $0) }.joined()
+            if known.contains(hash) { try? new.write(to: old, options: .atomic) }
+        }
     }
 
     /// The game's mod packs: first in the saved order, then the rest by name.

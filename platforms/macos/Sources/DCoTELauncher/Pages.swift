@@ -488,7 +488,6 @@ struct CheatsPage: View {
         ("Play", [(.godMode, "GodMode"), (.infiniteAmmo, "InfiniteAmmo"), (.allWeapons, "GiveAllWeapons"), (.doubleEscapeTime, "DoubleEscapeTime")]),
         ("Unlocks", [(.unlockDifficulty, "UnlockDifficulty"), (.unlockCinematics, "UnlockCinematics"),
                      (.unlockBonusContent, "UnlockAllContent"), (.extendedEndMovie, "ExtendedEndMovie")]),
-        ("Presentation", [(.noFilmEffects, "NoFilmEffects")]),
         ("Developer", [(.debugMenu, "DebugMenu"), (.devContinue, "DevContinue"), (.startInFlyMode, "StartInFlyMode"),
                        (.reachArm, "ReachArm"), (.pickStartMap, "PickStartMap")]),
     ]

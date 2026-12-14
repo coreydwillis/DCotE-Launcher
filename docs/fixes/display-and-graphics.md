@@ -261,8 +261,7 @@ To find the place by its bytes, search for this pattern, where `??` is any byte:
 51 56 D9 6C 24 28 52 57 8B CB E8 ?? ?? ?? ?? 5F 5E 5B 59 C2 0C 00
 ```
 
-The function it calls starts with `81 EC 6C 02 00 00`. The **No film effects** cheat is a different overlay. See
-[Code Patches](mods-and-cheats.md#code-patches).
+The function it calls starts with `81 EC 6C 02 00 00`.
 
 ### Find Other Post Effects
 

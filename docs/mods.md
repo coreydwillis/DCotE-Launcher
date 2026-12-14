@@ -23,7 +23,7 @@ To remove a pack's changes from the game, untick it and select **Play**.
 
 Two built-in packs start disabled. Tick either one on the **Mods** page and select **Play**.
 
-- **Fast as Fuck** sets seven player movement speeds to 5× their original values.
+- **Fast as Fuck** sets five player movement speeds to 5× their original values, and the two jump speeds to 2×.
 - **Snail Mail** halves movement speeds for 20 enemy profiles, including cultists, hybrids, Deep Ones, and polyps.
   Shared profiles such as generic humans and police keep their original speeds.
 

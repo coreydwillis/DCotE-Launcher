@@ -83,11 +83,7 @@ When you search for an element, skip XML comments, which can contain examples of
 | Setting in `[Cheats]` | Address | Original | New |
 |---|---|---|---|
 | `InfiniteAmmo` | `0x42A5A7` | `89 32 75 28` | `90 90 75 28`. The lower count isn't stored |
-| `NoFilmEffects` | `0x604DE2` | `89 54 24 14 74 0F` | A jump to code that stores effect 0 instead of 1 |
 | `UnlockAllContent` | `0x4AD496` | `68 78 14 64 00` | `68 C0 13 64 00`. Reads `StartWithBlackScreen`, which is 1, instead of `AllContentUnlocked` |
-
-For `NoFilmEffects`, keep the CPU flags. The conditional jump (`74 0F`) depends on an earlier comparison, so your code has
-to make that jump itself.
 
 ### Level Scripts
 

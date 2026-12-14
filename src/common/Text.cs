@@ -1111,27 +1111,6 @@ namespace CoCHD
                 "Affiche la fin étendue quel que soit le score final.",
                 "クリア評価に関係なく、拡張エンディングを再生します。",
                 "Přehraje prodloužený konec bez ohledu na skóre." } },
-            { "cheat_Presentation", new[] {
-                "Zwischensequenzen",
-                "Cutscenes",
-                "Escenas",
-                "Cinématiques",
-                "カットシーン",
-                "Filmové scény" } },
-            { "cheat_NoFilmEffects", new[] {
-                "Filmfilter in Zwischensequenzen ausblenden",
-                "Hide in-engine cutscene overlays",
-                "Ocultar filtros en las escenas del juego",
-                "Masquer les filtres des cinématiques en temps réel",
-                "リアルタイムカットシーンのフィルターを非表示",
-                "Skrýt efekty ve scénách v enginu" } },
-            { "cheat_NoFilmEffects_desc", new[] {
-                "Entfernt Filmkorn und Balken in Echtzeit-Zwischensequenzen. Das 4:3-Format vorgerenderter Videos stellst du unter Grafik ein.",
-                "Hides film grain and letterboxing in real-time cutscenes. Use Graphics to set the 4:3 format of prerecorded videos.",
-                "Oculta el grano y las bandas negras en las escenas en tiempo real. El formato 4:3 de los vídeos pregrabados se ajusta en Gráficos.",
-                "Masque le grain et les bandes noires des cinématiques en temps réel. Le format 4:3 des vidéos préenregistrées se règle dans Graphismes.",
-                "リアルタイムカットシーンのフィルムグレインと黒帯を消します。収録済みムービーの 4:3 表示は「グラフィック」で設定します。",
-                "Ve scénách vykreslovaných v reálném čase skryje filmové zrno a černé pruhy. Formát 4:3 u předem nahraných videí nastavíte na stránce Grafika." } },
             { "cheat_Developer", new[] {
                 "Entwickleroptionen",
                 "Developer options",

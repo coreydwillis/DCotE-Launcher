@@ -2779,6 +2779,13 @@ namespace CoCHD
                 "Fichiers communs aux packs activés",
                 "有効なパック間で重複するファイル",
                 "Překrývající se soubory v zapnutých balíčcích" } },
+            { "mods_setting_overlap", new[] {
+                "Überschneidende Einstellungsänderungen in aktiven Paketen",
+                "Overlapping settings edits in enabled packs",
+                "Cambios en los mismos ajustes entre paquetes activos",
+                "Modifications des mêmes réglages dans les packs activés",
+                "有効なパック間で重複する設定の変更",
+                "Překrývající se úpravy nastavení v zapnutých balíčcích" } },
             { "mods_overlap_winner", new[] {
                 "{0} (aus {1})",
                 "{0} (from {1})",

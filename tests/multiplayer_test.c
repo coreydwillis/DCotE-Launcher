@@ -7,6 +7,7 @@
 #include <windows.h>
 static void pause_ms(int ms) { Sleep(ms); }
 #else
+#include <sys/select.h>
 #include <time.h>
 static void pause_ms(int ms) { struct timespec t = { 0, ms * 1000000L }; nanosleep(&t, NULL); }
 #endif

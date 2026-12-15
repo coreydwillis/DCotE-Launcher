@@ -11,6 +11,8 @@ typedef void (__fastcall *MpById_t)(void *registry, void *edx, int32_t id);
 typedef void (__fastcall *MpMoveTo_t)(void *mover, void *edx, void *point, int run, int a, int ctx, int suspend, int b, int c);
 typedef void (__fastcall *MpTeleport_t)(void *mover, void *edx, void *point);
 typedef void *(*MpGame_t)(void);
+typedef const float *(__fastcall *MpCameraRotation_t)(void *camera, void *edx);
+typedef void (__cdecl *MpPlayerTeleport_t)(float x, float y, float z, float w, const void *point, int convert_rotation);
 typedef void (__fastcall *MpStartLevel_t)(void *menus, void *edx, const char *level);
 typedef float *(__fastcall *MpCamFacing_t)(void *camera, void *edx);
 typedef BYTE (__fastcall *MpDeath_t)(void *death, void *edx, void *character);
@@ -68,6 +70,18 @@ static void mp_move_to(uint32_t mover, uint32_t point, int run)
     ((MpMoveTo_t)0x005BD970)((void *)mover, NULL, (void *)point, run ? 1 : 0, 0, 0, 0, 0, 1);
 }
 static void mp_teleport(uint32_t mover, uint32_t point) { ((MpTeleport_t)0x005BD5F0)((void *)mover, NULL, (void *)point); }
+
+/* The stock PlayerTeleportXb script command moves Jack through the camera/physics path.
+ * The AI teleport above expects a navigation actor Jack does not have. */
+static int mp_teleport_player(uint32_t point)
+{
+    void *camera = ((MpGame_t)0x00540EC0)();
+    const float *rotation = camera ? ((MpCameraRotation_t)0x0045D130)(camera, NULL) : NULL;
+    if (!rotation)
+        return 0;
+    ((MpPlayerTeleport_t)0x005F2AA0)(rotation[0], rotation[1], rotation[2], rotation[3], (const void *)point, 0);
+    return 1;
+}
 static void mp_start_level(const char *level)
 {
     static char copy[MP_LEVEL];
@@ -267,6 +281,7 @@ static void mp_start(void)
     ops.catchup_pressed = mp_catchup_pressed;
     ops.scene_object = mp_scene_object;
     ops.teleport = mp_teleport;
+    ops.teleport_player = mp_teleport_player;
     ops.start_level = mp_start_level;
     ops.log = mp_log;
     ops.fail = mp_fail;

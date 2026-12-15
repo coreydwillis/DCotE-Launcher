@@ -670,7 +670,7 @@ static void test_world_game(void)
 {
     static MpNet other;
     MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move,
-                      g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
+                      g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
     MpConfig hc = config(MP_HOST, 39846, "Host"), jc = config(MP_JOIN, 39846, "Guest");
     uint32_t now = 50000;
     int32_t v;
@@ -825,7 +825,7 @@ static void test_world_doors(void)
     static MpNet other;
     MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move,
                       g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, g_door,
-                      g_lock, g_inventory, g_hide, NULL, NULL, NULL };
+                      g_lock, g_inventory, g_hide, NULL, NULL, NULL, NULL };
     MpConfig hc = config(MP_HOST, 39847, "Host"), jc = config(MP_JOIN, 39847, "Guest");
     uint32_t now = 90000;
     int32_t v;
@@ -878,6 +878,15 @@ static void test_world_doors(void)
     mpg_end();
 }
 
+static int player_teleports;
+
+static int g_teleport_player(uint32_t point)
+{
+    player_teleports++;
+    memcpy(last_point, addr(point), 12);
+    return 1;
+}
+
 static void test_catchup(void)
 {
     MpVec here = { 10, 20, 20 };
@@ -885,7 +894,7 @@ static void test_catchup(void)
     uint32_t now = 4000;
     memset(&mpg, 0, sizeof mpg);
     mpg.ops = (MpGameOps){ .rd32 = g_rd32, .point = MEM_BASE + MEM_SIZE, .wrf = g_wrf,
-                           .teleport = g_teleport, .catchup_pressed = g_catchup_key,
+                           .teleport = g_teleport, .teleport_player = g_teleport_player, .catchup_pressed = g_catchup_key,
                            .run_script = g_barrier, .scene_object = g_stairs };
     mpg.net.cfg = config(MP_JOIN, 39858, "Guest");
     mpg.net.slot = 1;
@@ -895,6 +904,7 @@ static void test_catchup(void)
     g_make(0, 1);
     g_wr32(mpg_char(0) + MPG_CHAR_DEATH, 0);
     teleports = 0;
+    player_teleports = 0;
     peer->used = 1;
     peer->states = 1;
     peer->came = now;
@@ -908,7 +918,7 @@ static void test_catchup(void)
     key_down = 1;
     mpg_progress(mpg_char(0), here, now++);
     mpg_progress(mpg_char(0), here, now++);
-    CHECK(teleports == 1 && last_point[2] == -600, "a guest's held key requests one catch-up to a fresh host position");
+    CHECK(player_teleports == 1 && last_point[2] == -600, "a guest's held key requests one player teleport to a fresh host position");
     key_down = 0;
     mpg_progress(mpg_char(0), here, now++);
     input_paused = 1;
@@ -916,20 +926,26 @@ static void test_catchup(void)
     mpg_progress(mpg_char(0), here, now++);
     input_paused = 0;
     mpg_progress(mpg_char(0), here, now++);
-    CHECK(teleports == 1, "pressing catch-up in a paused game does not queue a teleport");
+    CHECK(player_teleports == 1, "pressing catch-up in a paused game does not queue a teleport");
     key_down = 0;
     mpg_progress(mpg_char(0), here, now++);
     key_down = 1;
     mpg_progress(mpg_char(0), here, now + 2000);
-    CHECK(teleports == 1, "a stale remote position cannot be used for catch-up");
+    CHECK(player_teleports == 1, "a stale remote position cannot be used for catch-up");
     mp_world_put(&mpg.net, &mpg.net.world, MP_W_GATE, mpg_gates[1].key, 1, 1);
     mpg_progress(mpg_char(0), here, now++);
     mpg_progress(mpg_char(0), here, now++);
-    CHECK(teleports == 2 && replayed == 1 && stairs == 10, "the hatch replays and moves the follower once, with all old stair collision removed");
+    CHECK(player_teleports == 2 && replayed == 1 && stairs == 10, "the hatch replays and moves the follower once, with all old stair collision removed");
     mp_world_put(&mpg.net, &mpg.net.world, MP_W_GATE, mpg_gates[0].key, 1, 2);
+    mpg.ops.teleport_player = NULL;
+    mpg_progress(mpg_char(0), here, now++);
+    CHECK(player_teleports == 2 && replayed == 2 && !mpg.gate_done[0],
+          "an unavailable player teleport leaves the gate catch-up pending");
+    mpg.ops.teleport_player = g_teleport_player;
     mpg_progress(mpg_char(0), here, now++);
     mpg_progress(mpg_char(0), here, now++);
-    CHECK(teleports == 3 && replayed == 2 && stairs == 10, "the first door replays once and only applies its own effects");
+    CHECK(player_teleports == 3 && replayed == 2 && stairs == 10, "the first door replays once and only applies its own effects");
+    CHECK(teleports == 0, "local-player catch-up never uses the AI mover, which requires a navigation actor");
 }
 
 static int world_has(MpNet *n, int type, const char *key, int32_t want)

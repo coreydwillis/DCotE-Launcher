@@ -279,6 +279,9 @@ static int last_type;
 /* death states, for the shared world: character+0x1A0 points to one, and its byte 0 is set once it is dead */
 #define DEATH_BASE 0x00940000u
 static uint8_t deaths[MPG_CHAR_COUNT][0x20];
+/* the level's named objects (doors): the manager at MPG_DOBS, and its maps, nodes and objects here */
+#define EXTRA_BASE 0x00950000u
+static uint8_t dobs_mgr[16], extra[0x2000];
 static MpVec view_dir = { 1, 0, 0 };
 static int models, adds, activations, moves, teleports, started;
 static float last_point[3];
@@ -299,6 +302,10 @@ static uint8_t *addr(uint32_t a)
         return &actors[0][0] + (a - ACTOR_BASE);
     if (a >= DEATH_BASE && a < DEATH_BASE + MPG_CHAR_COUNT * 0x20)
         return &deaths[0][0] + (a - DEATH_BASE);
+    if (a >= MPG_DOBS && a < MPG_DOBS + sizeof dobs_mgr)
+        return dobs_mgr + (a - MPG_DOBS);
+    if (a >= EXTRA_BASE && a < EXTRA_BASE + sizeof extra)
+        return extra + (a - EXTRA_BASE);
     if (a >= MEM_BASE && a < MEM_BASE + MEM_SIZE + 0x1000)
         return mem + (a - MEM_BASE);
     return mem + MEM_SIZE + 0xFF0;   /* anything else: a spare place */
@@ -603,7 +610,7 @@ static void test_world_game(void)
 {
     static MpNet other;
     MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move,
-                      g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill };
+                      g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, NULL };
     MpConfig hc = config(MP_HOST, 39846, "Host"), jc = config(MP_JOIN, 39846, "Guest");
     uint32_t now = 50000;
     int32_t v;
@@ -655,6 +662,107 @@ static void test_world_game(void)
     CHECK(!mp_world_value(&other, MP_W_DEAD, "01_HOUSE/Player", &v) && !mp_world_value(&other, MP_W_DEAD, "01_HOUSE/MpPlayer1_0", &v),
           "the player and the characters for other players aren't shared");
     CHECK(kills == 1, "nobody is killed twice");
+    mp_close(&other);
+    mpg_end();
+}
+
+/* two doors, numbered 7 and 9, in maps laid out as MSVC's std::map */
+#define HALL_DOOR (EXTRA_BASE + 0x1000)
+#define BACK_DOOR (EXTRA_BASE + 0x1100)
+static int door_moves;
+static void g_node_name(uint32_t node, const char *name, uint32_t number, uint32_t head, uint32_t right)
+{
+    g_wr32(node, head);
+    g_wr32(node + 8, right);
+    g_wr32(node + 0xC + 0x14, (uint32_t)strlen(name));
+    g_wr32(node + 0xC + 0x18, 15);
+    memcpy(addr(node + 0xC + 4), name, strlen(name) + 1);
+    g_wr32(node + 0x28, number);
+}
+static void g_doors(void)
+{
+    uint32_t idx = EXTRA_BASE, idx_head = EXTRA_BASE + 0x200, names = EXTRA_BASE + 0x100, name_head = EXTRA_BASE + 0x400;
+    memset(dobs_mgr, 0, sizeof dobs_mgr);
+    memset(extra, 0, sizeof extra);
+    g_wr32(MPG_DOBS + 4, idx);
+    g_wr32(MPG_DOBS + 0xC, names);
+    /* number to object: 7 at the root, 9 on its right */
+    g_wr32(idx + 4, idx_head);
+    g_wr32(idx_head + 4, EXTRA_BASE + 0x300);
+    extra[0x200 + 0x15] = 1;
+    g_wr32(EXTRA_BASE + 0x300, idx_head);
+    g_wr32(EXTRA_BASE + 0x308, EXTRA_BASE + 0x340);
+    g_wr32(EXTRA_BASE + 0x30C, 7);
+    g_wr32(EXTRA_BASE + 0x310, HALL_DOOR);
+    g_wr32(EXTRA_BASE + 0x340, idx_head);
+    g_wr32(EXTRA_BASE + 0x348, idx_head);
+    g_wr32(EXTRA_BASE + 0x34C, 9);
+    g_wr32(EXTRA_BASE + 0x350, BACK_DOOR);
+    /* name to number */
+    g_wr32(names + 4, name_head);
+    g_wr32(name_head + 4, EXTRA_BASE + 0x500);
+    extra[0x400 + 0x2D] = 1;
+    g_node_name(EXTRA_BASE + 0x500, "HALLWAY_DOOR_01", 7, name_head, EXTRA_BASE + 0x580);
+    g_node_name(EXTRA_BASE + 0x580, "HOUSE_BACKDOOR_01", 9, name_head, name_head);
+    g_wr32(HALL_DOOR, MPG_DOOR_VTABLE);
+    g_wr32(BACK_DOOR, MPG_DOOR_VTABLE);
+    g_wr32(HALL_DOOR + MPG_DOOR_STATE, 1);   /* open from the start */
+    g_wr32(BACK_DOOR + MPG_DOOR_STATE, 0);
+}
+static void g_door(uint32_t door, int open) { door_moves++; g_wr32(door + MPG_DOOR_STATE, open ? 1u : 0u); }
+
+static void frames(MpNet *other, uint32_t *now, int count)
+{
+    int k;
+    for (k = 0; k < count; k++) {
+        *now += 50;
+        mp_update(other, NULL, *now);
+        pause_ms(2);
+        mpg_frame(*now);
+    }
+}
+
+/* the shared world in the game: a door opened or closed in one game is opened or closed in the other */
+static void test_world_doors(void)
+{
+    static MpNet other;
+    MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move,
+                      g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, g_door };
+    MpConfig hc = config(MP_HOST, 39847, "Host"), jc = config(MP_JOIN, 39847, "Guest");
+    uint32_t now = 90000;
+    int32_t v;
+
+    memset(mem, 0, sizeof mem);
+    g_doors();
+    door_moves = 0;
+    mpg_begin(&ops, &hc);
+    mp_open(&other, &jc, say);
+    g_wr32(MPG_PLAYER_SLOT, 0);
+    g_make(0, 1);
+    g_name(0, "Player");
+    g_set_pos(0, 2658, -3275);
+    frames(&other, &now, 10);
+    CHECK(mpg.door_count == 2, "the level's doors are found by name");
+    CHECK(mp_world_value(&other, MP_W_DOOR, "01_HOUSE/HALLWAY_DOOR_01", &v) && v == 1, "a door open from the start is open in the world");
+    CHECK(door_moves == 0, "no door is moved while nobody moves one");
+    /* the other player opens the back door */
+    mp_world_set(&other, MP_W_DOOR, "01_HOUSE/HOUSE_BACKDOOR_01", 1);
+    frames(&other, &now, 10);
+    CHECK(g_rd32(BACK_DOOR + MPG_DOOR_STATE) == 1 && door_moves == 1, "a door opened in another game opens here");
+    frames(&other, &now, 30);
+    CHECK(door_moves == 1 && mp_world_value(&other, MP_W_DOOR, "01_HOUSE/HOUSE_BACKDOOR_01", &v) && v == 1,
+          "and isn't moved again, nor sent back changed");
+    /* the player here closes the hallway door */
+    g_wr32(HALL_DOOR + MPG_DOOR_STATE, 2);   /* on its way */
+    frames(&other, &now, 4);
+    g_wr32(HALL_DOOR + MPG_DOOR_STATE, 0);
+    frames(&other, &now, 10);
+    CHECK(mp_world_value(&other, MP_W_DOOR, "01_HOUSE/HALLWAY_DOOR_01", &v) && v == 0, "a door closed here is closed in the other game's world");
+    CHECK(g_rd32(HALL_DOOR + MPG_DOOR_STATE) == 0 && door_moves == 1, "and stays closed here");
+    /* and the other player opens it again */
+    mp_world_set(&other, MP_W_DOOR, "01_HOUSE/HALLWAY_DOOR_01", 1);
+    frames(&other, &now, 10);
+    CHECK(g_rd32(HALL_DOOR + MPG_DOOR_STATE) == 1 && door_moves == 2, "a door can be opened again from the other side");
     mp_close(&other);
     mpg_end();
 }
@@ -746,6 +854,7 @@ int main(void)
     quiet = 0;
     test_game();
     test_world_game();
+    test_world_doors();
     test_join_wait();
     printf(fails ? "%d FAILED\n" : "all passed\n", fails);
     return fails != 0;

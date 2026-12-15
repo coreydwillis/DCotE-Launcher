@@ -32,7 +32,8 @@ int main(int argc, char **argv)
     int seconds = argc > 2 ? atoi(argv[2]) : 60, leg = 0, dir = 1;
     float along = 0, yaw = 0;
     uint32_t stand_until = 0;
-    const char *dead = argc > 4 ? argv[4] : NULL;   /* a character of 01 House that "died" in this bot's game */
+    /* a fact of this bot's "game" to share: dead:<character> or door:<name>=<0 or 1>, in 01 House */
+    const char *fact = argc > 4 ? argv[4] : NULL;
     MpVec here = path[0];
 #ifdef _WIN32
     WSADATA wsa;
@@ -52,12 +53,19 @@ int main(int argc, char **argv)
         uint32_t now = now_ms();
         MpState s;
         memset(&s, 0, sizeof s);
-        if (net.slot >= 0 && dead && now - start > 3000) {
-            char key[MP_KEY];
-            snprintf(key, sizeof key, "01_HOUSE/%s", dead);
-            printf("bot: %s died here\n", key);
-            mp_world_set(&net, MP_W_DEAD, key, 1);
-            dead = NULL;
+        if (net.slot >= 0 && fact && now - start > 3000) {
+            char key[MP_KEY], name[MP_KEY];
+            int open = 1;
+            if (sscanf(fact, "door:%40[^=]=%d", name, &open) >= 1) {
+                snprintf(key, sizeof key, "01_HOUSE/%s", name);
+                printf("bot: %s %s here\n", key, open ? "opened" : "closed");
+                mp_world_set(&net, MP_W_DOOR, key, open);
+            } else {
+                snprintf(key, sizeof key, "01_HOUSE/%s", strncmp(fact, "dead:", 5) ? fact : fact + 5);
+                printf("bot: %s died here\n", key);
+                mp_world_set(&net, MP_W_DEAD, key, 1);
+            }
+            fact = NULL;
         }
         if (net.slot >= 0) {
             /* walk along the path, and back at its ends */

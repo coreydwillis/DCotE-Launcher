@@ -54,9 +54,9 @@ int main(int argc, char **argv)
         MpState s;
         memset(&s, 0, sizeof s);
         if (net.slot >= 0 && fact && now - start > 3000) {
-            char key[MP_KEY], name[MP_KEY];
+            char key[MP_KEY], name[MP_KEY - 9];   /* "01_HOUSE/" and the name fit in a key */
             int open = 1;
-            if (sscanf(fact, "door:%40[^=]=%d", name, &open) >= 1) {
+            if (sscanf(fact, "door:%38[^=]=%d", name, &open) >= 1) {
                 snprintf(key, sizeof key, "01_HOUSE/%s", name);
                 printf("bot: %s %s here\n", key, open ? "opened" : "closed");
                 mp_world_set(&net, MP_W_DOOR, key, open);

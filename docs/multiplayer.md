@@ -54,15 +54,17 @@ Every start with Host or Join writes `multiplayer.log` next to the game's `CoCMa
 | Launchers | `src/launcher/MultiplayerPage.cs`, `platforms/linux/.../window.py`, `platforms/macos/.../MainView.swift` |
 
 1. The launcher writes `Engine/multiplayer-session.txt`: host or join, the address, the name and the level. Then it starts the game. The game reads the file and deletes it, so the next start is a normal game. A file older than 10 minutes is left alone.
-2. Once the main menu has been on the screen for a second, the game starts the level. The frame code reads the menu on the screen from the menu manager (`0x6C8590`, which is `0x6C8560` + `0x30`) and starts the level by name with `0x40EA10` on the menu manager from `0x40FED0`, as the game's own level select does (menu action 2). No hook in the menu code is needed. (`0x40EB30` is Load Game: its second value is a save slot.)
+2. Once the main menu has been on the screen for a second, the game starts the level. A host waits there first until another player has joined (`mp_players` of 2 or more), so everyone starts the level's scripts and cutscenes together; players who join later start at once. The frame code reads the menu on the screen from the menu manager (`0x6C8590`, which is `0x6C8560` + `0x30`) and starts the level by name with `0x40EA10` on the menu manager from `0x40FED0`, as the game's own level select does (menu action 2). No hook in the menu code is needed. (`0x40EB30` is Load Game: its second value is a save slot.)
 3. Every frame, the player's position and view go to the others 20 times a second. The view is the camera's forward axis (`0x53E030` on the camera from `0x540EC0`), sent as a facing (`atan2(x, y)`, in radians, as the game keeps a character's facing) and a pitch. The host gives each player a slot and passes every state on to the others, so players only need to reach the host. A player silent for 5 seconds is gone; if it comes back, the host tells it to join again. A player of another protocol version is refused, and is told why. Datagrams of the wrong size, version or session, or with numbers that aren't finite, are dropped, and at most 256 are read a frame.
-4. Another player is a character made the way a level script makes one: `CreateModel` (`0x5C9BF0`), `AddCharacter` (`0x5C9B20`) and `ActivateCharacter` (`0x5C9960`), with 01 House's `Stage1Hybrids.hfs` as its startup script. It's moved with the call behind `MoveToPositionWithoutSuspend` (`0x5BD970` on the character's mover), so the game animates it. It gets a new order when its player has gone 120 units from the last one, aimed 0.6 seconds ahead, and runs when it is more than 120 units behind. It's teleported (`0x5BD5F0`) when it falls 600 units behind, is 400 units higher or lower (another floor), or stays in one place for 3 seconds while the player is more than 150 units away. If the level's models are cleared (the count at `0x8AAE08` goes down), the model is made again; a level with 50 models already gets none. It's shown 100 ms in the past, between the two newest positions, so it moves smoothly. While its player moves slower than 60 units a second, it's told to turn to where that player looks: the facing to turn to is at `+0x40` and `+0x44` of its actor (`[[character+0x168]]`), and the game turns its facing at `+0x48` towards it, as it turns its own characters. A facing written straight to `+0x48` is turned back. The host's character is Jack's model in 01 House (type 50, variant 1); the others are police (type 18).
-10. In a session, the loading screen isn't held for the Loading Screen Time setting, and the game's own shortest time for a hint is cleared, so the level starts as soon as it is loaded.
+4. Another player is a character made the way a level script makes one: `CreateModel` (`0x5C9BF0`), `AddCharacter` (`0x5C9B20`) and `ActivateCharacter` (`0x5C9960`), with 01 House's `Stage1Hybrids.hfs` as its startup script. It's moved with the call behind `MoveToPositionWithoutSuspend` (`0x5BD970` on the character's mover), so the game animates it. It gets a new order when its player has gone 120 units from the last one, aimed 0.6 seconds ahead, and runs when it is more than 120 units behind. It's teleported (`0x5BD5F0`) when it falls 600 units behind, is 400 units higher or lower (another floor), or stays in one place for 3 seconds while the player is more than 150 units away. If the level's models are cleared (the count at `0x8AAE08` goes down), the model is made again; a level with 50 models already gets none. Each player keeps the last 16 states it got from every other player (`MpPeer` in `mp_net.h`). A state is shown at the time it was sent, 100 ms in the past on the sender's clock, between the two states around that time; the difference between the clocks is the smallest delay seen in the last 2 seconds. So states that arrive in bursts still move the character evenly. Past the newest state it goes on for at most 200 ms, and only while that player moves at 5 units a second or more. A player who moved less than 2 units in 150 ms sends a speed of 0, and while its player stands, a character within 60 units gets no new order. While its player moves slower than 60 units a second, it's told to turn to where that player looks: the facing to turn to is at `+0x40` and `+0x44` of its actor (`[[character+0x168]]`), and the game turns its facing at `+0x48` towards it, as it turns its own characters. A facing written straight to `+0x48` is turned back. The host's character is Jack's model in 01 House (type 50, variant 1); the others are police (type 18).
 5. The game writes `Engine/multiplayer-status.txt` about once a second: waiting, starting, playing, refused or failed, and the players.
 6. A joining game waits at the main menu until the host has let it in, then starts the level. With no answer in 30 seconds, or a refusal, it writes `state=failed` with the reason, shows it in a message and closes, so nobody plays alone thinking they joined. If the host stops answering later, the player plays on and keeps asking to join again.
 7. Before Join, the launcher sends a PING (`MSG_PING`, an empty body with session 0) to the host's port for up to 3 seconds. The host answers with a PONG: its player count and level. A PING joins nobody. A PING of another protocol version is answered with the version refusal, so the launcher can say why.
 8. In a session the game runs without the focus. Its window procedure (`0x406910`) would pause the game on WM_ACTIVATEAPP and clear the active flag at `0x6C8074`, after which it stops drawing frames; the Windows hook and DCotE Recomp (a patch at `0x40694E`) pass that message on as "active". If the flag is clear anyway (a game started behind another window), the frame code sends WM_ACTIVATEAPP itself, with the window at `0x6C8044`.
 9. Positions are only used once the game has placed the player: in a level's first frames a character is at 0 0 0, and a character put there crashes the game. Distances for following are on the ground (x and y), since a character's position is about 130 units above the player's.
+10. In a session, the loading screen isn't held for the Loading Screen Time setting, and the game's own shortest time for a hint is cleared, so the level starts as soon as it is loaded.
+11. A level's static pools are sized by `0x4CF2C0` from the level's `StaticPools` node, through `0x565BC0` (count, lasting) on each pool. In a session, a level pool with places gets 40 more (`mpg_pool_size`). Without it, 01 House's 96 `HfSkeletonAnimPlayer` places ran out in the hatch scene with another player's character in the level, and the game's error text overran its buffer and crashed it.
+12. The Windows launcher waits up to 30 seconds after Host or Join for the game to read and delete `multiplayer-session.txt`. If it hasn't, it writes `Engine\multiplayer-start.log` (the hook's files, and the DLLs the game loaded if it still runs), deletes the session and tells the player to start again. See #184.
 
 ### The Shared World
 
@@ -89,6 +91,45 @@ Not shared yet: script globals, items picked up, triggers and use points, a char
 
 - `tests/multiplayer_test.c` checks the protocol over real sockets and the game logic against a stand-in for the game. CI runs it on Windows, macOS and Linux.
 - `tests/multiplayer_bot.c` is a player without a game: it joins a host (`multiplayer_bot 127.0.0.1 60`) and walks the street of 01 House back and forth. The host's log (`Log=1`) shows where its character is every 5 seconds and how far from the bot, so following can be checked with one game. Two copies of the game also run side by side on one Windows PC, one hosting and one joining `127.0.0.1`.
+
+### Status and Next Steps
+
+Last updated with Launcher 0.6.2 and DCotE Recomp 1.6.0-15, protocol version 5.
+
+| Part | Status |
+|---|---|
+| Connecting, Mac host and Windows player on one local network | Works between two real computers |
+| Movement and where each player looks | Works between two real computers. Standing players still look jittery (#185) |
+| Doors that open and close | Works between two real computers |
+| Deaths | Checked with game copies and the test player only |
+| The host waits at the main menu for a player | Checked with game copies only. Nothing on screen says so (#190) |
+| The hatch scene in 01 House | No longer crashes (real computers). The closing hatch shuts out the player left above (#189) |
+| Linux in a real session, 3 or 4 players, over the internet | Not tried |
+
+Open work, in the order it should be picked up:
+
+| Issue | What | Where to start |
+|---|---|---|
+| [#184](https://github.com/coreydwillis/DCotE-Launcher/issues/184) | The first Host or Join after an update starts the game without `CoCHD.asi` (Windows) | `Engine\multiplayer-start.log` from the next failure; `CheckSessionTaken` in `src/launcher/MultiplayerPage.cs` |
+| [#185](https://github.com/coreydwillis/DCotE-Launcher/issues/185) | Standing players look jittery and blurry | `mpg_drive` and `mpg_face` in `mp_game.h`: stop the character's move order once it's close enough |
+| [#189](https://github.com/coreydwillis/DCotE-Launcher/issues/189) | Events that close the way behind one player shut the others out | The 01 House scripts for the first door and the hatch; teleport with `0x5BD5F0` on the player's mover |
+| [#187](https://github.com/coreydwillis/DCotE-Launcher/issues/187) | Locked doors aren't shared | A new fact type next to Door in `mpg_world_doors` |
+| [#188](https://github.com/coreydwillis/DCotE-Launcher/issues/188) | Picked-up items aren't shared | The inventory and the script functions that give items; a new fact type |
+| [#190](https://github.com/coreydwillis/DCotE-Launcher/issues/190) | Nothing on the host's menu says it's waiting | `mpg_frame` knows (`waiting_said`); draw text on the menu |
+| [#186](https://github.com/coreydwillis/DCotE-Launcher/issues/186) | Jumping, crouching and other moves aren't shown | New flags in `MpState` (a new protocol version) |
+
+The wider plan (modes, maps, servers) is in #162, and the launcher page in #163.
+
+### Making a Change
+
+1. Change the shared code in `src/multiplayer` here, and add a test to `tests/multiplayer_test.c`. Build with `build.ps1` and run the tests.
+2. When the datagrams change, raise `MP_VERSION` in `mp_net.h`, so older versions are refused with a reason instead of misreading.
+3. Copy `mp_net.h` and `mp_game.h` to `CoC-Recomp/` in DCotE Recomp, with any new calls it needs in `CoC-Recomp/multiplayer.c` and `patches.txt`. Open both PRs. Merge DCotE Recomp's first, then run the launcher PR's shared-sources check again.
+4. Check on Windows with two game copies (host, and join `127.0.0.1`) or one copy and `tests/multiplayer_bot.c`, with `Log=1` in the copies' `CoCHD.ini`. Never on the real install. Screen captures of the game come back black on the development PC, so ask a player to look.
+5. Ask players for `multiplayer.log` from every computer (next to `CoCMainWin32.exe`, or the `Engine` folder on macOS and Linux). Each Host or Join replaces it. A crash on Windows leaves a minidump in `%LOCALAPPDATA%\CrashDumps`.
+6. To release: raise DCotE Recomp's `VERSION`, publish its pre-release from main's Build (macOS) and Linux workflow files, and put the new version and checksums in `platforms/macos/recomp.json` and `platforms/linux/recomp.json` here. Then raise the launcher's version everywhere it is written (`git grep` the old one) with a line in `README.txt`, and run the Release workflow. Every player needs the same launcher version.
+
+To share something new in the world, add a fact type: a way to see it in the game, a way to make it happen, and a key that is the same on every computer (the level and an object's name). Keep it a state, so a script that does the same on every computer sends nothing.
 
 ### What Other Projects Do
 

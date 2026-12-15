@@ -32,7 +32,8 @@ int main(int argc, char **argv)
     int seconds = argc > 2 ? atoi(argv[2]) : 60, leg = 0, dir = 1;
     float along = 0, yaw = 0;
     uint32_t stand_until = 0;
-    /* a fact of this bot's "game" to share: dead:<character> or door:<name>=<0 or 1>, in 01 House */
+    /* A fact of this bot's game to share in 01 House: dead:name, door:name=0 or 1,
+     * lock:name=0 or 1, item:name, or spent:name. */
     const char *fact = argc > 4 ? argv[4] : NULL;
     MpVec here = path[0];
 #ifdef _WIN32
@@ -56,7 +57,16 @@ int main(int argc, char **argv)
         if (net.slot >= 0 && fact && now - start > 3000) {
             char key[MP_KEY], name[MP_KEY - 9];   /* "01_HOUSE/" and the name fit in a key */
             int open = 1;
-            if (sscanf(fact, "door:%38[^=]=%d", name, &open) >= 1) {
+            if (sscanf(fact, "lock:%38[^=]=%d", name, &open) >= 1) {
+                snprintf(key, sizeof key, "01_HOUSE/%s", name);
+                printf("bot: %s %s here\n", key, open ? "locked" : "unlocked");
+                mp_world_set(&net, MP_W_LOCK, key, open != 0);
+            } else if (!strncmp(fact, "item:", 5) || !strncmp(fact, "spent:", 6)) {
+                int spent = fact[0] == 's';
+                snprintf(key, sizeof key, "01_HOUSE/%s", fact + (spent ? 6 : 5));
+                printf("bot: %s %s here\n", key, spent ? "spent" : "picked up");
+                mp_world_set(&net, spent ? MP_W_SPENT : MP_W_ITEM, key, 1);
+            } else if (sscanf(fact, "door:%38[^=]=%d", name, &open) >= 1) {
                 snprintf(key, sizeof key, "01_HOUSE/%s", name);
                 printf("bot: %s %s here\n", key, open ? "opened" : "closed");
                 mp_world_set(&net, MP_W_DOOR, key, open);

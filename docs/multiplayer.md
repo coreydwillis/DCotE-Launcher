@@ -96,6 +96,10 @@ Not shared yet: script globals, items picked up, triggers and use points, a char
 
 Last updated with Launcher 0.6.2 and DCotE Recomp 1.6.0-15, protocol version 5.
 
+The 0.6.3 test build uses protocol 6 on all platforms. In 01 House, guests can select **Catch Up to Host** on the Multiplayer page or press **F10** in the game. The game uses a recently occupied position from the host and waits for the host to be out of a fall. The back door and hatch use shared one-time events. The receiving game runs the matching stock scene script. At the hatch it also plays the stair animation and disables the old stair collision without applying the original force to the guest.
+
+Door locks synchronize separately from door movement. The runtime applies the latest lock state first, then uses the game's forced open or close path. The study and library keys and the cultists' meeting notes are shared once. The matching key pickup is disabled and spending a key removes it from each player's inventory. Other pickups, including ammunition and medical supplies, still use local inventory rules. Two-player in-game checks for these changes are tracked in [#187](https://github.com/coreydwillis/DCotE-Launcher/issues/187), [#188](https://github.com/coreydwillis/DCotE-Launcher/issues/188), and [#189](https://github.com/coreydwillis/DCotE-Launcher/issues/189).
+
 | Part | Status |
 |---|---|
 | Connecting, Mac host and Windows player on one local network | Works between two real computers |

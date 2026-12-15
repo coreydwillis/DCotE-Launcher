@@ -49,7 +49,7 @@ def dcotemod() -> Path:
 
 
 MULTIPLAYER_PORT = 39741
-MULTIPLAYER_PROTOCOL = 5   # MP_VERSION in DCoTE Recomp's mp_net.h
+MULTIPLAYER_PROTOCOL = 6   # MP_VERSION in DCoTE Recomp's mp_net.h
 
 
 def _engine(folder: Path) -> Path:
@@ -70,6 +70,13 @@ def multiplayer_session(role: str, name: str, address: str = "") -> str:
         lines.append(f"address={address}")
     lines += [f"port={MULTIPLAYER_PORT}", f"name={name}", "level=01_HOUSE", f"created={int(time.time())}"]
     return "\n".join(lines) + "\n"
+
+
+def request_catchup(folder: Path) -> None:
+    status = multiplayer_status(folder)
+    if status.get("role") != "join" or status.get("state") != "playing":
+        raise LauncherError("Join a game and enter 01 House before using Catch Up to Host.")
+    (_engine(folder) / "multiplayer-catchup.txt").write_text(str(int(time.time())), encoding="ascii")
 
 
 def multiplayer_status(folder: Path) -> dict:

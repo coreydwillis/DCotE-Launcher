@@ -20,7 +20,7 @@ namespace CoCHD
     partial class LauncherForm
     {
         const int MultiplayerPort = 39741;
-        const byte MultiplayerProtocol = 5;   // MP_VERSION in src/multiplayer/mp_net.h
+        const byte MultiplayerProtocol = 6;   // MP_VERSION in src/multiplayer/mp_net.h
         TextField tbMpName, tbMpAddress;
 
         string MultiplayerPrefs { get { return Path.Combine(dir, Game.PatchDir, "multiplayer.txt"); } }
@@ -68,7 +68,7 @@ namespace CoCHD
             var prefs = ReadKeyValues(MultiplayerPrefs);
             string value;
             var addresses = LocalAddresses();
-            Note(p, ref y, "Up to 4 players, on a local network or over the internet. Everyone starts in 01 House and sees the others walk around. Doors and deaths are shared; the rest of the story isn't yet. After Host, the game waits at its main menu until another player joins, then both go into 01 House together: don't choose anything in the menu.");
+            Note(p, ref y, "Up to 4 players start together in 01 House. Doors, deaths and selected story items are shared. After Host, wait at the game's main menu for someone to join.");
             string last = LastMultiplayerStart();
             if (last != null)
                 Note(p, ref y, last);
@@ -91,6 +91,23 @@ namespace CoCHD
             Card(p, ref y, Theme.GlyphGamepad, "Play Together",
                  (addresses.Count > 0 ? "Your address: " + string.Join(", ", addresses.ToArray()) + ". " : "") +
                  "Hosting uses UDP port " + MultiplayerPort + ": when Windows asks, let the game through its firewall.", pair);
+            var catchup = Theme.Button("Catch Up to Host", false, null).Fit(160);
+            catchup.Click += (o, e) =>
+            {
+                string engine = Path.Combine(dir, Game.EngineDir);
+                var current = ReadKeyValues(Path.Combine(engine, "multiplayer-status.txt"));
+                string role, state;
+                if (!current.TryGetValue("role", out role) || role != "join" ||
+                    !current.TryGetValue("state", out state) || state != "playing")
+                {
+                    MessageDialog.Show(this, Text, "Join a game and enter 01 House before using Catch Up to Host.", Severity.Warning);
+                    return;
+                }
+                try { File.WriteAllText(Path.Combine(engine, "multiplayer-catchup.txt"), DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(), Encoding.ASCII); }
+                catch (IOException ex) { MessageDialog.Show(this, Text, ex.Message, Severity.Error); }
+                catch (UnauthorizedAccessException ex) { MessageDialog.Show(this, Text, ex.Message, Severity.Error); }
+            };
+            Card(p, ref y, Theme.GlyphPerson, "Guest Catch-Up", "Use during play as a guest, or press F10 in the game.", catchup);
             return p;
         }
 

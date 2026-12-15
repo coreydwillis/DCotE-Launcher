@@ -142,6 +142,9 @@ Notes
 
 Versions
 --------
+  0.6.3  Multiplayer shares door locks and selected 01 House story items. Guests
+         can catch up with F10 or the launcher button, and the first door and
+         hatch bring stragglers through. All players need protocol 6.
   0.6.2  Multiplayer shares doors and characters who die. The host waits at the main
          menu until another player joins, so both start together. Other players move
          evenly over Wi-Fi. A crash in the hatch scene of 01 House is fixed. Players

@@ -124,8 +124,6 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.split.set_sidebar(Adw.NavigationPage(child=side, title=t("app_title")))
 
         self.play_button = button(t("btn_play"), self.play, "media-playback-start-symbolic", "suggested-action")
-        self.multiplayer_button = button("Multiplayer", self.show_multiplayer, "network-workgroup-symbolic")
-        self.multiplayer_button.set_visible(not self.demo)
         kiss = Gtk.Switch(active=self.simple, valign=Gtk.Align.CENTER)
         kiss.update_property([Gtk.AccessibleProperty.LABEL], ["KISS"])
         kiss.connect("notify::active", lambda s, _p: self.set_simple(s.get_active()))
@@ -135,7 +133,6 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.page_title = Adw.WindowTitle()
         header = Adw.HeaderBar(title_widget=self.page_title)
         header.pack_end(self.play_button)
-        header.pack_end(self.multiplayer_button)
         header.pack_end(self.kiss)
         content = Adw.ToolbarView(content=self.stack)
         content.add_top_bar(header)
@@ -172,7 +169,6 @@ class LauncherWindow(Adw.ApplicationWindow):
 
     def _refresh_play(self) -> None:
         self.play_button.set_sensitive(self.can_play)
-        self.multiplayer_button.set_sensitive(self.can_play)
         self.play_button.set_tooltip_text(None if tools.included(tools.recomp()) else t("mac_play_later"))
 
     def set_simple(self, on: bool) -> None:
@@ -453,7 +449,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         return tools.included(tools.recomp()) and self.ready and not (self.work or self.playing or self.changing_mods)
 
     def play(self, session: str = None) -> None:
-        """session: a multiplayer session for the game (show_multiplayer), or None for a normal start."""
+        """session: a multiplayer session for the game (start_multiplayer), or None for a normal start."""
         if not self.can_play:
             return
         if not tools.need_applying(self.game_dir):
@@ -467,50 +463,32 @@ class LauncherWindow(Adw.ApplicationWindow):
 
         self._start(t("st_mods"), "", t("mac_mods_failed"), apply, lambda _result: self._prepare(session), pulse=True)
 
-    def show_multiplayer(self) -> None:
-        """Multiplayer preview: Host or Join start the game as Play does, with a session file that takes it straight to
-        01 House (docs/multiplayer.md)."""
+    def start_multiplayer(self, role: str, name: str, address: str) -> None:
+        """Host or Join from the Multiplayer page: start the game as Play does, with a session file."""
         if not self.can_play:
             return
-        prefs = self._multiplayer_prefs()
-        mine = tools.local_addresses()
-        dialog = Adw.MessageDialog(
-            transient_for=self, modal=True, heading="Multiplayer Preview",
-            body="Up to 4 players, on a local network or over the internet. The game starts in 01 House. "
-                 f"Hosting uses UDP port {tools.MULTIPLAYER_PORT}: a firewall must let it in."
-                 + (f"\n\nYour address: {', '.join(mine)}" if mine else ""),
-        )
-        fields = Gtk.ListBox(css_classes=["boxed-list"])
-        name = Adw.EntryRow(title="Player name")
-        name.set_text(prefs.get("name") or GLib.get_user_name())
-        address = Adw.EntryRow(title="Host address (to join)")
-        address.set_text(prefs.get("address", ""))
-        fields.append(name)
-        fields.append(address)
-        dialog.set_extra_child(fields)
-        dialog.add_response("cancel", t("btn_cancel"))
-        dialog.add_response("join", "Join")
-        dialog.add_response("host", "Host")
-        dialog.set_response_appearance("host", Adw.ResponseAppearance.SUGGESTED)
-        dialog.set_close_response("cancel")
+        address = address.strip()
+        self._save_multiplayer_prefs(name.strip(), address)
+        if role == "join" and (not address or any(c.isspace() or c == "=" for c in address)):
+            alert = Adw.MessageDialog(transient_for=self, modal=True, heading=t("nav_multiplayer"),
+                                      body="Type the host's address to join.")
+            alert.add_response("close", t("btn_close"))
+            alert.present()
+            return
+        self.play(tools.multiplayer_session(role, name, address))
 
-        def submit(_dialog, response):
-            if response not in {"host", "join"}:
-                return
-            target = address.get_text().strip()
-            self._save_multiplayer_prefs(name.get_text().strip(), target)
-            if response == "join" and (not target or any(c.isspace() or c == "=" for c in target)):
-                alert = Adw.MessageDialog(transient_for=self, modal=True, heading="Multiplayer Preview",
-                                          body="Type the host's address to join.")
-                alert.add_response("close", t("btn_close"))
-                alert.present()
-                return
-            self.play(tools.multiplayer_session(response, name.get_text(), target))
+    def last_multiplayer_start(self):
+        """What happened at the last Host or Join, from the files the game left, or None."""
+        if not self.game_dir:
+            return None
+        if (tools._engine(self.game_dir) / "multiplayer-session.txt").exists():
+            return "Last start: the game did not pick up the session. Try again; if it happens again, report it with the game's log."
+        status = tools.multiplayer_status(self.game_dir)
+        if status.get("state") == "failed":
+            return f"Last start failed: {status.get('reason', 'no reason given')}."
+        return None
 
-        dialog.connect("response", submit)
-        dialog.present()
-
-    def _multiplayer_prefs(self) -> dict:
+    def multiplayer_prefs(self) -> dict:
         values = {}
         try:
             for line in (tools.data_folder() / "multiplayer.txt").read_text().splitlines():

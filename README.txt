@@ -142,6 +142,9 @@ Notes
 
 Versions
 --------
+  0.5.9  Multiplayer works: Host and Join now start 01 House on Windows, a player who
+         joins no longer crashes the host, and the game goes on when its window isn't in
+         front. Multiplayer (Preview) is its own page in every launcher.
   0.5.8  A new multiplayer preview in every launcher: up to 4 players on Windows, macOS
          and Linux, together. Host or join from the launcher, with your own settings,
          fixes and mods; the game goes straight to 01 House, and other players walk

@@ -3,18 +3,15 @@
 #include "../multiplayer/mp_game.h"
 
 #define MP_REGISTRY 0x008AAE10u
-#define MP_MENU_INIT_SLOT 0x0069C8A8u   /* the main menu's set-up function, in its vtable */
-#define MP_MENU_INIT 0x00586E60u
 #define MP_VIDEO_JUMP 0x004B2364u       /* jne: past the intro videos when SkipVideos is on */
 
-typedef void (__fastcall *MpMenuInit_t)(void *menu, void *edx);
 typedef void (__fastcall *MpCreateModel_t)(void *registry, void *edx, const char *name, int type, int variant);
 typedef int32_t (__fastcall *MpAddCharacter_t)(void *registry, void *edx, int player, const char *name, const char *script, const char *model);
 typedef void (__fastcall *MpById_t)(void *registry, void *edx, int32_t id);
 typedef void (__fastcall *MpMoveTo_t)(void *mover, void *edx, void *point, int run, int a, int ctx, int suspend, int b, int c);
 typedef void (__fastcall *MpTeleport_t)(void *mover, void *edx, void *point);
 typedef void *(*MpGame_t)(void);
-typedef void (__fastcall *MpStartLevel_t)(void *game, void *edx, const char *level, int difficulty);
+typedef void (__fastcall *MpStartLevel_t)(void *menus, void *edx, const char *level);
 
 static float mp_point[4];
 static char mp_script[MAX_PATH], mp_name[64], mp_model[64];
@@ -49,15 +46,15 @@ static void mp_start_level(const char *level)
 {
     static char copy[MP_LEVEL];
     lstrcpynA(copy, level, sizeof copy);
-    ((MpStartLevel_t)0x0040EB30)(((MpGame_t)0x0040FED0)(), NULL, copy, 0);
+    /* as the game's level select (menu action 2): start the level by name, on the menu manager */
+    ((MpStartLevel_t)0x0040EA10)(((MpGame_t)0x0040FED0)(), NULL, copy);
 }
 static void mp_log(const char *text) { logm("multiplayer: %s", text); }
-
-static MpMenuInit_t mp_real_menu_init;
-static void __fastcall mp_menu_init(void *menu, void *edx)
+static void mp_wake(void)
 {
-    mp_real_menu_init(menu, edx);
-    mpg_menu_ready();
+    HWND w = *(HWND *)0x006C8044;   /* the game's application (0x6C8040) +4: its window */
+    if (w)
+        SendMessageA(w, WM_ACTIVATEAPP, TRUE, 0);
 }
 
 /* each frame, after the game has shown it */
@@ -120,7 +117,7 @@ static void mp_start(void)
         logm("multiplayer: not started, this edition of the game isn't known");
         return;
     }
-    if (*(DWORD *)MP_MENU_INIT_SLOT != MP_MENU_INIT || memcmp((void *)MP_VIDEO_JUMP, video_jump, sizeof video_jump) != 0) {
+    if (memcmp((void *)MP_VIDEO_JUMP, video_jump, sizeof video_jump) != 0) {
         logm("multiplayer: not started, the game's code isn't as expected");
         return;
     }
@@ -134,6 +131,7 @@ static void mp_start(void)
     ops.activate = mp_activate;
     ops.deactivate = mp_deactivate;
     ops.move_to = mp_move_to;
+    ops.wake = mp_wake;
     ops.teleport = mp_teleport;
     ops.start_level = mp_start_level;
     ops.log = mp_log;
@@ -146,12 +144,7 @@ static void mp_start(void)
         return;
     }
     lstrcpynA(mpg.status_path, path, sizeof mpg.status_path);
-    /* straight into the level: no intro videos, and the menu starts the session's level */
+    /* straight into the level: no intro videos; mpg_frame starts the level once the main menu shows */
     write_code((void *)MP_VIDEO_JUMP, skip, sizeof skip);
-    mp_real_menu_init = (MpMenuInit_t)MP_MENU_INIT;
-    {
-        void *hook = (void *)mp_menu_init;
-        write_code((void *)MP_MENU_INIT_SLOT, &hook, sizeof hook);
-    }
     logm("multiplayer: %s as %s, level %s", cfg.role == MP_HOST ? "hosting" : "joining", cfg.name, cfg.level);
 }

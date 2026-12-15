@@ -11,7 +11,8 @@ using System.Windows.Forms;
 
 namespace CoCHD
 {
-    // Multiplayer preview: Host or Join start the game the way Play does, with the player's settings, fixes and mods.
+    // The Multiplayer (Preview) page: Host or Join start the game the way Play does, with the player's settings, fixes
+    // and mods. The same page, with the same fields, is in the macOS and Linux launchers.
     // The launcher writes Engine\multiplayer-session.txt first; the game hook reads and deletes it, goes straight to
     // the level and writes Engine\multiplayer-status.txt. See docs/multiplayer.md.
     partial class LauncherForm
@@ -57,14 +58,17 @@ namespace CoCHD
             return list.Distinct().ToList();
         }
 
-        void BuildMultiplayer(Panel p, ref int y)
+        Control BuildMultiplayerPage()
         {
-            if (Game.DemoDir != null)
-                return;
+            int y;
+            var p = NewPage(T.Get("nav_multiplayer"), out y);
             var prefs = ReadKeyValues(MultiplayerPrefs);
             string value;
             var addresses = LocalAddresses();
-            SubHead(p, ref y, "Multiplayer Preview", "Up to 4 players, on a local network or over the internet");
+            Note(p, ref y, "Up to 4 players, on a local network or over the internet. Everyone starts in 01 House and sees the others walk around. The story, enemies and doors are not shared yet. After Host or Join, the game shows its main menu for a moment and then goes into 01 House by itself: don't choose anything there.");
+            string last = LastMultiplayerStart();
+            if (last != null)
+                Note(p, ref y, last);
             tbMpName = new TextField { Width = 220 };
             tbMpName.Box.MaxLength = 23;
             tbMpName.Box.Text = prefs.TryGetValue("name", out value) && value.Length > 0 ? value : Environment.UserName;
@@ -83,7 +87,23 @@ namespace CoCHD
             join.Click += (o, e) => PlayMultiplayer(false);
             Card(p, ref y, Theme.GlyphGamepad, "Play Together",
                  (addresses.Count > 0 ? "Your address: " + string.Join(", ", addresses.ToArray()) + ". " : "") +
-                 "Hosting uses UDP port " + MultiplayerPort + ": when Windows asks, let the game through its firewall. The game starts in 01 House.", pair);
+                 "Hosting uses UDP port " + MultiplayerPort + ": when Windows asks, let the game through its firewall.", pair);
+            return p;
+        }
+
+        /// <summary>What happened at the last Host or Join, from the files the game left, or null.</summary>
+        string LastMultiplayerStart()
+        {
+            string engine = Path.Combine(dir, Game.EngineDir);
+            if (File.Exists(Path.Combine(engine, "multiplayer-session.txt")))
+                return "Last start: the game did not pick up the session. Check that the patch is installed (Settings page), then try again.";
+            var status = ReadKeyValues(Path.Combine(engine, "multiplayer-status.txt"));
+            string state, reason;
+            if (!status.TryGetValue("state", out state))
+                return null;
+            if (state == "failed")
+                return "Last start failed: " + (status.TryGetValue("reason", out reason) ? reason : "no reason given") + ".";
+            return null;
         }
 
         void PlayMultiplayer(bool hosting)

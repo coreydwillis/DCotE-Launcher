@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 
 /// The launcher's pages, in the order of the Windows launcher.
 enum Page: String, CaseIterable, Identifiable {
-    case display, graphics, sound, mouseKeyboard = "mouse-keyboard", controller, game, accessibility, cheats, mods
+    case display, graphics, sound, mouseKeyboard = "mouse-keyboard", controller, game, accessibility, cheats, mods, multiplayer
 
     var id: String { rawValue }
 
@@ -24,6 +24,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .accessibility: return "nav_access"
         case .cheats: return "nav_cheats"
         case .mods: return "nav_mods"
+        case .multiplayer: return "nav_multiplayer"
         }
     }
 
@@ -38,6 +39,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .accessibility: return "accessibility"
         case .cheats: return "wand.and.stars"
         case .mods: return "puzzlepiece.extension"
+        case .multiplayer: return "person.2"
         }
     }
 
@@ -55,7 +57,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .accessibility:
             return [.subtitleColor, .subtitleSize, .subtitleBackground, .screenShake, .flashes, .viewDistortion, .controlDrift]
         case .cheats: return CheatsPage.groups.flatMap { $0.1.map(\.0) }
-        case .mods: return []
+        case .mods, .multiplayer: return []
         }
     }
 }

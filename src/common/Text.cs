@@ -5,7 +5,7 @@ namespace CoCHD
 {
     static class Version
     {
-        public const string Text = "0.5.8";
+        public const string Text = "0.5.9";
     }
 
     /// <summary>The product's name and its web pages.</summary>
@@ -1188,6 +1188,13 @@ namespace CoCHD
                 "Remplace la carte de départ normale quand vous choisissez Nouvelle partie.",
                 "ニューゲームを選んだときの開始マップを変更します。",
                 "Nahradí běžnou počáteční mapu, když zvolíte novou hru." } },
+            { "nav_multiplayer", new[] {
+                "Mehrspieler (Vorschau)",
+                "Multiplayer (Preview)",
+                "Multijugador (vista previa)",
+                "Multijoueur (aperçu)",
+                "マルチプレイ（プレビュー）",
+                "Multiplayer (náhled)" } },
             { "nav_mods", new[] {
                 "Mods",
                 "Mods",

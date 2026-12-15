@@ -9,6 +9,8 @@ struct PageView: View {
     var body: some View {
         if page == .mods {
             ModsPage()
+        } else if page == .multiplayer {
+            MultiplayerPage()
         } else {
             Form {
                 switch page {
@@ -20,7 +22,7 @@ struct PageView: View {
                 case .game: GamePage()
                 case .accessibility: AccessibilityPage()
                 case .cheats: CheatsPage()
-                case .mods: EmptyView()
+                case .mods, .multiplayer: EmptyView()
                 }
                 Section {} footer: {
                     Button(t("mac_defaults")) { model.restoreDefaults(page.settings) }

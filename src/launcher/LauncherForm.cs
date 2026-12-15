@@ -238,6 +238,8 @@ namespace CoCHD
             AddPage("nav_access", Theme.GlyphAccess, "accessibility", BuildAccessibilityPage());
             AddPage("nav_cheats", Theme.GlyphCode, "cheats", BuildCheatsPage());
             AddPage("nav_mods", Theme.GlyphPuzzle, "mods", BuildModsPage());
+            if (Game.DemoDir == null)
+                AddPage("nav_multiplayer", Theme.GlyphGamepad, "multiplayer", BuildMultiplayerPage());
             AddPage("nav_settings", Theme.GlyphSettings, "settings", BuildSettingsPage());
             AddPage("nav_info", Theme.GlyphInfo, "about", BuildInfoPage());
             foreach (var p in pages)
@@ -968,7 +970,6 @@ namespace CoCHD
         {
             int y;
             var p = NewPage(T.Get("nav_game"), out y);
-            BuildMultiplayer(p, ref y);
             SubHead(p, ref y, T.Get("ga_startup_group"), null);
             cbLanguage = ComboRow(p, ref y, Theme.GlyphLanguage, T.Get("ga_lang"), Options("English", "English", "Deutsch", "Deutsch", "Francais", "Français"));
             BuildVoiceLanguage(p, ref y);

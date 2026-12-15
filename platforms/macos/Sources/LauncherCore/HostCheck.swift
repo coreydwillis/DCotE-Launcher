@@ -1,0 +1,88 @@
+import Foundation
+
+/// Before Join: asks the host whether it is there, with the PING of DCoTE Recomp's mp_net.h, the same as the Windows and
+/// Linux launchers. This is also what makes macOS ask for the Local Network permission while the launcher is in front,
+/// and not later behind the game.
+public enum HostCheck {
+    public static let protocolVersion: UInt8 = 3   // MP_VERSION in mp_net.h
+
+    /// (nil, "N players in LEVEL") when the host answered, else (why not, nil), for the player.
+    public static func check(address: String, port: UInt16 = 39741, seconds: Double = 3) -> (problem: String?, answer: String?) {
+        var hints = addrinfo()
+        hints.ai_family = AF_INET
+        hints.ai_socktype = SOCK_DGRAM
+        var found: UnsafeMutablePointer<addrinfo>?
+        guard getaddrinfo(address, String(port), &hints, &found) == 0, let info = found, let sa = info.pointee.ai_addr else {
+            return ("The address \(address) can't be found. Type the address the host's launcher shows.", nil)
+        }
+        var to = sockaddr_in()
+        memcpy(&to, sa, MemoryLayout<sockaddr_in>.size)
+        freeaddrinfo(info)
+        let fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
+        guard fd >= 0 else { return ("The network can't be used: \(String(cString: strerror(errno))).", nil) }
+        defer { close(fd) }
+        let ping: [UInt8] = Array("DCMP".utf8) + [protocolVersion, 7, 0xFF, 0, 0, 0, 0, 0, 1, 0, 0, 0]
+        let size = socklen_t(MemoryLayout<sockaddr_in>.size)
+        let until = Date().addingTimeInterval(seconds)
+        var sent = Date.distantPast
+        var denied = false
+        while Date() < until {
+            if Date().timeIntervalSince(sent) >= 0.25 {
+                let r = withUnsafePointer(to: &to) {
+                    $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sendto(fd, ping, ping.count, 0, $0, size) }
+                }
+                if r < 0 {
+                    let e = errno
+                    // macOS refuses sends on the local network until the player allows it (or after "Don't Allow")
+                    if e == EHOSTUNREACH || e == EPERM { denied = true }
+                    else if e != ECONNREFUSED { return ("Can't send to \(address): \(String(cString: strerror(e))).", nil) }
+                }
+                sent = Date()
+            }
+            var wait = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+            guard poll(&wait, 1, 50) > 0 else { continue }
+            var d = [UInt8](repeating: 0, count: 512)
+            var from = sockaddr_in()
+            var fromSize = size
+            let got = withUnsafeMutablePointer(to: &from) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { recvfrom(fd, &d, d.count, 0, $0, &fromSize) }
+            }
+            guard got >= 16, from.sin_addr.s_addr == to.sin_addr.s_addr, from.sin_port == to.sin_port,
+                  d[0..<4].elementsEqual("DCMP".utf8) else { continue }
+            if d[5] == 3 && got == 17 {
+                switch d[16] {
+                case 3: return ("The host at \(address) has another version of the launcher. Every player needs the same version.", nil)
+                case 1: return ("The game at \(address) is full: 4 players already.", nil)
+                default: return ("The host at \(address) refused to play together.", nil)
+                }
+            }
+            if d[4] == protocolVersion && d[5] == 8 && got == 16 + 1 + 24 {
+                let level = String(decoding: d[17..<41].prefix { $0 != 0 }, as: UTF8.self)
+                return (nil, "\(d[16]) \(d[16] == 1 ? "player" : "players") in \(level)")
+            }
+        }
+        if denied {
+            return ("macOS doesn't let the launcher reach \(address) yet. If macOS just asked, click Allow, then Join again. " +
+                    "Otherwise open System Settings > Privacy & Security > Local Network, turn on Dark Corners of the Earth " +
+                    "Launcher, and click Join again.", nil)
+        }
+        return ("No answer from a host at \(address). Check that the host has clicked Host and its game is running, that the " +
+                "address is right, that everyone has this version of the launcher, and that the host's firewall lets the game " +
+                "use UDP port \(port). Over the internet, the host forwards that port, or both use a VPN such as Tailscale.", nil)
+    }
+
+    /// Before Host: nil when this computer can host, else why not.
+    public static func checkPort(_ port: UInt16 = 39741) -> String? {
+        let fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
+        guard fd >= 0 else { return nil }
+        defer { close(fd) }
+        var at = sockaddr_in()
+        at.sin_family = sa_family_t(AF_INET)
+        at.sin_port = port.bigEndian
+        at.sin_addr.s_addr = INADDR_ANY
+        let r = withUnsafePointer(to: &at) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
+        }
+        return r == 0 ? nil : "UDP port \(port) is in use on this computer. Is a game already hosting here? Close it and try again."
+    }
+}

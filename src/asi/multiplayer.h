@@ -70,6 +70,7 @@ static void mp_quit(void)
     int i;
     if (!mpg.on)
         return;
+    mpg_say("the game closes");
     mpg.on = 0;
     if (mpg.net.cfg.role == MP_JOIN && mpg.net.slot >= 0)
         mp_send_kind(&mpg.net, MSG_LEAVE, mpg.net.slot, &mpg.net.host);
@@ -83,6 +84,17 @@ static void mp_quit(void)
             fclose(f);
         }
     }
+}
+
+/* a joining player can't play together: no window of the game in the way, the reason, and the end of the game (at the
+ * main menu, so nothing is lost; TerminateProcess, as the game's own clean-up can wait on its window) */
+static void mp_fail(const char *text)
+{
+    HWND game = *(HWND *)0x006C8044;
+    if (game)
+        ShowWindow(game, SW_MINIMIZE);
+    MessageBoxA(NULL, text, "Dark Corners of the Earth", MB_OK | MB_ICONWARNING | MB_TOPMOST | MB_SETFOREGROUND);
+    TerminateProcess(GetCurrentProcess(), 0);
 }
 
 static void mp_start(void)
@@ -102,10 +114,13 @@ static void mp_start(void)
     found = mpg_read_session(path, &cfg, why, sizeof why);
     if (found == 0)
         return;
+    lstrcpyA(slash + 1, "multiplayer.log");
+    mpg_open_log(path);
     lstrcpyA(slash + 1, "multiplayer-status.txt");
     if (found < 0) {
         FILE *f = fopen(path, "w");
         logm("multiplayer: not started, %s", why);
+        mpg_say("not started: %s", why);
         if (f) {
             fprintf(f, "state=failed\nreason=%s\n", why);
             fclose(f);
@@ -115,10 +130,12 @@ static void mp_start(void)
     if (!known_game((const IMAGE_NT_HEADERS *)((const BYTE *)GetModuleHandleA(NULL) +
                     ((const IMAGE_DOS_HEADER *)GetModuleHandleA(NULL))->e_lfanew))) {
         logm("multiplayer: not started, this edition of the game isn't known");
+        mpg_say("not started: this edition of the game isn't known");
         return;
     }
     if (memcmp((void *)MP_VIDEO_JUMP, video_jump, sizeof video_jump) != 0) {
         logm("multiplayer: not started, the game's code isn't as expected");
+        mpg_say("not started: the game's code isn't as expected");
         return;
     }
     memset(&ops, 0, sizeof ops);
@@ -135,6 +152,7 @@ static void mp_start(void)
     ops.teleport = mp_teleport;
     ops.start_level = mp_start_level;
     ops.log = mp_log;
+    ops.fail = mp_fail;
     if (!mpg_begin(&ops, &cfg)) {
         FILE *f = fopen(path, "w");
         if (f) {

@@ -327,4 +327,41 @@ final class LauncherCoreTests: XCTestCase {
         XCTAssertEqual("Dark Corners of the Earth Launcher", Product.value("name"))
         XCTAssertEqual("missing_key", t("missing_key"))
     }
+
+    /// The check before Join, against a stand-in host that answers like mp_net.h, and with nobody there.
+    func testHostCheck() throws {
+        let port: UInt16 = 39761
+        let fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
+        defer { close(fd) }
+        var at = sockaddr_in()
+        at.sin_family = sa_family_t(AF_INET)
+        at.sin_port = port.bigEndian
+        at.sin_addr.s_addr = INADDR_ANY   // as the game binds
+        let bound = withUnsafePointer(to: &at) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
+        }
+        XCTAssertEqual(bound, 0)
+        XCTAssertNotNil(HostCheck.checkPort(port), "a port in use can't host")
+        let host = Thread {
+            var d = [UInt8](repeating: 0, count: 64)
+            var from = sockaddr_in()
+            var size = socklen_t(MemoryLayout<sockaddr_in>.size)
+            let got = withUnsafeMutablePointer(to: &from) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { recvfrom(fd, &d, d.count, 0, $0, &size) }
+            }
+            guard got == 16, d[5] == 7 else { return }
+            var pong: [UInt8] = Array("DCMP".utf8) + [HostCheck.protocolVersion, 8, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 2]
+            pong += Array("01_HOUSE".utf8) + [UInt8](repeating: 0, count: 24 - 8)
+            _ = withUnsafePointer(to: &from) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sendto(fd, pong, pong.count, 0, $0, size) }
+            }
+        }
+        host.start()
+        let result = HostCheck.check(address: "127.0.0.1", port: port, seconds: 2)
+        XCTAssertNil(result.problem)
+        XCTAssertEqual(result.answer, "2 players in 01_HOUSE")
+        let none = HostCheck.check(address: "127.0.0.1", port: port + 1, seconds: 0.5)
+        XCTAssertTrue(none.problem?.hasPrefix("No answer from a host at 127.0.0.1") ?? false)
+        XCTAssertNotNil(HostCheck.check(address: "no-such-host.invalid", seconds: 0.5).problem)
+    }
 }

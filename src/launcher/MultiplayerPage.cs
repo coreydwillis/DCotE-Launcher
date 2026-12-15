@@ -18,6 +18,7 @@ namespace CoCHD
     partial class LauncherForm
     {
         const int MultiplayerPort = 39741;
+        const byte MultiplayerProtocol = 3;   // MP_VERSION in src/multiplayer/mp_net.h
         TextField tbMpName, tbMpAddress;
 
         string MultiplayerPrefs { get { return Path.Combine(dir, Game.PatchDir, "multiplayer.txt"); } }
@@ -102,8 +103,77 @@ namespace CoCHD
             if (!status.TryGetValue("state", out state))
                 return null;
             if (state == "failed")
-                return "Last start failed: " + (status.TryGetValue("reason", out reason) ? reason : "no reason given") + ".";
+                return "Last start failed: " + (status.TryGetValue("reason", out reason) ? reason : "no reason given") + ". The details are in " + Path.Combine(Game.EngineDir, "multiplayer.log") + " in the game's folder.";
             return null;
+        }
+
+        /// <summary>
+        /// Before Join: asks the host whether it is there, with the PING of src/multiplayer/mp_net.h, for 3 seconds.
+        /// Null when it answered (answer: its players and level), else why not, for the player.
+        /// </summary>
+        static string CheckHost(string address, out string answer)
+        {
+            answer = null;
+            IPAddress ip;
+            if (!IPAddress.TryParse(address, out ip))
+            {
+                try { ip = Dns.GetHostAddresses(address).FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork); }
+                catch (SocketException) { ip = null; }
+                catch (ArgumentException) { ip = null; }
+                if (ip == null)
+                    return "The address " + address + " can't be found. Type the address the host's launcher shows.";
+            }
+            var to = new IPEndPoint(ip, MultiplayerPort);
+            byte[] ping = { (byte)'D', (byte)'C', (byte)'M', (byte)'P', MultiplayerProtocol, 7, 0xFF, 0, 0, 0, 0, 0, 1, 0, 0, 0 };
+            using (var udp = new UdpClient(AddressFamily.InterNetwork))
+            {
+                // without this, a "port unreachable" answer makes every later read fail
+                udp.Client.IOControl(-1744830452, new byte[] { 0 }, null);
+                var until = DateTime.UtcNow.AddSeconds(3);
+                var next = DateTime.MinValue;
+                while (DateTime.UtcNow < until)
+                {
+                    if (DateTime.UtcNow >= next)
+                    {
+                        try { udp.Send(ping, ping.Length, to); }
+                        catch (SocketException ex) { return "Can't send to " + address + ": " + ex.Message; }
+                        next = DateTime.UtcNow.AddMilliseconds(250);
+                    }
+                    Application.DoEvents();
+                    if (!udp.Client.Poll(50000, SelectMode.SelectRead))
+                        continue;
+                    var from = new IPEndPoint(IPAddress.Any, 0);
+                    byte[] d;
+                    try { d = udp.Receive(ref from); }
+                    catch (SocketException) { continue; }
+                    if (!from.Equals(to) || d.Length < 16 || d[0] != 'D' || d[1] != 'C' || d[2] != 'M' || d[3] != 'P')
+                        continue;
+                    if (d[5] == 3 && d.Length == 17)
+                        return d[16] == 3 ? "The host at " + address + " has another version of the launcher. Every player needs the same version."
+                             : d[16] == 1 ? "The game at " + address + " is full: 4 players already." : "The host at " + address + " refused to play together.";
+                    if (d[4] == MultiplayerProtocol && d[5] == 8 && d.Length == 16 + 1 + 24)
+                    {
+                        string level = Encoding.ASCII.GetString(d, 17, 24).TrimEnd('\0');
+                        answer = d[16] + (d[16] == 1 ? " player" : " players") + " in " + level;
+                        return null;
+                    }
+                }
+            }
+            return "No answer from a host at " + address + ". Check that the host has clicked Host and its game is running, that the address is right, that everyone has this version of the launcher, and that the host's firewall lets the game use UDP port " + MultiplayerPort + ". Over the internet, the host forwards that port, or both use a VPN such as Tailscale.";
+        }
+
+        /// <summary>Before Host: null when this computer can host, else why not.</summary>
+        static string CheckHostPort()
+        {
+            try
+            {
+                using (new UdpClient(MultiplayerPort)) { }
+                return null;
+            }
+            catch (SocketException)
+            {
+                return "UDP port " + MultiplayerPort + " is in use on this computer. Is a game already hosting here? Close it and try again.";
+            }
         }
 
         void PlayMultiplayer(bool hosting)
@@ -118,13 +188,31 @@ namespace CoCHD
                 SetStatus("Type the host's address to join.", Ink.Warn);
                 return;
             }
-            var session = new StringBuilder();
             try
             {
                 File.WriteAllText(MultiplayerPrefs, "name=" + name + "\r\naddress=" + address + "\r\n", new UTF8Encoding(false));
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
+            string problem, answer = null;
+            if (hosting)
+                problem = CheckHostPort();
+            else
+            {
+                SetStatus("Checking the host at " + address + "...", Ink.Secondary);
+                Cursor = Cursors.WaitCursor;
+                try { problem = CheckHost(address, out answer); }
+                finally { Cursor = Cursors.Default; }
+            }
+            if (problem != null)
+            {
+                SetStatus(hosting ? "Can't host." : "Can't join.", Ink.Warn);
+                MessageDialog.Show(this, Text, problem, Severity.Warning);
+                return;
+            }
+            if (!hosting)
+                SetStatus("The host answered: " + answer + ". Starting the game...", Ink.Good);
+            var session = new StringBuilder();
             session.Append("role=").Append(hosting ? "host" : "join").Append('\n');
             if (!hosting)
                 session.Append("address=").Append(address).Append('\n');

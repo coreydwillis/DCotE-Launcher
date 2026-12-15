@@ -475,7 +475,30 @@ class LauncherWindow(Adw.ApplicationWindow):
             alert.add_response("close", t("btn_close"))
             alert.present()
             return
-        self.play(tools.multiplayer_session(role, name, address))
+        session = tools.multiplayer_session(role, name, address)
+        if role == "host":
+            self._multiplayer_checked(session, tools.check_host_port(), None)
+            return
+        self._multiplayer_note(f"Checking the host at {address}...")
+        threading.Thread(target=lambda: GLib.idle_add(self._multiplayer_checked, session, *tools.check_host(address)),
+                         daemon=True).start()
+
+    def _multiplayer_checked(self, session: str, problem, answer) -> bool:
+        self._multiplayer_note("")
+        if problem:
+            alert = Adw.MessageDialog(transient_for=self, modal=True, heading=t("nav_multiplayer"), body=problem)
+            alert.add_response("close", t("btn_close"))
+            alert.present()
+        else:
+            if answer:
+                self._multiplayer_note(f"The host answered: {answer}. Starting the game...")
+            self.play(session)
+        return False
+
+    def _multiplayer_note(self, text: str) -> None:
+        show = getattr(self, "multiplayer_note", None)
+        if show:
+            show(text)
 
     def last_multiplayer_start(self):
         """What happened at the last Host or Join, from the files the game left, or None."""
@@ -485,7 +508,8 @@ class LauncherWindow(Adw.ApplicationWindow):
             return "Last start: the game did not pick up the session. Try again; if it happens again, report it with the game's log."
         status = tools.multiplayer_status(self.game_dir)
         if status.get("state") == "failed":
-            return f"Last start failed: {status.get('reason', 'no reason given')}."
+            return (f"Last start failed: {status.get('reason', 'no reason given')}. The details are in "
+                    f"{tools._engine(self.game_dir) / 'multiplayer.log'}.")
         return None
 
     def multiplayer_prefs(self) -> dict:

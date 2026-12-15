@@ -49,6 +49,7 @@ def dcotemod() -> Path:
 
 
 MULTIPLAYER_PORT = 39741
+MULTIPLAYER_PROTOCOL = 3   # MP_VERSION in DCoTE Recomp's mp_net.h
 
 
 def _engine(folder: Path) -> Path:
@@ -81,6 +82,64 @@ def multiplayer_status(folder: Path) -> dict:
     except OSError:
         pass
     return values
+
+
+def check_host(address: str, port: int = MULTIPLAYER_PORT, seconds: float = 3.0):
+    """Before Join: asks the host whether it is there, with the PING of mp_net.h. (None, "N players in LEVEL") when it
+    answered, else (why not, None), for the player."""
+    import errno
+    import select
+    import socket
+    try:
+        ip = socket.gethostbyname(address)
+    except (OSError, UnicodeError):
+        return f"The address {address} can't be found. Type the address the host's launcher shows.", None
+    to = (ip, port)
+    ping = b"DCMP" + bytes([MULTIPLAYER_PROTOCOL, 7, 0xFF, 0, 0, 0, 0, 0, 1, 0, 0, 0])
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        until = time.monotonic() + seconds
+        sent = 0.0
+        while time.monotonic() < until:
+            if time.monotonic() - sent >= 0.25:
+                try:
+                    s.sendto(ping, to)
+                except OSError as e:
+                    if e.errno in (errno.EHOSTUNREACH, errno.ENETUNREACH):
+                        return f"Can't send to {address}: {e.strerror}. Check that this computer is on the same network as the host.", None
+                    if e.errno != errno.ECONNREFUSED:
+                        return f"Can't send to {address}: {e.strerror}.", None
+                sent = time.monotonic()
+            if not select.select([s], [], [], 0.05)[0]:
+                continue
+            try:
+                d, frm = s.recvfrom(512)
+            except OSError:
+                continue   # "port unreachable" from an earlier datagram: no host there yet
+            if frm != to or len(d) < 16 or d[:4] != b"DCMP":
+                continue
+            if d[5] == 3 and len(d) == 17:
+                if d[16] == 3:
+                    return f"The host at {address} has another version of the launcher. Every player needs the same version.", None
+                if d[16] == 1:
+                    return f"The game at {address} is full: 4 players already.", None
+                return f"The host at {address} refused to play together.", None
+            if d[4] == MULTIPLAYER_PROTOCOL and d[5] == 8 and len(d) == 16 + 1 + 24:
+                level = d[17:].split(b"\0")[0].decode("ascii", "replace")
+                return None, f"{d[16]} {'player' if d[16] == 1 else 'players'} in {level}"
+    return (f"No answer from a host at {address}. Check that the host has clicked Host and its game is running, that the "
+            f"address is right, that everyone has this version of the launcher, and that the host's firewall lets the game "
+            f"use UDP port {port}. Over the internet, the host forwards that port, or both use a VPN such as Tailscale."), None
+
+
+def check_host_port(port: int = MULTIPLAYER_PORT):
+    """Before Host: None when this computer can host, else why not."""
+    import socket
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.bind(("", port))
+        return None
+    except OSError:
+        return f"UDP port {port} is in use on this computer. Is a game already hosting here? Close it and try again."
 
 
 def local_addresses() -> list:

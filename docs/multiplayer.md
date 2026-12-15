@@ -2,6 +2,58 @@
 
 This is the design for private cross-platform multiplayer in Call of Cthulhu: Dark Corners of the Earth. Build toward a varied roster of competitive modes and two-player co-op on the stock maps. The first milestone is two independently controlled actors on one map across separate computers. [Tracking issue](https://github.com/coreydwillis/DCotE-Launcher/issues/162)
 
+## The Preview
+
+A first test of playing together, in every launcher: Windows, macOS and Linux players can join each other.
+
+1. Open the launcher. On Windows, the Multiplayer Preview section is on the Game page. On macOS and Linux, click **Multiplayer** in the toolbar.
+2. One player clicks **Host**. The launcher shows that computer's address.
+3. The others type that address and click **Join**.
+
+Each game starts the way **Play** does, with the player's own settings, fixes, key bindings and mods. It skips the intro videos and goes straight to 01 House. Other players show as police officers that walk and run where those players are.
+
+| Need | Detail |
+|---|---|
+| Players | Up to 4 |
+| Network | UDP port 39741 open on the host. On the internet, forward that port to the host, or use a VPN such as Tailscale |
+| Game | GOG 1.0(A), or Steam's copy of it. Every player needs the same build |
+| Saves | The game saves as usual, in the player's own save folder |
+
+Known limits:
+
+- Only movement is shared. Doors, items, enemies and the story run on each computer on its own.
+- Other players only show in 01 House, which has a character script that is safe for them.
+- On macOS the game pauses when its window isn't in front, and the others then see that player stop.
+
+### How It Works
+
+| Part | Where |
+|---|---|
+| The network and game logic, the same file on every system | [`src/multiplayer`](../src/multiplayer) here, `CoC-Recomp/mp_net.h` and `mp_game.h` in DCotE Recomp. `tests/shared_sources_test.ps1` checks they match |
+| Tests with real sockets on Windows, macOS and Linux | [`tests/multiplayer_test.c`](../tests/multiplayer_test.c), run by the Multiplayer workflow |
+| Windows game | [`src/asi/multiplayer.h`](../src/asi/multiplayer.h) in CoCHD.asi |
+| macOS and Linux game | `CoC-Recomp/multiplayer.c` in DCotE Recomp |
+| Launchers | `src/launcher/MultiplayerPage.cs`, `platforms/linux/.../window.py`, `platforms/macos/.../MainView.swift` |
+
+1. The launcher writes `Engine/multiplayer-session.txt`: host or join, the address, the name and the level. Then it starts the game. The game reads the file and deletes it, so the next start is a normal game. A file older than 10 minutes is left alone.
+2. After the main menu is set up, the game starts the level. The menu's set-up function is in the vtable slot at `0x69C8A8`; the level starts with `0x40EB30` on the game object from `0x40FED0`.
+3. Every frame, the player's position goes to the others 20 times a second. The host gives each player a slot and passes every state on to the others, so players only need to reach the host. A player silent for 5 seconds is gone. Datagrams of the wrong size, version or session, or with numbers that aren't finite, are dropped.
+4. Another player is a character made the way a level script makes one: `CreateModel` (`0x5C9BF0`), `AddCharacter` (`0x5C9B20`) and `ActivateCharacter` (`0x5C9960`), with 01 House's `Stage1Hybrids.hfs` as its startup script. It's moved with the call behind `MoveToPositionWithoutSuspend` (`0x5BD970` on the character's mover), so the game animates it, and teleported (`0x5BD5F0`) when it falls far behind. It's shown 100 ms in the past, between the two newest positions, so it moves smoothly.
+5. The game writes `Engine/multiplayer-status.txt` about once a second: waiting, starting, playing, refused or failed, and the players.
+
+### What Other Projects Do
+
+These open-source projects add multiplayer to single-player games. The preview follows their common choices.
+
+| Project | What it shows |
+|---|---|
+| [TES3MP](https://github.com/TES3MP/TES3MP) (Morrowind) | Other players are real characters of the engine, driven by its own movement, so it animates them. A server checks versions when players join |
+| [JustAddMP](https://github.com/JustAddMP/core) | One core for many games, with a small part per game that reads and moves its characters |
+| [FO4_Wrld](https://github.com/ThePie88/FO4_Wrld) (Fallout 4) | Its own UDP protocol. Positions are smoothed between updates and snap when far off |
+| [CoopAndreas](https://github.com/Tornamic/CoopAndreas) (GTA San Andreas) | ENet, with the host passing everything on |
+| [sm64coopdx](https://github.com/coop-deluxe/sm64coopdx) (Super Mario 64) | Built from a recompiled game on Windows, macOS and Linux, as DCotE Recomp is |
+| [Skyrim Together](https://unknown-3.gitbook.io/untitled/technical-documentation/overview), [Nitrox](https://deepwiki.com/SubnauticaNitrox/Nitrox), [Multi Theft Auto](https://en.wikipedia.org/wiki/Multi_Theft_Auto) | Server-led games that send what changed, and keep each player's own saves out of the session |
+
 ## Platform baseline
 
 | Project | Current role | Multiplayer implication |
@@ -36,7 +88,7 @@ Use [GameNetworkingSockets](https://github.com/ValveSoftware/GameNetworkingSocke
 
 ### Steps
 
-1. **Local network and direct address.** A player hosts, the others enter the address. For the internet, the host forwards one UDP port or the group uses a free VPN such as Tailscale. No server of ours.
+1. **Local network and direct address.** Built in [the preview](#the-preview) with a small UDP protocol of our own, so no library is needed yet. A player hosts, the others enter the address. For the internet, the host forwards one UDP port or the group uses a free VPN such as Tailscale. No server of ours.
 2. **Invite codes.** The host gets a short code to share, and no port forwarding is needed. GameNetworkingSockets connects the players directly. This needs a small server that passes on a few messages at the start, and a public STUN server so each player learns their own address. Game data doesn't go through it.
 3. **A relay for the rest.** Some routers refuse direct connections. A TURN relay passes on the encrypted game data for them. [Cloudflare's](https://developers.cloudflare.com/realtime/turn/faq/) is free up to 1,000 GB, or a community member can run the open-source [coturn](https://github.com/coturn/coturn).
 4. **Dedicated servers** on Linux, before public competitive matches and public raids. Their owners share an address, so they need neither codes nor a relay.

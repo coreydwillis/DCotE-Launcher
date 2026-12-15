@@ -1,7 +1,5 @@
 """The launcher's window: the first start, then the pages. It holds what they show, and does what they ask for."""
 import os
-import ipaddress
-import secrets
 import shutil
 import tempfile
 import threading
@@ -127,7 +125,7 @@ class LauncherWindow(Adw.ApplicationWindow):
 
         self.play_button = button(t("btn_play"), self.play, "media-playback-start-symbolic", "suggested-action")
         self.multiplayer_button = button("Multiplayer", self.show_multiplayer, "network-workgroup-symbolic")
-        self.multiplayer_button.set_visible(not self.demo and tools.multiplayer_script().is_file())
+        self.multiplayer_button.set_visible(not self.demo)
         kiss = Gtk.Switch(active=self.simple, valign=Gtk.Align.CENTER)
         kiss.update_property([Gtk.AccessibleProperty.LABEL], ["KISS"])
         kiss.connect("notify::active", lambda s, _p: self.set_simple(s.get_active()))
@@ -454,11 +452,12 @@ class LauncherWindow(Adw.ApplicationWindow):
     def can_play(self) -> bool:
         return tools.included(tools.recomp()) and self.ready and not (self.work or self.playing or self.changing_mods)
 
-    def play(self) -> None:
+    def play(self, session: str = None) -> None:
+        """session: a multiplayer session for the game (show_multiplayer), or None for a normal start."""
         if not self.can_play:
             return
         if not tools.need_applying(self.game_dir):
-            self._prepare()
+            self._prepare(session)
             return
 
         def apply(job):
@@ -466,52 +465,76 @@ class LauncherWindow(Adw.ApplicationWindow):
             if errors:
                 raise tools.ModsError("\n".join(errors))
 
-        self._start(t("st_mods"), "", t("mac_mods_failed"), apply, lambda _result: self._prepare(), pulse=True)
+        self._start(t("st_mods"), "", t("mac_mods_failed"), apply, lambda _result: self._prepare(session), pulse=True)
 
     def show_multiplayer(self) -> None:
+        """Multiplayer preview: Host or Join start the game as Play does, with a session file that takes it straight to
+        01 House (docs/multiplayer.md)."""
         if not self.can_play:
             return
+        prefs = self._multiplayer_prefs()
+        mine = tools.local_addresses()
         dialog = Adw.MessageDialog(
             transient_for=self, modal=True, heading="Multiplayer Preview",
-            body="Play 01 House with two computers on the same network. Share the same session code.",
+            body="Up to 4 players, on a local network or over the internet. The game starts in 01 House. "
+                 f"Hosting uses UDP port {tools.MULTIPLAYER_PORT}."
+                 + (f"\n\nYour address: {', '.join(mine)}" if mine else ""),
         )
         fields = Gtk.ListBox(css_classes=["boxed-list"])
-        address = Adw.EntryRow(title="Host IPv4 address (Join only)")
-        code = Adw.EntryRow(title="Session code")
-        code.set_text(secrets.token_hex(4))
+        name = Adw.EntryRow(title="Player name")
+        name.set_text(prefs.get("name") or GLib.get_user_name())
+        address = Adw.EntryRow(title="Host address (to join)")
+        address.set_text(prefs.get("address", ""))
+        fields.append(name)
         fields.append(address)
-        fields.append(code)
         dialog.set_extra_child(fields)
         dialog.add_response("cancel", t("btn_cancel"))
-        dialog.add_response("host", "Host")
         dialog.add_response("join", "Join")
+        dialog.add_response("host", "Host")
+        dialog.set_response_appearance("host", Adw.ResponseAppearance.SUGGESTED)
         dialog.set_close_response("cancel")
 
         def submit(_dialog, response):
             if response not in {"host", "join"}:
                 return
-            try:
-                target = str(ipaddress.IPv4Address(address.get_text().strip())) if response == "join" else "0.0.0.0"
-                session = code.get_text().strip()
-                if len(session) != 8 or any(c not in "0123456789abcdefABCDEF" for c in session) or session == "00000000":
-                    raise ValueError("Enter a nonzero eight-digit hexadecimal session code.")
-                self._started(tools.multiplayer(self.game_dir, response, target, session))
-            except (OSError, ValueError) as error:
-                alert = Adw.MessageDialog(transient_for=self, modal=True, heading="Multiplayer could not start", body=str(error))
+            target = address.get_text().strip()
+            self._save_multiplayer_prefs(name.get_text().strip(), target)
+            if response == "join" and (not target or any(c.isspace() or c == "=" for c in target)):
+                alert = Adw.MessageDialog(transient_for=self, modal=True, heading="Multiplayer Preview",
+                                          body="Type the host's address to join.")
                 alert.add_response("close", t("btn_close"))
                 alert.present()
+                return
+            self.play(tools.multiplayer_session(response, name.get_text(), target))
 
         dialog.connect("response", submit)
         dialog.present()
 
-    def _prepare(self) -> None:
+    def _multiplayer_prefs(self) -> dict:
+        values = {}
+        try:
+            for line in (tools.data_folder() / "multiplayer.txt").read_text().splitlines():
+                key, _, value = line.partition("=")
+                values[key.strip()] = value.strip()
+        except OSError:
+            pass
+        return values
+
+    def _save_multiplayer_prefs(self, name: str, address: str) -> None:
+        try:
+            tools.data_folder().mkdir(parents=True, exist_ok=True)
+            (tools.data_folder() / "multiplayer.txt").write_text(f"name={name}\naddress={address}\n")
+        except OSError:
+            pass
+
+    def _prepare(self, session: str = None) -> None:
         folder = self.game_dir
 
         def prepare(job):
             if tools.running():               # the launcher was closed and opened again while the game runs
                 return None
             tools.prepare(folder, job)
-            return tools.start(folder)
+            return tools.start(folder, session)
 
         self._start(t("mac_preparing"), t("mac_preparing_desc"), t("mac_prepare_title"), prepare, self._started)
 

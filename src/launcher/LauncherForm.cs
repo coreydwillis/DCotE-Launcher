@@ -968,25 +968,7 @@ namespace CoCHD
         {
             int y;
             var p = NewPage(T.Get("nav_game"), out y);
-            var multiplayer = Path.Combine(dir, Game.PatchDir, "Multiplayer", "lobby.ps1");
-            if (Game.DemoDir == null && File.Exists(multiplayer))
-            {
-                var lobby = Theme.Button("Open Multiplayer", false, Theme.GlyphGamepad).Fit(180);
-                lobby.Click += (o, e) =>
-                {
-                    try
-                    {
-                        Process.Start(new ProcessStartInfo
-                        {
-                            FileName = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
-                            Arguments = "-NoProfile -ExecutionPolicy Bypass -File \"" + multiplayer + "\" -Game \"" + dir.TrimEnd('\\') + "\"",
-                            UseShellExecute = false,
-                        });
-                    }
-                    catch (Exception ex) { MessageDialog.Show(this, "Multiplayer Preview", ex.Message, Severity.Error); }
-                };
-                Card(p, ref y, Theme.GlyphGamepad, "Multiplayer Preview", "Two players on a local network in 01 House.", lobby);
-            }
+            BuildMultiplayer(p, ref y);
             SubHead(p, ref y, T.Get("ga_startup_group"), null);
             cbLanguage = ComboRow(p, ref y, Theme.GlyphLanguage, T.Get("ga_lang"), Options("English", "English", "Deutsch", "Deutsch", "Francais", "Français"));
             BuildVoiceLanguage(p, ref y);
@@ -1727,10 +1709,19 @@ namespace CoCHD
 
         void Play()
         {
+            Play(null, false);
+        }
+
+        /// <param name="session">a multiplayer session for the game (MultiplayerPage.cs), or null</param>
+        /// <param name="steamContinues">Steam opened this launcher after Play in another: a session it wrote stays</param>
+        void Play(string session, bool steamContinues)
+        {
             if (!SaveAll() || !ApplyMods())
                 return;
             try
             {
+                if (session != null || !steamContinues)
+                    WriteMultiplayerSession(session);
                 padTimer.Stop();
                 if (check.Steam && !FromSteam)
                 {

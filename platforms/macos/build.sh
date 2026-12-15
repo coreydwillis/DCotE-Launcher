@@ -24,8 +24,6 @@ rm -rf out
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin/DCoTELauncher" "$app/Contents/MacOS/"
 cp -R "$shared" "$app/Contents/Resources/shared"
-mkdir -p "$app/Contents/Resources/shared/multiplayer"
-cp -R "$root/tools/multiplayer/launch-native.sh" "$root/tools/multiplayer/scripts" "$app/Contents/Resources/shared/multiplayer/"
 cp -R "$root/payload/mods/ModPacks" "$app/Contents/Resources/shared/"
 sed -e "s/@NAME@/$name/g" -e "s/@VERSION@/$version/g" -e "s/@APPID@/$appid/g" Info.plist.in > "$app/Contents/Info.plist"
 

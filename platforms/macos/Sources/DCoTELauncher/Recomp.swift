@@ -9,38 +9,37 @@ enum Recomp {
     static let program = bundle.appending(path: "Contents/MacOS/DCoTERecomp")
 
     static var included: Bool { FileManager.default.isExecutableFile(atPath: program.path) }
-    static let multiplayerScript = Shared.directory.appending(path: "multiplayer/launch-native.sh")
-    static var multiplayerAvailable: Bool { FileManager.default.fileExists(atPath: multiplayerScript.path) }
+    /// Multiplayer preview: the session file the game reads at its start (mp_game.h in DCoTE Recomp). It goes
+    /// straight into 01 House, hosting or joining. See docs/multiplayer.md.
+    static let multiplayerPort = 39741
 
-    static func validCode(_ code: String) -> Bool {
-        code.utf8.count == 8 && UInt32(code, radix: 16).map { $0 != 0 } == true &&
-            code.utf8.allSatisfy { (48...57).contains($0) || (65...70).contains($0) || (97...102).contains($0) }
+    static func multiplayerSession(role: String, name: String, address: String) -> String {
+        var clean = String(name.trimmingCharacters(in: .whitespaces).unicodeScalars
+            .filter { (32...126).contains($0.value) && $0 != "=" }.map(Character.init).prefix(23))
+        if clean.isEmpty { clean = "Player" }
+        var lines = ["role=\(role)"]
+        if role == "join" { lines.append("address=\(address)") }
+        lines += ["port=\(multiplayerPort)", "name=\(clean)", "level=01_HOUSE", "created=\(Int(Date().timeIntervalSince1970))"]
+        return lines.joined(separator: "\n") + "\n"
     }
 
-    static func validAddress(_ address: String) -> Bool {
-        let parts = address.split(separator: ".", omittingEmptySubsequences: false)
-        return address != "0.0.0.0" && parts.count == 4 && parts.allSatisfy {
-            !$0.isEmpty && $0.utf8.allSatisfy { (48...57).contains($0) } && UInt8($0) != nil
+    /// This Mac's IPv4 addresses on its networks, for the host to tell the others.
+    static func localAddresses() -> [String] {
+        var found: [String] = []
+        var list: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&list) == 0, let first = list else { return [] }
+        defer { freeifaddrs(list) }
+        for entry in sequence(first: first, next: { $0.pointee.ifa_next }) {
+            let flags = Int32(entry.pointee.ifa_flags)
+            guard let addr = entry.pointee.ifa_addr, addr.pointee.sa_family == UInt8(AF_INET),
+                  flags & IFF_UP != 0, flags & IFF_LOOPBACK == 0 else { continue }
+            var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            if getnameinfo(addr, socklen_t(addr.pointee.sa_len), &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 {
+                let text = String(cString: host)
+                if !text.hasPrefix("169.254."), !found.contains(text) { found.append(text) }
+            }
         }
-    }
-
-    @MainActor
-    static func startMultiplayer(_ game: URL, role: String, address: String, code: String, data: URL,
-                                 ended: @escaping @MainActor @Sendable (Int32) -> Void) throws {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/sh")
-        process.arguments = [multiplayerScript.path, role, address, code, game.path, ModTool.program.path, program.path, data.path]
-        process.standardInput = FileHandle.nullDevice
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
-        process.terminationHandler = { process in
-            let status = process.terminationStatus
-            Task { @MainActor in ended(status) }
-        }
-        if let id = Bundle(url: bundle)?.bundleIdentifier {
-            NSApp.yieldActivation(toApplicationWithBundleIdentifier: id)
-        }
-        try process.run()
+        return found
     }
 
     static var version: String {
@@ -69,7 +68,15 @@ enum Recomp {
 
     /// Starts the game. It shows its own errors, and keeps its log because the error stream goes to /dev/null.
     @MainActor
-    static func start(_ game: URL, ended: @escaping @MainActor @Sendable () -> Void) throws {
+    /// session: a multiplayer session (multiplayerSession), or nil: a session left from an earlier start is deleted.
+    static func start(_ game: URL, session: String? = nil, ended: @escaping @MainActor @Sendable () -> Void) throws {
+        let engine = game.appending(path: "Engine")
+        try? FileManager.default.removeItem(at: engine.appending(path: "multiplayer-status.txt"))
+        if let session {
+            try session.write(to: engine.appending(path: "multiplayer-session.txt"), atomically: true, encoding: .utf8)
+        } else {
+            try? FileManager.default.removeItem(at: engine.appending(path: "multiplayer-session.txt"))
+        }
         let process = Process()
         process.executableURL = program
         process.arguments = ["CoCMainWin32.exe", game.path]

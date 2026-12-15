@@ -1,0 +1,369 @@
+/* Tests of src/multiplayer without the game: the protocol over real UDP sockets on this computer, and the game logic
+ * against a stand-in for the game's character registry.
+ *   Windows: cl /nologo /W3 /WX tests\multiplayer_test.c ws2_32.lib && multiplayer_test.exe
+ *   macOS, Linux: cc -Wall -Werror tests/multiplayer_test.c -lm -o multiplayer_test && ./multiplayer_test */
+#include "../src/multiplayer/mp_game.h"
+#ifdef _WIN32
+#include <windows.h>
+static void pause_ms(int ms) { Sleep(ms); }
+#else
+#include <time.h>
+static void pause_ms(int ms) { struct timespec t = { 0, ms * 1000000L }; nanosleep(&t, NULL); }
+#endif
+
+static int fails;
+#define CHECK(c, what) do { if (c) printf("PASS  %s\n", what); else { printf("FAIL  %s (line %d)\n", what, __LINE__); fails++; } } while (0)
+
+static int quiet;
+static void say(const char *t) { if (!quiet) printf("      %s\n", t); }
+
+static MpConfig config(int role, int port, const char *name)
+{
+    MpConfig c;
+    memset(&c, 0, sizeof c);
+    c.role = role;
+    c.port = port;
+    c.build = 1;
+    snprintf(c.address, sizeof c.address, "127.0.0.1");
+    snprintf(c.name, sizeof c.name, "%s", name);
+    snprintf(c.level, sizeof c.level, "01_HOUSE");
+    return c;
+}
+
+static MpState at(float x, float y, uint32_t time)
+{
+    MpState s;
+    memset(&s, 0, sizeof s);
+    s.pos.x = x;
+    s.pos.y = y;
+    s.pos.z = -1300;
+    s.time = time;
+    return s;
+}
+
+/* runs every network for a while, each with its own state */
+static void run(MpNet **nets, MpState *states, int count, uint32_t *now, int steps)
+{
+    int k, i;
+    for (k = 0; k < steps; k++) {
+        *now += MP_STATE_MS;
+        for (i = 0; i < count; i++) {
+            if (states)
+                states[i].time = *now;
+            mp_update(nets[i], states ? &states[i] : NULL, *now);
+        }
+        pause_ms(2);
+    }
+}
+
+static void test_network(void)
+{
+    static MpNet host, a, b, c, d;
+    MpNet *nets[5] = { &host, &a, &b, &c, &d };
+    MpState states[5], r;
+    uint32_t now = 1000;
+    MpConfig hc = config(MP_HOST, 39841, "Host");
+    int i;
+
+    CHECK(mp_open(&host, &hc, say), "the host opens its port");
+    hc = config(MP_JOIN, 39841, "Ann");
+    CHECK(mp_open(&a, &hc, say), "a player opens a socket");
+    hc = config(MP_JOIN, 39841, "Bob");
+    mp_open(&b, &hc, say);
+    for (i = 0; i < 5; i++)
+        states[i] = at((float)(i * 100), 0, now);
+    run(nets, states, 3, &now, 10);
+    CHECK(host.slot == 0 && a.slot == 1 && b.slot == 2, "the host gives each player a slot");
+    CHECK(mp_players(&host) == 3 && mp_players(&a) == 3 && mp_players(&b) == 3, "everyone knows there are 3 players");
+    CHECK(!strcmp(a.peers[2].name, "Bob") && !strcmp(b.peers[1].name, "Ann"), "the list of players has the names");
+
+    /* states: each player sees the others where they are */
+    states[0] = at(500, 50, now);
+    states[1] = at(-200, 75, now);
+    states[2] = at(10, 20, now);
+    run(nets, states, 3, &now, 6);
+    CHECK(mp_remote(&a, 0, now + 1000, &r) && fabsf(r.pos.x - 500) < 1 && fabsf(r.pos.y - 50) < 1, "a player sees the host's position");
+    CHECK(mp_remote(&a, 2, now + 1000, &r) && fabsf(r.pos.x - 10) < 1, "the host passes on another player's position");
+    CHECK(mp_remote(&host, 1, now + 1000, &r) && fabsf(r.pos.x + 200) < 1, "the host sees a player's position");
+    CHECK(!mp_remote(&a, 1, now, &r), "no position is given for this player itself");
+
+    /* a full game: 4 players, a fifth is refused */
+    hc = config(MP_JOIN, 39841, "Cid");
+    mp_open(&c, &hc, say);
+    hc = config(MP_JOIN, 39841, "Dee");
+    mp_open(&d, &hc, say);
+    run(nets, states, 5, &now, 10);
+    CHECK(c.slot == 3 && mp_players(&host) == 4, "a fourth player joins");
+    CHECK(d.slot < 0 && d.refused == REFUSE_FULL, "a fifth player is told the game is full");
+
+    /* leaving, and going silent */
+    mp_close(&c);
+    run(nets, states, 3, &now, 25);
+    CHECK(!host.peers[3].used && !a.peers[3].used, "a player who quits is gone for everyone");
+    run(nets, states, 2, &now, (int)(MP_TIMEOUT_MS / MP_STATE_MS) + 25);
+    CHECK(!host.peers[2].used && !a.peers[2].used, "a player who goes silent is gone after the time-out");
+    CHECK(a.slot == 1, "the others stay");
+    mp_close(&host);
+    run(nets + 1, states + 1, 1, &now, 5);
+    CHECK(a.slot < 0 && !a.peers[0].used, "when the host quits, the players know");
+    mp_close(&a);
+    mp_close(&b);
+    mp_close(&d);
+
+    hc = config(MP_HOST, 39842, "Host");
+    mp_open(&host, &hc, say);
+    hc = config(MP_JOIN, 39842, "Old");
+    hc.build = 2;
+    mp_open(&a, &hc, say);
+    run(nets, NULL, 2, &now, 5);
+    CHECK(a.refused == REFUSE_BUILD && a.slot < 0, "a different version of the game is refused");
+    mp_close(&host);
+    mp_close(&a);
+}
+
+static void test_bad_datagrams(void)
+{
+    static MpNet host;
+    MpConfig hc = config(MP_HOST, 39843, "Host");
+    struct sockaddr_in to;
+    mp_socket s;
+    uint8_t d[600];
+    uint32_t now = 5000;
+    int k, i;
+    mp_open(&host, &hc, say);
+    s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    memset(&to, 0, sizeof to);
+    to.sin_family = AF_INET;
+    to.sin_port = htons(39843);
+    to.sin_addr.s_addr = htonl(0x7F000001);
+    srand(7);
+    /* random bytes, and real headers with random bodies of every length */
+    for (k = 0; k < 3000; k++) {
+        size_t n = (size_t)(rand() % 120);
+        for (i = 0; i < (int)n; i++)
+            d[i] = (uint8_t)rand();
+        if (k % 2 && n >= MP_HEADER) {
+            memcpy(d, "DCMP", 4);
+            d[4] = MP_VERSION;
+            d[5] = (uint8_t)(1 + rand() % 6);
+            memset(d + 8, 0, 4);
+        }
+        sendto(s, (const char *)d, (int)n, 0, (struct sockaddr *)&to, sizeof to);
+        if (k % 50 == 0)
+            mp_update(&host, NULL, now += 10);
+    }
+    pause_ms(20);
+    mp_update(&host, NULL, now += 10);
+    CHECK(mp_players(&host) <= MP_MAX_PLAYERS, "random datagrams don't break the host");
+    /* a STATE with a number that isn't finite: dropped */
+    {
+        MpBuf b = { d, sizeof d, 0, 0 };
+        uint32_t inf = 0x7F800000u;
+        MpPeer *p = &host.peers[1];
+        memset(p, 0, sizeof *p);
+        p->used = 1;
+        p->addr = to;
+        mp_header(&host, &b, MSG_STATE, 1);
+        mp_put32(&b, 1);
+        mp_put32(&b, inf);
+        for (i = 0; i < 5; i++)
+            mp_putf(&b, 1);
+        mp_put8(&b, 0);
+        CHECK(b.at == MP_HEADER + mp_body(MSG_STATE), "a STATE has the length the reader expects");
+        b.n = b.at;
+        b.at = MP_HEADER;
+        mp_host_read(&host, &b, MSG_STATE, 9, &to, now);
+        CHECK(p->states == 0, "a position that isn't a finite number is dropped");
+    }
+    mp_close_socket(s);
+    mp_close(&host);
+}
+
+static void test_smoothing(void)
+{
+    static MpNet n;
+    MpState s, r;
+    memset(&n, 0, sizeof n);
+    n.slot = 1;
+    n.peers[0].used = 1;
+    s = at(0, 0, 1000);
+    mp_store_state(&n.peers[0], &s, 1, 5000);
+    s = at(100, 0, 1050);
+    s.vel.x = 2000;
+    mp_store_state(&n.peers[0], &s, 2, 5050);
+    mp_remote(&n, 0, 5050 + MP_DELAY_MS - 25, &r);
+    CHECK(fabsf(r.pos.x - 50) < 1, "another player is shown between its two newest positions");
+    mp_remote(&n, 0, 5050 + MP_DELAY_MS + 100, &r);
+    CHECK(fabsf(r.pos.x - 300) < 1, "after the newest position it goes on in the same direction");
+    mp_remote(&n, 0, 5050 + 5000, &r);
+    CHECK(fabsf(r.pos.x - 600) < 1, "but no more than a quarter of a second");
+    s = at(999, 0, 1020);
+    mp_store_state(&n.peers[0], &s, 1, 5060);
+    mp_remote(&n, 0, 5060 + 5000, &r);
+    CHECK(fabsf(r.pos.x - 600) < 1, "a datagram that came late is dropped");
+}
+
+/* ---- the game logic, with a stand-in for the game -------------------------------------------- */
+
+#define MEM_BASE 0x008A0000u
+#define MEM_SIZE 0x00020000u
+#define BODY_BASE 0x00900000u
+static uint8_t mem[MEM_SIZE + 0x1000];
+static uint8_t bodies[MPG_CHAR_COUNT][0x20];
+static int models, adds, activations, moves, teleports, started;
+static float last_point[3];
+
+static uint8_t *addr(uint32_t a)
+{
+    if (a >= BODY_BASE && a < BODY_BASE + MPG_CHAR_COUNT * 0x20)
+        return &bodies[0][0] + (a - BODY_BASE);
+    if (a >= MEM_BASE && a < MEM_BASE + MEM_SIZE + 0x1000)
+        return mem + (a - MEM_BASE);
+    return mem + MEM_SIZE + 0xFF0;   /* anything else: a spare place */
+}
+static uint32_t g_rd32(uint32_t a) { uint32_t v; memcpy(&v, addr(a), 4); return v; }
+static float g_rdf(uint32_t a) { float v; memcpy(&v, addr(a), 4); return v; }
+static void g_wr32(uint32_t a, uint32_t v) { memcpy(addr(a), &v, 4); }
+static void g_wrf(uint32_t a, float v) { memcpy(addr(a), &v, 4); }
+static void g_model(const char *name, int type, int variant) { (void)name; (void)type; (void)variant; models++; }
+static void g_set_pos(int index, float x, float y)
+{
+    uint32_t body = BODY_BASE + (uint32_t)index * 0x20;
+    g_wrf(body + 0xC, x);
+    g_wrf(body + 0x10, y);
+    g_wrf(body + 0x14, -1300);
+}
+static void g_make(int index, int32_t id)
+{
+    uint32_t c = mpg_char(index);
+    g_wr32(c, 1);
+    g_wr32(c + MPG_CHAR_ID, (uint32_t)id);
+    g_wr32(c + MPG_CHAR_BODY, BODY_BASE + (uint32_t)index * 0x20);
+    g_wr32(c + MPG_CHAR_MOVER, 0x00700000u + (uint32_t)index);
+}
+static int32_t g_add(const char *name, const char *script, const char *model)
+{
+    (void)name; (void)model;
+    adds++;
+    CHECK(script && strstr(script, "Stage1Hybrids"), "a character gets the level's stats-only startup script");
+    g_make(10 + adds, 500 + adds);
+    return 500 + adds;
+}
+static void g_activate(int32_t id) { (void)id; activations++; }
+static void g_deactivate(int32_t id) { int i; for (i = 0; i < MPG_CHAR_COUNT; i++) if ((int32_t)g_rd32(mpg_char(i) + MPG_CHAR_ID) == id) g_wr32(mpg_char(i), 0); }
+static void g_move(uint32_t mover, uint32_t point, int run) { (void)mover; (void)run; moves++; memcpy(last_point, addr(point), 12); }
+static void g_teleport(uint32_t mover, uint32_t point)
+{
+    teleports++;
+    memcpy(last_point, addr(point), 12);
+    g_set_pos((int)(mover - 0x00700000u), last_point[0], last_point[1]);
+}
+static void g_start(const char *level) { started = !strcmp(level, "01_HOUSE"); }
+
+static void test_game(void)
+{
+    static MpNet other;
+    MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move, g_teleport, g_start, say };
+    MpConfig hc = config(MP_HOST, 39844, "Host"), jc = config(MP_JOIN, 39844, "Guest");
+    MpState s;
+    uint32_t now = 10000;
+    int k;
+
+    memset(mem, 0, sizeof mem);
+    CHECK(mpg_begin(&ops, &hc), "a session starts");
+    mpg_menu_ready();
+    mpg_menu_ready();
+    CHECK(started, "the main menu goes straight to the level, once");
+    mp_open(&other, &jc, say);
+    g_wr32(MPG_PLAYER_SLOT, 0);
+    g_make(0, 1);
+    g_set_pos(0, 0, 0);
+    s = at(300, 0, now);
+    for (k = 0; k < 40; k++) {
+        now += 50;
+        s.time = now;
+        mp_update(&other, &s, now);
+        pause_ms(2);
+        mpg_frame(now);
+    }
+    CHECK(adds == 1 && activations == 1 && models == 1, "the other player gets one character");
+    CHECK(teleports >= 1 && fabsf(last_point[0] - 300) < 1, "it starts where that player is");
+    /* the other player walks away: the character is told to walk after it */
+    for (k = 0; k < 20; k++) {
+        now += 50;
+        s.pos.x += 7.5f;   /* 150 units a second */
+        s.vel.x = 150;
+        s.time = now;
+        mp_update(&other, &s, now);
+        pause_ms(2);
+        mpg_frame(now);
+    }
+    CHECK(moves >= 3, "the character walks after the other player");
+    CHECK(last_point[0] > 300, "towards where that player is going");
+    /* the other player is far away: teleport */
+    k = teleports;
+    s.pos.x += 5000;
+    for (k = 0; k < 6; k++) {
+        now += 50;
+        s.time = now;
+        mp_update(&other, &s, now);
+        pause_ms(2);
+        mpg_frame(now);
+    }
+    CHECK(teleports >= 2, "a character far behind is teleported");
+    /* a new level clears the characters, which come back */
+    mpg_new_level();
+    g_wr32(mpg_char(11), 0);
+    for (k = 0; k < 50; k++) {
+        now += 50;
+        s.time = now;
+        mp_update(&other, &s, now);
+        pause_ms(2);
+        mpg_frame(now);
+    }
+    CHECK(adds == 2 && models == 2, "after a new level the other player gets a new character");
+    /* the other player quits */
+    mp_close(&other);
+    for (k = 0; k < 4; k++) {
+        now += 50;
+        pause_ms(2);
+        mpg_frame(now);
+    }
+    CHECK(!(g_rd32(mpg_char(12)) & 0xFF), "a player who quits is taken out of the level");
+    mpg_end();
+}
+
+static void test_session_file(void)
+{
+    const char *path = "multiplayer_test_session.txt";
+    MpConfig c;
+    char why[160] = "";
+    FILE *f = fopen(path, "w");
+    fprintf(f, "role=join\naddress=192.168.1.20\nport=40000\nname=Ann\nlevel=01_HOUSE\ncreated=%lld\n", (long long)time(NULL));
+    fclose(f);
+    CHECK(mpg_read_session(path, &c, why, sizeof why) == 1 && c.role == MP_JOIN && c.port == 40000 &&
+          !strcmp(c.address, "192.168.1.20") && !strcmp(c.name, "Ann"), "the session file is read");
+    CHECK(!fopen(path, "r"), "and deleted, so the next start is a normal game");
+    CHECK(mpg_read_session(path, &c, why, sizeof why) == 0, "no file: no session");
+    f = fopen(path, "w");
+    fprintf(f, "role=host\ncreated=%lld\n", (long long)time(NULL) - 3600);
+    fclose(f);
+    CHECK(mpg_read_session(path, &c, why, sizeof why) == -1, "a file from an earlier start is left");
+    f = fopen(path, "w");
+    fprintf(f, "role=host\nlevel=..\\x\ncreated=%lld\n", (long long)time(NULL));
+    fclose(f);
+    CHECK(mpg_read_session(path, &c, why, sizeof why) == -1, "a level name with a path in it is refused");
+}
+
+int main(void)
+{
+    test_session_file();
+    test_smoothing();
+    test_network();
+    quiet = 1;
+    test_bad_datagrams();
+    quiet = 0;
+    test_game();
+    printf(fails ? "%d FAILED\n" : "all passed\n", fails);
+    return fails != 0;
+}

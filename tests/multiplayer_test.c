@@ -163,7 +163,7 @@ static void test_bad_datagrams(void)
         if (k % 2 && n >= MP_HEADER) {
             memcpy(d, "DCMP", 4);
             d[4] = MP_VERSION;
-            d[5] = (uint8_t)(1 + rand() % 6);
+            d[5] = (uint8_t)(1 + rand() % 8);
             memset(d + 8, 0, 4);
         }
         sendto(s, (const char *)d, (int)n, 0, (struct sockaddr *)&to, sizeof to);
@@ -207,6 +207,32 @@ static void test_bad_datagrams(void)
                 refused = got == MP_HEADER + 1 && d[5] == MSG_REFUSE && d[MP_HEADER] == REFUSE_BUILD;
         }
         CHECK(refused, "a player of another protocol version is refused");
+    }
+    /* the launcher's check: a PING is answered with a PONG and joins nobody; of another version, with a refusal */
+    {
+        uint8_t p[MP_HEADER] = { 'D', 'C', 'M', 'P', MP_VERSION, MSG_PING, 0xFF };
+        int got, tries, pong = 0, players = mp_players(&host), version = 0;
+        while (try_recv(s, d, sizeof d) >= 0)
+            ;
+        sendto(s, (const char *)p, (int)sizeof p, 0, (struct sockaddr *)&to, sizeof to);
+        for (tries = 0; tries < 50 && !pong; tries++) {
+            pause_ms(5);
+            mp_update(&host, NULL, now += 10);
+            while (!pong && (got = try_recv(s, d, sizeof d)) >= 0)
+                pong = got == MP_HEADER + 1 + MP_LEVEL && d[4] == MP_VERSION && d[5] == MSG_PONG && d[MP_HEADER] == players &&
+                       !memcmp(d + MP_HEADER + 1, "01_HOUSE", 9);
+        }
+        CHECK(pong, "the host answers the launcher's check with its players and level");
+        CHECK(mp_players(&host) == players, "and the check doesn't join");
+        p[4] = MP_VERSION + 1;
+        sendto(s, (const char *)p, (int)sizeof p, 0, (struct sockaddr *)&to, sizeof to);
+        for (tries = 0; tries < 50 && !version; tries++) {
+            pause_ms(5);
+            mp_update(&host, NULL, now += 10);
+            while (!version && (got = try_recv(s, d, sizeof d)) >= 0)
+                version = got == MP_HEADER + 1 && d[5] == MSG_REFUSE && d[MP_HEADER] == REFUSE_BUILD;
+        }
+        CHECK(version, "a check of another version is told the version differs");
     }
     mp_close_socket(s);
     mp_close(&host);
@@ -304,11 +330,14 @@ static void g_teleport(uint32_t mover, uint32_t point)
 }
 static void g_wake(void) { wakes++; app_active = 1; }
 static void g_start(const char *level) { started += !strcmp(level, "01_HOUSE") ? 1 : 100; }
+static int failed;
+static char fail_text[512];
+static void g_fail(const char *text) { failed++; snprintf(fail_text, sizeof fail_text, "%s", text); }
 
 static void test_game(void)
 {
     static MpNet other;
-    MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move, g_teleport, g_start, say, g_wake };
+    MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move, g_teleport, g_start, say, g_wake, g_fail };
     MpConfig hc = config(MP_HOST, 39844, "Host"), jc = config(MP_JOIN, 39844, "Guest");
     MpState s;
     uint32_t now = 10000;
@@ -460,6 +489,42 @@ static void test_session_file(void)
     CHECK(mpg_read_session(path, &c, why, sizeof why) == -1, "a level name with a path in it is refused");
 }
 
+/* a joining player waits at the main menu for the host, and with none says so and stops */
+static void test_join_wait(void)
+{
+    static MpNet host;
+    MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move, g_teleport, g_start, say, g_wake, g_fail };
+    MpConfig jc = config(MP_JOIN, 39850, "Guest"), hc = config(MP_HOST, 39851, "Host");
+    uint32_t now = 50000, menu;
+    int k;
+    memset(mem, 0, sizeof mem);
+    started = failed = 0;
+    menu_shown = 0x12345678u;
+    CHECK(mpg_begin(&ops, &jc), "a joining session starts with no host there");
+    menu = now;
+    for (k = 0; k < 290; k++)
+        mpg_frame(now += 100);
+    CHECK(!started && !failed && mpg.on, "it waits at the main menu while the host doesn't answer");
+    while (now - menu <= MPG_GIVE_UP_MS + 1000)
+        mpg_frame(now += 100);
+    CHECK(!started && failed == 1 && !mpg.on, "after MPG_GIVE_UP_MS it gives up, and doesn't start the level alone");
+    CHECK(strstr(fail_text, "no answer from the host at 127.0.0.1") != NULL, "and says the host didn't answer");
+
+    started = failed = 0;
+    mp_open(&host, &hc, say);
+    jc = config(MP_JOIN, 39851, "Guest");
+    CHECK(mpg_begin(&ops, &jc), "a joining session starts with the host there");
+    for (k = 0; k < 100 && !started; k++) {
+        mp_update(&host, NULL, now);
+        pause_ms(2);
+        mpg_frame(now += 50);
+    }
+    CHECK(started == 1 && !failed && mpg.net.slot >= 1, "once the host has let it in, the level starts");
+    mpg_end();
+    mp_close(&host);
+    menu_shown = 0;
+}
+
 int main(void)
 {
     test_session_file();
@@ -469,6 +534,7 @@ int main(void)
     test_bad_datagrams();
     quiet = 0;
     test_game();
+    test_join_wait();
     printf(fails ? "%d FAILED\n" : "all passed\n", fails);
     return fails != 0;
 }

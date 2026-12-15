@@ -16,6 +16,7 @@
   <key>LSApplicationCategoryType</key><string>public.app-category.games</string>
   <key>LSMinimumSystemVersion</key><string>26.0</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSLocalNetworkUsageDescription</key><string>Multiplayer checks that the host is there, and the game sends your position to the other players' computers on your network.</string>
   <key>NSHumanReadableCopyright</key><string>Copyright 2026 Corey Willis (launcher contributions) and BockwurstWilly (original HD Patch). PolyForm Noncommercial 1.0.0.</string>
 </dict>
 </plist>

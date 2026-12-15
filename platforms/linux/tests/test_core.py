@@ -538,3 +538,28 @@ class TextAndConfigTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HostCheck(unittest.TestCase):
+    """The check before Join, against a stand-in host that answers like mp_net.h, and with nobody there."""
+
+    def test_check_host(self):
+        import socket
+        import threading
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as host:
+            host.bind(("", 0))   # as the game binds
+            port = host.getsockname()[1]
+            self.assertIsNotNone(tools.check_host_port(port), "a port in use can't host")
+
+            def answer():
+                d, frm = host.recvfrom(64)
+                if len(d) == 16 and d[5] == 7:
+                    host.sendto(b"DCMP" + bytes([tools.MULTIPLAYER_PROTOCOL, 8, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 2])
+                                + b"01_HOUSE".ljust(24, b"\0"), frm)
+
+            threading.Thread(target=answer, daemon=True).start()
+            self.assertEqual(tools.check_host("127.0.0.1", port, seconds=2), (None, "2 players in 01_HOUSE"))
+        problem, answer = tools.check_host("127.0.0.1", port, seconds=0.5)
+        self.assertTrue(problem.startswith("No answer from a host at 127.0.0.1"))
+        self.assertIsNone(answer)
+        self.assertIsNotNone(tools.check_host("no-such-host.invalid", seconds=0.5)[0])

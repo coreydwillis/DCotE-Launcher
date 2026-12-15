@@ -492,6 +492,12 @@ def _multiplayer(page: Page):
     last_group = group("", "", note)
     page.add(last_group)
 
+    def show(text: str) -> None:
+        note.set_label(text)
+        last_group.set_visible(bool(text))
+
+    win.multiplayer_note = show
+
     def refresh():
         host.set_sensitive(win.can_play)
         join.set_sensitive(win.can_play)

@@ -8,7 +8,7 @@ A first test of playing together, in every launcher: Windows, macOS and Linux pl
 
 1. Open the launcher and go to the **Multiplayer (Preview)** page in the sidebar. It is the same page on Windows, macOS and Linux.
 2. One player clicks **Host**. The launcher shows that computer's address.
-3. The others type that address and click **Join**.
+3. The others type that address and click **Join**. The launcher first checks that the host answers, and only then starts the game. If the host doesn't answer, it says so and why that can be, without starting the game.
 
 Each game starts the way **Play** does, with the player's own settings, fixes, key bindings and mods. It skips the intro videos, shows the main menu for a moment and goes into 01 House by itself: don't choose anything in the menu. Other players show as police officers that walk and run where those players are.
 
@@ -27,6 +27,18 @@ Known limits:
 - Everyone starts on the same spot, so at first the others stand where you stand.
 - Other players don't turn to where that player looks: they face the way they last walked.
 - The first time a computer hosts, Windows asks to let the game through its firewall and macOS asks to allow incoming connections. Allow it, or nobody can join.
+- On macOS 15 and later, the first Join asks to let the launcher find devices on the local network. Click **Allow**, then **Join** again. A new launcher version can ask again, because the app isn't signed by Apple.
+
+### When It Doesn't Connect
+
+| What you see | What to check |
+|---|---|
+| No answer from a host | The host clicked **Host** and its game is running; the address is the one the host's launcher shows; everyone has the same launcher version; the host's firewall lets the game use UDP port 39741 |
+| macOS doesn't let the launcher reach the host | System Settings > Privacy & Security > Local Network: turn on Dark Corners of the Earth Launcher |
+| Another version of the launcher | Every player updates to the same version |
+| The game closes with a multiplayer message | The host stopped answering before the game was in 01 House. Start again from the Multiplayer page |
+
+Every start with Host or Join writes `multiplayer.log` next to the game's `CoCMainWin32.exe` (on macOS and Linux, in the game's `Engine` folder): what was sent, what came back, and why a start failed. Please attach it to a report.
 
 ### How It Works
 
@@ -43,8 +55,10 @@ Known limits:
 3. Every frame, the player's position goes to the others 20 times a second. The host gives each player a slot and passes every state on to the others, so players only need to reach the host. A player silent for 5 seconds is gone; if it comes back, the host tells it to join again. A player of another protocol version is refused, and is told why. Datagrams of the wrong size, version or session, or with numbers that aren't finite, are dropped, and at most 256 are read a frame.
 4. Another player is a character made the way a level script makes one: `CreateModel` (`0x5C9BF0`), `AddCharacter` (`0x5C9B20`) and `ActivateCharacter` (`0x5C9960`), with 01 House's `Stage1Hybrids.hfs` as its startup script. It's moved with the call behind `MoveToPositionWithoutSuspend` (`0x5BD970` on the character's mover), so the game animates it. It gets a new order when its player has gone 120 units from the last one, aimed 0.6 seconds ahead, and runs when it is more than 120 units behind. It's teleported (`0x5BD5F0`) when it falls 600 units behind, is 400 units higher or lower (another floor), or stays in one place for 3 seconds while the player is more than 150 units away. If the level's models are cleared (the count at `0x8AAE08` goes down), the model is made again; a level with 50 models already gets none. It's shown 100 ms in the past, between the two newest positions, so it moves smoothly.
 5. The game writes `Engine/multiplayer-status.txt` about once a second: waiting, starting, playing, refused or failed, and the players.
-6. In a session the game runs without the focus. Its window procedure (`0x406910`) would pause the game on WM_ACTIVATEAPP and clear the active flag at `0x6C8074`, after which it stops drawing frames; the Windows hook and DCotE Recomp (a patch at `0x40694E`) pass that message on as "active". If the flag is clear anyway (a game started behind another window), the frame code sends WM_ACTIVATEAPP itself, with the window at `0x6C8044`.
-7. Positions are only used once the game has placed the player: in a level's first frames a character is at 0 0 0, and a character put there crashes the game. Distances for following are on the ground (x and y), since a character's position is about 130 units above the player's.
+6. A joining game waits at the main menu until the host has let it in, then starts the level. With no answer in 30 seconds, or a refusal, it writes `state=failed` with the reason, shows it in a message and closes, so nobody plays alone thinking they joined. If the host stops answering later, the player plays on and keeps asking to join again.
+7. Before Join, the launcher sends a PING (`MSG_PING`, an empty body with session 0) to the host's port for up to 3 seconds. The host answers with a PONG: its player count and level. A PING joins nobody. A PING of another protocol version is answered with the version refusal, so the launcher can say why.
+8. In a session the game runs without the focus. Its window procedure (`0x406910`) would pause the game on WM_ACTIVATEAPP and clear the active flag at `0x6C8074`, after which it stops drawing frames; the Windows hook and DCotE Recomp (a patch at `0x40694E`) pass that message on as "active". If the flag is clear anyway (a game started behind another window), the frame code sends WM_ACTIVATEAPP itself, with the window at `0x6C8044`.
+9. Positions are only used once the game has placed the player: in a level's first frames a character is at 0 0 0, and a character put there crashes the game. Distances for following are on the ground (x and y), since a character's position is about 130 units above the player's.
 
 ### Testing
 

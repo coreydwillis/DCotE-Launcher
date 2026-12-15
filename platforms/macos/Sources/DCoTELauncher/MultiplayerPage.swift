@@ -1,4 +1,5 @@
 import AppKit
+import LauncherCore
 import SwiftUI
 
 /// The Multiplayer (Preview) page: Host or Join start the game as Play does, with a session file that takes it
@@ -14,6 +15,9 @@ struct MultiplayerPage: View {
     @Environment(LauncherModel.self) private var model
     @AppStorage("multiplayerName") private var playerName = NSFullUserName()
     @AppStorage("multiplayerAddress") private var hostAddress = ""
+    @State private var checking = false
+    @State private var note: String?
+    @State private var problem: String?
 
     var body: some View {
         Form {
@@ -23,6 +27,9 @@ struct MultiplayerPage: View {
                      " After Host or Join, the game shows its main menu for a moment and then goes into 01 House by itself: don't choose anything there.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                if let note {
+                    Text(note).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
                 if let last = lastStart {
                     Text(last).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
                 }
@@ -34,16 +41,14 @@ struct MultiplayerPage: View {
             Section {
                 LabeledContent {
                     HStack {
-                        Button("Join") {
-                            model.play(session: Recomp.multiplayerSession(role: "join", name: playerName,
-                                                                          address: hostAddress.trimmingCharacters(in: .whitespaces)))
-                        }
-                        .disabled(!model.canPlay || !Self.usable(hostAddress))
+                        Button("Join") { join() }
+                            .disabled(!model.canPlay || checking || !Self.usable(hostAddress))
                         Button("Host") {
+                            if let why = HostCheck.checkPort() { problem = why; return }
                             model.play(session: Recomp.multiplayerSession(role: "host", name: playerName, address: ""))
                         }
                         .buttonStyle(.borderedProminent)
-                        .disabled(!model.canPlay)
+                        .disabled(!model.canPlay || checking)
                     }
                 } label: {
                     Text("Play Together")
@@ -55,6 +60,30 @@ struct MultiplayerPage: View {
             }
         }
         .formStyle(.grouped)
+        .alert("Multiplayer", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            Button("OK") { problem = nil }
+        } message: {
+            Text(problem ?? "")
+        }
+    }
+
+    /// Checks that the host answers, then starts the game; else says why not, without starting it.
+    private func join() {
+        let address = hostAddress.trimmingCharacters(in: .whitespaces)
+        let session = Recomp.multiplayerSession(role: "join", name: playerName, address: address)
+        checking = true
+        note = "Checking the host at \(address)..."
+        Task {
+            let result = await Task.detached { HostCheck.check(address: address) }.value
+            checking = false
+            if let why = result.problem {
+                note = nil
+                problem = why
+            } else {
+                note = "The host answered: \(result.answer ?? ""). Starting the game..."
+                model.play(session: session)
+            }
+        }
     }
 
     /// What happened at the last Host or Join, from the files the game left, or nil.
@@ -71,6 +100,7 @@ struct MultiplayerPage: View {
             if parts.count == 2 { values[parts[0]] = parts[1] }
         }
         guard values["state"] == "failed" else { return nil }
-        return "Last start failed: \(values["reason"] ?? "no reason given")."
+        return "Last start failed: \(values["reason"] ?? "no reason given"). The details are in " +
+            engine.appending(path: "multiplayer.log").path + "."
     }
 }

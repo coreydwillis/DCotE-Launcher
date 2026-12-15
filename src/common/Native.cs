@@ -247,5 +247,32 @@ namespace CoCHD
 
         [DllImport("user32.dll")]
         public static extern bool AllowSetForegroundWindow(int pid);
+
+        [DllImport("psapi.dll", SetLastError = true)]
+        static extern bool EnumProcessModulesEx(IntPtr process, [Out] IntPtr[] modules, int size, out int needed, int filter);
+
+        [DllImport("psapi.dll", CharSet = CharSet.Unicode)]
+        static extern int GetModuleFileNameExW(IntPtr process, IntPtr module, System.Text.StringBuilder name, int size);
+
+        /// <summary>The files of the DLLs a process has loaded, also of a 32-bit process from this 64-bit one.
+        /// Empty if they can't be read.</summary>
+        public static string[] ModulesOf(System.Diagnostics.Process process)
+        {
+            var names = new System.Collections.Generic.List<string>();
+            try
+            {
+                int needed;
+                var modules = new IntPtr[1024];
+                if (EnumProcessModulesEx(process.Handle, modules, modules.Length * IntPtr.Size, out needed, 3))
+                {
+                    var name = new System.Text.StringBuilder(1024);
+                    for (int i = 0; i < Math.Min(needed / IntPtr.Size, modules.Length); i++)
+                        if (GetModuleFileNameExW(process.Handle, modules[i], name, name.Capacity) > 0)
+                            names.Add(name.ToString());
+                }
+            }
+            catch (Exception) { }
+            return names.ToArray();
+        }
     }
 }

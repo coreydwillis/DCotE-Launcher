@@ -10,7 +10,7 @@ A first test of playing together, in every launcher: Windows, macOS and Linux pl
 2. One player clicks **Host**. The launcher shows that computer's address.
 3. The others type that address and click **Join**. The launcher first checks that the host answers, and only then starts the game. If the host doesn't answer, it says so and why that can be, without starting the game.
 
-Each game starts the way **Play** does, with the player's own settings, fixes, key bindings and mods. It skips the intro videos, shows the main menu for a moment and goes into 01 House by itself: don't choose anything in the menu. The host shows as Jack, and the players who join as police officers. They walk and run where those players are, and when they stand they turn to where those players look. Loading screens end as soon as the level is ready, without holding the hints for the Loading Screen Time setting.
+Each game starts the way **Play** does, with the player's own settings, fixes, key bindings and mods. It skips the intro videos and goes into 01 House by itself: don't choose anything in the menu. The host's game waits at the main menu until another player joins, and then both start the level, so its cutscenes and scripts begin together. Players who join later go straight in. The host shows as Jack, and the players who join as police officers. They walk and run where those players are, and when they stand they turn to where those players look. Each state is shown at the time it was sent, from the last 16 that came, so a network that delivers them in bursts, such as Wi-Fi, doesn't make the characters jump. A player who stands isn't moved on, and a difference under 60 units or 2 degrees doesn't move or turn the character. Loading screens end as soon as the level is ready, without holding the hints for the Loading Screen Time setting.
 
 | Need | Detail |
 |---|---|
@@ -26,6 +26,9 @@ Known limits:
 - Other players only show in 01 House, which has a character script that is safe for them.
 - The game goes on when its window isn't in front, so the others don't lose that player. The pause menu doesn't open by itself then: press Escape for it.
 - Everyone starts on the same spot, so at first the others stand where you stand.
+- Cutscenes and level scripts run on each computer. They start together, but a cutscene one player skips still plays for the others.
+- In a session the level's animation pools (`StaticPools`) get 40 more places. 01 House's 96 ran out in the hatch scene with another player's character in the level, and the game crashed.
+- If the game starts without `CoCHD.asi` and doesn't read the session, the Windows launcher says so after 30 seconds and writes what the game loaded to `Engine\multiplayer-start.log`.
 - The first time a computer hosts, Windows asks to let the game through its firewall and macOS asks to allow incoming connections. Allow it, or nobody can join.
 - On macOS 15 and later, the first Join asks to let the launcher find devices on the local network. Click **Allow**, then **Join** again. A new launcher version can ask again, because the app isn't signed by Apple.
 

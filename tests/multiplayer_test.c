@@ -257,11 +257,61 @@ static void test_smoothing(void)
     mp_remote(&n, 0, 5050 + MP_DELAY_MS + 100, &r);
     CHECK(fabsf(r.pos.x - 300) < 1, "after the newest position it goes on in the same direction");
     mp_remote(&n, 0, 5050 + 5000, &r);
-    CHECK(fabsf(r.pos.x - 600) < 1, "but no more than a quarter of a second");
+    CHECK(fabsf(r.pos.x - 500) < 1, "but no more than a fifth of a second");
     s = at(999, 0, 1020);
     mp_store_state(&n.peers[0], &s, 1, 5060);
     mp_remote(&n, 0, 5060 + 5000, &r);
-    CHECK(fabsf(r.pos.x - 600) < 1, "a datagram that came late is dropped");
+    CHECK(fabsf(r.pos.x - 500) < 1, "a datagram that came late is dropped");
+
+    /* over Wi-Fi states come in bursts, and the other computer's clock is another: shown at an even pace all the same */
+    {
+        static MpNet w;
+        uint32_t sent, here = 70000, k2;
+        float last = -1, worst = 0;
+        int seq = 1, ok = 1;
+        memset(&w, 0, sizeof w);
+        w.slot = 1;
+        w.peers[0].used = 1;
+        for (sent = 123000; sent < 126000; sent += 50) {
+            /* states come in twos, every 100 ms, the newer after 20 ms on the way. The speed sent is wrong on purpose:
+             * nothing should have to be guessed past the newest state */
+            if ((sent / 50) % 2 == 1) {
+                uint32_t b;
+                for (b = sent - 50; b <= sent; b += 50) {
+                    s = at((float)(b - 123000) * 0.1f, 0, b);
+                    s.vel.x = 50;
+                    mp_store_state(&w.peers[0], &s, (uint32_t)seq++, here + (sent - 123000) + 20);
+                }
+            }
+            for (k2 = 0; k2 < 50; k2 += 10) {
+                uint32_t now2 = here + (sent - 123000) + k2;
+                if (sent < 123500)
+                    continue;
+                mp_remote(&w, 0, now2, &r);
+                if (last >= 0) {
+                    float step = r.pos.x - last;
+                    if (step < 0)
+                        ok = 0;
+                    if (fabsf(step - 1.0f) > worst)
+                        worst = fabsf(step - 1.0f);
+                }
+                last = r.pos.x;
+            }
+        }
+        CHECK(ok && worst < 0.6f, "states that come in bursts are shown at an even pace");
+    }
+    /* a player who stands isn't moved on past the newest state */
+    {
+        static MpNet w;
+        memset(&w, 0, sizeof w);
+        w.slot = 1;
+        w.peers[0].used = 1;
+        s = at(40, 40, 2000);
+        s.vel.x = 3;   /* the little that a standing player's position changes */
+        mp_store_state(&w.peers[0], &s, 1, 9000);
+        mp_remote(&w, 0, 9000 + 2000, &r);
+        CHECK(fabsf(r.pos.x - 40) < 0.01f, "a player who stands stays where its newest state is");
+    }
 }
 
 /* ---- the game logic, with a stand-in for the game -------------------------------------------- */
@@ -391,6 +441,9 @@ static void test_game(void)
 
     memset(mem, 0, sizeof mem);
     CHECK(mpg_begin(&ops, &hc), "a session starts");
+    CHECK(mpg_pool_size(96, 0) == 96 + MPG_POOL_SPARE + MPG_POOL_PER_PLAYER * (MP_MAX_PLAYERS - 1) &&
+          mpg_pool_size(10, 1) == 10 && mpg_pool_size(0, 0) == 0,
+          "a level's animation pools get more places in a session, its lasting ones and unused ones don't");
     mpg_frame(now);
     now += 2000;
     mpg_frame(now);
@@ -404,8 +457,7 @@ static void test_game(void)
     mpg_frame(now);
     now += 100;
     mpg_frame(now);
-    CHECK(started == 1, "then the session's level starts, once");
-    menu_shown = 0;
+    CHECK(!started, "the host waits at the main menu while nobody has joined");
     CHECK(wakes == 0, "a game with the focus isn't woken");
     app_active = 0;
     mpg_frame(now);
@@ -429,6 +481,8 @@ static void test_game(void)
         pause_ms(2);
         mpg_frame(now);
     }
+    CHECK(started == 1, "and starts the session's level, once, when another player has joined");
+    menu_shown = 0;
     CHECK(adds == 1 && activations == 1 && models == 1, "the other player gets one character");
     CHECK(teleports >= 1 && fabsf(last_point[0] - 300) < 1, "it starts where that player is");
     CHECK(last_type == MPG_POLICE_TYPE, "a joining player is shown as a policeman");

@@ -15,6 +15,23 @@ typedef void (__fastcall *MpStartLevel_t)(void *menus, void *edx, const char *le
 typedef float *(__fastcall *MpCamFacing_t)(void *camera, void *edx);
 typedef BYTE (__fastcall *MpDeath_t)(void *death, void *edx, void *character);
 typedef void (__fastcall *MpDoorMove_t)(void *door, void *edx, int at_once, void *script);
+typedef void (__fastcall *MpPoolSize_t)(void *pool, void *edx, DWORD count, DWORD lasting);
+
+#define MP_POOL_SIZE 0x00565BC0u        /* a static pool's places: thiscall (count, lasting); the level's StaticPools */
+static MpPoolSize_t mp_real_pool_size;
+static void *install_detour(DWORD address, const BYTE *expected, SIZE_T length, void *hook);
+
+/* the level sets its pools' sizes (0x4CF2C0): in a session, room for the other players' characters (mpg_pool_size) */
+static void __fastcall mp_pool_size(void *pool, void *edx, DWORD count, DWORD lasting)
+{
+    DWORD size = mpg_pool_size(count, lasting != 0);
+    if (size != count) {
+        const char *name = *(const char **)((BYTE *)pool + 0x28);
+        logm("multiplayer: %s pool %lu places, %lu in this session", name && !IsBadStringPtrA(name, 64) ? name : "a",
+             count, size);
+    }
+    mp_real_pool_size(pool, edx, size, lasting);
+}
 
 static float mp_point[4];
 static char mp_script[MAX_PATH], mp_name[64], mp_model[64];
@@ -197,6 +214,12 @@ static void mp_start(void)
         return;
     }
     lstrcpynA(mpg.status_path, path, sizeof mpg.status_path);
+    {
+        static const BYTE pool_size[] = { 0x56, 0x57, 0x8B, 0x7C, 0x24, 0x10 };
+        mp_real_pool_size = (MpPoolSize_t)install_detour(MP_POOL_SIZE, pool_size, sizeof pool_size, mp_pool_size);
+        if (!mp_real_pool_size)
+            mpg_say("the level's animation pools keep their sizes: the game's code isn't as expected");
+    }
     /* straight into the level: no intro videos; mpg_frame starts the level once the main menu shows */
     write_code((void *)MP_VIDEO_JUMP, skip, sizeof skip);
     logm("multiplayer: %s as %s, level %s", cfg.role == MP_HOST ? "hosting" : "joining", cfg.name, cfg.level);

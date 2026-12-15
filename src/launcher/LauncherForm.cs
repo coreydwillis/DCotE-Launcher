@@ -1746,6 +1746,8 @@ namespace CoCHD
                     Application.DoEvents();
                     System.Threading.Thread.Sleep(100);
                 }
+                if (session != null && game != null)
+                    CheckSessionTaken(game);
                 Close();
             }
             catch (Exception ex)

@@ -484,8 +484,8 @@ def _multiplayer(page: Page):
     join = button("Join", lambda: win.start_multiplayer("join", name.get_text(), address.get_text()))
     note = Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"])
     page.add(group("", "Up to 4 players, on a local network or over the internet. Everyone starts in 01 House and sees the "
-                       "others walk around. The story, enemies and doors are not shared yet."
-                       " After Host or Join, the game shows its main menu for a moment and then goes into 01 House by itself: don't choose anything there."),
+                       "others walk around. Doors and deaths are shared; the rest of the story isn't yet."
+                       " After Host, the game waits at its main menu until another player joins, then both go into 01 House together: don't choose anything in the menu."),
              group("", "", name, address),
              group("", "", action("Play Together", (f"Your address: {', '.join(mine)}. " if mine else "")
                                   + f"Hosting uses UDP port {tools.MULTIPLAYER_PORT}: a firewall must let it in.", join, host)))

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -66,7 +68,7 @@ namespace CoCHD
             var prefs = ReadKeyValues(MultiplayerPrefs);
             string value;
             var addresses = LocalAddresses();
-            Note(p, ref y, "Up to 4 players, on a local network or over the internet. Everyone starts in 01 House and sees the others walk around. The story, enemies and doors are not shared yet. After Host or Join, the game shows its main menu for a moment and then goes into 01 House by itself: don't choose anything there.");
+            Note(p, ref y, "Up to 4 players, on a local network or over the internet. Everyone starts in 01 House and sees the others walk around. Doors and deaths are shared; the rest of the story isn't yet. After Host, the game waits at its main menu until another player joins, then both go into 01 House together: don't choose anything in the menu.");
             string last = LastMultiplayerStart();
             if (last != null)
                 Note(p, ref y, last);
@@ -220,7 +222,57 @@ namespace CoCHD
             session.Append("name=").Append(name).Append('\n');
             session.Append("level=01_HOUSE\n");
             session.Append("created=").Append((long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds).Append('\n');
+            lastHosting = hosting;
             Play(session.ToString(), false);
+        }
+
+        bool lastHosting;
+
+        /// <summary>
+        /// CoCHD.asi reads the session file as the game starts, and deletes it. Once, the first Host after an update
+        /// started the game without CoCHD.asi: none of the launcher's settings and no session. If the file is still
+        /// there after half a minute, the player is told to start again, and what the game had loaded goes to
+        /// Engine\multiplayer-start.log, to find out why.
+        /// </summary>
+        void CheckSessionTaken(Process game)
+        {
+            string engine = Path.Combine(dir, Game.EngineDir), file = Path.Combine(engine, "multiplayer-session.txt");
+            var until = DateTime.Now.AddSeconds(30);
+            while (File.Exists(file) && !game.HasExited && DateTime.Now < until)
+            {
+                Application.DoEvents();
+                System.Threading.Thread.Sleep(200);
+            }
+            if (!File.Exists(file))
+                return;
+            bool running = !game.HasExited;
+            var log = new StringBuilder();
+            log.Append("Multiplayer start, ").Append(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture))
+               .Append(": the game ").Append(running ? "ran" : "had closed").Append(" 30 seconds after it started, and hadn't read multiplayer-session.txt.\r\n");
+            log.Append("Launcher ").Append(Version.Text).Append(", game ").Append(Path.Combine(dir, Game.Exe)).Append("\r\n");
+            foreach (var f in new[] { @"Engine\dinput8.dll", @"Engine\scripts\CoCHD.asi" })
+            {
+                var path = Path.Combine(dir, f);
+                log.Append(f).Append(": ").Append(File.Exists(path) ? new FileInfo(path).Length + " bytes, " +
+                    File.GetLastWriteTime(path).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) : "missing").Append("\r\n");
+            }
+            if (running)
+            {
+                log.Append("Loaded by the game:\r\n");
+                foreach (var m in NativeMethods.ModulesOf(game))
+                    log.Append("  ").Append(m).Append("\r\n");
+            }
+            try
+            {
+                File.WriteAllText(Path.Combine(engine, "multiplayer-start.log"), log.ToString(), new UTF8Encoding(false));
+                File.Delete(file);
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            if (running)
+                MessageDialog.Show(null, Text, "The game started without the launcher's changes, so multiplayer couldn't start. " +
+                    "Close the game, open the launcher and click " + (lastHosting ? "Host" : "Join") + " again.\n\n" +
+                    "What the game had loaded is in Engine\\multiplayer-start.log. Please attach it to a report.", Severity.Warning);
         }
 
         /// <summary>Writes the session for the game, or with null deletes one left from an earlier start.</summary>

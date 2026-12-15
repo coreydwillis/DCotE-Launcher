@@ -142,6 +142,10 @@ Notes
 
 Versions
 --------
+  0.6.2  Multiplayer shares doors and characters who die. The host waits at the main
+         menu until another player joins, so both start together. Other players move
+         evenly over Wi-Fi. A crash in the hatch scene of 01 House is fixed. Players
+         need 0.6.2 on every computer.
   0.6.1  Multiplayer shares where each player looks: another player's character turns
          there when standing. The host shows as Jack. Loading screens aren't held in
          multiplayer. Players need 0.6.1 on every computer.

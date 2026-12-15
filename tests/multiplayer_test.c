@@ -383,7 +383,7 @@ static void g_kill(uint32_t c)
 static void test_game(void)
 {
     static MpNet other;
-    MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move, g_teleport, g_start, say, g_wake, g_fail, g_view };
+    MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move, g_teleport, g_start, say, g_wake, g_fail, g_view, NULL, NULL };
     MpConfig hc = config(MP_HOST, 39844, "Host"), jc = config(MP_JOIN, 39844, "Guest");
     MpState s;
     uint32_t now = 10000;
@@ -573,7 +573,7 @@ static void test_session_file(void)
 static void test_join_wait(void)
 {
     static MpNet host;
-    MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move, g_teleport, g_start, say, g_wake, g_fail, g_view };
+    MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move, g_teleport, g_start, say, g_wake, g_fail, g_view, NULL, NULL };
     MpConfig jc = config(MP_JOIN, 39850, "Guest"), hc = config(MP_HOST, 39851, "Host");
     uint32_t now = 50000, menu;
     int k;

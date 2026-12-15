@@ -21,7 +21,7 @@ Each game starts the way **Play** does, with the player's own settings, fixes, k
 
 Known limits:
 
-- Only movement and where each player looks are shared. Doors, items, enemies and the story run on each computer on its own.
+- Movement, where each player looks, characters who die and doors that open or close are shared (see The Shared World). Items, triggers and the rest of the story run on each computer on its own.
 - Another player's character turns to where that player looks, but its head doesn't look up or down.
 - Other players only show in 01 House, which has a character script that is safe for them.
 - The game goes on when its window isn't in front, so the others don't lose that player. The pause menu doesn't open by itself then: press Escape for it.
@@ -60,6 +60,27 @@ Every start with Host or Join writes `multiplayer.log` next to the game's `CoCMa
 7. Before Join, the launcher sends a PING (`MSG_PING`, an empty body with session 0) to the host's port for up to 3 seconds. The host answers with a PONG: its player count and level. A PING joins nobody. A PING of another protocol version is answered with the version refusal, so the launcher can say why.
 8. In a session the game runs without the focus. Its window procedure (`0x406910`) would pause the game on WM_ACTIVATEAPP and clear the active flag at `0x6C8074`, after which it stops drawing frames; the Windows hook and DCotE Recomp (a patch at `0x40694E`) pass that message on as "active". If the flag is clear anyway (a game started behind another window), the frame code sends WM_ACTIVATEAPP itself, with the window at `0x6C8044`.
 9. Positions are only used once the game has placed the player: in a level's first frames a character is at 0 0 0, and a character put there crashes the game. Distances for following are on the ground (x and y), since a character's position is about 130 units above the player's.
+
+### The Shared World
+
+Players should be in the same world: an enemy killed in one game is dead in every game, and a door opened in one is open in every one. Each game still runs the level's scripts itself. What must match is kept as a table of facts, each a type, a key and a value:
+
+| Type | Key | Value | Seen here | Made to happen here |
+|---|---|---|---|---|
+| Dead | `01_HOUSE/Police2`: the level and the name `AddCharacter` gave | 1 | Byte 0 of the character's `CoCCharacterDeath` (`character+0x1A0`) is set | `CoCCharacterDeath` (`0x59B240`), as the script function `Kill` (`0x5B8620`) does. A death is never undone |
+| Door | `01_HOUSE/HOUSE_BACKDOOR_01`: the level and the door's object name | 1 open, 0 closed | The door's `+0xA4`: 0 closed, 1 open, other values on its way | The door's `+0x50` (open) or `+0x54` (close), as `SetDoorOpen` (`0x5F5D30`) does, with no script to wake |
+| Int, Float | A script global's name | Its value | Not yet | Not yet |
+
+How it stays the same:
+
+1. Every fact is a state, not a change. Setting a fact to the value it has does nothing, so a level script that runs on every computer, and kills the same character or opens the same door on each, sends nothing and moves nothing twice.
+2. The host keeps the table and numbers every change. Each player is sent every fact numbered after the last one it answered for (`MSG_WORLD`, 8 facts a datagram), again every 200 ms until it answers (`MSG_WORLD_ACK`). A lost datagram is sent again, and a player who joins late gets the whole table.
+3. A player's own changes go to the host the same way (`MSG_WORLD_SET`). The host gives them numbers of its own and passes them on to the others. Until the player's copy of the table has the change, it counts as that player's, so the game doesn't undo it.
+4. The newest change wins. The host decides what is newest.
+5. The game compares itself with the table 10 times a second (`mpg_world` in `mp_game.h`). A door remembers the state it was last seen in, so a door this player opened is a change to share, and a door that differs from the table without having moved here is a change from another player. A door this code moved is left alone for a second while it swings.
+6. The level's doors are found by name in the level's objects (`0x7A4E98`, which `0x4FD170` returns): a map of name to number at `+0xC` and of number to object at `+4`, both MSVC `std::map`. A door that opens has the virtual table `0x6908B0`; fake doors and other objects named `..._DOOR` don't.
+
+Not shared yet: script globals, items picked up, triggers and use points, a character's health, a death played by a script without `CoCCharacterDeath` (some story deaths), and the player's own death. Each is a new type in the same table: a way to see it in the game and a way to make it happen.
 
 ### Testing
 

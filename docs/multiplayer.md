@@ -10,7 +10,7 @@ A first test of playing together, in every launcher: Windows, macOS and Linux pl
 2. One player clicks **Host**. The launcher shows that computer's address.
 3. The others type that address and click **Join**.
 
-Each game starts the way **Play** does, with the player's own settings, fixes, key bindings and mods. It skips the intro videos and goes straight to 01 House. Other players show as police officers that walk and run where those players are.
+Each game starts the way **Play** does, with the player's own settings, fixes, key bindings and mods. It skips the intro videos, shows the main menu for a moment and goes into 01 House by itself: don't choose anything in the menu. Other players show as police officers that walk and run where those players are.
 
 | Need | Detail |
 |---|---|
@@ -23,7 +23,8 @@ Known limits:
 
 - Only movement is shared. Doors, items, enemies and the story run on each computer on its own.
 - Other players only show in 01 House, which has a character script that is safe for them.
-- On macOS the game pauses when its window isn't in front, and the others then see that player stop. After more than 5 seconds the player leaves the game and joins again when it goes on.
+- The game goes on when its window isn't in front, so the others don't lose that player. The pause menu doesn't open by itself then: press Escape for it.
+- Everyone starts on the same spot, so at first the others stand where you stand.
 - Other players don't turn to where that player looks: they face the way they last walked.
 - The first time a computer hosts, Windows asks to let the game through its firewall and macOS asks to allow incoming connections. Allow it, or nobody can join.
 
@@ -40,8 +41,15 @@ Known limits:
 1. The launcher writes `Engine/multiplayer-session.txt`: host or join, the address, the name and the level. Then it starts the game. The game reads the file and deletes it, so the next start is a normal game. A file older than 10 minutes is left alone.
 2. Once the main menu has been on the screen for a second, the game starts the level. The frame code reads the menu on the screen from the menu manager (`0x6C8590`, which is `0x6C8560` + `0x30`) and starts the level by name with `0x40EA10` on the menu manager from `0x40FED0`, as the game's own level select does (menu action 2). No hook in the menu code is needed. (`0x40EB30` is Load Game: its second value is a save slot.)
 3. Every frame, the player's position goes to the others 20 times a second. The host gives each player a slot and passes every state on to the others, so players only need to reach the host. A player silent for 5 seconds is gone; if it comes back, the host tells it to join again. A player of another protocol version is refused, and is told why. Datagrams of the wrong size, version or session, or with numbers that aren't finite, are dropped, and at most 256 are read a frame.
-4. Another player is a character made the way a level script makes one: `CreateModel` (`0x5C9BF0`), `AddCharacter` (`0x5C9B20`) and `ActivateCharacter` (`0x5C9960`), with 01 House's `Stage1Hybrids.hfs` as its startup script. It's moved with the call behind `MoveToPositionWithoutSuspend` (`0x5BD970` on the character's mover), so the game animates it. It's teleported (`0x5BD5F0`) when it falls 600 units behind, or stays in one place for 3 seconds while the player is more than 150 units away. If the level's models are cleared (the count at `0x8AAE08` goes down), the model is made again; a level with 50 models already gets none. It's shown 100 ms in the past, between the two newest positions, so it moves smoothly.
+4. Another player is a character made the way a level script makes one: `CreateModel` (`0x5C9BF0`), `AddCharacter` (`0x5C9B20`) and `ActivateCharacter` (`0x5C9960`), with 01 House's `Stage1Hybrids.hfs` as its startup script. It's moved with the call behind `MoveToPositionWithoutSuspend` (`0x5BD970` on the character's mover), so the game animates it. It gets a new order when its player has gone 120 units from the last one, aimed 0.6 seconds ahead, and runs when it is more than 120 units behind. It's teleported (`0x5BD5F0`) when it falls 600 units behind, is 400 units higher or lower (another floor), or stays in one place for 3 seconds while the player is more than 150 units away. If the level's models are cleared (the count at `0x8AAE08` goes down), the model is made again; a level with 50 models already gets none. It's shown 100 ms in the past, between the two newest positions, so it moves smoothly.
 5. The game writes `Engine/multiplayer-status.txt` about once a second: waiting, starting, playing, refused or failed, and the players.
+6. In a session the game runs without the focus. Its window procedure (`0x406910`) would pause the game on WM_ACTIVATEAPP and clear the active flag at `0x6C8074`, after which it stops drawing frames; the Windows hook and DCotE Recomp (a patch at `0x40694E`) pass that message on as "active". If the flag is clear anyway (a game started behind another window), the frame code sends WM_ACTIVATEAPP itself, with the window at `0x6C8044`.
+7. Positions are only used once the game has placed the player: in a level's first frames a character is at 0 0 0, and a character put there crashes the game. Distances for following are on the ground (x and y), since a character's position is about 130 units above the player's.
+
+### Testing
+
+- `tests/multiplayer_test.c` checks the protocol over real sockets and the game logic against a stand-in for the game. CI runs it on Windows, macOS and Linux.
+- `tests/multiplayer_bot.c` is a player without a game: it joins a host (`multiplayer_bot 127.0.0.1 60`) and walks the street of 01 House back and forth. The host's log (`Log=1`) shows where its character is every 5 seconds and how far from the bot, so following can be checked with one game. Two copies of the game also run side by side on one Windows PC, one hosting and one joining `127.0.0.1`.
 
 ### What Other Projects Do
 

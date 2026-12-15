@@ -351,7 +351,7 @@ static void test_game(void)
         pause_ms(2);
         mpg_frame(now);
     }
-    CHECK(moves >= 3, "the character walks after the other player");
+    CHECK(moves >= 2, "the character walks after the other player, with a new order every MPG_REORDER_DIST");
     CHECK(last_point[0] > 300, "towards where that player is going");
     /* the other player is far away: teleport */
     k = teleports;

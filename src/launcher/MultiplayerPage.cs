@@ -65,7 +65,7 @@ namespace CoCHD
             var prefs = ReadKeyValues(MultiplayerPrefs);
             string value;
             var addresses = LocalAddresses();
-            Note(p, ref y, "Up to 4 players, on a local network or over the internet. Everyone starts in 01 House and sees the others walk around. The story, enemies and doors are not shared yet.");
+            Note(p, ref y, "Up to 4 players, on a local network or over the internet. Everyone starts in 01 House and sees the others walk around. The story, enemies and doors are not shared yet. After Host or Join, the game shows its main menu for a moment and then goes into 01 House by itself: don't choose anything there.");
             string last = LastMultiplayerStart();
             if (last != null)
                 Note(p, ref y, last);

@@ -19,7 +19,8 @@ struct MultiplayerPage: View {
         Form {
             Section {
                 Text("Up to 4 players, on a local network or over the internet. Everyone starts in 01 House and sees the " +
-                     "others walk around. The story, enemies and doors are not shared yet.")
+                     "others walk around. The story, enemies and doors are not shared yet." +
+                     " After Host or Join, the game shows its main menu for a moment and then goes into 01 House by itself: don't choose anything there.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if let last = lastStart {

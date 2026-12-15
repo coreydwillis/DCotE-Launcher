@@ -2396,6 +2396,10 @@ static LRESULT CALLBACK Hook_WndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp)
     }
     if ((msg == WM_ACTIVATEAPP && !wp) || msg == WM_DESTROY)
         rumble_frame(FALSE);
+    /* in a multiplayer session the game goes on in the background: without focus it would pause and stop drawing
+     * frames (0x406910 clears its active flag at 0x6C8074), so the others would lose this player */
+    if (msg == WM_ACTIVATEAPP && !wp && mpg.on)
+        wp = 1;
     if (msg == WM_WINDOWPOSCHANGING && window_rect.right > window_rect.left) {
         WINDOWPOS *pos = (WINDOWPOS *)lp;
         /* minimising (Alt+Tab away) and dragging in Window mode stay allowed; any other move or resize is pinned */

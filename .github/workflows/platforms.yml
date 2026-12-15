@@ -87,7 +87,7 @@ jobs:
               --theme $theme --demo "$RUNNER_TEMP/demo-game" --snapshot "$RUNNER_TEMP/shots" 2>&1 | tee -a "$RUNNER_TEMP/launcher.txt"
           done
           ls -l "$RUNNER_TEMP/shots"
-          test "$(ls "$RUNNER_TEMP/shots" | wc -l)" -eq 20
+          test "$(ls "$RUNNER_TEMP/shots" | wc -l)" -eq 22
           # Python goes on after an error in a handler, and GTK after a wrong call
           ! grep -E "Traceback|CRITICAL" "$RUNNER_TEMP/launcher.txt"
       - name: Uninstall
@@ -159,7 +159,7 @@ jobs:
           case "$out" in *"error Engine/CoCMainWin32.exe is not the GOG release"*) ;; *) exit 1 ;; esac
           timeout 180 xvfb-run -a -s "-screen 0 1280x900x24" dbus-run-session flatpak run --user --env=GSK_RENDERER=cairo --env=GDK_BACKEND=x11 \
             "$ID" --theme dark --demo "$HOME/Games/demo" --snapshot "$HOME/Games/shots" 2>&1 | tee launcher.txt
-          test "$(ls "$HOME/Games/shots" | wc -l)" -eq 10
+          test "$(ls "$HOME/Games/shots" | wc -l)" -eq 11
           ! grep -E "Traceback|CRITICAL" launcher.txt
       - uses: actions/upload-artifact@v7
         with:
@@ -275,7 +275,7 @@ jobs:
             kill $pid 2>/dev/null || true
           done
           ls -l "$RUNNER_TEMP/shots"
-          test "$(ls "$RUNNER_TEMP/shots" | wc -l)" -eq 24
+          test "$(ls "$RUNNER_TEMP/shots" | wc -l)" -eq 26
       - uses: actions/upload-artifact@v7
         with:
           name: macos-app

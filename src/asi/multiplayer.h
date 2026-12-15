@@ -50,6 +50,12 @@ static void mp_start_level(const char *level)
     ((MpStartLevel_t)0x0040EA10)(((MpGame_t)0x0040FED0)(), NULL, copy);
 }
 static void mp_log(const char *text) { logm("multiplayer: %s", text); }
+static void mp_wake(void)
+{
+    HWND w = *(HWND *)0x006C8044;   /* the game's application (0x6C8040) +4: its window */
+    if (w)
+        SendMessageA(w, WM_ACTIVATEAPP, TRUE, 0);
+}
 
 /* each frame, after the game has shown it */
 static void mp_frame(void)
@@ -125,6 +131,7 @@ static void mp_start(void)
     ops.activate = mp_activate;
     ops.deactivate = mp_deactivate;
     ops.move_to = mp_move_to;
+    ops.wake = mp_wake;
     ops.teleport = mp_teleport;
     ops.start_level = mp_start_level;
     ops.log = mp_log;

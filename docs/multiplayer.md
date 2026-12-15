@@ -6,7 +6,7 @@ This is the design for private cross-platform multiplayer in Call of Cthulhu: Da
 
 A first test of playing together, in every launcher: Windows, macOS and Linux players can join each other.
 
-1. Open the launcher. On Windows, the Multiplayer Preview section is on the Game page. On macOS and Linux, click **Multiplayer** in the toolbar.
+1. Open the launcher and go to the **Multiplayer (Preview)** page in the sidebar. It is the same page on Windows, macOS and Linux.
 2. One player clicks **Host**. The launcher shows that computer's address.
 3. The others type that address and click **Join**.
 
@@ -38,7 +38,7 @@ Known limits:
 | Launchers | `src/launcher/MultiplayerPage.cs`, `platforms/linux/.../window.py`, `platforms/macos/.../MainView.swift` |
 
 1. The launcher writes `Engine/multiplayer-session.txt`: host or join, the address, the name and the level. Then it starts the game. The game reads the file and deletes it, so the next start is a normal game. A file older than 10 minutes is left alone.
-2. After the main menu is set up, the game starts the level. The menu's set-up function is in the vtable slot at `0x69C8A8`; the level starts with `0x40EB30` on the game object from `0x40FED0`.
+2. Once the main menu has been on the screen for a second, the game starts the level. The frame code reads the menu on the screen from the menu manager (`0x6C8590`, which is `0x6C8560` + `0x30`) and starts the level by name with `0x40EA10` on the menu manager from `0x40FED0`, as the game's own level select does (menu action 2). No hook in the menu code is needed. (`0x40EB30` is Load Game: its second value is a save slot.)
 3. Every frame, the player's position goes to the others 20 times a second. The host gives each player a slot and passes every state on to the others, so players only need to reach the host. A player silent for 5 seconds is gone; if it comes back, the host tells it to join again. A player of another protocol version is refused, and is told why. Datagrams of the wrong size, version or session, or with numbers that aren't finite, are dropped, and at most 256 are read a frame.
 4. Another player is a character made the way a level script makes one: `CreateModel` (`0x5C9BF0`), `AddCharacter` (`0x5C9B20`) and `ActivateCharacter` (`0x5C9960`), with 01 House's `Stage1Hybrids.hfs` as its startup script. It's moved with the call behind `MoveToPositionWithoutSuspend` (`0x5BD970` on the character's mover), so the game animates it. It's teleported (`0x5BD5F0`) when it falls 600 units behind, or stays in one place for 3 seconds while the player is more than 150 units away. If the level's models are cleared (the count at `0x8AAE08` goes down), the model is made again; a level with 50 models already gets none. It's shown 100 ms in the past, between the two newest positions, so it moves smoothly.
 5. The game writes `Engine/multiplayer-status.txt` about once a second: waiting, starting, playing, refused or failed, and the players.

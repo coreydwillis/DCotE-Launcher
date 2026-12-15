@@ -62,16 +62,7 @@ struct WorkView: View {
 }
 
 struct MainView: View {
-    /// a host address to join: a name or an IP address, with nothing the session file can't hold
-    static func usable(_ address: String) -> Bool {
-        let target = address.trimmingCharacters(in: .whitespaces)
-        return !target.isEmpty && !target.contains { $0.isWhitespace || $0 == "=" }
-    }
-
     @Environment(LauncherModel.self) private var model
-    @State private var multiplayer = false
-    @AppStorage("multiplayerName") private var playerName = NSFullUserName()
-    @AppStorage("multiplayerAddress") private var hostAddress = ""
 
     var body: some View {
         @Bindable var model = model
@@ -84,14 +75,6 @@ struct MainView: View {
             PageView(page: model.page ?? .display)
                 .navigationTitle(t((model.page ?? .display).titleKey))
                 .toolbar {
-                    if model.demo == nil {
-                        ToolbarItem(placement: .automatic) {
-                            Button("Multiplayer", systemImage: "person.2") {
-                                multiplayer = true
-                            }
-                            .disabled(!model.canPlay)
-                        }
-                    }
                     ToolbarItem(placement: .automatic) {
                         // a toolbar leaves out the toggle's own label, and draws its border right around the switch
                         HStack(spacing: 8) {
@@ -114,36 +97,6 @@ struct MainView: View {
                         .disabled(!model.canPlay)
                         .help(Recomp.included ? t("btn_play") : t("mac_play_later"))
                     }
-                }
-                .sheet(isPresented: $multiplayer) {
-                    VStack(alignment: .leading, spacing: 14) {
-                        Text("Multiplayer Preview").font(.headline)
-                        Text("Up to 4 players, on a local network or over the internet. The game starts in 01 House. " +
-                             "Hosting uses UDP port \(Recomp.multiplayerPort): when macOS asks, allow incoming connections.")
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        let mine = Recomp.localAddresses()
-                        if !mine.isEmpty {
-                            Text("Your address: \(mine.joined(separator: ", "))").textSelection(.enabled)
-                        }
-                        TextField("Player name", text: $playerName)
-                        TextField("Host address (to join)", text: $hostAddress)
-                        HStack {
-                            Button(t("btn_cancel"), role: .cancel) { multiplayer = false }
-                            Spacer()
-                            Button("Join") {
-                                multiplayer = false
-                                model.play(session: Recomp.multiplayerSession(role: "join", name: playerName,
-                                                                              address: hostAddress.trimmingCharacters(in: .whitespaces)))
-                            }
-                            .disabled(!Self.usable(hostAddress))
-                            Button("Host") {
-                                multiplayer = false
-                                model.play(session: Recomp.multiplayerSession(role: "host", name: playerName, address: ""))
-                            }
-                            .keyboardShortcut(.defaultAction)
-                        }
-                    }.padding(20).frame(width: 380)
                 }
         }
     }

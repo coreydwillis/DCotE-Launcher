@@ -24,6 +24,7 @@ PAGES = [
     ("accessibility", "nav_access", "preferences-desktop-accessibility-symbolic", False),
     ("cheats", "nav_cheats", "starred-symbolic", True),
     ("mods", "nav_mods", "application-x-addon-symbolic", True),
+    ("multiplayer", "nav_multiplayer", "network-workgroup-symbolic", False),
 ]
 
 
@@ -467,5 +468,39 @@ def _pack_row(win, index: int, pack) -> Adw.ExpanderRow:
     return row
 
 
+# ---- multiplayer ----
+
+def _multiplayer(page: Page):
+    """Host or Join start the game as Play does, with a session file that takes it straight to 01 House
+    (docs/multiplayer.md). The same page, with the same fields, is in the Windows and macOS launchers."""
+    win = page.win
+    prefs = win.multiplayer_prefs()
+    mine = tools.local_addresses()
+    name = Adw.EntryRow(title="Player Name")
+    name.set_text(prefs.get("name") or GLib.get_user_name())
+    address = Adw.EntryRow(title="Host Address")
+    address.set_text(prefs.get("address", ""))
+    host = button("Host", lambda: win.start_multiplayer("host", name.get_text(), address.get_text()), style="suggested-action")
+    join = button("Join", lambda: win.start_multiplayer("join", name.get_text(), address.get_text()))
+    note = Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"])
+    page.add(group("", "Up to 4 players, on a local network or over the internet. Everyone starts in 01 House and sees the "
+                       "others walk around. The story, enemies and doors are not shared yet."),
+             group("", "", name, address),
+             group("", "", action("Play Together", (f"Your address: {', '.join(mine)}. " if mine else "")
+                                  + f"Hosting uses UDP port {tools.MULTIPLAYER_PORT}: a firewall must let it in.", join, host)))
+    last_group = group("", "", note)
+    page.add(last_group)
+
+    def refresh():
+        host.set_sensitive(win.can_play)
+        join.set_sensitive(win.can_play)
+        last = win.last_multiplayer_start()
+        note.set_label(last or "")
+        last_group.set_visible(bool(last))
+
+    page.rows.on_refresh(refresh)
+
+
 BUILDERS = {"display": _display, "graphics": _graphics, "sound": _sound, "mouse-keyboard": _mouse_keyboard, "controller": _controller,
-            "game": _game, "accessibility": _accessibility, "cheats": _cheats, "mods": _mods}
+            "game": _game, "accessibility": _accessibility, "cheats": _cheats, "mods": _mods,
+            "multiplayer": _multiplayer}

@@ -245,9 +245,12 @@ static uint8_t mem[MEM_SIZE + 0x1000];
 static uint8_t bodies[MPG_CHAR_COUNT][0x20];
 static int models, adds, activations, moves, teleports, started;
 static float last_point[3];
+static uint32_t menu_shown;
 
 static uint8_t *addr(uint32_t a)
 {
+    if (a == MPG_MENU_SHOWN)
+        return (uint8_t *)&menu_shown;
     if (a >= BODY_BASE && a < BODY_BASE + MPG_CHAR_COUNT * 0x20)
         return &bodies[0][0] + (a - BODY_BASE);
     if (a >= MEM_BASE && a < MEM_BASE + MEM_SIZE + 0x1000)
@@ -296,7 +299,7 @@ static void g_teleport(uint32_t mover, uint32_t point)
     memcpy(last_point, addr(point), 12);
     g_set_pos((int)(mover - 0x00700000u), last_point[0], last_point[1]);
 }
-static void g_start(const char *level) { started = !strcmp(level, "01_HOUSE"); }
+static void g_start(const char *level) { started += !strcmp(level, "01_HOUSE") ? 1 : 100; }
 
 static void test_game(void)
 {
@@ -309,9 +312,21 @@ static void test_game(void)
 
     memset(mem, 0, sizeof mem);
     CHECK(mpg_begin(&ops, &hc), "a session starts");
-    mpg_menu_ready();
-    mpg_menu_ready();
-    CHECK(started, "the main menu goes straight to the level, once");
+    mpg_frame(now);
+    now += 2000;
+    mpg_frame(now);
+    CHECK(!started, "no level starts before a menu is on the screen");
+    menu_shown = 0x12345678u;
+    mpg_frame(now);
+    now += MPG_MENU_WAIT_MS / 2;
+    mpg_frame(now);
+    CHECK(!started, "nor while the main menu has been there for less than a second");
+    now += MPG_MENU_WAIT_MS;
+    mpg_frame(now);
+    now += 100;
+    mpg_frame(now);
+    CHECK(started == 1, "then the session's level starts, once");
+    menu_shown = 0;
     mp_open(&other, &jc, say);
     g_wr32(MPG_PLAYER_SLOT, 0);
     g_make(0, 1);

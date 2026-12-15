@@ -36,6 +36,7 @@
 #define MPG_FAR 600.0f                /* further than this: teleport */
 #define MPG_RUN 260.0f                /* faster than this, in units a second: run */
 #define MPG_SESSION_AGE 600           /* a session file older than this many seconds is left */
+#define MPG_BUILD 0x43F60CACu         /* the 1.0(A) exe's link time: GOG, Steam and DCoTE Recomp, which is made from it */
 
 typedef struct {
     uint32_t (*rd32)(uint32_t at);
@@ -73,6 +74,9 @@ typedef struct {
     uint32_t last_pos_time;
     MpVec vel;
     uint32_t last_log;
+    uint32_t last_seen;         /* when the player was last in a level */
+    char status_path[512];      /* where the launcher reads how the session is going */
+    uint32_t last_status;
 } MpSession;
 
 static MpSession mpg;
@@ -108,7 +112,7 @@ static int mpg_read_session(const char *path, MpConfig *cfg, char *why, size_t w
         return 0;
     memset(cfg, 0, sizeof *cfg);
     cfg->port = MP_PORT;
-    cfg->build = 1;
+    cfg->build = MPG_BUILD;
     snprintf(cfg->level, sizeof cfg->level, "01_HOUSE");
     snprintf(cfg->name, sizeof cfg->name, "Player");
     while (fgets(line, sizeof line, f)) {
@@ -331,6 +335,41 @@ static void mpg_drive(int slot, const MpState *s, uint32_t now)
     r->ordered_run = run;
 }
 
+/* ---- the status file ------------------------------------------------------------------------ */
+
+/* Written about once a second, for the launcher to show: state=starting, waiting (for the host), playing, refused or
+ * lost; players=<number>; then a line per player, player<slot>=<name>. */
+static void mpg_write_status(uint32_t now, int in_level)
+{
+    FILE *f;
+    int i;
+    const char *state;
+    if (!mpg.status_path[0] || (now - mpg.last_status < 1000 && mpg.last_status))
+        return;
+    mpg.last_status = now;
+    if (mpg.net.refused)
+        state = "refused";
+    else if (mpg.net.slot < 0)
+        state = "waiting";
+    else if (!in_level)
+        state = "starting";
+    else
+        state = "playing";
+    f = fopen(mpg.status_path, "w");
+    if (!f)
+        return;
+    fprintf(f, "state=%s\nrole=%s\nslot=%d\nplayers=%d\n", state, mpg.net.cfg.role == MP_HOST ? "host" : "join",
+            mpg.net.slot, mp_players(&mpg.net));
+    if (mpg.net.refused)
+        fprintf(f, "reason=%s\n", mpg.net.refused == REFUSE_FULL ? "full" : mpg.net.refused == REFUSE_BUILD ? "version" : "level");
+    for (i = 0; i < MP_MAX_PLAYERS; i++)
+        if (i == mpg.net.slot)
+            fprintf(f, "player%d=%s\n", i, mpg.net.cfg.name);
+        else if (mpg.net.peers[i].used)
+            fprintf(f, "player%d=%s\n", i, mpg.net.peers[i].name);
+    fclose(f);
+}
+
 /* ---- each frame ------------------------------------------------------------------------------ */
 
 static void mpg_frame(uint32_t now)
@@ -361,8 +400,13 @@ static void mpg_frame(uint32_t now)
         state = &mine;
         if (!mpg.level_since)
             mpg.level_since = now ? now : 1;
+        mpg.last_seen = now;
+    } else if (mpg.level_since && now - mpg.last_seen > 1000) {
+        /* no player for a second: a new level is loading, and its characters are new */
+        mpg_new_level();
     }
     mp_update(&mpg.net, state, now);
+    mpg_write_status(now, state != NULL);
     if (state && now - mpg.last_log >= 5000) {
         mpg.last_log = now;
         mpg_say("%d players. Here %.0f %.0f %.0f, speed %.0f", mp_players(&mpg.net), mine.pos.x, mine.pos.y, mine.pos.z,

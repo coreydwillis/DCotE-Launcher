@@ -46,7 +46,7 @@ Write-Host "== bundling $dcotemodVersion"
 # --- CoCHD.asi ----------------------------------------------------------------------------------
 Write-Host '== CoCHD.asi'
 Invoke-Checked 'CoCHD.asi' {
-    cmd /c "call `"$vcvars`" >nul 2>nul && cd /d `"$obj`" && rc /nologo /fo cochd.res `"$src\asi\cochd.rc`" && cl /nologo /W3 /WX /O1 /LD /GS- /MT /D_CRT_SECURE_NO_WARNINGS `"$src\asi\cochd.c`" cochd.res /link winmm.lib user32.lib kernel32.lib shell32.lib setupapi.lib hid.lib /OUT:CoCHD.asi"
+    cmd /c "call `"$vcvars`" >nul 2>nul && cd /d `"$obj`" && rc /nologo /fo cochd.res `"$src\asi\cochd.rc`" && cl /nologo /W3 /WX /O1 /LD /GS- /MT /D_CRT_SECURE_NO_WARNINGS `"$src\asi\cochd.c`" cochd.res /link winmm.lib user32.lib kernel32.lib shell32.lib setupapi.lib hid.lib ws2_32.lib /OUT:CoCHD.asi"
 }
 
 # Mod Studio compares the numeric Windows file version when updating the shared hook.

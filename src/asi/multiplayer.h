@@ -1,0 +1,157 @@
+/* Multiplayer preview, for the Windows game: connects src/multiplayer to the game's own functions. See
+ * docs/multiplayer.md. Off unless the launcher wrote a session file (Engine\multiplayer-session.txt) for this start. */
+#include "../multiplayer/mp_game.h"
+
+#define MP_REGISTRY 0x008AAE10u
+#define MP_MENU_INIT_SLOT 0x0069C8A8u   /* the main menu's set-up function, in its vtable */
+#define MP_MENU_INIT 0x00586E60u
+#define MP_VIDEO_JUMP 0x004B2364u       /* jne: past the intro videos when SkipVideos is on */
+
+typedef void (__fastcall *MpMenuInit_t)(void *menu, void *edx);
+typedef void (__fastcall *MpCreateModel_t)(void *registry, void *edx, const char *name, int type, int variant);
+typedef int32_t (__fastcall *MpAddCharacter_t)(void *registry, void *edx, int player, const char *name, const char *script, const char *model);
+typedef void (__fastcall *MpById_t)(void *registry, void *edx, int32_t id);
+typedef void (__fastcall *MpMoveTo_t)(void *mover, void *edx, void *point, int run, int a, int ctx, int suspend, int b, int c);
+typedef void (__fastcall *MpTeleport_t)(void *mover, void *edx, void *point);
+typedef void *(*MpGame_t)(void);
+typedef void (__fastcall *MpStartLevel_t)(void *game, void *edx, const char *level, int difficulty);
+
+static float mp_point[4];
+static char mp_script[MAX_PATH], mp_name[64], mp_model[64];
+
+static uint32_t mp_rd32(uint32_t at) { return IsBadReadPtr((void *)at, 4) ? 0 : *(uint32_t *)at; }
+static float mp_rdf(uint32_t at) { return IsBadReadPtr((void *)at, 4) ? 0.0f : *(float *)at; }
+static void mp_wrf(uint32_t at, float v) { *(float *)at = v; }
+
+/* the game keeps the strings it is given: copies that live as long as the game */
+static void mp_create_model(const char *name, int type, int variant)
+{
+    char *copy = _strdup(name);
+    if (copy)
+        ((MpCreateModel_t)0x005C9BF0)((void *)MP_REGISTRY, NULL, copy, type, variant);
+}
+static int32_t mp_add_character(const char *name, const char *script, const char *model)
+{
+    lstrcpynA(mp_name, name, sizeof mp_name);
+    lstrcpynA(mp_script, script, sizeof mp_script);
+    lstrcpynA(mp_model, model, sizeof mp_model);
+    return ((MpAddCharacter_t)0x005C9B20)((void *)MP_REGISTRY, NULL, 0, mp_name, mp_script, mp_model);
+}
+static void mp_activate(int32_t id) { ((MpById_t)0x005C9960)((void *)MP_REGISTRY, NULL, id); }
+static void mp_deactivate(int32_t id) { ((MpById_t)0x005C99F0)((void *)MP_REGISTRY, NULL, id); }
+/* as MoveToPositionWithoutSuspend: no script waits for it (context 0) */
+static void mp_move_to(uint32_t mover, uint32_t point, int run)
+{
+    ((MpMoveTo_t)0x005BD970)((void *)mover, NULL, (void *)point, run ? 1 : 0, 0, 0, 0, 0, 1);
+}
+static void mp_teleport(uint32_t mover, uint32_t point) { ((MpTeleport_t)0x005BD5F0)((void *)mover, NULL, (void *)point); }
+static void mp_start_level(const char *level)
+{
+    static char copy[MP_LEVEL];
+    lstrcpynA(copy, level, sizeof copy);
+    ((MpStartLevel_t)0x0040EB30)(((MpGame_t)0x0040FED0)(), NULL, copy, 0);
+}
+static void mp_log(const char *text) { logm("multiplayer: %s", text); }
+
+static MpMenuInit_t mp_real_menu_init;
+static void __fastcall mp_menu_init(void *menu, void *edx)
+{
+    mp_real_menu_init(menu, edx);
+    mpg_menu_ready();
+}
+
+/* each frame, after the game has shown it */
+static void mp_frame(void)
+{
+    if (mpg.on)
+        mpg_frame(GetTickCount());
+}
+
+/* the game is closing: tell the others (no clean-up of the network: this is the end of the process) */
+static void mp_quit(void)
+{
+    int i;
+    if (!mpg.on)
+        return;
+    mpg.on = 0;
+    if (mpg.net.cfg.role == MP_JOIN && mpg.net.slot >= 0)
+        mp_send_kind(&mpg.net, MSG_LEAVE, mpg.net.slot, &mpg.net.host);
+    for (i = 1; mpg.net.cfg.role == MP_HOST && i < MP_MAX_PLAYERS; i++)
+        if (mpg.net.peers[i].used)
+            mp_send_kind(&mpg.net, MSG_LEAVE, 0, &mpg.net.peers[i].addr);
+    if (mpg.status_path[0]) {
+        FILE *f = fopen(mpg.status_path, "w");
+        if (f) {
+            fputs("state=ended\n", f);
+            fclose(f);
+        }
+    }
+}
+
+static void mp_start(void)
+{
+    static const BYTE video_jump[] = { 0x75, 0x76 };
+    static const BYTE skip[] = { 0xEB };
+    char path[MAX_PATH], why[160] = "", *slash;
+    MpGameOps ops;
+    MpConfig cfg;
+    int found;
+
+    GetModuleFileNameA(NULL, path, sizeof path);
+    slash = strrchr(path, '\\');
+    if (!slash)
+        return;
+    lstrcpyA(slash + 1, "multiplayer-session.txt");
+    found = mpg_read_session(path, &cfg, why, sizeof why);
+    if (found == 0)
+        return;
+    lstrcpyA(slash + 1, "multiplayer-status.txt");
+    if (found < 0) {
+        FILE *f = fopen(path, "w");
+        logm("multiplayer: not started, %s", why);
+        if (f) {
+            fprintf(f, "state=failed\nreason=%s\n", why);
+            fclose(f);
+        }
+        return;
+    }
+    if (!known_game((const IMAGE_NT_HEADERS *)((const BYTE *)GetModuleHandleA(NULL) +
+                    ((const IMAGE_DOS_HEADER *)GetModuleHandleA(NULL))->e_lfanew))) {
+        logm("multiplayer: not started, this edition of the game isn't known");
+        return;
+    }
+    if (*(DWORD *)MP_MENU_INIT_SLOT != MP_MENU_INIT || memcmp((void *)MP_VIDEO_JUMP, video_jump, sizeof video_jump) != 0) {
+        logm("multiplayer: not started, the game's code isn't as expected");
+        return;
+    }
+    memset(&ops, 0, sizeof ops);
+    ops.rd32 = mp_rd32;
+    ops.rdf = mp_rdf;
+    ops.wrf = mp_wrf;
+    ops.point = (uint32_t)mp_point;
+    ops.create_model = mp_create_model;
+    ops.add_character = mp_add_character;
+    ops.activate = mp_activate;
+    ops.deactivate = mp_deactivate;
+    ops.move_to = mp_move_to;
+    ops.teleport = mp_teleport;
+    ops.start_level = mp_start_level;
+    ops.log = mp_log;
+    if (!mpg_begin(&ops, &cfg)) {
+        FILE *f = fopen(path, "w");
+        if (f) {
+            fprintf(f, "state=failed\nreason=%s\n", mpg.net.error);
+            fclose(f);
+        }
+        return;
+    }
+    lstrcpynA(mpg.status_path, path, sizeof mpg.status_path);
+    /* straight into the level: no intro videos, and the menu starts the session's level */
+    write_code((void *)MP_VIDEO_JUMP, skip, sizeof skip);
+    mp_real_menu_init = (MpMenuInit_t)MP_MENU_INIT;
+    {
+        void *hook = (void *)mp_menu_init;
+        write_code((void *)MP_MENU_INIT_SLOT, &hook, sizeof hook);
+    }
+    logm("multiplayer: %s as %s, level %s", cfg.role == MP_HOST ? "hosting" : "joining", cfg.name, cfg.level);
+}

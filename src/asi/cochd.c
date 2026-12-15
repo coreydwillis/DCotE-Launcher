@@ -65,6 +65,7 @@
  *
  * Build (x86): see build.ps1
  */
+#include <winsock2.h>  /* before windows.h, for the multiplayer preview */
 #include <windows.h>
 #include <mmsystem.h>
 #include <d3d9.h>
@@ -270,6 +271,7 @@ static void *patch_vtable(void *obj, int slot, void *hook)
 }
 
 #include "xbox_lighting.h"
+#include "multiplayer.h"
 
 /* Replace an import of the game exe; returns the original function or NULL. */
 static void *patch_iat(const char *dll, const char *name, void *hook)
@@ -2556,6 +2558,7 @@ static HRESULT STDMETHODCALLTYPE Hook_Present(IDirect3DDevice9 *dev, const RECT 
     apply_gamma(dev);
     limit_frame();
     hr = real_Present(dev, src, dst, wnd, dirty);
+    mp_frame();
     rumble_frame(game_window && GetForegroundWindow() == game_window);
     update_mouse();
     if (!log_file)
@@ -3658,6 +3661,7 @@ static void start_fixes(void)
     if (cfg.log)
         hook_post_effects();
     logm("film grain %s (%s)", grain_on ? "on" : "off", grain_patched ? "switchable" : "draw call not found");
+    mp_start();
 }
 
 /* Steam's exe: see game_build.h. The first call from the game's own code starts the fixes. */
@@ -3744,6 +3748,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
             rumble_frame(FALSE);
         set_display_refresh(FALSE);
         set_walk_speed(1);
+        mp_quit();
         if (log_file)
             fclose(log_file);
     }

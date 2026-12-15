@@ -1723,6 +1723,7 @@ namespace CoCHD
             {
                 if (session != null || !steamContinues)
                     WriteMultiplayerSession(session);
+                bool multiplayer = session != null || (steamContinues && File.Exists(Path.Combine(dir, Game.EngineDir, "multiplayer-session.txt")));
                 padTimer.Stop();
                 if (check.Steam && !FromSteam)
                 {
@@ -1732,11 +1733,20 @@ namespace CoCHD
                 // The game needs the foreground at startup. Let it take it, and only close once its
                 // window is in front - closing earlier hands the focus to whatever window was before.
                 NativeMethods.AllowSetForegroundWindow(-1);
-                var game = Process.Start(new ProcessStartInfo(Path.Combine(dir, Game.Exe)) { WorkingDirectory = Path.Combine(dir, Game.EngineDir), UseShellExecute = !check.Steam });
+                // Start multiplayer directly, as Steam already does, so we can track the actual game process.
+                var game = Process.Start(new ProcessStartInfo(Path.Combine(dir, Game.Exe))
+                {
+                    WorkingDirectory = Path.Combine(dir, Game.EngineDir),
+                    UseShellExecute = !check.Steam && !multiplayer
+                });
                 Hide();
+                var launchTime = Stopwatch.StartNew();
+                var loadedModules = new string[0];
                 var until = DateTime.Now.AddSeconds(20);
                 while (game != null && !game.HasExited && DateTime.Now < until)
                 {
+                    if (multiplayer && loadedModules.Length == 0)
+                        loadedModules = NativeMethods.ModulesOf(game);
                     game.Refresh();
                     if (game.MainWindowHandle != IntPtr.Zero)
                     {
@@ -1746,8 +1756,12 @@ namespace CoCHD
                     Application.DoEvents();
                     System.Threading.Thread.Sleep(100);
                 }
-                if (session != null && game != null)
-                    CheckSessionTaken(game);
+                if (multiplayer && game != null && !CheckSessionTaken(game, launchTime, loadedModules))
+                {
+                    Show();
+                    padTimer.Start();
+                    return;
+                }
                 Close();
             }
             catch (Exception ex)

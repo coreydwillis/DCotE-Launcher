@@ -239,33 +239,40 @@ namespace CoCHD
             session.Append("name=").Append(name).Append('\n');
             session.Append("level=01_HOUSE\n");
             session.Append("created=").Append((long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds).Append('\n');
-            lastHosting = hosting;
             Play(session.ToString(), false);
         }
 
-        bool lastHosting;
-
         /// <summary>
-        /// CoCHD.asi reads the session file as the game starts, and deletes it. Once, the first Host after an update
-        /// started the game without CoCHD.asi: none of the launcher's settings and no session. If the file is still
-        /// there after half a minute, the player is told to start again, and what the game had loaded goes to
-        /// Engine\multiplayer-start.log, to find out why.
+        /// CoCHD.asi deletes the session when it reads it. Keep sampling modules while the file is pending so a
+        /// quick exit still leaves evidence of which input DLL and game hook loaded.
         /// </summary>
-        void CheckSessionTaken(Process game)
+        bool CheckSessionTaken(Process game, Stopwatch launchTime, string[] loadedModules)
         {
             string engine = Path.Combine(dir, Game.EngineDir), file = Path.Combine(engine, "multiplayer-session.txt");
-            var until = DateTime.Now.AddSeconds(30);
-            while (File.Exists(file) && !game.HasExited && DateTime.Now < until)
+            long sampleAfter = 0;
+            while (File.Exists(file) && !game.HasExited && launchTime.ElapsedMilliseconds < 30000)
             {
+                long elapsed = launchTime.ElapsedMilliseconds;
+                if (elapsed >= sampleAfter)
+                {
+                    var modules = NativeMethods.ModulesOf(game);
+                    if (modules.Length > 0)
+                        loadedModules = modules;
+                    sampleAfter = elapsed + 500;
+                }
                 Application.DoEvents();
                 System.Threading.Thread.Sleep(200);
             }
             if (!File.Exists(file))
-                return;
+                return true;
             bool running = !game.HasExited;
             var log = new StringBuilder();
             log.Append("Multiplayer start, ").Append(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture))
-               .Append(": the game ").Append(running ? "ran" : "had closed").Append(" 30 seconds after it started, and hadn't read multiplayer-session.txt.\r\n");
+               .Append(": the game ").Append(running ? "was still running" : "had exited")
+               .Append(" at ").Append(launchTime.Elapsed.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture))
+               .Append(" seconds without reading multiplayer-session.txt.\r\n");
+            if (!running)
+                log.Append("Exit code: ").Append(game.ExitCode).Append("\r\n");
             log.Append("Launcher ").Append(Version.Text).Append(", game ").Append(Path.Combine(dir, Game.Exe)).Append("\r\n");
             foreach (var f in new[] { @"Engine\dinput8.dll", @"Engine\scripts\CoCHD.asi" })
             {
@@ -273,12 +280,11 @@ namespace CoCHD
                 log.Append(f).Append(": ").Append(File.Exists(path) ? new FileInfo(path).Length + " bytes, " +
                     File.GetLastWriteTime(path).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) : "missing").Append("\r\n");
             }
-            if (running)
-            {
-                log.Append("Loaded by the game:\r\n");
-                foreach (var m in NativeMethods.ModulesOf(game))
-                    log.Append("  ").Append(m).Append("\r\n");
-            }
+            log.Append("Last observed game modules:\r\n");
+            if (loadedModules.Length == 0)
+                log.Append("  No modules were captured.\r\n");
+            foreach (var module in loadedModules)
+                log.Append("  ").Append(module).Append("\r\n");
             try
             {
                 File.WriteAllText(Path.Combine(engine, "multiplayer-start.log"), log.ToString(), new UTF8Encoding(false));
@@ -286,10 +292,10 @@ namespace CoCHD
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
-            if (running)
-                MessageDialog.Show(null, Text, "The game started without the launcher's changes, so multiplayer couldn't start. " +
-                    "Close the game, open the launcher and click " + (lastHosting ? "Host" : "Join") + " again.\n\n" +
-                    "What the game had loaded is in Engine\\multiplayer-start.log. Please attach it to a report.", Severity.Warning);
+            MessageDialog.Show(null, Text, "The game did not load the multiplayer session. " +
+                (running ? "Close the game before trying Host or Join again." : "Try Host or Join again.") +
+                "\n\nStartup details are in Engine\\multiplayer-start.log.", Severity.Warning);
+            return false;
         }
 
         /// <summary>Writes the session for the game, or with null deletes one left from an earlier start.</summary>

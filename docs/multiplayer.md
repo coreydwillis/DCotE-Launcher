@@ -129,7 +129,7 @@ The wider plan (modes, maps, servers) is in #162, and the launcher page in #163.
 5. Ask players for `multiplayer.log` from every computer (next to `CoCMainWin32.exe`, or the `Engine` folder on macOS and Linux). Each Host or Join replaces it. A crash on Windows leaves a minidump in `%LOCALAPPDATA%\CrashDumps`.
 6. To release: raise DCotE Recomp's `VERSION`, publish its pre-release from main's Build (macOS) and Linux workflow files, and put the new version and checksums in `platforms/macos/recomp.json` and `platforms/linux/recomp.json` here. Then raise the launcher's version everywhere it is written (`git grep` the old one) with a line in `README.txt`, and run the Release workflow. Every player needs the same launcher version.
 
-To share something new in the world, add a fact type: a way to see it in the game, a way to make it happen, and a key that is the same on every computer (the level and an object's name). Keep it a state, so a script that does the same on every computer sends nothing.
+To share something new in the world, add a fact type: a way to see it in the game, a way to make it happen, and a key that is the same on every computer (the level and an object's name). Keep it a state, so a script that does the same on every computer sends nothing. Add it to the `MP_W_` types in `mp_net.h` and raise `MP_VERSION`: older versions drop facts of a type they don't know.
 
 ### What Other Projects Do
 

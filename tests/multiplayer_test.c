@@ -187,6 +187,8 @@ static void test_bad_datagrams(void)
         for (i = 0; i < 5; i++)
             mp_putf(&b, 1);
         mp_put8(&b, 0);
+        mp_putf(&b, 0);
+        mp_putf(&b, 0);
         CHECK(b.at == MP_HEADER + mp_body(MSG_STATE), "a STATE has the length the reader expects");
         b.n = b.at;
         b.at = MP_HEADER;
@@ -267,8 +269,14 @@ static void test_smoothing(void)
 #define MEM_BASE 0x008A0000u
 #define MEM_SIZE 0x00020000u
 #define BODY_BASE 0x00900000u
+#define ACTOR_PTR 0x00910000u     /* character+0x168 points here; this holds the actor's address */
+#define ACTOR_BASE 0x00920000u
 static uint8_t mem[MEM_SIZE + 0x1000];
 static uint8_t bodies[MPG_CHAR_COUNT][0x20];
+static uint32_t actor_ptrs[MPG_CHAR_COUNT];
+static uint8_t actors[MPG_CHAR_COUNT][0x60];
+static int last_type;
+static MpVec view_dir = { 1, 0, 0 };
 static int models, adds, activations, moves, teleports, started;
 static float last_point[3];
 static uint32_t menu_shown, app_active = 1;
@@ -282,6 +290,10 @@ static uint8_t *addr(uint32_t a)
         return (uint8_t *)&app_active;
     if (a >= BODY_BASE && a < BODY_BASE + MPG_CHAR_COUNT * 0x20)
         return &bodies[0][0] + (a - BODY_BASE);
+    if (a >= ACTOR_PTR && a < ACTOR_PTR + MPG_CHAR_COUNT * 4)
+        return (uint8_t *)actor_ptrs + (a - ACTOR_PTR);
+    if (a >= ACTOR_BASE && a < ACTOR_BASE + MPG_CHAR_COUNT * 0x60)
+        return &actors[0][0] + (a - ACTOR_BASE);
     if (a >= MEM_BASE && a < MEM_BASE + MEM_SIZE + 0x1000)
         return mem + (a - MEM_BASE);
     return mem + MEM_SIZE + 0xFF0;   /* anything else: a spare place */
@@ -292,8 +304,9 @@ static void g_wr32(uint32_t a, uint32_t v) { memcpy(addr(a), &v, 4); }
 static void g_wrf(uint32_t a, float v) { memcpy(addr(a), &v, 4); }
 static void g_model(const char *name, int type, int variant)
 {
-    (void)name; (void)type; (void)variant;
+    (void)name; (void)variant;
     models++;
+    last_type = type;
     g_wr32(MPG_MODEL_COUNT, g_rd32(MPG_MODEL_COUNT) + 1);
 }
 static void g_set_pos(int index, float x, float y)
@@ -310,7 +323,12 @@ static void g_make(int index, int32_t id)
     g_wr32(c + MPG_CHAR_ID, (uint32_t)id);
     g_wr32(c + MPG_CHAR_BODY, BODY_BASE + (uint32_t)index * 0x20);
     g_wr32(c + MPG_CHAR_MOVER, 0x00700000u + (uint32_t)index);
+    g_wr32(c + MPG_CHAR_ACTOR, ACTOR_PTR + (uint32_t)index * 4);
+    g_wr32(ACTOR_PTR + (uint32_t)index * 4, ACTOR_BASE + (uint32_t)index * 0x60);
+    g_wrf(ACTOR_BASE + (uint32_t)index * 0x60 + MPG_ACTOR_YAW, 0.0f);
 }
+static float actor_yaw(int index) { return g_rdf(ACTOR_BASE + (uint32_t)index * 0x60 + MPG_ACTOR_TURN_TO); }
+static int g_view(MpVec *d) { *d = view_dir; return 1; }
 static int32_t g_add(const char *name, const char *script, const char *model)
 {
     (void)name; (void)model;
@@ -337,7 +355,7 @@ static void g_fail(const char *text) { failed++; snprintf(fail_text, sizeof fail
 static void test_game(void)
 {
     static MpNet other;
-    MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move, g_teleport, g_start, say, g_wake, g_fail };
+    MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move, g_teleport, g_start, say, g_wake, g_fail, g_view };
     MpConfig hc = config(MP_HOST, 39844, "Host"), jc = config(MP_JOIN, 39844, "Guest");
     MpState s;
     uint32_t now = 10000;
@@ -385,6 +403,34 @@ static void test_game(void)
     }
     CHECK(adds == 1 && activations == 1 && models == 1, "the other player gets one character");
     CHECK(teleports >= 1 && fabsf(last_point[0] - 300) < 1, "it starts where that player is");
+    CHECK(last_type == MPG_POLICE_TYPE, "a joining player is shown as a policeman");
+    {
+        MpState h;
+        CHECK(mp_remote(&other, 0, now, &h) && fabsf(h.yaw - 1.5708f) < 0.01f && fabsf(h.pitch) < 0.01f,
+              "the other player gets where the host looks, from its camera");
+    }
+    /* the other player stands and looks around: its character is told to turn there */
+    s.yaw = 1.5f;
+    s.pitch = -0.3f;
+    for (k = 0; k < 20; k++) {
+        now += 50;
+        s.time = now;
+        mp_update(&other, &s, now);
+        pause_ms(2);
+        mpg_frame(now);
+    }
+    CHECK(fabsf(actor_yaw(11) - 1.5f) < 0.01f, "a standing character turns where its player looks");
+    g_wrf(ACTOR_BASE + 11 * 0x60 + MPG_ACTOR_YAW, 3.0f);
+    s.yaw = -3.0f;
+    for (k = 0; k < 10; k++) {
+        now += 50;
+        s.time = now;
+        mp_update(&other, &s, now);
+        pause_ms(2);
+        mpg_frame(now);
+    }
+    CHECK(actor_yaw(11) > 3.0f, "it turns the short way round");
+    s.yaw = 0.0f;
     /* the other player walks away: the character is told to walk after it */
     for (k = 0; k < 20; k++) {
         now += 50;
@@ -396,6 +442,7 @@ static void test_game(void)
         mpg_frame(now);
     }
     CHECK(moves >= 2, "the character walks after the other player, with a new order every MPG_REORDER_DIST");
+    CHECK(actor_yaw(11) > 3.0f, "a walking character is left to face the way it walks");
     CHECK(last_point[0] > 300, "towards where that player is going");
     /* the other player is far away: teleport */
     k = teleports;
@@ -464,6 +511,11 @@ static void test_game(void)
         mpg_frame(now);
     }
     CHECK(!(g_rd32(mpg_char(12)) & 0xFF), "a player who quits is taken out of the level");
+    mpg.remote[0].id = -1;
+    mpg.remote[0].model_made = 0;
+    g_wr32(MPG_MODEL_COUNT, 0);
+    mpg_spawn(0, s.pos, now);
+    CHECK(last_type == MPG_JACK_TYPE, "the host is shown as Jack");
     mpg_end();
 }
 
@@ -493,7 +545,7 @@ static void test_session_file(void)
 static void test_join_wait(void)
 {
     static MpNet host;
-    MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move, g_teleport, g_start, say, g_wake, g_fail };
+    MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move, g_teleport, g_start, say, g_wake, g_fail, g_view };
     MpConfig jc = config(MP_JOIN, 39850, "Guest"), hc = config(MP_HOST, 39851, "Host");
     uint32_t now = 50000, menu;
     int k;

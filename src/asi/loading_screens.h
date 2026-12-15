@@ -123,8 +123,14 @@ static void hold_loading_screen(void)
 static void __fastcall Hook_LoadingDone(void *self_, void *unused, int keep)
 {
     /* with keep set and hints to show, the game leaves the screen up and calls this again later */
-    if (!(BYTE)keep && LOAD_VISIBLE && LOAD_PAGES)
+    if (!(BYTE)keep && LOAD_VISIBLE && LOAD_PAGES && mpg.on) {
+        /* multiplayer: the level as soon as it is ready, no hints held */
+        LOAD_STOP = 1;
+        LOAD_MIN_TIME = 0;
+        logm("loading screen: %.1f s, not held in multiplayer", LOAD_TIME);
+    } else if (!(BYTE)keep && LOAD_VISIBLE && LOAD_PAGES) {
         hold_loading_screen();
+    }
     real_loading_done(self_, unused, keep);
 }
 

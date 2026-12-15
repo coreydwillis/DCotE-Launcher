@@ -18,7 +18,7 @@ namespace CoCHD
     partial class LauncherForm
     {
         const int MultiplayerPort = 39741;
-        const byte MultiplayerProtocol = 3;   // MP_VERSION in src/multiplayer/mp_net.h
+        const byte MultiplayerProtocol = 4;   // MP_VERSION in src/multiplayer/mp_net.h
         TextField tbMpName, tbMpAddress;
 
         string MultiplayerPrefs { get { return Path.Combine(dir, Game.PatchDir, "multiplayer.txt"); } }

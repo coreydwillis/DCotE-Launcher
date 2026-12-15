@@ -142,6 +142,9 @@ Notes
 
 Versions
 --------
+  0.6.1  Multiplayer shares where each player looks: another player's character turns
+         there when standing. The host shows as Jack. Loading screens aren't held in
+         multiplayer. Players need 0.6.1 on every computer.
   0.6.0  Multiplayer checks the host before Join and says why it can't connect, instead of
          starting the game alone. The game waits for the host, and every start writes
          multiplayer.log. macOS asks for the Local Network permission it needs.

@@ -30,7 +30,8 @@ int main(int argc, char **argv)
     MpConfig cfg;
     uint32_t start, last_print = 0;
     int seconds = argc > 2 ? atoi(argv[2]) : 60, leg = 0, dir = 1;
-    float along = 0;
+    float along = 0, yaw = 0;
+    uint32_t stand_until = 0;
     MpVec here = path[0];
 #ifdef _WIN32
     WSADATA wsa;
@@ -54,8 +55,24 @@ int main(int argc, char **argv)
             /* walk along the path, and back at its ends */
             const MpVec a = path[leg], b = path[leg + dir];
             float dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, len = sqrtf(dx * dx + dy * dy + dz * dz);
+            if (now < stand_until) {
+                /* standing at a corner: looks around, a quarter turn a second, and up and down */
+                yaw += 1.57f * MP_STATE_MS / 1000.0f;
+                if (yaw > 3.14159265f)
+                    yaw -= 6.28318531f;
+                s.yaw = yaw;
+                s.pitch = 0.4f * sinf((float)now / 700.0f);
+                s.time = now;
+                s.pos = here;
+                mp_update(&net, &s, now);
+                nap(MP_STATE_MS);
+                continue;
+            }
             along += SPEED * MP_STATE_MS / 1000.0f;
+            yaw = atan2f(dx, dy);
+            s.yaw = yaw;
             if (along >= len) {
+                stand_until = now + 4000;
                 along = 0;
                 leg += dir;
                 if (leg + dir < 0 || leg + dir >= POINTS)
@@ -72,7 +89,8 @@ int main(int argc, char **argv)
             s.pos = here;
             if (now - last_print >= 5000) {
                 last_print = now;
-                printf("bot: player %d of %d, at %.0f %.0f %.0f\n", net.slot, mp_players(&net), here.x, here.y, here.z);
+                printf("bot: player %d of %d, at %.0f %.0f %.0f, looking at %.0f degrees\n", net.slot, mp_players(&net),
+                       here.x, here.y, here.z, yaw * 57.2958f);
                 fflush(stdout);
             }
         }

@@ -12,6 +12,7 @@ typedef void (__fastcall *MpMoveTo_t)(void *mover, void *edx, void *point, int r
 typedef void (__fastcall *MpTeleport_t)(void *mover, void *edx, void *point);
 typedef void *(*MpGame_t)(void);
 typedef void (__fastcall *MpStartLevel_t)(void *menus, void *edx, const char *level);
+typedef float *(__fastcall *MpCamFacing_t)(void *camera, void *edx);
 
 static float mp_point[4];
 static char mp_script[MAX_PATH], mp_name[64], mp_model[64];
@@ -50,6 +51,19 @@ static void mp_start_level(const char *level)
     ((MpStartLevel_t)0x0040EA10)(((MpGame_t)0x0040FED0)(), NULL, copy);
 }
 static void mp_log(const char *text) { logm("multiplayer: %s", text); }
+/* where the camera looks: the camera (0x540EC0, a static at 0x7AB310) turns its forward axis (0x53E030) */
+static int mp_view(MpVec *dir)
+{
+    void *camera = ((MpGame_t)0x00540EC0)();
+    const float *f = camera ? ((MpCamFacing_t)0x0053E030)(camera, NULL) : NULL;
+    if (!f)
+        return 0;
+    dir->x = f[0];
+    dir->y = f[1];
+    dir->z = f[2];
+    return 1;
+}
+
 static void mp_wake(void)
 {
     HWND w = *(HWND *)0x006C8044;   /* the game's application (0x6C8040) +4: its window */
@@ -149,6 +163,7 @@ static void mp_start(void)
     ops.deactivate = mp_deactivate;
     ops.move_to = mp_move_to;
     ops.wake = mp_wake;
+    ops.view = mp_view;
     ops.teleport = mp_teleport;
     ops.start_level = mp_start_level;
     ops.log = mp_log;

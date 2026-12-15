@@ -81,7 +81,7 @@ public enum HostCheck {
         at.sin_port = port.bigEndian
         at.sin_addr.s_addr = INADDR_ANY
         let r = withUnsafePointer(to: &at) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
         }
         return r == 0 ? nil : "UDP port \(port) is in use on this computer. Is a game already hosting here? Close it and try again."
     }

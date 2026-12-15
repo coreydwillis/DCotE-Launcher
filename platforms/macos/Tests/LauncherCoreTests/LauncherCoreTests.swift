@@ -338,7 +338,7 @@ final class LauncherCoreTests: XCTestCase {
         at.sin_port = port.bigEndian
         at.sin_addr.s_addr = INADDR_ANY   // as the game binds
         let bound = withUnsafePointer(to: &at) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
         }
         XCTAssertEqual(bound, 0)
         XCTAssertNotNil(HostCheck.checkPort(port), "a port in use can't host")

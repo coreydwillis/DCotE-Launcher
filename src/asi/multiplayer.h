@@ -13,6 +13,7 @@ typedef void (__fastcall *MpTeleport_t)(void *mover, void *edx, void *point);
 typedef void *(*MpGame_t)(void);
 typedef void (__fastcall *MpStartLevel_t)(void *menus, void *edx, const char *level);
 typedef float *(__fastcall *MpCamFacing_t)(void *camera, void *edx);
+typedef BYTE (__fastcall *MpDeath_t)(void *death, void *edx, void *character);
 
 static float mp_point[4];
 static char mp_script[MAX_PATH], mp_name[64], mp_model[64];
@@ -62,6 +63,14 @@ static int mp_view(MpVec *dir)
     dir->y = f[1];
     dir->z = f[2];
     return 1;
+}
+
+/* as the script function Kill (0x5B8620): CoCCharacterDeath on the character's death state */
+static void mp_kill(uint32_t character)
+{
+    void *death = (void *)mp_rd32(character + MPG_CHAR_DEATH);
+    if (death)
+        ((MpDeath_t)0x0059B240)(death, NULL, (void *)character);
 }
 
 static void mp_wake(void)
@@ -164,6 +173,7 @@ static void mp_start(void)
     ops.move_to = mp_move_to;
     ops.wake = mp_wake;
     ops.view = mp_view;
+    ops.kill = mp_kill;
     ops.teleport = mp_teleport;
     ops.start_level = mp_start_level;
     ops.log = mp_log;

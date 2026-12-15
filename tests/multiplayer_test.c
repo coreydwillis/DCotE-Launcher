@@ -276,6 +276,9 @@ static uint8_t bodies[MPG_CHAR_COUNT][0x20];
 static uint32_t actor_ptrs[MPG_CHAR_COUNT];
 static uint8_t actors[MPG_CHAR_COUNT][0x60];
 static int last_type;
+/* death states, for the shared world: character+0x1A0 points to one, and its byte 0 is set once it is dead */
+#define DEATH_BASE 0x00940000u
+static uint8_t deaths[MPG_CHAR_COUNT][0x20];
 static MpVec view_dir = { 1, 0, 0 };
 static int models, adds, activations, moves, teleports, started;
 static float last_point[3];
@@ -294,6 +297,8 @@ static uint8_t *addr(uint32_t a)
         return (uint8_t *)actor_ptrs + (a - ACTOR_PTR);
     if (a >= ACTOR_BASE && a < ACTOR_BASE + MPG_CHAR_COUNT * 0x60)
         return &actors[0][0] + (a - ACTOR_BASE);
+    if (a >= DEATH_BASE && a < DEATH_BASE + MPG_CHAR_COUNT * 0x20)
+        return &deaths[0][0] + (a - DEATH_BASE);
     if (a >= MEM_BASE && a < MEM_BASE + MEM_SIZE + 0x1000)
         return mem + (a - MEM_BASE);
     return mem + MEM_SIZE + 0xFF0;   /* anything else: a spare place */
@@ -351,6 +356,22 @@ static void g_start(const char *level) { started += !strcmp(level, "01_HOUSE") ?
 static int failed;
 static char fail_text[512];
 static void g_fail(const char *text) { failed++; snprintf(fail_text, sizeof fail_text, "%s", text); }
+
+static int kills;
+static void g_name(int index, const char *name)
+{
+    uint32_t c = mpg_char(index);
+    memcpy(addr(c + MPG_CHAR_NAME), name, strlen(name) + 1);
+    g_wr32(c + MPG_CHAR_DEATH, DEATH_BASE + (uint32_t)index * 0x20);
+}
+static int g_dead(int index) { return deaths[index][0] != 0; }
+static void g_kill(uint32_t c)
+{
+    uint32_t death = g_rd32(c + MPG_CHAR_DEATH);
+    kills++;
+    if (death >= DEATH_BASE && death < DEATH_BASE + MPG_CHAR_COUNT * 0x20)
+        deaths[(death - DEATH_BASE) / 0x20][0] = 1;
+}
 
 static void test_game(void)
 {
@@ -577,15 +598,154 @@ static void test_join_wait(void)
     menu_shown = 0;
 }
 
+/* the shared world in the game: a death in one game happens in the other */
+static void test_world_game(void)
+{
+    static MpNet other;
+    MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move,
+                      g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill };
+    MpConfig hc = config(MP_HOST, 39846, "Host"), jc = config(MP_JOIN, 39846, "Guest");
+    uint32_t now = 50000;
+    int32_t v;
+    int k;
+
+    memset(mem, 0, sizeof mem);
+    memset(deaths, 0, sizeof deaths);
+    kills = 0;
+    mpg_begin(&ops, &hc);
+    mp_open(&other, &jc, say);
+    g_wr32(MPG_PLAYER_SLOT, 0);
+    g_make(0, 1);
+    g_name(0, "Player");
+    g_set_pos(0, 2658, -3275);
+    g_make(5, 40);
+    g_name(5, "Police2");
+    g_make(6, 41);
+    g_name(6, "Cultist1");
+    g_make(7, 42);
+    g_name(7, "MpPlayer1_0");
+    for (k = 0; k < 10; k++) {
+        now += 50;
+        mp_update(&other, NULL, now);
+        pause_ms(2);
+        mpg_frame(now);
+    }
+    CHECK(other.slot == 1 && kills == 0 && !g_dead(5), "nobody is killed while nobody has died");
+    /* a character dies in the other game: it dies here */
+    mp_world_set(&other, MP_W_DEAD, "01_HOUSE/Police2", 1);
+    for (k = 0; k < 10; k++) {
+        now += 50;
+        mp_update(&other, NULL, now);
+        pause_ms(2);
+        mpg_frame(now);
+    }
+    CHECK(g_dead(5) && kills == 1, "a character that died in another game is killed here");
+    CHECK(!g_dead(6), "and only that one");
+    /* a character dies here: it is dead in the other game's world */
+    deaths[6][0] = 1;
+    deaths[0][0] = 1;
+    deaths[7][0] = 1;
+    for (k = 0; k < 10; k++) {
+        now += 50;
+        mp_update(&other, NULL, now);
+        pause_ms(2);
+        mpg_frame(now);
+    }
+    CHECK(mp_world_value(&other, MP_W_DEAD, "01_HOUSE/Cultist1", &v) && v == 1, "a death here reaches the other game");
+    CHECK(!mp_world_value(&other, MP_W_DEAD, "01_HOUSE/Player", &v) && !mp_world_value(&other, MP_W_DEAD, "01_HOUSE/MpPlayer1_0", &v),
+          "the player and the characters for other players aren't shared");
+    CHECK(kills == 1, "nobody is killed twice");
+    mp_close(&other);
+    mpg_end();
+}
+
+static int world_has(MpNet *n, int type, const char *key, int32_t want)
+{
+    int32_t v;
+    return mp_world_value(n, type, key, &v) && v == want;
+}
+
+/* the shared world: facts reach every player, again after a loss, and a late player gets them all */
+static void test_world(void)
+{
+    static MpNet host, a, b;
+    MpNet *nets[3] = { &host, &a, &b };
+    uint32_t now = 1000;
+    MpConfig hc = config(MP_HOST, 39851, "Host");
+    char key[MP_KEY];
+    int i, all;
+
+    mp_open(&host, &hc, say);
+    hc = config(MP_JOIN, 39851, "Ann");
+    mp_open(&a, &hc, say);
+    run(nets, NULL, 2, &now, 10);
+    mp_world_set(&host, MP_W_DOOR, "01_HOUSE/FrontDoor", 1);
+    mp_world_set(&a, MP_W_DEAD, "01_HOUSE/Police2", 1);
+    CHECK(world_has(&a, MP_W_DEAD, "01_HOUSE/Police2", 1), "a player's own change counts for it straight away");
+    run(nets, NULL, 2, &now, 6);
+    CHECK(world_has(&a, MP_W_DOOR, "01_HOUSE/FrontDoor", 1), "a player gets a fact the host set");
+    CHECK(world_has(&host, MP_W_DEAD, "01_HOUSE/Police2", 1), "the host gets a fact a player set");
+    CHECK(a.mine.count == 0, "a player's change is its own no longer once its copy of the table has it");
+    i = (int)host.world.seq;
+    mp_world_set(&host, MP_W_DOOR, "01_HOUSE/FrontDoor", 1);
+    mp_world_set(&a, MP_W_DEAD, "01_HOUSE/Police2", 1);
+    run(nets, NULL, 2, &now, 4);
+    CHECK((int)host.world.seq == i && a.mine.count == 0, "setting a fact to the value it has does nothing");
+
+    /* many facts at once: more than a datagram holds */
+    for (i = 0; i < 40; i++) {
+        snprintf(key, sizeof key, "Global_%d", i);
+        mp_world_set(&a, MP_W_INT, key, i * 3);
+    }
+    run(nets, NULL, 2, &now, 20);
+    for (i = all = 0; i < 40; i++) {
+        snprintf(key, sizeof key, "Global_%d", i);
+        all += world_has(&host, MP_W_INT, key, i * 3);
+    }
+    CHECK(all == 40, "40 facts from a player all reach the host, 8 a datagram");
+
+    /* a lost datagram: what the player doesn't answer for is sent again */
+    mp_world_set(&host, MP_W_DOOR, "01_HOUSE/CellarDoor", 1);
+    mp_update(&host, NULL, now += 10);      /* sent... */
+    pause_ms(5);
+    {
+        uint8_t junk[600];
+        while (recv(a.fd, (char *)junk, sizeof junk, 0) > 0)   /* ...and lost */
+            ;
+    }
+    CHECK(!world_has(&a, MP_W_DOOR, "01_HOUSE/CellarDoor", 1), "(the datagram is lost)");
+    run(nets, NULL, 2, &now, 8);
+    CHECK(world_has(&a, MP_W_DOOR, "01_HOUSE/CellarDoor", 1), "a lost fact is sent again");
+
+    /* last change wins, and a door can close again */
+    mp_world_set(&a, MP_W_DOOR, "01_HOUSE/FrontDoor", 0);
+    run(nets, NULL, 2, &now, 6);
+    CHECK(world_has(&host, MP_W_DOOR, "01_HOUSE/FrontDoor", 0) && world_has(&a, MP_W_DOOR, "01_HOUSE/FrontDoor", 0),
+          "a newer change replaces an older one everywhere");
+
+    /* a player who joins late gets the whole table */
+    hc = config(MP_JOIN, 39851, "Bob");
+    mp_open(&b, &hc, say);
+    run(nets, NULL, 3, &now, 20);
+    CHECK(b.slot == 2 && world_has(&b, MP_W_DEAD, "01_HOUSE/Police2", 1) && world_has(&b, MP_W_INT, "Global_39", 117) &&
+          world_has(&b, MP_W_DOOR, "01_HOUSE/CellarDoor", 1), "a player who joins late gets every fact");
+    CHECK(b.world.seq == host.world.seq, "and the same table as the host");
+    mp_close(&b);
+    mp_close(&a);
+    mp_close(&host);
+}
+
 int main(void)
 {
     test_session_file();
     test_smoothing();
     test_network();
+    test_world();
     quiet = 1;
     test_bad_datagrams();
     quiet = 0;
     test_game();
+    test_world_game();
     test_join_wait();
     printf(fails ? "%d FAILED\n" : "all passed\n", fails);
     return fails != 0;

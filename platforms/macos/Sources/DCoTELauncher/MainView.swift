@@ -119,7 +119,7 @@ struct MainView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         Text("Multiplayer Preview").font(.headline)
                         Text("Up to 4 players, on a local network or over the internet. The game starts in 01 House. " +
-                             "Hosting uses UDP port \(Recomp.multiplayerPort).")
+                             "Hosting uses UDP port \(Recomp.multiplayerPort): when macOS asks, allow incoming connections.")
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         let mine = Recomp.localAddresses()

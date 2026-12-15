@@ -83,7 +83,7 @@ namespace CoCHD
             join.Click += (o, e) => PlayMultiplayer(false);
             Card(p, ref y, Theme.GlyphGamepad, "Play Together",
                  (addresses.Count > 0 ? "Your address: " + string.Join(", ", addresses.ToArray()) + ". " : "") +
-                 "Hosting uses UDP port " + MultiplayerPort + ". The game starts in 01 House.", pair);
+                 "Hosting uses UDP port " + MultiplayerPort + ": when Windows asks, let the game through its firewall. The game starts in 01 House.", pair);
         }
 
         void PlayMultiplayer(bool hosting)

@@ -103,6 +103,11 @@ static void test_network(void)
     run(nets, states, 2, &now, (int)(MP_TIMEOUT_MS / MP_STATE_MS) + 25);
     CHECK(!host.peers[2].used && !a.peers[2].used, "a player who goes silent is gone after the time-out");
     CHECK(a.slot == 1, "the others stay");
+    /* the host let a player go after a long pause (the game in the background): that player joins again */
+    mp_forget(&host, 1, "test");
+    host.last_roster = now - MP_ROSTER_MS;
+    run(nets, states, 2, &now, 10);
+    CHECK(a.slot >= 1 && host.peers[a.slot].used, "a player the host let go joins again");
     mp_close(&host);
     run(nets + 1, states + 1, 1, &now, 5);
     CHECK(a.slot < 0 && !a.peers[0].used, "when the host quits, the players know");
@@ -119,6 +124,18 @@ static void test_network(void)
     CHECK(a.refused == REFUSE_BUILD && a.slot < 0, "a different version of the game is refused");
     mp_close(&host);
     mp_close(&a);
+}
+
+/* a datagram if one is there, else -1 */
+static int try_recv(mp_socket s, uint8_t *d, int n)
+{
+    fd_set set;
+    struct timeval none = { 0, 0 };
+    FD_ZERO(&set);
+    FD_SET(s, &set);
+    if (select((int)s + 1, &set, NULL, NULL, &none) <= 0)
+        return -1;
+    return (int)recv(s, (char *)d, n, 0);
 }
 
 static void test_bad_datagrams(void)
@@ -175,6 +192,21 @@ static void test_bad_datagrams(void)
         mp_host_read(&host, &b, MSG_STATE, 9, &to, now);
         CHECK(p->states == 0, "a position that isn't a finite number is dropped");
     }
+    /* a player of another protocol version is told so */
+    {
+        uint8_t j[MP_HEADER + 64] = { 'D', 'C', 'M', 'P', MP_VERSION + 1, MSG_JOIN };
+        int got, tries, refused = 0;
+        while (try_recv(s, d, sizeof d) >= 0)
+            ;   /* answers to the random datagrams above */
+        sendto(s, (const char *)j, (int)sizeof j, 0, (struct sockaddr *)&to, sizeof to);
+        for (tries = 0; tries < 50 && !refused; tries++) {
+            pause_ms(5);
+            mp_update(&host, NULL, now += 10);
+            while (!refused && (got = try_recv(s, d, sizeof d)) >= 0)
+                refused = got == MP_HEADER + 1 && d[5] == MSG_REFUSE && d[MP_HEADER] == REFUSE_BUILD;
+        }
+        CHECK(refused, "a player of another protocol version is refused");
+    }
     mp_close_socket(s);
     mp_close(&host);
 }
@@ -225,7 +257,12 @@ static uint32_t g_rd32(uint32_t a) { uint32_t v; memcpy(&v, addr(a), 4); return 
 static float g_rdf(uint32_t a) { float v; memcpy(&v, addr(a), 4); return v; }
 static void g_wr32(uint32_t a, uint32_t v) { memcpy(addr(a), &v, 4); }
 static void g_wrf(uint32_t a, float v) { memcpy(addr(a), &v, 4); }
-static void g_model(const char *name, int type, int variant) { (void)name; (void)type; (void)variant; models++; }
+static void g_model(const char *name, int type, int variant)
+{
+    (void)name; (void)type; (void)variant;
+    models++;
+    g_wr32(MPG_MODEL_COUNT, g_rd32(MPG_MODEL_COUNT) + 1);
+}
 static void g_set_pos(int index, float x, float y)
 {
     uint32_t body = BODY_BASE + (uint32_t)index * 0x20;
@@ -322,6 +359,43 @@ static void test_game(void)
         mpg_frame(now);
     }
     CHECK(adds == 2 && models == 2, "after a new level the other player gets a new character");
+    /* the character stays where it is while the other player is 300 units away: it's stuck, and teleported */
+    k = teleports;
+    s.pos.x += 300;
+    {
+        int i;
+        for (i = 0; i < 80; i++) {
+            now += 50;
+            s.time = now;
+            mp_update(&other, &s, now);
+            pause_ms(2);
+            mpg_frame(now);
+        }
+    }
+    CHECK(teleports > k, "a character that can't get to the other player is teleported");
+    /* the game cleared its models, and the character is gone: the model is made again */
+    g_wr32(MPG_MODEL_COUNT, 0);
+    g_wr32(mpg_char(10 + adds), 0);
+    for (k = 0; k < 90; k++) {
+        now += 50;
+        s.time = now;
+        mp_update(&other, &s, now);
+        pause_ms(2);
+        mpg_frame(now);
+    }
+    CHECK(adds == 3 && models == 3, "when the level's models were cleared, the model is made again");
+    /* no room for another model: no character, and no call to the game */
+    g_wr32(MPG_MODEL_COUNT, MPG_MODEL_MAX);
+    g_wr32(mpg_char(10 + adds), 0);
+    mpg_new_level();
+    for (k = 0; k < 90; k++) {
+        now += 50;
+        s.time = now;
+        mp_update(&other, &s, now);
+        pause_ms(2);
+        mpg_frame(now);
+    }
+    CHECK(models == 3 && adds == 3, "a level with 50 models gets no other model");
     /* the other player quits */
     mp_close(&other);
     for (k = 0; k < 4; k++) {

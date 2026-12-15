@@ -62,10 +62,16 @@ struct WorkView: View {
 }
 
 struct MainView: View {
+    /// a host address to join: a name or an IP address, with nothing the session file can't hold
+    static func usable(_ address: String) -> Bool {
+        let target = address.trimmingCharacters(in: .whitespaces)
+        return !target.isEmpty && !target.contains { $0.isWhitespace || $0 == "=" }
+    }
+
     @Environment(LauncherModel.self) private var model
     @State private var multiplayer = false
-    @State private var hostAddress = ""
-    @State private var sessionCode = ""
+    @AppStorage("multiplayerName") private var playerName = NSFullUserName()
+    @AppStorage("multiplayerAddress") private var hostAddress = ""
 
     var body: some View {
         @Bindable var model = model
@@ -78,10 +84,9 @@ struct MainView: View {
             PageView(page: model.page ?? .display)
                 .navigationTitle(t((model.page ?? .display).titleKey))
                 .toolbar {
-                    if model.demo == nil && Recomp.multiplayerAvailable {
+                    if model.demo == nil {
                         ToolbarItem(placement: .automatic) {
                             Button("Multiplayer", systemImage: "person.2") {
-                                sessionCode = String(format: "%08x", UInt32.random(in: 1...UInt32.max))
                                 multiplayer = true
                             }
                             .disabled(!model.canPlay)
@@ -113,23 +118,30 @@ struct MainView: View {
                 .sheet(isPresented: $multiplayer) {
                     VStack(alignment: .leading, spacing: 14) {
                         Text("Multiplayer Preview").font(.headline)
-                        Text("Play 01 House with two computers on the same network. Share the same session code.")
+                        Text("Up to 4 players, on a local network or over the internet. The game starts in 01 House. " +
+                             "Hosting uses UDP port \(Recomp.multiplayerPort).")
                             .foregroundStyle(.secondary)
-                        TextField("Host IPv4 address (Join only)", text: $hostAddress)
-                        TextField("Session code", text: $sessionCode)
+                            .fixedSize(horizontal: false, vertical: true)
+                        let mine = Recomp.localAddresses()
+                        if !mine.isEmpty {
+                            Text("Your address: \(mine.joined(separator: ", "))").textSelection(.enabled)
+                        }
+                        TextField("Player name", text: $playerName)
+                        TextField("Host address (to join)", text: $hostAddress)
                         HStack {
                             Button(t("btn_cancel"), role: .cancel) { multiplayer = false }
                             Spacer()
-                            Button("Host") {
-                                multiplayer = false
-                                model.startMultiplayer(role: "host", address: "0.0.0.0", code: sessionCode)
-                            }
-                            .disabled(!Recomp.validCode(sessionCode))
                             Button("Join") {
                                 multiplayer = false
-                                model.startMultiplayer(role: "join", address: hostAddress, code: sessionCode)
+                                model.play(session: Recomp.multiplayerSession(role: "join", name: playerName,
+                                                                              address: hostAddress.trimmingCharacters(in: .whitespaces)))
                             }
-                            .disabled(!Recomp.validCode(sessionCode) || !Recomp.validAddress(hostAddress))
+                            .disabled(!Self.usable(hostAddress))
+                            Button("Host") {
+                                multiplayer = false
+                                model.play(session: Recomp.multiplayerSession(role: "host", name: playerName, address: ""))
+                            }
+                            .keyboardShortcut(.defaultAction)
                         }
                     }.padding(20).frame(width: 380)
                 }

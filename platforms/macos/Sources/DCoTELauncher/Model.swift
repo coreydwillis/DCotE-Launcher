@@ -418,25 +418,12 @@ final class LauncherModel {
     /// Builds without DCoTE Recomp show the settings only.
     var canPlay: Bool { Recomp.included && ready && work == nil && !playing && !changingMods }
 
-    func startMultiplayer(role: String, address: String, code: String) {
-        guard canPlay, ModTool.included, let game = gameFolder else { return }
-        let logs = dataFolder.appending(path: "multiplayer")
-        do {
-            try Recomp.startMultiplayer(game, role: role, address: address, code: code, data: logs) { status in
-                self.playing = false
-                if status != 0 { self.report("Multiplayer closed", "See movement.log in the latest folder under \(logs.path).") }
-            }
-            playing = true
-        } catch {
-            report("Multiplayer could not start", error.localizedDescription)
-        }
-    }
-
-    func play() {
+    /// session: a multiplayer session for the game (Recomp.multiplayerSession), or nil for a normal start.
+    func play(session: String? = nil) {
         guard canPlay, let game = gameFolder else { return }
         // also without a pack that is on: the files of packs that were turned off go away
         let applied = FileManager.default.fileExists(atPath: game.appending(path: "mods/.modpacks.txt").path)
-        guard ModTool.included, applied || packs.contains(where: \.enabled) else { return run(game) }
+        guard ModTool.included, applied || packs.contains(where: \.enabled) else { return run(game, session) }
         start(t("st_mods"), "", failed: t("mac_mods_failed")) { progress in
             progress(1)   // how long it takes isn't known
             let errors = try await ModTool.run(game, ["apply"]) { line in
@@ -445,26 +432,26 @@ final class LauncherModel {
             try Task.checkCancellation()
             guard errors.isEmpty else { throw ModsError(text: errors.joined(separator: "\n")) }
             self.work = Work(title: t("mac_preparing"), detail: t("mac_preparing_desc"), failed: t("mac_prepare_title"))
-            try await self.launch(game, progress)
+            try await self.launch(game, session, progress)
         }
     }
 
     func playAnyway() {
-        if let gameFolder { run(gameFolder) }
+        if let gameFolder { run(gameFolder, nil) }
     }
 
-    private func run(_ game: URL) {
+    private func run(_ game: URL, _ session: String?) {
         start(t("mac_preparing"), t("mac_preparing_desc"), failed: t("mac_prepare_title")) { progress in
-            try await self.launch(game, progress)
+            try await self.launch(game, session, progress)
         }
     }
 
-    private func launch(_ game: URL, _ progress: @escaping @Sendable (Double) -> Void) async throws {
+    private func launch(_ game: URL, _ session: String?, _ progress: @escaping @Sendable (Double) -> Void) async throws {
         // the launcher was quit and opened again while the game runs
         if Recomp.showRunning() { return }
         try await Recomp.prepare(game, progress: progress)
         try Task.checkCancellation()
-        try Recomp.start(game) {
+        try Recomp.start(game, session: session) {
             self.playing = false
             self.reloadSettings()
         }

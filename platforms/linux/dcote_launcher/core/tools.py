@@ -4,6 +4,7 @@ import os
 import re
 import shutil
 import subprocess
+import time
 import threading
 import zipfile
 import zlib
@@ -47,16 +48,57 @@ def dcotemod() -> Path:
     return helpers() / "dcotemod/dcotemod"
 
 
-def multiplayer_script() -> Path:
-    return data.shared_dir() / "multiplayer/launch-native.sh"
+MULTIPLAYER_PORT = 39741
 
 
-def multiplayer(folder: Path, role: str, address: str, code: str) -> subprocess.Popen:
-    return subprocess.Popen(
-        ["/bin/sh", str(multiplayer_script()), role, address, code, str(folder),
-         str(dcotemod()), str(recomp()), str(data_folder() / "multiplayer")],
-        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
+def _engine(folder: Path) -> Path:
+    """The game's Engine folder, as DCoTE Recomp finds it (the case of the name can differ on Linux)."""
+    if (folder / "Engine").is_dir():
+        return folder / "Engine"
+    for entry in folder.iterdir():
+        if entry.name.lower() == "engine" and entry.is_dir():
+            return entry
+    return folder / "Engine"
+
+
+def multiplayer_session(role: str, name: str, address: str = "") -> str:
+    """The session file the game reads at its start (mp_game.h in DCoTE Recomp): it goes straight into the level."""
+    name = "".join(c for c in name.strip() if " " <= c <= "~" and c != "=")[:23] or "Player"
+    lines = [f"role={role}"]
+    if role == "join":
+        lines.append(f"address={address}")
+    lines += [f"port={MULTIPLAYER_PORT}", f"name={name}", "level=01_HOUSE", f"created={int(time.time())}"]
+    return "\n".join(lines) + "\n"
+
+
+def multiplayer_status(folder: Path) -> dict:
+    """What the game wrote about the session: state (waiting, starting, playing, refused, failed, ended), players..."""
+    values = {}
+    try:
+        for line in (_engine(folder) / "multiplayer-status.txt").read_text(errors="replace").splitlines():
+            key, _, value = line.partition("=")
+            values[key.strip()] = value.strip()
+    except OSError:
+        pass
+    return values
+
+
+def local_addresses() -> list:
+    """This computer's IPv4 addresses on its networks, for the host to tell the others. Nothing is sent."""
+    import socket
+    found = []
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("10.255.255.255", 1))     # picks the network the default route uses, without sending
+            found.append(s.getsockname()[0])
+    except OSError:
+        pass
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            found.append(info[4][0])
+    except OSError:
+        pass
+    return [a for i, a in enumerate(found) if not a.startswith(("127.", "169.254.", "0.")) and a not in found[:i]]
 
 
 def innoextract() -> Path:
@@ -126,9 +168,16 @@ def prepare(folder: Path, job: Job) -> None:
         raise LauncherError(reasons[-1] if reasons else t("mac_prepare_failed", status))
 
 
-def start(folder: Path) -> subprocess.Popen:
-    """Starts the game. It shows its own errors, and keeps its log. The game holds a lock until it ends, see running()."""
+def start(folder: Path, session: Optional[str] = None) -> subprocess.Popen:
+    """Starts the game. It shows its own errors, and keeps its log. The game holds a lock until it ends, see running().
+    session: a multiplayer session (multiplayer_session); without one, a session left from an earlier start is deleted."""
     import fcntl
+    engine = _engine(folder)
+    (engine / "multiplayer-status.txt").unlink(missing_ok=True)
+    if session:
+        (engine / "multiplayer-session.txt").write_text(session)
+    else:
+        (engine / "multiplayer-session.txt").unlink(missing_ok=True)
     data_folder().mkdir(parents=True, exist_ok=True)
     log = data_folder() / "game.log"
     if log.exists():                          # failure() reads only the log of this start

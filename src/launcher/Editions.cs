@@ -88,7 +88,7 @@ namespace CoCHD
                 return;
             long age = DateTime.UtcNow.Ticks - ticks;
             if (age >= 0 && age < TimeSpan.FromMinutes(2).Ticks)
-                Play();
+                Play(null, true);
         }
     }
 }

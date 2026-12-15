@@ -1,0 +1,38 @@
+# The multiplayer preview's network and game code (src/multiplayer) on every system: the same files run in the
+# Windows game hook and in DCotE Recomp on macOS and Linux. The test uses real UDP sockets on the runner.
+name: Multiplayer
+
+on:
+  push:
+    branches: [main]
+    paths: ['src/multiplayer/**', 'tests/multiplayer_test.c', '.github/workflows/multiplayer.yml']
+  pull_request:
+    paths: ['src/multiplayer/**', 'tests/multiplayer_test.c', '.github/workflows/multiplayer.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-26, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and run (macOS, Linux)
+        if: runner.os != 'Windows'
+        run: |
+          cc -Wall -Wextra -Werror -Wno-unused-function -std=c11 -D_DEFAULT_SOURCE -D_POSIX_C_SOURCE=200809L \
+             tests/multiplayer_test.c -lm -o multiplayer_test
+          ./multiplayer_test
+      - name: Build and run (Windows, 32-bit as the game)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set VS=%%i
+          call "%VS%\VC\Auxiliary\Build\vcvars32.bat" >nul || exit /b 1
+          cl /nologo /W3 /WX /D_CRT_SECURE_NO_WARNINGS tests\multiplayer_test.c ws2_32.lib /Femultiplayer_test.exe || exit /b 1
+          multiplayer_test.exe

@@ -1,6 +1,6 @@
 # The launcher and dcotemod.exe must read mod packs the same way: ModPacks.cs and MiniJson.cs are copies of DCoTE-mods' files.
 #   shared_sources_test.ps1 [-Mods <folder of DCoTE-mods>]   without it, the files are read from GitHub
-param([string]$Mods)
+param([string]$Mods, [string]$Recomp)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $fails = 0
@@ -11,5 +11,13 @@ foreach ($name in 'ModPacks.cs', 'MiniJson.cs') {
     $there = if ($Mods) { [IO.File]::ReadAllText([IO.Path]::GetFullPath("$Mods/src/shared/$name")) }
              else { (Invoke-WebRequest "https://raw.githubusercontent.com/coreydwillis/DCoTE-mods/main/src/shared/$name" -UseBasicParsing).Content }
     if ($here -ceq (Get-Code $there)) { "PASS  $name matches DCoTE-mods" } else { $fails++; "FAIL  $name differs from DCoTE-mods. Change it there first, then copy it here." }
+}
+# the multiplayer code is the same in the Windows game hook and in DCotE Recomp (macOS, Linux)
+#   -Recomp <folder of DCotE-Recomp>   without it, the files are read from GitHub
+foreach ($name in 'mp_net.h', 'mp_game.h') {
+    $here = Get-Code ([IO.File]::ReadAllText("$root/src/multiplayer/$name"))
+    $there = if ($Recomp) { [IO.File]::ReadAllText([IO.Path]::GetFullPath("$Recomp/CoC-Recomp/$name")) }
+             else { (Invoke-WebRequest "https://raw.githubusercontent.com/coreydwillis/DCotE-Recomp/main/CoC-Recomp/$name" -UseBasicParsing).Content }
+    if ($here -ceq (Get-Code $there)) { "PASS  $name matches DCotE-Recomp" } else { $fails++; "FAIL  $name differs from DCotE-Recomp. Change both together." }
 }
 exit $fails

@@ -23,7 +23,9 @@ Known limits:
 
 - Only movement is shared. Doors, items, enemies and the story run on each computer on its own.
 - Other players only show in 01 House, which has a character script that is safe for them.
-- On macOS the game pauses when its window isn't in front, and the others then see that player stop.
+- On macOS the game pauses when its window isn't in front, and the others then see that player stop. After more than 5 seconds the player leaves the game and joins again when it goes on.
+- Other players don't turn to where that player looks: they face the way they last walked.
+- The first time a computer hosts, Windows asks to let the game through its firewall and macOS asks to allow incoming connections. Allow it, or nobody can join.
 
 ### How It Works
 
@@ -37,8 +39,8 @@ Known limits:
 
 1. The launcher writes `Engine/multiplayer-session.txt`: host or join, the address, the name and the level. Then it starts the game. The game reads the file and deletes it, so the next start is a normal game. A file older than 10 minutes is left alone.
 2. After the main menu is set up, the game starts the level. The menu's set-up function is in the vtable slot at `0x69C8A8`; the level starts with `0x40EB30` on the game object from `0x40FED0`.
-3. Every frame, the player's position goes to the others 20 times a second. The host gives each player a slot and passes every state on to the others, so players only need to reach the host. A player silent for 5 seconds is gone. Datagrams of the wrong size, version or session, or with numbers that aren't finite, are dropped.
-4. Another player is a character made the way a level script makes one: `CreateModel` (`0x5C9BF0`), `AddCharacter` (`0x5C9B20`) and `ActivateCharacter` (`0x5C9960`), with 01 House's `Stage1Hybrids.hfs` as its startup script. It's moved with the call behind `MoveToPositionWithoutSuspend` (`0x5BD970` on the character's mover), so the game animates it, and teleported (`0x5BD5F0`) when it falls far behind. It's shown 100 ms in the past, between the two newest positions, so it moves smoothly.
+3. Every frame, the player's position goes to the others 20 times a second. The host gives each player a slot and passes every state on to the others, so players only need to reach the host. A player silent for 5 seconds is gone; if it comes back, the host tells it to join again. A player of another protocol version is refused, and is told why. Datagrams of the wrong size, version or session, or with numbers that aren't finite, are dropped, and at most 256 are read a frame.
+4. Another player is a character made the way a level script makes one: `CreateModel` (`0x5C9BF0`), `AddCharacter` (`0x5C9B20`) and `ActivateCharacter` (`0x5C9960`), with 01 House's `Stage1Hybrids.hfs` as its startup script. It's moved with the call behind `MoveToPositionWithoutSuspend` (`0x5BD970` on the character's mover), so the game animates it. It's teleported (`0x5BD5F0`) when it falls 600 units behind, or stays in one place for 3 seconds while the player is more than 150 units away. If the level's models are cleared (the count at `0x8AAE08` goes down), the model is made again; a level with 50 models already gets none. It's shown 100 ms in the past, between the two newest positions, so it moves smoothly.
 5. The game writes `Engine/multiplayer-status.txt` about once a second: waiting, starting, playing, refused or failed, and the players.
 
 ### What Other Projects Do

@@ -142,6 +142,10 @@ Notes
 
 Versions
 --------
+  0.5.8  A new multiplayer preview in every launcher: up to 4 players on Windows, macOS
+         and Linux, together. Host or join from the launcher, with your own settings,
+         fixes and mods; the game goes straight to 01 House, and other players walk
+         and run as characters of the game.
   0.5.7  More than 8 characters that attack you at once no longer crash the game.
          A preview of two-player movement in 01 House over a local network.
   0.5.6  Characters that a mod turns on you no longer crash the game in levels without

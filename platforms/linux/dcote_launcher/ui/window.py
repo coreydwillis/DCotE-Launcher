@@ -477,7 +477,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         dialog = Adw.MessageDialog(
             transient_for=self, modal=True, heading="Multiplayer Preview",
             body="Up to 4 players, on a local network or over the internet. The game starts in 01 House. "
-                 f"Hosting uses UDP port {tools.MULTIPLAYER_PORT}."
+                 f"Hosting uses UDP port {tools.MULTIPLAYER_PORT}: a firewall must let it in."
                  + (f"\n\nYour address: {', '.join(mine)}" if mine else ""),
         )
         fields = Gtk.ListBox(css_classes=["boxed-list"])

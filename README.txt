@@ -145,7 +145,7 @@ Versions
   0.6.0  Multiplayer checks the host before Join and says why it can't connect, instead of
          starting the game alone. The game waits for the host, and every start writes
          multiplayer.log. macOS asks for the Local Network permission it needs.
-  0.5.9  Multiplayer works: Host and Join now start 01 House on Windows, a player who
+  0.5.9  Multiplayer fixes: Host and Join now start 01 House on Windows, a player who
          joins no longer crashes the host, and the game goes on when its window isn't in
          front. Multiplayer (Preview) is its own page in every launcher.
   0.5.8  A new multiplayer preview in every launcher: up to 4 players on Windows, macOS

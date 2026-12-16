@@ -3213,6 +3213,8 @@ static HANDLE WINAPI Hook_CreateFileA(LPCSTR name, DWORD access, DWORD share, LP
     BOOL redirected = !(access & (GENERIC_WRITE | GENERIC_ALL)) && disposition == OPEN_EXISTING &&
                       mod_path(name, mod, sizeof(mod));
 
+    if (!(access & (GENERIC_WRITE | GENERIC_ALL)) && disposition == OPEN_EXISTING)
+        mpg_level_file(name);   /* in a multiplayer session: which level loads (#201) */
     if (redirected) {
         if (InterlockedIncrement(&mods_redirects) <= 200)
             logm("mods: %s", mod);
@@ -3682,7 +3684,7 @@ static void write_crash_files(EXCEPTION_POINTERS *ep)
     if (file != INVALID_HANDLE_VALUE) {
         GlobalMemoryStatusEx(&mem);
         len = _snprintf_s(text, sizeof(text), _TRUNCATE,
-            "CoCHD 0.6.7\r\nException %08lX at %p, thread %lu\r\n"
+            "CoCHD 0.6.8\r\nException %08lX at %p, thread %lu\r\n"
             "Backbuffer %lux%lu, display mode %d, MSAA %u, refresh %lu Hz, Xbox lighting %d\r\n"
             "Free virtual address space: %llu MiB\r\nVerbose game log: %s\r\n",
             ep->ExceptionRecord->ExceptionCode, ep->ExceptionRecord->ExceptionAddress, GetCurrentThreadId(),
@@ -3886,6 +3888,12 @@ static void start_fixes(void)
         hook_post_effects();
     logm("film grain %s (%s)", grain_on ? "on" : "off", grain_patched ? "switchable" : "draw call not found");
     mp_start();
+    if (mpg.on && !real_CreateFileA) {
+        /* a multiplayer session needs to know which level the game loads (#201) */
+        real_CreateFileA = (CreateFileA_t)patch_iat("KERNEL32.dll", "CreateFileA", Hook_CreateFileA);
+        if (!real_CreateFileA)
+            mpg_say("the game's file opens aren't seen: after the first level, the other players have no characters");
+    }
 }
 
 /* Steam's exe: see game_build.h. The first call from the game's own code starts the fixes. */
@@ -3944,7 +3952,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         load_settings();
         if (cfg.log)
             log_file = fopen(log_path, "w");
-        logm("CoCHD.asi 0.6.7 - %s", ini_path);
+        logm("CoCHD.asi 0.6.8 - %s", ini_path);
         if (cfg.single_core) {
             DWORD_PTR process_mask, system_mask;
             BOOL applied = GetProcessAffinityMask(GetCurrentProcess(), &process_mask, &system_mask) &&

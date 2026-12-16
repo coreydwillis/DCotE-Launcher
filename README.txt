@@ -142,6 +142,10 @@ Notes
 
 Versions
 --------
+  0.6.8  Multiplayer no longer crashes the game when a level ends and the next one
+         loads: the game no longer makes the other player's character there with
+         01 House's setup. Players don't see each other after 01 House yet. Still
+         protocol 7.
   0.6.7  On Windows, the first start of the game after a launcher update could run
          without the launcher's fixes and without multiplayer. The launcher now notices
          and starts the game again by itself. In multiplayer, the game says

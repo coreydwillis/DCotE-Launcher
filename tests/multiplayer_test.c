@@ -411,7 +411,11 @@ static void g_teleport(uint32_t mover, uint32_t point)
     g_set_pos((int)(mover - 0x00700000u), last_point[0], last_point[1]);
 }
 static void g_wake(void) { wakes++; app_active = 1; }
-static void g_start(const char *level) { started += !strcmp(level, "01_HOUSE") ? 1 : 100; }
+static void g_start(const char *level)
+{
+    started += !strcmp(level, "01_HOUSE") ? 1 : 100;
+    mpg_level_file("..\\Scripts\\01_house.bat");   /* the game opens the level's file */
+}
 static char notice_text[256];
 static int notices;
 static void g_notice(const char *text) { snprintf(notice_text, sizeof notice_text, "%s", text ? text : ""); notices++; }
@@ -628,6 +632,50 @@ static void test_game(void)
         mpg_frame(now);
     }
     CHECK(models == 3 && adds == 3, "a level with 50 models gets no other model");
+    /* the next level (#201): the game opens that level's file. The level has no character for other players yet, and
+     * 01 House's startup script would crash the game there */
+    g_wr32(MPG_MODEL_COUNT, 0);
+    mpg_level_file("..\\Scripts\\misc02_jacks_office_cutscene.bat");
+    mpg_new_level();
+    for (k = 0; k < 90; k++) {
+        now += 50;
+        s.time = now;
+        mp_update(&other, &s, now);
+        pause_ms(2);
+        mpg_frame(now);
+    }
+    CHECK(adds == 3 && !strcmp(mpg.level_now, "MISC02_JACKS_OFFICE_CUTSCENE"),
+          "in the next level, the other player gets no character made with 01 House's script (#201)");
+    mpg_level_file("..\\Scripts\\02_streets_one.bat");
+    mpg_new_level();
+    for (k = 0; k < 90; k++) {
+        now += 50;
+        s.time = now;
+        mp_update(&other, &s, now);
+        pause_ms(2);
+        mpg_frame(now);
+    }
+    CHECK(adds == 3 && !strcmp(mpg.level_now, "02_STREETS_ONE"), "nor in the level after it");
+    mpg_level_file("..\\Scripts\\01_house.bat");
+    mpg_new_level();
+    for (k = 0; k < 90; k++) {
+        now += 50;
+        s.time = now;
+        mp_update(&other, &s, now);
+        pause_ms(2);
+        mpg_frame(now);
+    }
+    CHECK(adds == 4 && !strcmp(mpg.level_now, "01_HOUSE"), "back in 01 House, it gets one again");
+    g_wr32(mpg_char(10 + adds), 0);
+    mpg_new_level();   /* a load that opens no level file: the same level */
+    for (k = 0; k < 90; k++) {
+        now += 50;
+        s.time = now;
+        mp_update(&other, &s, now);
+        pause_ms(2);
+        mpg_frame(now);
+    }
+    CHECK(adds == 5 && !strcmp(mpg.level_now, "01_HOUSE"), "a new start of the level without its file keeps the level");
     /* the other player quits */
     mp_close(&other);
     for (k = 0; k < 4; k++) {
@@ -642,6 +690,53 @@ static void test_game(void)
     g_wr32(MPG_MODEL_COUNT, 0);
     mpg_spawn(0, s.pos, now);
     CHECK(last_type == MPG_JACK_TYPE, "the host is shown as Jack");
+    mpg_end();
+}
+
+/* which level the game plays: from the level files it opens (#201) */
+static void test_level_files(void)
+{
+    MpGameOps ops = { .rd32 = g_rd32, .rdf = g_rdf, .wrf = g_wrf, .point = MEM_BASE + MEM_SIZE, .log = say };
+    MpConfig c = config(MP_HOST, 39852, "Host");
+    char key[MP_KEY];
+    memset(mem, 0, sizeof mem);
+    CHECK(mpg_begin(&ops, &c), "a session starts");
+    CHECK(!strcmp(mpg.level_now, "01_HOUSE"), "the game plays the session's level at first");
+    mpg_level_file("..\\Scripts\\Common.bat");
+    mpg_level_file("..\\Data\\02_streets_one.bat");
+    mpg_level_file("C:\\Games\\MyScripts\\02_streets_one.bat");
+    mpg_level_file("..\\Scripts\\02_streets_one.txt");
+    mpg_level_file("..\\Scripts\\02_streets one.bat");
+    mpg_level_file("..\\Scripts\\.bat");
+    mpg_level_file("..\\Scripts\\Common.bat.txt");
+    mpg_level_file(NULL);
+    CHECK(mpg.level_files == 0, "only a level's file in a Scripts folder says which level loads");
+    mpg_level_file("/home/a/Game/scripts/02_Streets_One.BAT");
+    CHECK(mpg.level_files == 1 && !strcmp(mpg.level_next, "02_STREETS_ONE"), "in any case, with / or \\");
+    mpg_level_begins();
+    CHECK(!strcmp(mpg.level_now, "02_STREETS_ONE"), "the player in a level: the level is the one of the last level file");
+    mpg_level_file("..\\Scripts\\03_a_level_whose_name_is_longer_than_any_the_game_has.bat");
+    mpg_new_level();
+    mpg_level_begins();
+    CHECK(mpg.level_files == 2 && !mpg.level_now[0], "a level whose name is too long isn't known");
+    mpg_level_file("..\\Scripts\\misc03_asylum_cutscene_feds.bat");
+    mpg_level_begins();
+    CHECK(!strcmp(mpg.level_now, "MISC03_ASYLUM_CUTSCENE_FEDS"), "the game's longest level name fits");
+    mpg_end();
+    /* a game that never says which level it opens: after the first level, the level isn't known */
+    memset(mem, 0, sizeof mem);
+    CHECK(mpg_begin(&ops, &c), "a session starts again");
+    mpg_level_begins();
+    CHECK(!strcmp(mpg.level_now, "01_HOUSE"), "the first level is the session's");
+    g_wr32(MPG_PLAYER_SLOT, 0);
+    g_make(3, 7);
+    g_name(3, "Police2");
+    CHECK(mpg_char_key(3, key, sizeof key) && !strcmp(key, "01_HOUSE/Police2"), "its characters have names in the world");
+    mpg_new_level();
+    mpg_level_begins();
+    CHECK(!mpg.level_now[0], "a new level the game didn't name isn't the session's");
+    CHECK(!mpg_char_key(3, key, sizeof key), "and none of its characters are shared");
+    CHECK(mpg_startup_script(mpg.level_now) == NULL, "nor made for the other players");
     mpg_end();
 }
 
@@ -1025,6 +1120,7 @@ static void test_catchup(void)
     mpg.net.cfg = config(MP_JOIN, 39858, "Guest");
     mpg.net.slot = 1;
     mpg.level_since = 1;
+    snprintf(mpg.level_now, sizeof mpg.level_now, "01_HOUSE");
     menu_shown = 0;
     input_paused = 0;
     g_make(0, 1);
@@ -1216,6 +1312,7 @@ static void test_catchup_any(void)
     mpg.net.cfg = config(MP_HOST, 39859, "Host");
     mpg.net.slot = 0;
     mpg.level_since = 1;
+    snprintf(mpg.level_now, sizeof mpg.level_now, "01_HOUSE");
     menu_shown = 0;
     input_paused = 0;
     key_down = 0;
@@ -1275,6 +1372,7 @@ int main(void)
     test_catchup();
     test_catchup_any();
     test_join_wait();
+    test_level_files();
     printf(fails ? "%d FAILED\n" : "all passed\n", fails);
     return fails != 0;
 }

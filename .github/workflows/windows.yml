@@ -48,7 +48,7 @@ jobs:
         run: .\build.ps1 -DCoTEMod "$env:RUNNER_TEMP\mods\dist"
       - name: Tests
         run: |
-          foreach ($test in 'options', 'addons', 'czech_dub', 'sony_parse', 'untrusted_files') {
+          foreach ($test in 'options', 'addons', 'czech_dub', 'sony_parse', 'untrusted_files', 'self_update') {
             "== $test"
             powershell -NoProfile -ExecutionPolicy Bypass -File "tests\${test}_test.ps1"
             if ($LASTEXITCODE) { throw "$test failed" }

@@ -7,7 +7,7 @@ using System.Windows.Forms;
 namespace CoCHD
 {
     /// <summary>
-    /// DCotELauncher_Setup.exe [/install | /uninstall] [/dir="..."] [/silent] [/nodesktop] [/nostartmenu] [/nolaa] [/intros] [/open] [/theme=light|dark] [/demo="..."] [/snapshot="..."]
+    /// DCotELauncher_Setup.exe [/install | /uninstall] [/dir="..."] [/silent] [/nodesktop] [/nostartmenu] [/keepshortcuts] [/nolaa] [/intros] [/open] [/waitpid=n] [/theme=light|dark] [/demo="..."] [/snapshot="..."]
     /// Without /install or /uninstall the setup window opens.
     /// </summary>
     static class Program
@@ -65,6 +65,10 @@ namespace CoCHD
                 Theme.Forced = theme.ToLowerInvariant();
                 Theme.Reload();
             }
+            // an update from the launcher: it closes once this has started, and its files can't change before that
+            int pid;
+            if (int.TryParse(Arg(args, "/waitpid="), out pid))
+                WaitFor(pid);
 
             // the uninstaller lives in the folder it deletes: continue from a temporary copy
             // (compare folder names, not paths: 8.3 short names would defeat a path comparison)
@@ -177,11 +181,24 @@ namespace CoCHD
             form.Close();
         }
 
+        /// <summary>Waits up to a minute for process pid to end.</summary>
+        static void WaitFor(int pid)
+        {
+            try
+            {
+                using (var p = Process.GetProcessById(pid))
+                    p.WaitForExit(60000);
+            }
+            catch (ArgumentException) { }               // it has ended
+            catch (InvalidOperationException) { }
+            catch (System.ComponentModel.Win32Exception) { }
+        }
+
         /// <summary>/nolaa and /intros turn those off. Without them, a new install turns both on and an update keeps
         /// the launcher's saved choices.</summary>
         static InstallOptions Options(string[] args, string dir)
         {
-            bool update = false, laa = true, skip = true;
+            bool update = false, laa = true, skip = true, desktop = true, startMenu = true;
             try
             {
                 update = !string.IsNullOrEmpty(dir) && Installer.IsInstalled(dir);
@@ -189,13 +206,16 @@ namespace CoCHD
                 {
                     laa = Game.Check(dir).LargeAddressAware;
                     skip = PatchSettings.IntrosHidden(dir);
+                    Installer.ShortcutsNow(dir, out desktop, out startMenu);
                 }
             }
             catch (Exception) { }
+            // /keepshortcuts (updates from the launcher): an update leaves out the shortcuts that the player removed
+            bool keep = update && Has(args, "/keepshortcuts");
             return new InstallOptions
             {
-                DesktopShortcut = !Has(args, "/nodesktop"),
-                StartMenuShortcut = !Has(args, "/nostartmenu"),
+                DesktopShortcut = !Has(args, "/nodesktop") && (!keep || desktop),
+                StartMenuShortcut = !Has(args, "/nostartmenu") && (!keep || startMenu),
                 LargeAddressAware = laa && !Has(args, "/nolaa"),
                 SkipIntro = skip && !Has(args, "/intros"),
             };

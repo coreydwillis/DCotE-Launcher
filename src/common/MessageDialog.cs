@@ -28,6 +28,13 @@ namespace CoCHD
                 return d.ShowDialog(owner) == DialogResult.OK;
         }
 
+        /// <summary>Two ways to go on and Cancel: OK for the first (action), No for the second (other), Cancel.</summary>
+        public static DialogResult Choose(IWin32Window owner, string title, string text, Severity severity, string action, string other)
+        {
+            using (var d = new MessageDialog(title, text, severity, action, owner == null, other))
+                return d.ShowDialog(owner);
+        }
+
         /// <summary>Asks whether to save before leaving: Yes, No, or Cancel to stay.</summary>
         public static DialogResult AskSave(IWin32Window owner, string title)
         {

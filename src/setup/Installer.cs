@@ -289,6 +289,14 @@ namespace CoCHD
             File.Copy(src, dst, true);
         }
 
+        /// <summary>Which of this copy's own shortcuts are there now, on the desktop and in the Start menu.</summary>
+        public static void ShortcutsNow(string dir, out bool desktop, out bool startMenu)
+        {
+            var name = ShortcutFor(Game.Check(dir).Steam);
+            desktop = File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), name));
+            startMenu = File.Exists(Path.Combine(StartMenuDir(), name));
+        }
+
         static string StartMenuDir()
         {
             return Environment.GetFolderPath(Environment.SpecialFolder.Programs);

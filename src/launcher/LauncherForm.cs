@@ -1106,7 +1106,7 @@ namespace CoCHD
             var checkNow = Theme.Button(T.Get("info_check_now"), false, Theme.GlyphSync).Fit(120);
             checkNow.Click += (o, e) => UpdateCheck.Now(this, dir);
             var chkUpdates = new ToggleSwitch { AccessibleName = T.Get("info_updates") };
-            Card(p, ref y, Theme.GlyphRefresh, T.Get("info_updates"), T.Get("info_updates_desc"), Side(checkNow, chkUpdates));
+            Card(p, ref y, Theme.GlyphRefresh, T.Get("info_updates"), T.Get("info_updates_install_desc"), Side(checkNow, chkUpdates));
             chkUpdates.Checked = UpdateCheck.Enabled(dir);
             chkUpdates.CheckedChanged += (o, e) => UpdateCheck.SetEnabled(dir, chkUpdates.Checked);
 

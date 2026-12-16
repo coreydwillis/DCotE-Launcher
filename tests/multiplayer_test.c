@@ -530,6 +530,38 @@ static void test_game(void)
     CHECK(moves >= 2, "the character walks after the other player, with a new order every MPG_REORDER_DIST");
     CHECK(actor_yaw(11) > 3.0f, "a walking character is left to face the way it walks");
     CHECK(last_point[0] > 300, "towards where that player is going");
+    /* the other player stops near its character: the walk is ended once, with an order to where the character is (#185) */
+    {
+        int before;
+        g_set_pos(11, s.pos.x - 20, s.pos.y);
+        s.vel.x = 0;
+        for (k = 0; k < 4; k++) {
+            now += 50;
+            s.time = now;
+            mp_update(&other, &s, now);
+            pause_ms(2);
+            mpg_frame(now);
+        }
+        before = moves;
+        for (k = 0; k < 20; k++) {
+            now += 50;
+            s.time = now;
+            mp_update(&other, &s, now);
+            pause_ms(2);
+            mpg_frame(now);
+        }
+        CHECK(moves == before + 1 && fabsf(last_point[0] - (s.pos.x - 20)) < 1,
+              "a character whose player stands near it is stopped once, where it is");
+        before = moves;
+        for (k = 0; k < 30; k++) {
+            now += 50;
+            s.time = now;
+            mp_update(&other, &s, now);
+            pause_ms(2);
+            mpg_frame(now);
+        }
+        CHECK(moves == before, "and gets no more orders while its player stands");
+    }
     /* the other player is far away: teleport */
     k = teleports;
     s.pos.x += 5000;
@@ -670,7 +702,7 @@ static void test_world_game(void)
 {
     static MpNet other;
     MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move,
-                      g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
+                      g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
     MpConfig hc = config(MP_HOST, 39846, "Host"), jc = config(MP_JOIN, 39846, "Guest");
     uint32_t now = 50000;
     int32_t v;
@@ -729,6 +761,8 @@ static void test_world_game(void)
 /* two doors, numbered 7 and 9, in maps laid out as MSVC's std::map */
 #define HALL_DOOR (EXTRA_BASE + 0x1000)
 #define BACK_DOOR (EXTRA_BASE + 0x1100)
+#define AMMO_PICKUP (EXTRA_BASE + 0x1200)
+#define MEDKIT_PICKUP (EXTRA_BASE + 0x1300)
 static int door_moves;
 static void g_node_name(uint32_t node, const char *name, uint32_t number, uint32_t head, uint32_t right)
 {
@@ -755,15 +789,28 @@ static void g_doors(void)
     g_wr32(EXTRA_BASE + 0x30C, 7);
     g_wr32(EXTRA_BASE + 0x310, HALL_DOOR);
     g_wr32(EXTRA_BASE + 0x340, idx_head);
-    g_wr32(EXTRA_BASE + 0x348, idx_head);
+    g_wr32(EXTRA_BASE + 0x348, EXTRA_BASE + 0x380);
     g_wr32(EXTRA_BASE + 0x34C, 9);
     g_wr32(EXTRA_BASE + 0x350, BACK_DOOR);
+    /* two pickups, 11 and 13, on the right of 9 */
+    g_wr32(EXTRA_BASE + 0x380, idx_head);
+    g_wr32(EXTRA_BASE + 0x388, EXTRA_BASE + 0x3C0);
+    g_wr32(EXTRA_BASE + 0x38C, 11);
+    g_wr32(EXTRA_BASE + 0x390, AMMO_PICKUP);
+    g_wr32(EXTRA_BASE + 0x3C0, idx_head);
+    g_wr32(EXTRA_BASE + 0x3C8, idx_head);
+    g_wr32(EXTRA_BASE + 0x3CC, 13);
+    g_wr32(EXTRA_BASE + 0x3D0, MEDKIT_PICKUP);
     /* name to number */
     g_wr32(names + 4, name_head);
     g_wr32(name_head + 4, EXTRA_BASE + 0x500);
     extra[0x400 + 0x2D] = 1;
     g_node_name(EXTRA_BASE + 0x500, "HALLWAY_DOOR_01", 7, name_head, EXTRA_BASE + 0x580);
-    g_node_name(EXTRA_BASE + 0x580, "HOUSE_BACKDOOR_01", 9, name_head, name_head);
+    g_node_name(EXTRA_BASE + 0x580, "HOUSE_BACKDOOR_01", 9, name_head, EXTRA_BASE + 0x600);
+    g_node_name(EXTRA_BASE + 0x600, "AMMO_BOX_01", 11, name_head, EXTRA_BASE + 0x680);
+    g_node_name(EXTRA_BASE + 0x680, "MEDKIT_01", 13, name_head, name_head);
+    g_wr32(AMMO_PICKUP + MPG_PICKUP_SHOWN, 1);
+    g_wr32(MEDKIT_PICKUP + MPG_PICKUP_SHOWN, 1);
     g_wr32(HALL_DOOR, MPG_DOOR_VTABLE);
     g_wr32(BACK_DOOR, MPG_DOOR_VTABLE);
     g_wr32(HALL_DOOR + MPG_DOOR_STATE, 1);   /* open from the start */
@@ -788,8 +835,21 @@ static int g_inventory(const char *name, int change)
         inventory_grants++;
     return inventory_study;
 }
+static int hidden_pickups;
+static uint32_t g_find(int type, const char *name)
+{
+    if (type != MPG_PICKUP)
+        return 0;
+    return !strcmp(name, "AMMO_BOX_01") ? AMMO_PICKUP : !strcmp(name, "MEDKIT_01") ? MEDKIT_PICKUP : 0;
+}
 static int g_hide(const char *name)
 {
+    uint32_t pickup = g_find(MPG_PICKUP, name);
+    if (pickup) {
+        hidden_pickups++;
+        g_wr32(pickup + MPG_PICKUP_SHOWN, 0);
+        return 1;
+    }
     CHECK(!strcmp(name, "COPPER_STUDY_KEY"), "the shared key hides its named pickup");
     hidden_keys++;
     return 1;
@@ -825,7 +885,7 @@ static void test_world_doors(void)
     static MpNet other;
     MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move,
                       g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, g_door,
-                      g_lock, g_inventory, g_hide, NULL, NULL, NULL, NULL };
+                      g_lock, g_inventory, g_hide, NULL, NULL, NULL, NULL, g_find };
     MpConfig hc = config(MP_HOST, 39847, "Host"), jc = config(MP_JOIN, 39847, "Guest");
     uint32_t now = 90000;
     int32_t v;
@@ -874,6 +934,20 @@ static void test_world_doors(void)
     frames(&other, &now, 10);
     CHECK(mp_world_value(&other, MP_W_SPENT, "01_HOUSE/HOUSESTUDYKEY", &v) && v == 1 &&
           inventory_grants == 1 && hidden_keys == 1, "a consumed key is shared and never granted again");
+    CHECK(mpg.pickup_count == 2 && hidden_pickups == 0, "the level's pickups are found by name, and left while nobody takes one");
+    /* the player here takes the ammunition */
+    g_wr32(AMMO_PICKUP + MPG_PICKUP_SHOWN, 0);
+    frames(&other, &now, 10);
+    CHECK(mp_world_value(&other, MP_W_TAKEN, "01_HOUSE/AMMO_BOX_01", &v) && v == 1 && hidden_pickups == 0,
+          "a pickup taken here is taken in the other game's world");
+    /* the other player takes the medical kit */
+    mp_world_set(&other, MP_W_TAKEN, "01_HOUSE/MEDKIT_01", 1);
+    frames(&other, &now, 10);
+    CHECK(hidden_pickups == 1 && g_rd32(MEDKIT_PICKUP + MPG_PICKUP_SHOWN) == 0, "a pickup taken in another game is gone here");
+    /* a script shows it again here: it is taken away again, and nothing new is sent */
+    g_wr32(MEDKIT_PICKUP + MPG_PICKUP_SHOWN, 1);
+    frames(&other, &now, 10);
+    CHECK(hidden_pickups == 2 && g_rd32(MEDKIT_PICKUP + MPG_PICKUP_SHOWN) == 0, "and stays gone");
     mp_close(&other);
     mpg_end();
 }

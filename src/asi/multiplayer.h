@@ -172,6 +172,12 @@ static void mp_scene_object(int type, const char *name)
     }
 }
 
+/* the level's object of this type and name: 0x4FA810 on the level's objects (0x4FD170), as mp_hide_pickup finds one */
+static uint32_t mp_find_object(int type, const char *name)
+{
+    return (uint32_t)((MpPickup_t)0x004FA810)(((MpGame_t)0x004FD170)(), NULL, name, type);
+}
+
 static void mp_wake(void)
 {
     HWND w = *(HWND *)0x006C8044;   /* the game's application (0x6C8040) +4: its window */
@@ -282,6 +288,7 @@ static void mp_start(void)
     ops.scene_object = mp_scene_object;
     ops.teleport = mp_teleport;
     ops.teleport_player = mp_teleport_player;
+    ops.find_object = mp_find_object;
     ops.start_level = mp_start_level;
     ops.log = mp_log;
     ops.fail = mp_fail;

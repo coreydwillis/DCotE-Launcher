@@ -142,6 +142,10 @@ Notes
 
 Versions
 --------
+  0.6.5  Multiplayer shares pickups: one that a player takes is gone in every game,
+         and that player has it. Another player's character stops walking in place
+         while that player stands. All players need protocol 7, so 0.6.5 on every
+         computer.
   0.6.4  Any player, the host too, can use Teleport to Player on the Multiplayer page or
          press F10 to go to another player, such as past a door that closed behind
          them. With more players, each use goes to the next one. A player who loses

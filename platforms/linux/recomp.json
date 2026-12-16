@@ -1,7 +1,7 @@
 {
-  "version": "1.6.0-18",
-  "file": "DCoTE_Recomp_1.6.0-18_Linux_x86_64.tar.zst",
-  "sha256": "554e09daf1cec7d82e8c560d29883ea5ba02bef350a6bb5eec071a2559f3a27a",
-  "commit": "6a84c5887424b5ea66c622f43152625787c403b9",
-  "run": "49807086521"
+  "version": "1.6.0-19",
+  "file": "DCoTE_Recomp_1.6.0-19_Linux_x86_64.tar.zst",
+  "sha256": "03021f83ad72240a35139956ee8fcf0dc6870a49bd6ef5a57c9422986ac471f9",
+  "commit": "79847498c86f8df93e84ceb14acff0f5cafbfa98",
+  "run": "49815537898"
 }

@@ -8,8 +8,11 @@ set -eu
 cd "$(dirname "$0")"
 mkdir -p helpers/licenses
 
+# GitHub sometimes drops a clone part way: try again
+clone() { for try in 1 2 3; do rm -rf "$2"; git clone -q "$1" "$2" && return 0; sleep $((try * 15)); done; return 1; }
+
 get() {   # <url> <SHA-256> <file>
-    [ -f "$3" ] || curl -fsSL -o "$3" "$1"
+    [ -f "$3" ] || curl -fsSL --retry 4 --retry-all-errors --retry-delay 5 -o "$3" "$1"
     echo "$2  $3" | shasum -a 256 -c - > /dev/null || { rm -f "$3"; echo "$1 isn't the expected file"; exit 1; }
 }
 
@@ -41,7 +44,7 @@ if [ ! -x helpers/innoextract ]; then
     cp "$work/innoextract-1.9/LICENSE" helpers/licenses/innoextract-zlib.txt
     cp "$(brew --prefix xz)/COPYING.0BSD" helpers/licenses/xz-0BSD.txt 2> /dev/null || cp "$(brew --prefix xz)/COPYING" helpers/licenses/xz.txt
     cp "$(brew --prefix zstd)/LICENSE" helpers/licenses/zstd-BSD.txt
-    curl -fsSL -o helpers/licenses/Boost.txt https://www.boost.org/LICENSE_1_0.txt
+    curl -fsSL --retry 4 --retry-all-errors --retry-delay 5 -o helpers/licenses/Boost.txt https://www.boost.org/LICENSE_1_0.txt
     cp "$work/build/innoextract" helpers/
     rm -rf "$work"
 fi
@@ -61,7 +64,7 @@ mods=$(tr -d ' \r\n' < ../dcotemod.commit)   # of DCoTE-mods, the same for every
 if [ "$(cat helpers/dcotemod-version 2> /dev/null)" != "$mods" ]; then
     echo "== dcotemod $mods"
     work=$(mktemp -d)
-    git clone -q https://github.com/coreydwillis/DCoTE-mods "$work"
+    clone https://github.com/coreydwillis/DCoTE-mods "$work"
     git -C "$work" checkout -q "$mods"
     rm -rf helpers/dcotemod helpers/licenses/dcotemod
     dotnet publish "$work/src/DCoTEMod/DCoTEMod.csproj" -c Release -r osx-arm64 --self-contained -p:PublishSingleFile=true \

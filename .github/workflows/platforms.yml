@@ -105,7 +105,7 @@ jobs:
         timeout-minutes: 10
         run: |
           if [ ! -x platforms/linux/helpers/innoextract ]; then
-            apt() { sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 "$@"; }
+            apt() { sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 "$@"; }
             sudo rm -f /etc/apt/sources.list.d/microsoft*   # not needed here, and sometimes it refuses runners
             apt update
             apt install -y --no-install-recommends zstd zlib1g-dev libbz2-dev libzstd-dev liblzma-dev libboost-iostreams-dev \
@@ -127,7 +127,7 @@ jobs:
       - name: Install GTK 4 and libadwaita
         timeout-minutes: 6
         run: |
-          apt() { sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 "$@"; }
+          apt() { sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 "$@"; }
           sudo rm -f /etc/apt/sources.list.d/microsoft*   # not needed here, and sometimes it refuses runners
           apt update
           apt install -y --no-install-recommends python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 xvfb adwaita-icon-theme librsvg2-common fonts-cantarell
@@ -221,21 +221,32 @@ jobs:
         timeout-minutes: 10
         run: |
           if [ ! -x platforms/linux/helpers/innoextract ]; then
-            apt() { sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 "$@"; }
+            apt() { sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 "$@"; }
             sudo rm -f /etc/apt/sources.list.d/microsoft*   # not needed here, and sometimes it refuses runners
             apt update
             apt install -y --no-install-recommends zstd zlib1g-dev libbz2-dev libzstd-dev liblzma-dev libboost-iostreams-dev \
               libboost-filesystem-dev libboost-date-time-dev libboost-system-dev libboost-program-options-dev
           fi
           platforms/linux/helpers.sh
+      # the runners' package mirror is sometimes very slow, so keep the packages between runs (a new set each month)
+      - id: month
+        run: echo "month=$(date +%Y-%m)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v5
+        with:
+          path: ~/apt-archives
+          key: apt-flatpak-${{ steps.month.outputs.month }}
+          restore-keys: apt-flatpak-
       - name: Install Flatpak
-        timeout-minutes: 6
+        timeout-minutes: 15
         run: |
-          apt() { sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 "$@"; }
+          mkdir -p ~/apt-archives/partial
+          apt() { sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Dir::Cache::archives="$HOME/apt-archives" "$@"; }
           sudo rm -f /etc/apt/sources.list.d/microsoft*
           apt update
           apt install -y --no-install-recommends flatpak appstream appstream-compose librsvg2-bin librsvg2-common xvfb dbus desktop-file-utils
           sudo sysctl -q kernel.apparmor_restrict_unprivileged_userns=0
+          sudo rm -rf ~/apt-archives/partial ~/apt-archives/lock
+          sudo chown -R "$USER" ~/apt-archives
       - name: Build the Flatpak
         run: |
           platforms/linux/build.sh --no-archive

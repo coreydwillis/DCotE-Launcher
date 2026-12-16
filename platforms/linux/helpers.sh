@@ -59,11 +59,13 @@ if [ "$(cat helpers/recomp-version 2> /dev/null)" != "$(value sha256)" ]; then
     value sha256 > helpers/recomp-version
 fi
 
+# GitHub sometimes drops a clone part way: try again
+clone() { for try in 1 2 3; do rm -rf "$2"; git clone -q "$1" "$2" && return 0; sleep $((try * 15)); done; return 1; }
 mods=$(tr -d ' \r\n' < ../dcotemod.commit)   # of DCoTE-mods, the same for every system
 if [ "$(cat helpers/dcotemod-version 2> /dev/null)" != "$mods" ]; then
     echo "== dcotemod $mods"
     work=$(mktemp -d)
-    git clone -q https://github.com/coreydwillis/DCoTE-mods "$work"
+    clone https://github.com/coreydwillis/DCoTE-mods "$work"
     git -C "$work" checkout -q "$mods"
     rm -rf helpers/dcotemod helpers/licenses/dcotemod
     # invariant: not every computer has the ICU library

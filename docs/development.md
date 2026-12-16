@@ -134,6 +134,7 @@ out\corona_render_test.exe
 | Launcher | `/update-check` | Checks GitHub for a newer release on start, even if it was checked today |
 | Launcher | `/keys=modern\|original` | Applies a key layout to the game's options without opening the window |
 | Setup | `/install /silent /dir="<game folder>"` | Installs without a window. Add `/nodesktop`, `/nostartmenu`, `/nolaa` or `/intros` to change the options. An update keeps the Large Address Aware and intro video settings from the launcher unless you pass `/nolaa` or `/intros` |
+| Setup | `/install /open /keepshortcuts /dir="<game folder>" /waitpid=<n>` | What the launcher runs to install an update: waits up to a minute for process `n` (the launcher) to close, keeps the shortcuts that are there and leaves out the ones the player removed, then opens the new launcher |
 | Setup | `/uninstall /silent` | Uninstalls without a window |
 
 Update the screenshots in `docs/images` when pages are added or change a lot. Build first, then run:

@@ -112,7 +112,7 @@ Door locks synchronize separately from door movement. The runtime applies the la
 | Movement and where each player looks | Works between two real computers. Since 0.6.5 a standing player's character gets one stop order and then none, for the jitter in #185 (not yet checked in a real session) |
 | Doors that open and close | Works between two real computers |
 | Deaths | Checked with game copies and the test player only |
-| The host waits at the main menu for a player | Checked with game copies only. Since 0.6.6 Windows shows a line saying so (`ops.notice`, drawn by `draw_notice` in `cochd.c`). Since 0.6.7 (DCotE Recomp 1.6.0-21) macOS draws it too (`rt_cocoa_notice` in `cocoa32.m`), and Linux puts it in the window's title (#190) |
+| The host waits at the main menu for a player | Checked with game copies only. Since 0.6.6 Windows shows a line saying so (`ops.notice`, drawn by `draw_notice` in `cochd.c`). Since 0.6.7 (DCotE Recomp 1.6.0-21) macOS draws it too (`rt_cocoa_notice` in `cocoa32.m`), and since 0.6.11 (DCotE Recomp 1.6.0-27) Linux draws it over the picture too (`notice_apply` in the Recomp's `linux/d3d9_draw.h`; before, it went into the window's title) (#190, #207) |
 | A player joins or leaves, the host stops answering | Since 0.6.7 the game says so on the screen for 6 seconds (`mpg_players` in `mp_game.h`, #197). Checked with game copies only |
 | The first door in 01 House | Works between two real computers: once it closes, the player left outside is teleported through (#189) |
 | The hatch scene in 01 House | No longer crashes (real computers). The closing hatch shuts out the player left above (#189) |

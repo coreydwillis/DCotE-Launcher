@@ -178,6 +178,13 @@ static uint32_t mp_find_object(int type, const char *name)
     return (uint32_t)((MpPickup_t)0x004FA810)(((MpGame_t)0x004FD170)(), NULL, name, type);
 }
 
+/* the text that cochd.c draws over each frame (draw_notice), "" for none. Both run on the game's thread. */
+static char mp_notice_text[200];
+static void mp_notice(const char *text)
+{
+    lstrcpynA(mp_notice_text, text ? text : "", sizeof mp_notice_text);
+}
+
 static void mp_wake(void)
 {
     HWND w = *(HWND *)0x006C8044;   /* the game's application (0x6C8040) +4: its window */
@@ -289,6 +296,7 @@ static void mp_start(void)
     ops.teleport = mp_teleport;
     ops.teleport_player = mp_teleport_player;
     ops.find_object = mp_find_object;
+    ops.notice = mp_notice;
     ops.start_level = mp_start_level;
     ops.log = mp_log;
     ops.fail = mp_fail;

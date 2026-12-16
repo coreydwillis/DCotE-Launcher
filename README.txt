@@ -142,6 +142,9 @@ Notes
 
 Versions
 --------
+  0.6.6  On Windows, the host's game says on the main menu that it waits for another player,
+         and a joining player's game says that it's joining, until the level starts. Still
+         protocol 7, so 0.6.5 and 0.6.6 play together.
   0.6.5  Multiplayer shares pickups: one that a player takes is gone in every game,
          and that player has it. Another player's character stops walking in place
          while that player stands. All players need protocol 7, so 0.6.5 on every

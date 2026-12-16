@@ -96,9 +96,9 @@ Not shared yet: script globals, triggers and use points, a character's health, a
 
 ### Status and Next Steps
 
-Last updated with Launcher 0.6.5 and DCotE Recomp 1.6.0-19, protocol version 7.
+Last updated with Launcher 0.6.6 and DCotE Recomp 1.6.0-20, protocol version 7.
 
-0.6.5 uses protocol 7 on all platforms, so every player needs 0.6.5. Any player, host or guest, can select **Teleport to Player** on the Multiplayer page or press **F10** in the game (`mpg_catchup_target` in `mp_game.h`). The game uses a recently occupied position of another player and skips a player who is falling or hasn't been heard from for over a second. With more than two players, each use goes on to the next player in slot order. The back door and hatch use shared one-time events. The receiving game runs the matching stock scene script. At the hatch it also plays the stair animation and disables the old stair collision without applying the original force to the guest.
+0.6.5 uses protocol 7 on all platforms, so every player needs 0.6.5 or later; 0.6.6 keeps it. Any player, host or guest, can select **Teleport to Player** on the Multiplayer page or press **F10** in the game (`mpg_catchup_target` in `mp_game.h`). The game uses a recently occupied position of another player and skips a player who is falling or hasn't been heard from for over a second. With more than two players, each use goes on to the next player in slot order. The back door and hatch use shared one-time events. The receiving game runs the matching stock scene script. At the hatch it also plays the stair animation and disables the old stair collision without applying the original force to the guest.
 
 A player whose game hears nothing from the host for 5 seconds (a long load or lost traffic) gives it up and joins again, and the host keeps it in the same slot. Since 0.6.4 the host follows that player's world acknowledgement down to what its fresh copy holds, and the player takes the host's count for its own changes, so doors, deaths and keys keep flowing both ways (`MSG_WORLD_ACK` in `mp_net.h`, checked by `test_world_rejoin`).
 
@@ -110,7 +110,7 @@ Door locks synchronize separately from door movement. The runtime applies the la
 | Movement and where each player looks | Works between two real computers. Since 0.6.5 a standing player's character gets one stop order and then none, for the jitter in #185 (not yet checked in a real session) |
 | Doors that open and close | Works between two real computers |
 | Deaths | Checked with game copies and the test player only |
-| The host waits at the main menu for a player | Checked with game copies only. Nothing on screen says so (#190) |
+| The host waits at the main menu for a player | Checked with game copies only. Since 0.6.6 Windows shows a line saying so (`ops.notice`, drawn by `draw_notice` in `cochd.c`); macOS and Linux don't draw it yet (#190) |
 | The hatch scene in 01 House | No longer crashes (real computers). The closing hatch shuts out the player left above (#189) |
 | Linux in a real session, 3 or 4 players, over the internet | Not tried |
 
@@ -123,7 +123,7 @@ Open work, in the order it should be picked up:
 | [#189](https://github.com/coreydwillis/DCotE-Launcher/issues/189) | Events that close the way behind one player shut the others out | The 01 House scripts for the first door and the hatch; teleport with `0x5BD5F0` on the player's mover |
 | [#187](https://github.com/coreydwillis/DCotE-Launcher/issues/187) | Locked doors aren't shared | A new fact type next to Door in `mpg_world_doors` |
 | [#188](https://github.com/coreydwillis/DCotE-Launcher/issues/188) | Picked-up items: 0.6.5 hides a taken pickup for everyone | A two-player check; giving the item to every player would need the inventory call |
-| [#190](https://github.com/coreydwillis/DCotE-Launcher/issues/190) | Nothing on the host's menu says it's waiting | `mpg_frame` knows (`waiting_said`); draw text on the menu |
+| [#190](https://github.com/coreydwillis/DCotE-Launcher/issues/190) | macOS and Linux don't show the waiting line yet | `notice` in `CoC-Recomp/multiplayer.c` is `NULL`: draw the text in the runtime's Present |
 | [#186](https://github.com/coreydwillis/DCotE-Launcher/issues/186) | Jumping, crouching and other moves aren't shown | New flags in `MpState` (a new protocol version) |
 
 The wider plan (modes, maps, servers) is in #162, and the launcher page in #163.

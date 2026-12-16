@@ -183,17 +183,51 @@ jobs:
           path: ${{ runner.temp }}/shots
 
   # The same launcher as a Flatpak, for SteamOS and Bazzite. It is installed and used here as a player does
+  # It makes its own folder of the download rather than waiting for linux-build: the bundle takes minutes
   flatpak:
     runs-on: ubuntu-24.04
-    needs: linux-build
+    needs: plan
+    if: needs.plan.outputs.linux == 'true'
     env:
       ID: io.github.coreydwillis.DCoTELauncher
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: actions/setup-dotnet@v6
         with:
-          name: linux-app
-          path: ${{ runner.temp }}/download
+          dotnet-version: 9.0.x
+      # as on macOS: a build of the game that isn't released yet, and its SHA-256 is checked
+      - name: DCoTE Recomp from its build
+        working-directory: platforms/linux
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(sed -n 's/^ *"run": "\(.*\)",*$/\1/p' recomp.json)
+          [ -n "$run" ] || exit 0
+          gh run download "$run" --repo coreydwillis/DCotE-Recomp --name recomp-linux --dir "$RUNNER_TEMP/recomp"
+          mkdir -p helpers
+          mv "$RUNNER_TEMP"/recomp/*.tar.zst helpers/recomp.tar.zst
+      # innoextract and dcotemod take minutes to build. The game isn't kept here: it changes with almost every fix, and
+      # helpers.sh puts the one in recomp.json in place. An older cache gives innoextract when only dcotemod changed
+      - uses: actions/cache@v6
+        with:
+          path: |
+            platforms/linux/helpers/innoextract
+            platforms/linux/helpers/dcotemod
+            platforms/linux/helpers/dcotemod-version
+            platforms/linux/helpers/licenses
+          key: helpers-linux-${{ hashFiles('platforms/linux/helpers.sh') }}-${{ hashFiles('platforms/dcotemod.commit') }}
+          restore-keys: helpers-linux-${{ hashFiles('platforms/linux/helpers.sh') }}-
+      - name: Programs that come with the launcher
+        timeout-minutes: 10
+        run: |
+          if [ ! -x platforms/linux/helpers/innoextract ]; then
+            apt() { sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 "$@"; }
+            sudo rm -f /etc/apt/sources.list.d/microsoft*   # not needed here, and sometimes it refuses runners
+            apt update
+            apt install -y --no-install-recommends zstd zlib1g-dev libbz2-dev libzstd-dev liblzma-dev libboost-iostreams-dev \
+              libboost-filesystem-dev libboost-date-time-dev libboost-system-dev libboost-program-options-dev
+          fi
+          platforms/linux/helpers.sh
       - name: Install Flatpak
         timeout-minutes: 6
         run: |
@@ -204,8 +238,7 @@ jobs:
           sudo sysctl -q kernel.apparmor_restrict_unprivileged_userns=0
       - name: Build the Flatpak
         run: |
-          mkdir -p platforms/linux/out
-          tar -xf "$RUNNER_TEMP"/download/*.tar.xz -C platforms/linux/out
+          platforms/linux/build.sh --no-archive
           desktop-file-validate "platforms/linux/data/$ID.desktop"
           platforms/linux/flatpak.sh
       - name: Install it

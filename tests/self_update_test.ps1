@@ -22,8 +22,8 @@ function Answer([string]$tag = 'v0.7.0', [bool]$pre = $false, [string]$url, [str
     if (-not $url) { $url = "https://github.com/coreydwillis/DCotE-Launcher/releases/download/$tag/$name" }
     $asset = @{ name = $name; size = 1234; browser_download_url = $url }
     if ($digest) { $asset.digest = $digest }
-    @{ tag_name = $tag; prerelease = $pre; draft = $false; html_url = "https://github.com/coreydwillis/DCotE-Launcher/releases/tag/$tag"
-       assets = @(@{ name = 'DCoTE_Launcher_0.7.0_macOS.dmg'; size = 5 }, $asset) } | ConvertTo-Json -Depth 5
+    [string](@{ tag_name = $tag; prerelease = $pre; draft = $false; html_url = "https://github.com/coreydwillis/DCotE-Launcher/releases/tag/$tag"
+       assets = @(@{ name = 'DCoTE_Launcher_0.7.0_macOS.dmg'; size = 5 }, $asset) } | ConvertTo-Json -Depth 5)
 }
 $r = Call 'Parse' @(, (Answer))
 $setup = Field $r 'Setup'

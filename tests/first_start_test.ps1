@@ -46,7 +46,7 @@ $exe = Join-Path $engine 'CoCMainWin32.exe'
 $session = Join-Path $engine 'multiplayer-session.txt'
 $report = Join-Path $engine 'stub-report.txt'
 # starts the stand-in as the launcher (direct: Host and Join; shell: Play) or the player (explorer) does
-function Start-Game([string]$how) {
+function Start-Game([string]$how, [string]$layer) {
     Remove-Item $report -ErrorAction SilentlyContinue
     Set-Content $session "role=host`nport=27100`nname=Test`nlevel=01_HOUSE`ncreated=0`n" -Encoding ASCII -NoNewline
     $watch = [Diagnostics.Stopwatch]::StartNew()
@@ -56,6 +56,7 @@ function Start-Game([string]$how) {
         $psi = New-Object Diagnostics.ProcessStartInfo $exe
         $psi.WorkingDirectory = $engine
         $psi.UseShellExecute = ($how -eq 'shell')
+        if ($layer) { $psi.EnvironmentVariables['__COMPAT_LAYER'] = $layer }
         $p = [Diagnostics.Process]::Start($psi)
         if (-not $p.WaitForExit(30000)) { $p.Kill(); throw 'the stand-in did not exit' }
     }
@@ -88,6 +89,23 @@ Start-Sleep 10
 Try-Start 'after an update and a wait' 'direct'
 "== the same game again"
 Try-Start 'a second start' 'direct'
+
+# Windows compatibility layers put shims between the game and KERNEL32, through __COMPAT_LAYER (which a program
+# inherits from the one that starts it) or the exe's entry under AppCompatFlags\Layers. Which of them stop CoCHD.asi?
+"== compatibility layers (a look, not a check)"
+foreach ($layer in 'Installer', 'RunAsInvoker', 'WinXPSP3', 'Win7RTM', 'HighDpiAware', 'DisableThemes', '640X480') {
+    try { $r = Start-Game 'direct' $layer } catch { "      __COMPAT_LAYER=$($layer): $($_.Exception.Message)"; continue }
+    "      __COMPAT_LAYER=$($layer): CoCHD.asi $(if ($r.Hook -and $r.Hook -ne 'not loaded') { 'loaded' } else { 'NOT loaded' }), session $(if ($r.Taken) { 'read' } else { 'not read' })"
+}
+$layers = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers'
+New-Item $layers -Force | Out-Null
+foreach ($layer in '~ WINXPSP3', '~ RUNASADMIN', '~ HIGHDPIAWARE') {
+    New-ItemProperty $layers -Name $exe -Value $layer -PropertyType String -Force | Out-Null
+    try { $r = Start-Game 'direct' } catch { "      Layers=$($layer): $($_.Exception.Message)"; continue }
+    "      Layers=$($layer): CoCHD.asi $(if ($r.Hook -and $r.Hook -ne 'not loaded') { 'loaded' } else { 'NOT loaded' }), session $(if ($r.Taken) { 'read' } else { 'not read' })"
+}
+Remove-ItemProperty $layers -Name $exe -ErrorAction SilentlyContinue
+Remove-Item "$engine\multiplayer-session.txt" -ErrorAction SilentlyContinue
 
 if ($script:fails) { "$script:fails failed"; exit 1 }
 "all passed"

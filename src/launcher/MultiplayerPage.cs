@@ -24,6 +24,7 @@ namespace CoCHD
         TextField tbMpName, tbMpAddress;
         FluentCombo cbMpDifficulty;
         CheckBox chkMpFriendlyFire;
+        CheckBox chkMpCoopEnemies;
 
         string MultiplayerPrefs { get { return Path.Combine(dir, Game.PatchDir, "multiplayer.txt"); } }
 
@@ -88,6 +89,8 @@ namespace CoCHD
             Card(p, ref y, Theme.GlyphGame, "Difficulty", "When you host: everyone plays at this difficulty. Players who join get the host's.", cbMpDifficulty);
             chkMpFriendlyFire = Toggle(p, ref y, Theme.GlyphGame, "Friendly Fire", "When you host: players' shots hurt each other. Off: shooting another player does nothing.");
             chkMpFriendlyFire.Checked = prefs.TryGetValue("friendly_fire", out value) && value == "1";
+            chkMpCoopEnemies = Toggle(p, ref y, Theme.GlyphGame, "Twice the Enemies", "When you host: each enemy a level adds comes twice, in every player's game.");
+            chkMpCoopEnemies.Checked = prefs.TryGetValue("coop_enemies", out value) && value == "1";
             var host = Theme.Button("Host", true, null).Fit(96);
             var join = Theme.Button("Join", false, null).Fit(96);
             var pair = new Panel { BackColor = Color.Transparent, Size = new Size(host.Width + 8 + join.Width, Math.Max(host.Height, join.Height)) };
@@ -224,7 +227,7 @@ namespace CoCHD
             }
             try
             {
-                File.WriteAllText(MultiplayerPrefs, "name=" + name + "\r\naddress=" + address + "\r\ndifficulty=" + Value(cbMpDifficulty) + "\r\nfriendly_fire=" + (chkMpFriendlyFire.Checked ? "1" : "0") + "\r\n", new UTF8Encoding(false));
+                File.WriteAllText(MultiplayerPrefs, "name=" + name + "\r\naddress=" + address + "\r\ndifficulty=" + Value(cbMpDifficulty) + "\r\nfriendly_fire=" + (chkMpFriendlyFire.Checked ? "1" : "0") + "\r\ncoop_enemies=" + (chkMpCoopEnemies.Checked ? "1" : "0") + "\r\n", new UTF8Encoding(false));
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
@@ -257,6 +260,7 @@ namespace CoCHD
             {
                 session.Append("difficulty=").Append(Value(cbMpDifficulty)).Append('\n');
                 session.Append("friendly_fire=").Append(chkMpFriendlyFire.Checked ? '1' : '0').Append('\n');
+                session.Append("coop_enemies=").Append(chkMpCoopEnemies.Checked ? '1' : '0').Append('\n');
             }
             session.Append("created=").Append((long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds).Append('\n');
             Play(session.ToString(), false);

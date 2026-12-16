@@ -1401,6 +1401,142 @@ done:
     mpg_end();
 }
 
+/* co-op enemies (#203): the game's model table, active list and AddCharacter, as far as the second enemies need them */
+static int c_adds, c_index = 20;
+static char c_name[80], c_script[300], c_model[40];
+static void c_model_make(const char *name, int type, int variant)
+{
+    uint32_t n = g_rd32(MPG_MODEL_COUNT), at = MPG_MODELS + n * MPG_MODEL_SIZE;
+    memcpy(addr(at), name, strlen(name) + 1);
+    g_wr32(at + MPG_MODEL_NAME, (uint32_t)type);
+    g_wr32(at + MPG_MODEL_NAME + 4, (uint32_t)variant);
+    g_wr32(MPG_MODEL_COUNT, n + 1);
+    snprintf(last_model, sizeof last_model, "%s", name);
+    last_type = type;
+}
+static int32_t c_add(const char *name, const char *script, const char *model)
+{
+    int index = c_index++;
+    uint32_t c = mpg_char(index);
+    c_adds++;
+    snprintf(c_name, sizeof c_name, "%s", name);
+    snprintf(c_script, sizeof c_script, "%s", script);
+    snprintf(c_model, sizeof c_model, "%s", model);
+    g_make(index, 700 + index);
+    memcpy(addr(c + MPG_CHAR_NAME), name, strlen(name) + 1);
+    g_wr32(c + MPG_CHAR_DEATH, 0);
+    return 700 + index;
+}
+static void c_set_active(int index, int on)
+{
+    uint32_t n = g_rd32(MPG_ACTIVE_COUNT), i;
+    for (i = 0; i < n; i++)
+        if (g_rd32(MPG_ACTIVE_LIST + 4 * i) == (uint32_t)index) {
+            if (!on) {
+                g_wr32(MPG_ACTIVE_LIST + 4 * i, g_rd32(MPG_ACTIVE_LIST + 4 * (n - 1)));
+                g_wr32(MPG_ACTIVE_COUNT, n - 1);
+            }
+            return;
+        }
+    if (on) {
+        g_wr32(MPG_ACTIVE_LIST + 4 * n, (uint32_t)index);
+        g_wr32(MPG_ACTIVE_COUNT, n + 1);
+    }
+}
+static int c_activations, c_deactivations;
+static void c_activate(int32_t id) { c_activations++; c_set_active(id - 700, 1); }
+static void c_deactivate(int32_t id) { c_deactivations++; c_set_active(id - 700, 0); }
+static int c_is_active(int index)
+{
+    uint32_t n = g_rd32(MPG_ACTIVE_COUNT), i;
+    for (i = 0; i < n; i++)
+        if (g_rd32(MPG_ACTIVE_LIST + 4 * i) == (uint32_t)index)
+            return 1;
+    return 0;
+}
+/* a character the level made: its name, whether it is an enemy */
+static void c_level_char(int index, const char *name, float friendly, float target)
+{
+    uint32_t c = mpg_char(index);
+    g_make(index, 700 + index);
+    memcpy(addr(c + MPG_CHAR_NAME), name, strlen(name) + 1);
+    g_wr32(c + MPG_CHAR_DEATH, 0);
+    g_wrf(c + MPG_CHAR_FRIENDLY, friendly);
+    g_wrf(c + MPG_CHAR_AI_TARGET, target);
+}
+
+static void test_coop_enemies(void)
+{
+    static MpNet other;
+    MpGameOps ops = { .rd32 = g_rd32, .rdf = g_rdf, .wrf = g_wrf, .point = MEM_BASE + MEM_SIZE, .create_model = c_model_make,
+                      .add_character = c_add, .activate = c_activate, .deactivate = c_deactivate, .move_to = g_move,
+                      .teleport = g_teleport, .start_level = g_start, .log = say, .view = g_view };
+    MpConfig hc = config(MP_HOST, 39873, "Host"), jc = config(MP_JOIN, 39873, "Guest");
+    uint32_t now = 400000;
+    int twin_index, type = 0, variant = 0;
+    MpState s;
+
+    memset(mem, 0, sizeof mem);
+    memset(deaths, 0, sizeof deaths);
+    c_adds = c_activations = c_deactivations = 0;
+    c_index = 20;
+    menu_shown = 0;
+    input_paused = 0;
+    hc.coop_enemies = 1;
+    mpg_begin(&ops, &hc);
+    mp_open(&other, &jc, say);
+    g_wr32(MPG_PLAYER_SLOT, 0);
+    g_make(0, 1);
+    g_wr32(mpg_char(0) + MPG_CHAR_DEATH, 0);
+    g_set_pos(0, 0, 0);
+    s = at(300, 0, now);
+    frames_seen(&other, &s, &now, 60);
+    CHECK(other.host_coop_enemies == 1, "the host's welcome says each enemy comes twice");
+    c_adds = 0;
+    /* the level makes a model and three characters: an enemy, a friend, and one that enemies don't fight */
+    c_model_make("HybridModel", 5, 1);
+    c_level_char(5, "Hybrid1", 0.0f, 1.0f);
+    c_level_char(6, "Mackey", 1.0f, 1.0f);
+    c_level_char(7, "Corpse", 0.0f, 0.0f);
+    g_set_pos(5, 500, 200);
+    mpg_character_added(0, "Hybrid1", "07_ESOTERIC_ORDER/Hybrid1Startup.hfs", "HybridModel");
+    mpg_character_added(0, "Mackey", "07_ESOTERIC_ORDER/MackeyStartup.hfs", "HybridModel");
+    mpg_character_added(0, "Corpse", "07_ESOTERIC_ORDER/CorpseStartup.hfs", "HybridModel");
+    mpg_character_added(1, "Player", "Player.hfs", "PlayerModel");
+    frames_seen(&other, &s, &now, 10);
+    CHECK(c_adds == 0, "nothing is made before a character's startup script has run");
+    frames_seen(&other, &s, &now, 30);
+    CHECK(c_adds == 1 && !strcmp(c_name, "Hybrid1+") && !strcmp(c_model, "HybridModel+") &&
+          !strcmp(c_script, "07_ESOTERIC_ORDER/Hybrid1Startup.hfs") && !strcmp(last_model, "HybridModel+") &&
+          mpg_model_kind("HybridModel+", &type, &variant) && type == 5 && variant == 1,
+          "the enemy gets a second one, named with a +, of the same model type and variant, with its startup script");
+    twin_index = c_index - 1;
+    CHECK(!c_is_active(twin_index), "it waits while the first one isn't active");
+    c_set_active(5, 1);
+    frames_seen(&other, &s, &now, 2);
+    CHECK(c_is_active(twin_index), "and is active once the first is");
+    frames_seen(&other, &s, &now, 40);
+    CHECK(fabsf(last_point[0] - (500 + MPG_TWIN_APART)) < 1 && fabsf(last_point[1] - 200) < 1,
+          "then it is put beside the first one");
+    c_set_active(5, 0);
+    frames_seen(&other, &s, &now, 2);
+    CHECK(!c_is_active(twin_index), "and stops when the first one does");
+    frames_seen(&other, &s, &now, 20);
+    CHECK(c_adds == 1, "friends, characters enemies don't fight, the player, and second ones get no second");
+    /* a level that is full keeps room for the other players */
+    g_wr32(MPG_MODEL_COUNT, MPG_MODEL_MAX - MP_MAX_PLAYERS);
+    c_level_char(8, "Hybrid2", 0.0f, 1.0f);
+    mpg_character_added(0, "Hybrid2", "07_ESOTERIC_ORDER/Hybrid2Startup.hfs", "HybridModel");
+    frames_seen(&other, &s, &now, 40);
+    CHECK(c_adds == 1, "no second enemy where it would take the other players' room for models");
+    /* off */
+    mpg.net.cfg.coop_enemies = 0;
+    mpg_character_added(0, "Hybrid3", "x.hfs", "HybridModel");
+    CHECK(mpg.added_count == 4, "with it off, nothing more is kept");
+    mp_close(&other);
+    mpg_end();
+}
+
 /* the game frees the level: its name map is empty, its doors aren't doors, they read closed and the pickups taken */
 static void g_free_level(void)
 {
@@ -1766,6 +1902,7 @@ int main(void)
     test_world_doors();
     test_world_events();
     test_friendly_fire();
+    test_coop_enemies();
     test_catchup();
     test_catchup_any();
     test_join_wait();

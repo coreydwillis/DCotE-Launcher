@@ -26,6 +26,18 @@ typedef int (__fastcall *MpRunScript_t)(void *scripts, void *edx, const char *pa
 typedef void (__fastcall *MpPoolSize_t)(void *pool, void *edx, DWORD count, DWORD lasting);
 typedef char (__fastcall *MpGetInt_t)(void *scripts, void *edx, const char *name, int32_t *value, int persistent);
 
+#define MP_ADD_CHARACTER 0x005C9B20u    /* the registry's AddCharacter: thiscall (player, name, script, model), ret 0x10 */
+static MpAddCharacter_t mp_real_add_character;
+/* a level adds a character: co-op enemies keep its name, script and model to make a second of it (#203) */
+static int32_t __fastcall mp_add_character_hook(void *registry, void *edx, int player, const char *name, const char *script,
+                                                const char *model)
+{
+    if (name && script && model && !IsBadStringPtrA(name, 64) && !IsBadStringPtrA(script, MAX_PATH) &&
+        !IsBadStringPtrA(model, 64))
+        mpg_character_added(player & 0xFF, name, script, model);
+    return mp_real_add_character(registry, edx, player, name, script, model);
+}
+
 #define MP_POOL_SIZE 0x00565BC0u        /* a static pool's places: thiscall (count, lasting); the level's StaticPools */
 static MpPoolSize_t mp_real_pool_size;
 static void *install_detour(DWORD address, const BYTE *expected, SIZE_T length, void *hook);
@@ -352,6 +364,13 @@ static void mp_start(void)
         mp_real_pool_size = (MpPoolSize_t)install_detour(MP_POOL_SIZE, pool_size, sizeof pool_size, mp_pool_size);
         if (!mp_real_pool_size)
             mpg_say("the level's animation pools keep their sizes: the game's code isn't as expected");
+    }
+    if (cfg.role == MP_HOST ? cfg.coop_enemies : 1) {   /* a joining player learns the host's choice later */
+        static const BYTE add_character[] = { 0x53, 0x8B, 0xD9, 0x56, 0x33, 0xF6 };
+        mp_real_add_character = (MpAddCharacter_t)install_detour(MP_ADD_CHARACTER, add_character, sizeof add_character,
+                                                                 mp_add_character_hook);
+        if (!mp_real_add_character)
+            mpg_say("co-op enemies are off: the game's AddCharacter isn't as expected");
     }
     /* straight into the level: no intro videos; mpg_frame starts the level once the main menu shows */
     write_code((void *)MP_VIDEO_JUMP, skip, sizeof skip);

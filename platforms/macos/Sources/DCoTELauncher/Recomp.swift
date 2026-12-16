@@ -14,9 +14,9 @@ enum Recomp {
     static let multiplayerPort = 39741
 
     /// difficulty: the host's, 1 easy to 4 mythos; players who join get it from the host. friendlyFire: the host's,
-    /// whether players' shots hurt each other.
+    /// whether players' shots hurt each other. coopEnemies: the host's, whether each enemy comes twice.
     static func multiplayerSession(role: String, name: String, address: String, difficulty: Int = 2,
-                                   friendlyFire: Bool = false) -> String {
+                                   friendlyFire: Bool = false, coopEnemies: Bool = false) -> String {
         var clean = String(name.trimmingCharacters(in: .whitespaces).unicodeScalars
             .filter { (32...126).contains($0.value) && $0 != "=" }.map(Character.init).prefix(23))
         if clean.isEmpty { clean = "Player" }
@@ -26,6 +26,7 @@ enum Recomp {
         if role == "host" {
             lines.append("difficulty=\((1...4).contains(difficulty) ? difficulty : 2)")
             lines.append("friendly_fire=\(friendlyFire ? 1 : 0)")
+            lines.append("coop_enemies=\(coopEnemies ? 1 : 0)")
         }
         lines.append("created=\(Int(Date().timeIntervalSince1970))")
         return lines.joined(separator: "\n") + "\n"

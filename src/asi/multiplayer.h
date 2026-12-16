@@ -24,6 +24,7 @@ typedef uint32_t (__fastcall *MpItem_t)(void *inventory, void *edx, int id);
 typedef void (__fastcall *MpAddItem_t)(void *inventory, void *edx, int id, int count, int notify);
 typedef int (__fastcall *MpRunScript_t)(void *scripts, void *edx, const char *path);
 typedef void (__fastcall *MpPoolSize_t)(void *pool, void *edx, DWORD count, DWORD lasting);
+typedef char (__fastcall *MpGetInt_t)(void *scripts, void *edx, const char *name, int32_t *value, int persistent);
 
 #define MP_POOL_SIZE 0x00565BC0u        /* a static pool's places: thiscall (count, lasting); the level's StaticPools */
 static MpPoolSize_t mp_real_pool_size;
@@ -150,6 +151,17 @@ static int mp_hide_pickup(const char *name)
 static int mp_run_script(const char *path)
 {
     return ((MpRunScript_t)0x004895A0)(((MpGame_t)0x00489BB0)(), NULL, path) != 0;
+}
+
+/* A level script's global number (D_SetGlobalInt). 0x488F00 asserts when the level's
+   number store isn't made yet, so that is checked first. */
+static int mp_global_int(const char *name, int32_t *value)
+{
+    uint32_t scripts = (uint32_t)((MpGame_t)0x00489BB0)();
+    *value = 0;
+    if (!scripts || !mp_rd32(scripts + 0x11EC + 4))
+        return 0;
+    return ((MpGetInt_t)0x00488F00)((void *)scripts, NULL, name, value, 0) != 0;
 }
 
 static int mp_catchup_pressed(void)
@@ -297,6 +309,7 @@ static void mp_start(void)
     ops.teleport_player = mp_teleport_player;
     ops.find_object = mp_find_object;
     ops.notice = mp_notice;
+    ops.global_int = mp_global_int;
     ops.start_level = mp_start_level;
     ops.log = mp_log;
     ops.fail = mp_fail;

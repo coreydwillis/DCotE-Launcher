@@ -75,7 +75,8 @@ Players should be in the same world: an enemy killed in one game is dead in ever
 |---|---|---|---|---|
 | Dead | `01_HOUSE/Police2`: the level and the name `AddCharacter` gave | 1 | Byte 0 of the character's `CoCCharacterDeath` (`character+0x1A0`) is set | `CoCCharacterDeath` (`0x59B240`), as the script function `Kill` (`0x5B8620`) does. A death is never undone |
 | Door | `01_HOUSE/HOUSE_BACKDOOR_01`: the level and the door's object name | 1 open, 0 closed | The door's `+0xA4`: 0 closed, 1 open, other values on its way | The door's `+0x50` (open) or `+0x54` (close), as `SetDoorOpen` (`0x5F5D30`) does, with no script to wake |
-| Int, Float | A script global's name | Its value | Not yet | Not yet |
+| Int | `01_HOUSE/Gun_Battle_Started`: the level and a level script's global (`D_SetGlobalInt`) | A one-time event: the slot + 1 of the player it happened to. A switch: the global's value | The global, read with `0x488F00` on the scripts (`0x489BB0`), not the lasting store, changed here | The stock script that sets it (`mpg_events` in `mp_game.h`), run with `0x4895A0` (protocol 9) |
+| Float | A script global's name | Its value | Not yet | Not yet |
 | Level | `02_STREETS_ONE`: a level a player went on to | That player's slot + 1 | The game opened the level's file (`mpg_level_file`) and the player is in it | The menu's level select (`0x40EA10`), after 15 seconds (protocol 8) |
 
 How it stays the same:
@@ -89,7 +90,9 @@ How it stays the same:
 
 Pickups in the level (type `0x12`, found by name with `0x4FA810` on `0x4FD170`) are shared since 0.6.5 as `MP_W_TAKEN`. A pickup that was shown (`+0x5C` not zero) and no longer is was taken here, and a pickup the table says is taken is hidden with `0x51A890`, also when a script shows it again. The player who took it keeps what it gave; the others don't get it.
 
-Not shared yet: script globals, triggers and use points, a character's health, a death played by a script without `CoCCharacterDeath` (some story deaths), and the player's own death. Each is a new type in the same table: a way to see it in the game and a way to make it happen.
+Since 0.6.11 (protocol 9, #200) the late events of 01 House are shared through the globals their scripts set: the yard gun battle and its slow motion (`Gun_Battle_Started`, `Corner_Cultist_Run.hfs`), the autopsy room button (`nElectrocuting`), the Yithian door (`Yith_Door_Status`, a switch), the crystal (`Crystal_Inserted`) and the gate with its cutscene (`Yithian_Cutscene_Skip`, which first brings the player to the one who opened it). A game that sees one of these globals change shares it; a game that sees another player's event plays the same script, one script a turn, in table order, and only while its player is in the level, alive and not in a menu. The game's own script then sets the global, so it isn't sent back. A switch that was turned here is left alone for 3 seconds. More events are a line each in `mpg_events`.
+
+Not shared yet: other script globals, triggers and use points, a character's health, a death played by a script without `CoCCharacterDeath` (some story deaths), and the player's own death. Each is a new type in the same table: a way to see it in the game and a way to make it happen.
 
 ### Testing
 
@@ -98,9 +101,9 @@ Not shared yet: script globals, triggers and use points, a character's health, a
 
 ### Status and Next Steps
 
-Last updated with Launcher 0.6.10 and DCotE Recomp 1.6.0-25, protocol version 8.
+Last updated with Launcher 0.6.11 and DCotE Recomp 1.6.0-28, protocol version 9.
 
-0.6.5 uses protocol 7 on all platforms, and 0.6.6 to 0.6.9 keep it. 0.6.10 uses protocol 8 (the next level together), so every player needs 0.6.10 or later. Any player, host or guest, can select **Teleport to Player** on the Multiplayer page or press **F10** in the game (`mpg_catchup_target` in `mp_game.h`). The game uses a recently occupied position of another player and skips a player who is falling or hasn't been heard from for over a second. With more than two players, each use goes on to the next player in slot order. The back door and hatch use shared one-time events. The receiving game runs the matching stock scene script. At the hatch it also plays the stair animation and disables the old stair collision without applying the original force to the guest.
+0.6.5 uses protocol 7 on all platforms, and 0.6.6 to 0.6.9 keep it. 0.6.10 uses protocol 8 (the next level together). 0.6.11 uses protocol 9 (01 House's late events), so every player needs 0.6.11 or later. Any player, host or guest, can select **Teleport to Player** on the Multiplayer page or press **F10** in the game (`mpg_catchup_target` in `mp_game.h`). The game uses a recently occupied position of another player and skips a player who is falling or hasn't been heard from for over a second. With more than two players, each use goes on to the next player in slot order. The back door and hatch use shared one-time events. The receiving game runs the matching stock scene script. At the hatch it also plays the stair animation and disables the old stair collision without applying the original force to the guest.
 
 A player whose game hears nothing from the host for 5 seconds (a long load or lost traffic) gives it up and joins again, and the host keeps it in the same slot. Since 0.6.4 the host follows that player's world acknowledgement down to what its fresh copy holds, and the player takes the host's count for its own changes, so doors, deaths and keys keep flowing both ways (`MSG_WORLD_ACK` in `mp_net.h`, checked by `test_world_rejoin`).
 
@@ -117,6 +120,7 @@ Door locks synchronize separately from door movement. The runtime applies the la
 | The first door in 01 House | Works between two real computers: once it closes, the player left outside is teleported through (#189) |
 | The hatch scene in 01 House | No longer crashes (real computers). The closing hatch shuts out the player left above (#189) |
 | The level after 01 House | Crashed the game until 0.6.8: the other player's character was made with 01 House's startup script. Since 0.6.8 the game's level file opens (`mpg_level_file` in `mp_game.h`) say which level loads, and a level without a character for other players gets none (#201). Players don't see each other there yet. The game keeps the player's character while it loads the next level, so until 0.6.10 the level change went unnoticed: the freed level's doors were shared as closed and its pickups as taken, and the character was made again with 01 House's script, which crashed the next level. Since 0.6.10 (`mpg_check_level`, `mpg_objects_changed`) the next level's file opening, the level's objects going away, a freed door or four changes at once mean the level is going away: nothing is shared and nobody appears until the next level is there. Since 0.6.10 (protocol 8, `mpg_follow_level`) a level a player goes on to is shared as `MP_W_LEVEL`, and a game that has been in its level for 15 seconds, 15 seconds after another player went on to a level this player hasn't been in, starts that level the way the session's first level starts (the menu's level select, `0x40EA10`). Only forward, and once per level. Not yet checked in a real session: whether the level select works from inside a level |
+| 01 House's late events (yard gun battle, autopsy button, Yithian door, crystal, gate) | Since 0.6.11 (#200). Checked against a stand-in for the game only |
 | Linux in a real session, 3 or 4 players, over the internet | Not tried |
 
 Open work, in the order it should be picked up:

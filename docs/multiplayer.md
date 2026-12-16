@@ -21,7 +21,7 @@ Each game starts the way **Play** does, with the player's own settings, fixes, k
 
 Known limits:
 
-- Movement, where each player looks, characters who die and doors that open or close are shared (see The Shared World). Items, triggers and the rest of the story run on each computer on its own.
+- Movement, where each player looks, characters who die, doors that open, close or lock, story keys and pickups that someone takes are shared (see The Shared World). Triggers and the rest of the story run on each computer on its own.
 - Another player's character turns to where that player looks, but its head doesn't look up or down.
 - Other players only show in 01 House, which has a character script that is safe for them.
 - The game goes on when its window isn't in front, so the others don't lose that player. The pause menu doesn't open by itself then: press Escape for it.
@@ -85,7 +85,9 @@ How it stays the same:
 5. The game compares itself with the table 10 times a second (`mpg_world` in `mp_game.h`). A door remembers the state it was last seen in, so a door this player opened is a change to share, and a door that differs from the table without having moved here is a change from another player. A door this code moved is left alone for a second while it swings.
 6. The level's doors are found by name in the level's objects (`0x7A4E98`, which `0x4FD170` returns): a map of name to number at `+0xC` and of number to object at `+4`, both MSVC `std::map`. A door that opens has the virtual table `0x6908B0`; fake doors and other objects named `..._DOOR` don't.
 
-Not shared yet: script globals, items picked up, triggers and use points, a character's health, a death played by a script without `CoCCharacterDeath` (some story deaths), and the player's own death. Each is a new type in the same table: a way to see it in the game and a way to make it happen.
+Pickups in the level (type `0x12`, found by name with `0x4FA810` on `0x4FD170`) are shared since 0.6.5 as `MP_W_TAKEN`. A pickup that was shown (`+0x5C` not zero) and no longer is was taken here, and a pickup the table says is taken is hidden with `0x51A890`, also when a script shows it again. The player who took it keeps what it gave; the others don't get it.
+
+Not shared yet: script globals, triggers and use points, a character's health, a death played by a script without `CoCCharacterDeath` (some story deaths), and the player's own death. Each is a new type in the same table: a way to see it in the game and a way to make it happen.
 
 ### Testing
 
@@ -94,18 +96,18 @@ Not shared yet: script globals, items picked up, triggers and use points, a char
 
 ### Status and Next Steps
 
-Last updated with Launcher 0.6.4 and DCotE Recomp 1.6.0-18, protocol version 6.
+Last updated with Launcher 0.6.5 and DCotE Recomp 1.6.0-19, protocol version 7.
 
-The 0.6.3 test build uses protocol 6 on all platforms, and 0.6.4 keeps it. Any player, host or guest, can select **Teleport to Player** on the Multiplayer page or press **F10** in the game (`mpg_catchup_target` in `mp_game.h`). The game uses a recently occupied position of another player and skips a player who is falling or hasn't been heard from for over a second. With more than two players, each use goes on to the next player in slot order. The back door and hatch use shared one-time events. The receiving game runs the matching stock scene script. At the hatch it also plays the stair animation and disables the old stair collision without applying the original force to the guest.
+0.6.5 uses protocol 7 on all platforms, so every player needs 0.6.5. Any player, host or guest, can select **Teleport to Player** on the Multiplayer page or press **F10** in the game (`mpg_catchup_target` in `mp_game.h`). The game uses a recently occupied position of another player and skips a player who is falling or hasn't been heard from for over a second. With more than two players, each use goes on to the next player in slot order. The back door and hatch use shared one-time events. The receiving game runs the matching stock scene script. At the hatch it also plays the stair animation and disables the old stair collision without applying the original force to the guest.
 
 A player whose game hears nothing from the host for 5 seconds (a long load or lost traffic) gives it up and joins again, and the host keeps it in the same slot. Since 0.6.4 the host follows that player's world acknowledgement down to what its fresh copy holds, and the player takes the host's count for its own changes, so doors, deaths and keys keep flowing both ways (`MSG_WORLD_ACK` in `mp_net.h`, checked by `test_world_rejoin`).
 
-Door locks synchronize separately from door movement. The runtime applies the latest lock state first, then uses the game's forced open or close path. The study and library keys and the cultists' meeting notes are shared once. The matching key pickup is disabled and spending a key removes it from each player's inventory. Other pickups, including ammunition and medical supplies, still use local inventory rules. Two-player in-game checks for these changes are tracked in [#187](https://github.com/coreydwillis/DCotE-Launcher/issues/187), [#188](https://github.com/coreydwillis/DCotE-Launcher/issues/188), and [#189](https://github.com/coreydwillis/DCotE-Launcher/issues/189).
+Door locks synchronize separately from door movement. The runtime applies the latest lock state first, then uses the game's forced open or close path. The study and library keys and the cultists' meeting notes are shared once. The matching key pickup is disabled and spending a key removes it from each player's inventory. Since 0.6.5 every other pickup in the level, such as ammunition and medical supplies, is gone for everyone once one player takes it. Only that player gets it. Two-player in-game checks for these changes are tracked in [#187](https://github.com/coreydwillis/DCotE-Launcher/issues/187), [#188](https://github.com/coreydwillis/DCotE-Launcher/issues/188), and [#189](https://github.com/coreydwillis/DCotE-Launcher/issues/189).
 
 | Part | Status |
 |---|---|
 | Connecting, Mac host and Windows player on one local network | Works between two real computers |
-| Movement and where each player looks | Works between two real computers. Standing players still look jittery (#185) |
+| Movement and where each player looks | Works between two real computers. Since 0.6.5 a standing player's character gets one stop order and then none, for the jitter in #185 (not yet checked in a real session) |
 | Doors that open and close | Works between two real computers |
 | Deaths | Checked with game copies and the test player only |
 | The host waits at the main menu for a player | Checked with game copies only. Nothing on screen says so (#190) |
@@ -117,10 +119,10 @@ Open work, in the order it should be picked up:
 | Issue | What | Where to start |
 |---|---|---|
 | [#184](https://github.com/coreydwillis/DCotE-Launcher/issues/184) | The first Host or Join after an update starts the game without `CoCHD.asi` (Windows) | `Engine\multiplayer-start.log` from the next failure; `CheckSessionTaken` in `src/launcher/MultiplayerPage.cs` |
-| [#185](https://github.com/coreydwillis/DCotE-Launcher/issues/185) | Standing players look jittery and blurry | `mpg_drive` and `mpg_face` in `mp_game.h`: stop the character's move order once it's close enough |
+| [#185](https://github.com/coreydwillis/DCotE-Launcher/issues/185) | Standing players look jittery and blurry | 0.6.5 stops the walk once (`MPG_STOP_MS` in `mpg_drive`). If it still jitters, look at `mpg_face` |
 | [#189](https://github.com/coreydwillis/DCotE-Launcher/issues/189) | Events that close the way behind one player shut the others out | The 01 House scripts for the first door and the hatch; teleport with `0x5BD5F0` on the player's mover |
 | [#187](https://github.com/coreydwillis/DCotE-Launcher/issues/187) | Locked doors aren't shared | A new fact type next to Door in `mpg_world_doors` |
-| [#188](https://github.com/coreydwillis/DCotE-Launcher/issues/188) | Picked-up items aren't shared | The inventory and the script functions that give items; a new fact type |
+| [#188](https://github.com/coreydwillis/DCotE-Launcher/issues/188) | Picked-up items: 0.6.5 hides a taken pickup for everyone | A two-player check; giving the item to every player would need the inventory call |
 | [#190](https://github.com/coreydwillis/DCotE-Launcher/issues/190) | Nothing on the host's menu says it's waiting | `mpg_frame` knows (`waiting_said`); draw text on the menu |
 | [#186](https://github.com/coreydwillis/DCotE-Launcher/issues/186) | Jumping, crouching and other moves aren't shown | New flags in `MpState` (a new protocol version) |
 

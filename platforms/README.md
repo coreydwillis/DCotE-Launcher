@@ -117,6 +117,18 @@ DCoTE_Launcher/install.sh
 Start it from your app menu or with `dcote-launcher`. To remove it, run `DCoTE_Launcher/install.sh --uninstall`. Your saves
 and settings stay in `~/.local/share/dcote-recomp`.
 
+### Update on Linux
+
+When a new version is out, the launcher asks whether to install it (at most once a day, or with **Check now** in
+Settings). **Install and restart** downloads the `.tar.xz` from the release, checks it against the SHA-256 that GitHub
+lists for it, installs it with its own `install.sh` in the same place, and starts the new launcher. If the new version
+doesn't start, the launcher puts the old one back and says so.
+
+This works for a launcher that `install.sh` installed in a folder you can change, such as `~/.local`. When you run it
+from where you unpacked it, or installed it as root in `/usr/local`, the launcher opens the release page instead, and you
+update by hand as you installed it. Test builds of one system (tags such as `v0.6.9-linux.18`) aren't offered as updates.
+The Flatpak for SteamOS and Bazzite opens the release page too; see [Update or Remove](#update-or-remove).
+
 ## Install on SteamOS or Bazzite
 
 The `SteamOS_Bazzite.flatpak` file has everything the launcher needs. It's made for the Steam Deck and other devices with

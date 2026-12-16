@@ -15,7 +15,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 REPO = HERE.parent.parent.parent
 
-from dcote_launcher.core import config, data, dub, game, i18n, modpacks, options, settings, tools  # noqa: E402
+from dcote_launcher.core import config, data, dub, game, i18n, modpacks, options, selfupdate, settings, tools  # noqa: E402
 
 SIGS = [bytes.fromhex(s.replace("??", "90").replace(" ", "")) for s in (
     "8B 4C 24 18 BF 01 00 00 00 C7",
@@ -494,11 +494,26 @@ class TextAndConfigTests(unittest.TestCase):
             with mock.patch("urllib.request.urlopen", return_value=answer), mock.patch.dict(os.environ, {"FLATPAK_ID": flatpak}):
                 return tools.newest_release()
         page = repo + "/releases/tag/v9.0.0"
-        self.assertEqual(("9.0.0", page), ask(page, "DCoTE_Launcher_9.0.0_Linux.tar.xz"))
+        self.assertEqual(("9.0.0", page, None), ask(page, "DCoTE_Launcher_9.0.0_Linux.tar.xz"))
         self.assertIsNone(ask(page, "DCoTE_Launcher_9.0.0_Linux.tar.xz", flatpak="x"))
-        self.assertEqual(("9.0.0", page), ask(page, "DCoTE_Launcher_9.0.0_SteamOS_Bazzite.flatpak", flatpak="x"))
+        self.assertEqual(("9.0.0", page, None), ask(page, "DCoTE_Launcher_9.0.0_SteamOS_Bazzite.flatpak", flatpak="x"))
         with self.assertRaises(ValueError):
             ask("https://github.com/someone/else", "DCoTE_Launcher_9.0.0_Linux.tar.xz")
+
+    def test_release_download(self):
+        repo = data.product()["repo"]
+        name = "DCoTE_Launcher_9.0.0_Linux.tar.xz"
+        good = {"name": name, "size": 1234, "browser_download_url": repo + "/releases/download/v9.0.0/" + name, "digest": "sha256:" + "ab" * 32}
+
+        def asset(tag="v9.0.0", pre=False, **changes):
+            return selfupdate.setup_asset({"tag_name": tag, "prerelease": pre, "assets": [{"name": "x.dmg"}, dict(good, **changes)]}, repo)
+        self.assertEqual(selfupdate.Asset(name, good["browser_download_url"], "ab" * 32, 1234), asset())
+        self.assertIsNone(asset(digest=None))                                     # without a SHA-256: only the page
+        self.assertIsNone(asset(digest="sha256:xyz"))
+        self.assertIsNone(asset(browser_download_url="https://example.com/" + name))
+        self.assertIsNone(asset(size=0))
+        self.assertIsNone(asset(tag="v9.0.0-linux.18"))                           # a test build of one system
+        self.assertIsNone(asset(pre=True))
 
     def test_languages(self):
         texts = data.load("strings.json")
@@ -534,6 +549,198 @@ class TextAndConfigTests(unittest.TestCase):
             else:
                 os.environ["XDG_CONFIG_HOME"] = old
             shutil.rmtree(tmp, ignore_errors=True)
+
+
+def gtk_installed() -> bool:
+    import subprocess
+    check = 'import gi; gi.require_version("Gtk", "4.0"); gi.require_version("Adw", "1"); from gi.repository import Adw; assert (Adw.MAJOR_VERSION, Adw.MINOR_VERSION) >= (1, 5)'
+    return subprocess.run([sys.executable, "-c", check], capture_output=True).returncode == 0
+
+
+class FakeJob:
+    def __init__(self):
+        self.parts, self.texts = [], []
+
+    def check(self):
+        pass
+
+    def progress(self, part):
+        self.parts.append(part)
+
+    def detail(self, text):
+        self.texts.append(text)
+
+
+class SelfUpdateTests(unittest.TestCase):
+    """The launcher's own update, for a launcher that install.sh put in a prefix."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.prefix = self.tmp / "prefix"
+        self.lib = self.prefix / "share" / "dcote-launcher"
+        env = mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(self.tmp / "config"), "FLATPAK_ID": ""})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def build(self, version: str, start: str) -> Path:
+        """A download as build.sh makes it, without the helpers, whose dcote-launcher only runs `start`."""
+        top = self.tmp / ("build-" + version) / selfupdate.TOP
+        shutil.copytree(HERE.parent / "dcote_launcher", top / "dcote_launcher", ignore=shutil.ignore_patterns("__pycache__", "data"))
+        shutil.copytree(HERE.parent / "data", top / "data")
+        shutil.copy(REPO / "assets/icon.svg", top / "data/icon.svg")
+        shutil.copy(HERE.parent / "install.sh", top / "install.sh")
+        shutil.copytree(REPO / "platforms/shared", top / "dcote_launcher/data/shared")
+        (top / "dcote_launcher/data/shared/ModPacks").mkdir(exist_ok=True)
+        product = json.loads((top / "dcote_launcher/data/shared/product.json").read_text(encoding="utf-8"))
+        product["version"] = version
+        (top / "dcote_launcher/data/shared/product.json").write_text(json.dumps(product), encoding="utf-8")
+        (top / "dcote-launcher").write_text("#!/bin/sh\n" + start + "\n", encoding="utf-8")
+        (top / "dcote-launcher").chmod(0o755)
+        return top
+
+    def archive(self, top: Path) -> Path:
+        file = top.parent / ("DCoTE_Launcher_%s_Linux.tar.xz" % top.parent.name[6:])
+        with tarfile_open(file) as tar:
+            tar.add(top, arcname=selfupdate.TOP)
+        return file
+
+    def install_old(self, log: Path):
+        import subprocess
+        old = self.build("1.0.0", 'echo old >> "%s"' % log)
+        subprocess.run(["/bin/sh", str(old / "install.sh"), "--prefix", str(self.prefix)], check=True, capture_output=True)
+
+    def test_place(self):
+        self.assertEqual("not_installed", selfupdate.place(HERE.parent))           # a checkout, or where it was unpacked
+        with mock.patch.dict(os.environ, {"FLATPAK_ID": "x"}):
+            self.assertEqual("flatpak", selfupdate.place(self.lib))
+        self.lib.mkdir(parents=True)
+        (self.lib / "dcote-launcher").write_text("")
+        self.assertEqual("not_installed", selfupdate.place(self.lib))              # no command in bin
+        (self.prefix / "bin").mkdir()
+        (self.prefix / "bin/dcote-launcher").symlink_to(self.lib / "dcote-launcher")
+        self.assertEqual("ok", selfupdate.place(self.lib))
+        if os.geteuid() != 0:                                                      # root may change any folder
+            (self.prefix / "share").chmod(0o555)
+            self.addCleanup((self.prefix / "share").chmod, 0o755)
+            self.assertEqual("no_write", selfupdate.place(self.lib))
+
+    def test_download_and_verify(self):
+        import dataclasses
+        file = self.tmp / "source.bin"
+        file.write_bytes(b"abc" * 50000)
+        folder = self.tmp / "folder"
+        folder.mkdir()
+        right = selfupdate.Asset("x.tar.xz", file.as_uri(), selfupdate.sha256(file), file.stat().st_size)
+        job = FakeJob()
+        got = selfupdate.download(right, folder, job)
+        self.assertEqual(file.read_bytes(), got.read_bytes())
+        self.assertAlmostEqual(1.0, job.parts[-1])
+        with self.assertRaises(selfupdate.UpdateError):
+            selfupdate.download(dataclasses.replace(right, sha256="ab" * 32), folder, job)
+        self.assertFalse((folder / "x.tar.xz").exists())                           # a wrong file isn't kept
+        with self.assertRaises(selfupdate.UpdateError):
+            selfupdate.download(selfupdate.Asset("y", (self.tmp / "missing").as_uri(), "ab" * 32, 3), folder, job)
+
+    def test_unpack_refuses_files_outside(self):
+        import io
+        import tarfile
+        bad = self.tmp / "bad.tar.xz"
+        with tarfile.open(bad, "w:xz") as tar:
+            info = tarfile.TarInfo(selfupdate.TOP + "/../evil")
+            info.size = 1
+            tar.addfile(info, io.BytesIO(b"x"))
+        folder = self.tmp / "f1"
+        folder.mkdir()
+        with self.assertRaises(selfupdate.UpdateError):
+            selfupdate.unpack(bad, folder)
+        link = self.tmp / "link.tar.xz"
+        with tarfile.open(link, "w:xz") as tar:
+            info = tarfile.TarInfo(selfupdate.TOP + "/lib")
+            info.type, info.linkname = tarfile.SYMTYPE, "../../etc/passwd"
+            tar.addfile(info)
+        folder = self.tmp / "f2"
+        folder.mkdir()
+        with self.assertRaises(selfupdate.UpdateError):
+            selfupdate.unpack(link, folder)
+        self.assertFalse((self.tmp / "evil").exists())
+
+    def test_confirm_started(self):
+        self.lib.mkdir(parents=True)
+        folder = self.lib.parent / (selfupdate.FOLDER_PREFIX + "1")
+        folder.mkdir()
+        with mock.patch.dict(os.environ, {selfupdate.STARTED_VARIABLE: str(folder / "started")}):
+            self.assertTrue(selfupdate.confirm_started(self.lib))
+            self.assertNotIn(selfupdate.STARTED_VARIABLE, os.environ)              # the game doesn't get it
+        self.assertTrue((folder / "started").exists())
+        with mock.patch.dict(os.environ, {selfupdate.STARTED_VARIABLE: str(self.tmp / "started")}):
+            self.assertFalse(selfupdate.confirm_started(self.lib))                 # only in an update's folder
+        self.assertFalse((self.tmp / "started").exists())
+        self.assertFalse(selfupdate.confirm_started(self.lib))
+
+    def wait_for(self, condition, seconds=30):
+        import time
+        end = time.time() + seconds
+        while time.time() < end and not condition():
+            time.sleep(0.1)
+        return condition()
+
+    @unittest.skipUnless(gtk_installed(), "install.sh needs GTK 4 and libadwaita")
+    def test_update_in_place(self):
+        import subprocess
+        log = self.tmp / "log"
+        self.install_old(log)
+        self.assertEqual("ok", selfupdate.place(self.lib))
+        new = self.build("2.0.0", ': > "$DCOTE_UPDATE_STARTED"; echo new >> "%s"' % log)
+        archive = self.archive(new)
+        folder = selfupdate.make_folder(self.lib)
+        unpacked = selfupdate.unpack(archive, folder)
+        selfupdate.check(unpacked, "2.0.0")
+        with self.assertRaises(selfupdate.UpdateError):
+            selfupdate.check(unpacked, "2.0.1")
+        launcher = subprocess.Popen(["sleep", "1"])                                # the launcher that closes
+        selfupdate.install(unpacked, self.lib, folder, "1.0.0", launcher.pid, wait=20)
+        self.assertEqual("2.0.0", json.loads((self.lib / "dcote_launcher/data/shared/product.json").read_text())["version"])
+        self.assertFalse(log.exists())                                             # not before the launcher closed
+        launcher.wait()
+        self.assertTrue(self.wait_for(lambda: not folder.exists()), "the old launcher is deleted once the new one started")
+        self.assertEqual("new\n", log.read_text())
+        self.assertIsNone(selfupdate.take_failed_update())
+        self.assertEqual("ok", selfupdate.place(self.lib))
+
+    @unittest.skipUnless(gtk_installed(), "install.sh needs GTK 4 and libadwaita")
+    def test_update_that_does_not_start_is_undone(self):
+        log = self.tmp / "log"
+        self.install_old(log)
+        new = self.build("2.0.0", 'echo broken >> "%s"' % log)
+        folder = selfupdate.make_folder(self.lib)
+        unpacked = selfupdate.unpack(self.archive(new), folder)
+        selfupdate.install(unpacked, self.lib, folder, "1.0.0", 999999999, wait=2)
+        self.assertTrue(self.wait_for(lambda: not folder.exists()), "the old launcher is put back")
+        self.assertEqual("1.0.0", json.loads((self.lib / "dcote_launcher/data/shared/product.json").read_text())["version"])
+        self.assertTrue(self.wait_for(lambda: log.exists() and "old" in log.read_text()))
+        self.assertEqual("broken\nold\n", log.read_text())
+        self.assertEqual("1.0.0", selfupdate.take_failed_update())
+        self.assertIsNone(selfupdate.take_failed_update())                         # said once
+        self.assertEqual("ok", selfupdate.place(self.lib))
+
+    @unittest.skipUnless(gtk_installed(), "install.sh needs GTK 4 and libadwaita")
+    def test_failed_install_keeps_the_old_launcher(self):
+        log = self.tmp / "log"
+        self.install_old(log)
+        new = self.build("2.0.0", "true")
+        (new / "install.sh").write_text("#!/bin/sh\necho 'no room left'\nexit 1\n")
+        folder = selfupdate.make_folder(self.lib)
+        unpacked = selfupdate.unpack(self.archive(new), folder)
+        with self.assertRaisesRegex(selfupdate.UpdateError, "no room left"):
+            selfupdate.install(unpacked, self.lib, folder, "1.0.0", 999999999)
+        self.assertEqual("1.0.0", json.loads((self.lib / "dcote_launcher/data/shared/product.json").read_text())["version"])
+        self.assertEqual("ok", selfupdate.place(self.lib))
+
+
+def tarfile_open(file):
+    import tarfile
+    return tarfile.open(file, "w:xz")
 
 
 if __name__ == "__main__":

@@ -41,6 +41,9 @@ def main(argv=None) -> int:
                 Adw.StyleManager.get_default().set_color_scheme(scheme)
             window = LauncherWindow(self, options)
             window.present()
+            if not options.demo:
+                from .core import selfupdate
+                selfupdate.confirm_started(selfupdate.launcher_folder())    # after an update: it started
             play = Gio.SimpleAction.new("play", None)
             play.connect("activate", lambda *_: window.play())
             self.add_action(play)

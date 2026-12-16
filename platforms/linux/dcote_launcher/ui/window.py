@@ -13,7 +13,7 @@ gi.require_version("Adw", "1")
 gi.require_version("Graphene", "1.0")
 from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk  # noqa: E402
 
-from ..core import config, data, dub, game, i18n, modpacks, options as game_options, settings, tools  # noqa: E402
+from ..core import config, data, dub, game, i18n, modpacks, options as game_options, selfupdate, settings, tools  # noqa: E402
 from ..core.i18n import t  # noqa: E402
 from .pages import PAGES, Page, game_folder_row  # noqa: E402
 from .widgets import Rows, action, button, esc, group, open_folder, open_uri  # noqa: E402
@@ -67,7 +67,12 @@ class LauncherWindow(Adw.ApplicationWindow):
             if self.play_only:
                 GLib.idle_add(lambda: self.play() or False)
             else:
-                self.check_updates(asked=False)
+                failed = None if self.demo else selfupdate.take_failed_update()
+                if failed:
+                    have = data.product()["version"]
+                    GLib.idle_add(lambda: self.report(t("mac_upd_failed"), t("mac_upd_rolled_back", failed, have)) or False)
+                else:
+                    self.check_updates(asked=False)
 
     # ---- the window ----
 
@@ -692,7 +697,8 @@ class LauncherWindow(Adw.ApplicationWindow):
             "", "", game_folder_row(self),
             rows.choice_of(t("info_lang"), "", lambda: languages,
                            lambda: codes.index(self.cfg.get("language")) if self.cfg.get("language") in codes else 0, set_language),
-            rows.switch_of(t("info_updates"), t("info_updates_desc"), lambda: bool(self.cfg.get("check_updates", True)), set_updates),
+            rows.switch_of(t("info_updates"), t("mac_updates_desc") if selfupdate.place(selfupdate.launcher_folder()) == "ok" else t("info_updates_desc"),
+                           lambda: bool(self.cfg.get("check_updates", True)), set_updates),
             action(t("info_version", data.product()["version"]), "", button(t("info_check_now"), lambda: self.check_updates(asked=True))),
             action(t("reset_all"), t("reset_desc"), reset)))
         rows.refresh()
@@ -712,12 +718,34 @@ class LauncherWindow(Adw.ApplicationWindow):
                 return
             self.cfg["last_check"] = int(time.time())
             self._save_config()
-            if release and tools.is_newer(release[0], have):
-                self.ask(t("info_updates"), t("upd_available", release[0], have), t("upd_open"), lambda: self.open_uri(release[1]))
+            if release and tools.is_newer(release.version, have):
+                self.offer_update(release, have)
             elif asked:
                 self.report(t("info_updates"), t("upd_current", have))
 
         self._in_background(tools.newest_release, done)
+
+    def offer_update(self, release, have: str) -> None:
+        """Installs it from here when install.sh put the launcher in a folder this account can change; otherwise its page."""
+        where = selfupdate.place(selfupdate.launcher_folder())
+        if release.setup and where == "ok" and not self.demo:
+            self.ask(t("info_updates"), t("mac_upd_available", release.version, have), t("mac_upd_install"),
+                     lambda: self.install_update(release, have))
+        elif release.setup and where == "no_write":
+            self.ask(t("info_updates"), t("mac_upd_no_write", release.version, have), t("upd_open"), lambda: self.open_uri(release.page))
+        else:
+            self.ask(t("info_updates"), t("upd_available", release.version, have), t("upd_open"), lambda: self.open_uri(release.page))
+
+    def install_update(self, release, have: str) -> None:
+        """Downloads, checks and installs it, then closes; a script starts the new launcher, or puts this one back."""
+        if self.work:
+            return
+        if tools.running():
+            self.report(t("mac_upd_failed"), t("mac_upd_game_running"))
+            return
+        self._start(t("mac_upd_title", release.version), t("mac_upd_downloading"), t("mac_upd_failed"),
+                    lambda job: selfupdate.run(release.setup, release.version, have, job, tools.running),
+                    lambda _result: self.get_application().quit())
 
     def show_about(self) -> None:
         product = data.product()

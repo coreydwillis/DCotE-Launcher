@@ -142,6 +142,13 @@ Notes
 
 Versions
 --------
+  0.6.11 Multiplayer: when one player set off a cutscene that walked them away, as
+         upstairs in 01 House, the other player's game crashed. Making another
+         player's character again now waits until the game has let go of the
+         old one, and gives the new one a model and a name of its own; and it
+         happens only after three teleports in a row didn't hold (#219).
+         Windows: the launcher comes back whole after the game closes, not
+         minimized and half drawn (#220).
   0.6.10 Multiplayer: the end of 01 House no longer shares its freed doors and
          pickups or crashes the next level: the game keeps the player while it
          loads the next level, and that is now noticed. After the stairs under

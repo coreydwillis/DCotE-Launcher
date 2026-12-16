@@ -251,6 +251,15 @@ namespace CoCHD
         /// <summary>Shows a window minimized on the taskbar without taking the focus (SW_SHOWMINNOACTIVE).</summary>
         public static void ShowMinimizedQuietly(IntPtr hwnd) { ShowWindow(hwnd, 7); }
 
+        [DllImport("user32.dll")]
+        static extern bool IsIconic(IntPtr hwnd);
+
+        /// <summary>
+        /// Restores a window that is minimized (SW_RESTORE). After ShowMinimizedQuietly, WinForms still takes the window
+        /// for hidden, so its own Show leaves it minimized.
+        /// </summary>
+        public static void RestoreIfMinimized(IntPtr hwnd) { if (IsIconic(hwnd)) ShowWindow(hwnd, 9); }
+
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         static extern IntPtr OpenEventW(int access, bool inherit, string name);
 

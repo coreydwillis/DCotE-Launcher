@@ -1934,6 +1934,11 @@ namespace CoCHD
             if (WindowState == FormWindowState.Minimized)
                 WindowState = FormWindowState.Normal;
             Show();
+            // The window was shown minimized behind WinForms' back while the game ran (StayWhilePlaying), so Show alone
+            // left it minimized and half laid out, and the launcher had to be closed and opened again (#220).
+            NativeMethods.RestoreIfMinimized(Handle);
+            PerformLayout();
+            Invalidate(true);
             Activate();
             padTimer.Start();
         }

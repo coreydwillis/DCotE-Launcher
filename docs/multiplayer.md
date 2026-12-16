@@ -105,7 +105,7 @@ Not shared yet: other script globals, triggers and use points, a character's hea
 
 ### Status and Next Steps
 
-Last updated with Launcher 0.6.11 and DCotE Recomp 1.6.0-28, protocol version 9.
+Last updated with Launcher 0.6.11 and DCotE Recomp 1.6.0-29, protocol version 9.
 
 0.6.5 uses protocol 7 on all platforms, and 0.6.6 to 0.6.9 keep it. 0.6.10 uses protocol 8 (the next level together). 0.6.11 uses protocol 9 (01 House's late events), so every player needs 0.6.11 or later. Any player, host or guest, can select **Teleport to Player** on the Multiplayer page or press **F10** in the game (`mpg_catchup_target` in `mp_game.h`). The game uses a recently occupied position of another player and skips a player who is falling or hasn't been heard from for over a second. With more than two players, each use goes on to the next player in slot order. The back door and hatch use shared one-time events. The receiving game runs the matching stock scene script. At the hatch it also plays the stair animation and disables the old stair collision without applying the original force to the guest.
 

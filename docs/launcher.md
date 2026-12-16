@@ -307,7 +307,7 @@ Lists your mod packs and applies the ticked ones when you select **Play**. See [
 | Setting | What it does |
 |---|---|
 | **Language** | The launcher's language: English, German, Spanish, French, Japanese, or Czech. **Automatic** follows Windows. The game's own language is on the **Game** page |
-| **Check for updates on start** | Asks GitHub for a newer version at most once a day. Nothing is downloaded or installed. **Check now** asks right away |
+| **Check for updates on start** | Asks GitHub for a newer version at most once a day. On Windows nothing is downloaded or installed. On macOS the launcher offers to install it and restart ([Update on macOS](../platforms/README.md#update-on-macos)). **Check now** asks right away |
 | **Crash reports** | Writes a text report to `Engine\crashes` when the game crashes. On by default |
 | **Crash minidumps** | Saves a small memory dump with the crash report. Off by default |
 | **Reset all settings** | Returns every page to its defaults |

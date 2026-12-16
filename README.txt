@@ -146,8 +146,9 @@ Versions
          pickups or crashes the next level: the game keeps the player while it
          loads the next level, and that is now noticed. Windows: if the fixes
          don't run, the launcher starts the game again from Explorer, as a
-         double-click does; the setup always opens the launcher that way; and
-         Engine\launcher-start.log says where dinput8.dll and d3dx9_28.dll came
+         double-click does; the setup always opens the launcher that way; a
+         compatibility mode the launcher was started with is no longer passed
+         on to the game; and Engine\launcher-start.log says where dinput8.dll and d3dx9_28.dll came
          from and how Windows picked them.
   0.6.9  Windows: Play, Host and Join now start the game the same way, so Host and
          Join no longer start the original game after a launcher update. The

@@ -1496,6 +1496,65 @@ static void test_world_commands(void)
     mpg_end();
 }
 
+static void test_world_globals(void)
+{
+    static MpNet other;
+    MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move,
+                      g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, g_door,
+                      g_lock, NULL, g_hide, g_event_script, NULL, g_lift, NULL, g_find, NULL, NULL, NULL, NULL, NULL };
+    MpConfig hc = config(MP_HOST, 39854, "Host"), jc = config(MP_JOIN, 39854, "Guest");
+    uint32_t now = 125000;
+    int32_t v;
+
+    ops.vm_call = g_vm_call;
+    memset(mem, 0, sizeof mem);
+    memset(deaths, 0, sizeof deaths);
+    g_doors();
+    played_count = 0;
+    vm_calls = 0;
+    menu_shown = 0;
+    input_paused = 0;
+    mpg_begin(&ops, &hc);
+    mp_open(&other, &jc, say);
+    g_wr32(MPG_PLAYER_SLOT, 0);
+    g_make(0, 1);
+    g_wr32(mpg_char(0) + MPG_CHAR_DEATH, 0);
+    g_name(0, "Player");
+    g_set_pos(0, 2658, -3275);
+    frames(&other, &now, 200);
+    /* a script here kills the first cultist and plays its sound */
+    mpg_world_command(210, "scripts\\01_house\\cultist1\\death.hfs", "Cultist1_Dead", 1, 1, now);
+    mpg_world_command(210, "scripts\\01_house\\cultist1\\death.hfs", "Brain_Sound_Handle", 7, 7, now);
+    mpg_world_command(210, "scripts\\01_house\\blackboard.hfs", "Current_Blackboard_Speech", 3, 3, now);
+    mpg_world_command(414, "scripts\\01_house\\house1.hfs", "Clock_States", 2, 5, now);
+    mpg_world_command(660, "scripts\\01_house\\house1.hfs", "P02_bMetBrian", 1, 1, now);
+    frames(&other, &now, 10);
+    CHECK(mp_world_value(&other, MP_W_CMD, "01_HOUSE/210/Cultist1_Dead", &v) && v == 1,
+          "a world global a script sets goes to the others");
+    CHECK(!mp_world_value(&other, MP_W_CMD, "01_HOUSE/210/Brain_Sound_Handle", &v) &&
+          !mp_world_value(&other, MP_W_CMD, "01_HOUSE/210/Current_Blackboard_Speech", &v),
+          "a player's own globals (sound handles, speech) stay in their game");
+    CHECK(mp_world_value(&other, MP_W_CMD, "01_HOUSE/414/Clock_States[2]", &v) && v == 5,
+          "an array entry is shared by its index");
+    CHECK(mp_world_value(&other, MP_W_CMD, "*/660/P02_bMetBrian", &v) && v == 1,
+          "a persistent global is shared for every level");
+    /* the other player's game inserts the crystal and fills an array entry */
+    mp_world_set(&other, MP_W_CMD, "01_HOUSE/210/Crystal_Inserted", 1);
+    mp_world_set(&other, MP_W_CMD, "01_HOUSE/414/Clock_States[4]", 9);
+    mp_world_set(&other, MP_W_CMD, "01_HOUSE/210/LoudMachineHandle", 3);
+    frames(&other, &now, 10);
+    CHECK(vm_calls == 2, "another game's world globals are set here, not its handles");
+    CHECK(vm_id == 414 && !strcmp(vm_name, "Clock_States") && vm_count == 2 && vm_numbers[0] == 4 &&
+          vm_numbers[1] == 9, "an entry is set with its array, index and number");
+    /* the next level: the persistent global is set there too, the level's globals aren't */
+    mp_world_set(&other, MP_W_CMD, "*/660/P04_OathsOfDagonTaken", 2);
+    frames(&other, &now, 10);
+    CHECK(vm_calls == 3 && vm_id == 660 && !strcmp(vm_name, "P04_OathsOfDagonTaken") && vm_numbers[0] == 2,
+          "another game's persistent global is set here");
+    mp_close(&other);
+    mpg_end();
+}
+
 /* frames in which the other player is at s */
 static void frames_seen(MpNet *other, MpState *s, uint32_t *now, int count)
 {
@@ -2090,6 +2149,7 @@ int main(void)
     test_world_doors();
     test_world_events();
     test_world_commands();
+    test_world_globals();
     test_friendly_fire();
     test_coop_enemies();
     test_catchup();

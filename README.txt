@@ -142,6 +142,10 @@ Notes
 
 Versions
 --------
+  0.6.12 Multiplayer: the host can turn on Twice the Enemies: each enemy a
+         level adds comes twice in every player's game, beside the first one,
+         and its death is shared like any other (#203). Protocol 10: every
+         player needs 0.6.12.
   0.6.11 Multiplayer: when one player set off a cutscene that walked them away, as
          upstairs in 01 House, the other player's game crashed. Making another
          player's character again now waits until the game has let go of the

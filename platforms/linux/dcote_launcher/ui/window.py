@@ -468,19 +468,20 @@ class LauncherWindow(Adw.ApplicationWindow):
 
         self._start(t("st_mods"), "", t("mac_mods_failed"), apply, lambda _result: self._prepare(session), pulse=True)
 
-    def start_multiplayer(self, role: str, name: str, address: str, difficulty: int = 2, friendly_fire: bool = False) -> None:
+    def start_multiplayer(self, role: str, name: str, address: str, difficulty: int = 2, friendly_fire: bool = False,
+                          coop_enemies: bool = False) -> None:
         """Host or Join from the Multiplayer page: start the game as Play does, with a session file."""
         if not self.can_play:
             return
         address = address.strip()
-        self._save_multiplayer_prefs(name.strip(), address, difficulty, friendly_fire)
+        self._save_multiplayer_prefs(name.strip(), address, difficulty, friendly_fire, coop_enemies)
         if role == "join" and (not address or any(c.isspace() or c == "=" for c in address)):
             alert = Adw.MessageDialog(transient_for=self, modal=True, heading=t("nav_multiplayer"),
                                       body="Type the host's address to join.")
             alert.add_response("close", t("btn_close"))
             alert.present()
             return
-        session = tools.multiplayer_session(role, name, address, difficulty, friendly_fire)
+        session = tools.multiplayer_session(role, name, address, difficulty, friendly_fire, coop_enemies)
         if role == "host":
             self._multiplayer_checked(session, tools.check_host_port(), None)
             return
@@ -527,11 +528,13 @@ class LauncherWindow(Adw.ApplicationWindow):
             pass
         return values
 
-    def _save_multiplayer_prefs(self, name: str, address: str, difficulty: int = 2, friendly_fire: bool = False) -> None:
+    def _save_multiplayer_prefs(self, name: str, address: str, difficulty: int = 2, friendly_fire: bool = False,
+                                coop_enemies: bool = False) -> None:
         try:
             tools.data_folder().mkdir(parents=True, exist_ok=True)
             (tools.data_folder() / "multiplayer.txt").write_text(f"name={name}\naddress={address}\ndifficulty={difficulty}\n"
-                                                                  f"friendly_fire={1 if friendly_fire else 0}\n")
+                                                                  f"friendly_fire={1 if friendly_fire else 0}\n"
+                                                                  f"coop_enemies={1 if coop_enemies else 0}\n")
         except OSError:
             pass
 

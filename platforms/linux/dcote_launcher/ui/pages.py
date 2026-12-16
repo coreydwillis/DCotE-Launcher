@@ -487,11 +487,13 @@ def _multiplayer(page: Page):
     friendly_fire = Adw.SwitchRow(title="Friendly Fire",
                                   subtitle="When you host: players' shots hurt each other. Off: shooting another player does nothing.")
     friendly_fire.set_active(prefs.get("friendly_fire") == "1")
+    coop_enemies = Adw.SwitchRow(title="Twice the Enemies", subtitle="When you host: each enemy a level adds comes twice, in every player's game.")
+    coop_enemies.set_active(prefs.get("coop_enemies") == "1")
     host = button("Host", lambda: win.start_multiplayer("host", name.get_text(), address.get_text(), difficulty.get_selected() + 1,
-                                                        friendly_fire.get_active()),
+                                                        friendly_fire.get_active(), coop_enemies.get_active()),
                   style="suggested-action")
     join = button("Join", lambda: win.start_multiplayer("join", name.get_text(), address.get_text(), difficulty.get_selected() + 1,
-                                                        friendly_fire.get_active()))
+                                                        friendly_fire.get_active(), coop_enemies.get_active()))
     def catch_up():
         try:
             tools.request_catchup(win.game_dir)
@@ -503,7 +505,7 @@ def _multiplayer(page: Page):
     page.add(group("", "Up to 4 players, on a local network or over the internet. Everyone starts in 01 House and sees the "
                        "others walk around. Doors, deaths and selected story items are shared."
                        " After Host, the game waits at its main menu until another player joins, then both go into 01 House together: don't choose anything in the menu."),
-             group("", "", name, address, difficulty, friendly_fire),
+             group("", "", name, address, difficulty, friendly_fire, coop_enemies),
              group("", "", action("Play Together", (f"Your address: {', '.join(mine)}. " if mine else "")
                                   + f"Hosting uses UDP port {tools.MULTIPLAYER_PORT}: a firewall must let it in.", join, host),
                    action("Catch Up", "Go to where another player is, such as past a door that closed behind you. Or press F10 "

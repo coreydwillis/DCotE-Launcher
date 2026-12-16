@@ -62,10 +62,11 @@ def _engine(folder: Path) -> Path:
     return folder / "Engine"
 
 
-def multiplayer_session(role: str, name: str, address: str = "", difficulty: int = 2, friendly_fire: bool = False) -> str:
+def multiplayer_session(role: str, name: str, address: str = "", difficulty: int = 2, friendly_fire: bool = False,
+                        coop_enemies: bool = False) -> str:
     """The session file the game reads at its start (mp_game.h in DCoTE Recomp): it goes straight into the level.
     difficulty: the host's, 1 easy to 4 mythos; players who join get it from the host. friendly_fire: the host's,
-    whether players' shots hurt each other."""
+    whether players' shots hurt each other. coop_enemies: the host's, whether each enemy comes twice."""
     name = "".join(c for c in name.strip() if " " <= c <= "~" and c != "=")[:23] or "Player"
     lines = [f"role={role}"]
     if role == "join":
@@ -74,6 +75,7 @@ def multiplayer_session(role: str, name: str, address: str = "", difficulty: int
     if role == "host":
         lines.append(f"difficulty={difficulty if difficulty in (1, 2, 3, 4) else 2}")
         lines.append(f"friendly_fire={1 if friendly_fire else 0}")
+        lines.append(f"coop_enemies={1 if coop_enemies else 0}")
     lines.append(f"created={int(time.time())}")
     return "\n".join(lines) + "\n"
 

@@ -7,9 +7,22 @@ namespace CoCHD
     {
         public static bool Simple, Scrolled, Editions;      // /kiss: open in the simple view (screenshots)
 
+        /// <summary>The compatibility layers this launcher was started with (__COMPAT_LAYER), "" for none.</summary>
+        public static string InheritedCompatLayer = "";
+
         [STAThread]
         static int Main(string[] args)
         {
+            // A program Windows runs with compatibility layers passes them on to every program it starts, in
+            // __COMPAT_LAYER: a setup's to this launcher, and this launcher's to the game and the Mod Studio. The game
+            // gets only its own settings (#184).
+            try
+            {
+                InheritedCompatLayer = Environment.GetEnvironmentVariable("__COMPAT_LAYER") ?? "";
+                if (InheritedCompatLayer.Length > 0)
+                    Environment.SetEnvironmentVariable("__COMPAT_LAYER", null);
+            }
+            catch (Exception) { }
             // .NET notes which code a start needs, and prepares it on a second core at the next start
             try
             {

@@ -323,6 +323,58 @@ namespace CoCHD
         [DllImport("psapi.dll", SetLastError = true)]
         static extern bool EnumProcessModulesEx(IntPtr process, [Out] IntPtr[] modules, int size, out int needed, int filter);
 
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+        static extern int GetDllDirectoryW(int length, System.Text.StringBuilder buffer);
+
+        /// <summary>
+        /// The DLL folder this process set (SetDllDirectory), "" for none. A program it starts directly gets its DLL
+        /// search path from it, which can put Windows' own DLLs before the game's (#184).
+        /// </summary>
+        public static string DllDirectory()
+        {
+            try
+            {
+                var buffer = new System.Text.StringBuilder(1024);
+                return GetDllDirectoryW(buffer.Capacity, buffer) > 0 ? buffer.ToString() : "";
+            }
+            catch (EntryPointNotFoundException) { return ""; }
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern IntPtr OpenProcess(int access, bool inherit, int pid);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool GetProcessMitigationPolicy(IntPtr process, int policy, out int flags, UIntPtr size);
+
+        /// <summary>
+        /// How Windows picks the DLLs of a process (its image load policy). "prefers Windows' own DLLs" makes it load
+        /// System32's dinput8.dll and d3dx9_28.dll instead of the game's, and then the fixes don't load (#184).
+        /// </summary>
+        public static string ImageLoadPolicy(int pid)
+        {
+            var handle = OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, false, pid);
+            if (handle == IntPtr.Zero)
+                return "could not be read (error " + Marshal.GetLastWin32Error() + ")";
+            try
+            {
+                int flags;
+                if (!GetProcessMitigationPolicy(handle, 10 /* ProcessImageLoadPolicy */, out flags, new UIntPtr(4)))
+                    return "could not be read (error " + Marshal.GetLastWin32Error() + ")";
+                if (flags == 0)
+                    return "normal";
+                var parts = new List<string>();
+                if ((flags & 1) != 0)
+                    parts.Add("no DLLs from other computers");
+                if ((flags & 2) != 0)
+                    parts.Add("no low-integrity DLLs");
+                if ((flags & 4) != 0)
+                    parts.Add("prefers Windows' own DLLs");
+                return string.Join(", ", parts.ToArray()) + " (0x" + flags.ToString("X") + ")";
+            }
+            catch (EntryPointNotFoundException) { return "not available on this Windows"; }
+            finally { CloseHandle(handle); }
+        }
+
         [DllImport("psapi.dll", CharSet = CharSet.Unicode)]
         static extern int GetModuleFileNameExW(IntPtr process, IntPtr module, System.Text.StringBuilder name, int size);
 

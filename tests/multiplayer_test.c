@@ -1099,6 +1099,112 @@ static void test_world_doors(void)
     mpg_end();
 }
 
+/* frames in which the other player is at s */
+static void frames_seen(MpNet *other, MpState *s, uint32_t *now, int count)
+{
+    int k;
+    for (k = 0; k < count; k++) {
+        *now += 50;
+        s->time = *now;
+        mp_update(other, s, *now);
+        pause_ms(2);
+        mpg_frame(*now);
+    }
+}
+
+/* the game frees the level: its name map is empty, its doors aren't doors, they read closed and the pickups taken */
+static void g_free_level(void)
+{
+    uint32_t name_head = EXTRA_BASE + 0x400;
+    g_wr32(name_head + 4, name_head);
+    g_wr32(HALL_DOOR, 0);
+    g_wr32(HALL_DOOR + MPG_DOOR_STATE, 0);
+    g_wr32(BACK_DOOR, 0);
+    g_wr32(AMMO_PICKUP + MPG_PICKUP_SHOWN, 0);
+    g_wr32(MEDKIT_PICKUP + MPG_PICKUP_SHOWN, 0);
+}
+
+/* The end of a level with the player still in it (#201, from a host's log): the game opens the next level's file and
+ * frees this level while the player's character stays. Nothing of the freed level is shared, and the other player's
+ * character isn't made again with 01 House's script until the next level is there. Driven through mpg_frame only. */
+static void test_level_unload(void)
+{
+    static MpNet other;
+    MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move,
+                      g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, g_door,
+                      g_lock, NULL, g_hide, NULL, NULL, NULL, NULL, g_find, NULL };
+    MpConfig hc = config(MP_HOST, 39861, "Host"), jc = config(MP_JOIN, 39861, "Guest");
+    uint32_t now = 200000;
+    MpState s;
+    int32_t v;
+
+    memset(mem, 0, sizeof mem);
+    g_doors();
+    adds = models = 0;
+    mpg_begin(&ops, &hc);
+    mp_open(&other, &jc, say);
+    g_wr32(MPG_PLAYER_SLOT, 0);
+    g_make(0, 1);
+    g_name(0, "Player");
+    g_set_pos(0, 2658, -3275);
+    s = at(2700, -3275, now);
+    frames_seen(&other, &s, &now, 80);
+    CHECK(adds == 1 && mpg.door_count == 2 && mpg.pickup_count == 2, "in 01 House: the other player's character and the shared world");
+    CHECK(mp_world_value(&other, MP_W_DOOR, "01_HOUSE/HALLWAY_DOOR_01", &v) && v == 1, "the hallway door is open in the world");
+
+    /* 1. the game opens the next level's file, then frees 01 House: the player's character stays */
+    mpg_level_file("..\\Scripts\\misc02_jacks_office_cutscene.bat");
+    frames_seen(&other, &s, &now, 2);
+    CHECK(mpg.unloading != 0, "the next level's file opened in a level: the level is going away");
+    g_free_level();
+    g_wr32(mpg_char(10 + adds), 0);   /* the other player's character is gone */
+    g_wr32(MPG_MODEL_COUNT, 0);       /* and the level's models */
+    frames_seen(&other, &s, &now, 60);
+    CHECK(mp_world_value(&other, MP_W_DOOR, "01_HOUSE/HALLWAY_DOOR_01", &v) && v == 1,
+          "a freed door that reads closed isn't shared as closed");
+    CHECK(!mp_world_value(&other, MP_W_TAKEN, "01_HOUSE/AMMO_BOX_01", &v) && !mp_world_value(&other, MP_W_TAKEN, "01_HOUSE/MEDKIT_01", &v),
+          "nor freed pickups as taken");
+    CHECK(adds == 1 && models == 1, "and the other player's character isn't made again with 01 House's script");
+    CHECK(mpg.unloading != 0 && mpg.door_count == 0, "while the next level isn't there, the player isn't in one");
+    g_doors();   /* the next level's objects */
+    frames_seen(&other, &s, &now, 60);
+    CHECK(!mpg.unloading && !strcmp(mpg.level_now, "MISC02_JACKS_OFFICE_CUTSCENE"), "then the player is in the next level");
+    CHECK(adds == 1, "which has no character for the other player yet");
+
+    /* 2. the level is freed before the game opens a level file: a door that isn't a door any more */
+    g_wr32(HALL_DOOR, 0);
+    g_wr32(HALL_DOOR + MPG_DOOR_STATE, 0);
+    frames_seen(&other, &s, &now, 4);
+    CHECK(mpg.unloading != 0, "a freed door is the level going away");
+    CHECK(mp_world_value(&other, MP_W_DOOR, "MISC02_JACKS_OFFICE_CUTSCENE/HALLWAY_DOOR_01", &v) && v == 1,
+          "and isn't shared as closed");
+    mpg_level_file("..\\Scripts\\01_house.bat");
+    g_free_level();
+    frames_seen(&other, &s, &now, 10);
+    g_doors();
+    frames_seen(&other, &s, &now, 80);
+    CHECK(!mpg.unloading && !strcmp(mpg.level_now, "01_HOUSE") && adds == 2,
+          "back in 01 House, the other player's character is made again");
+
+    /* 3. four of the level's doors and pickups change at once, not by the world, and their objects stay: not shared */
+    g_wr32(HALL_DOOR + MPG_DOOR_STATE, 0);
+    g_wr32(BACK_DOOR + MPG_DOOR_STATE, 1);
+    g_wr32(AMMO_PICKUP + MPG_PICKUP_SHOWN, 0);
+    g_wr32(MEDKIT_PICKUP + MPG_PICKUP_SHOWN, 0);
+    frames_seen(&other, &s, &now, 4);
+    CHECK(mpg.unloading != 0, "everything changing at once is the level going away");
+    CHECK(mp_world_value(&other, MP_W_DOOR, "01_HOUSE/HALLWAY_DOOR_01", &v) && v == 1 &&
+          !mp_world_value(&other, MP_W_DOOR, "01_HOUSE/HOUSE_BACKDOOR_01", &v) &&
+          !mp_world_value(&other, MP_W_TAKEN, "01_HOUSE/AMMO_BOX_01", &v), "and none of it is shared");
+    frames_seen(&other, &s, &now, (int)(MPG_UNLOAD_MS / 50) + 20);
+    CHECK(!mpg.unloading && !strcmp(mpg.level_now, "01_HOUSE"), "a level that didn't go away is played on");
+    CHECK(adds == 2 && mpg.remote[1].id == 502, "with the other player's character it had");
+    CHECK(mp_world_value(&other, MP_W_DOOR, "01_HOUSE/HALLWAY_DOOR_01", &v) && v == 1 &&
+          !mp_world_value(&other, MP_W_TAKEN, "01_HOUSE/AMMO_BOX_01", &v), "and still nothing of it shared");
+    mp_close(&other);
+    mpg_end();
+}
+
 static int player_teleports;
 
 static int g_teleport_player(uint32_t point)
@@ -1373,6 +1479,7 @@ int main(void)
     test_catchup_any();
     test_join_wait();
     test_level_files();
+    test_level_unload();
     printf(fails ? "%d FAILED\n" : "all passed\n", fails);
     return fails != 0;
 }

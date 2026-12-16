@@ -636,6 +636,7 @@ static void test_game(void)
         mpg_frame(now);
     }
     CHECK(!(g_rd32(mpg_char(12)) & 0xFF), "a player who quits is taken out of the level");
+    CHECK(strstr(notice_text, "Guest left the game.") != NULL, "and the host's screen says that player left");
     mpg.remote[0].id = -1;
     mpg.remote[0].model_made = 0;
     g_wr32(MPG_MODEL_COUNT, 0);
@@ -702,6 +703,47 @@ static void test_join_wait(void)
         mpg_frame(now += 50);
     }
     CHECK(started == 1 && !failed && mpg.net.slot >= 1, "once the host has let it in, the level starts");
+    CHECK(!notice_text[0], "the host who was there from the start isn't said to join");
+    /* a third player joins and leaves while this one plays */
+    {
+        static MpNet third;
+        MpConfig tc = config(MP_JOIN, 39851, "Third");
+        mp_open(&third, &tc, say);
+        for (k = 0; k < 20; k++) {
+            mp_update(&host, NULL, now);
+            mp_update(&third, NULL, now);
+            pause_ms(2);
+            mpg_frame(now += 50);
+        }
+        CHECK(third.slot >= 1 && strstr(notice_text, "Third joined the game.") != NULL,
+              "a player who joins once the level has started is said on the screen");
+        mp_close(&third);
+        for (k = 0; k < 20; k++) {
+            mp_update(&host, NULL, now);
+            pause_ms(2);
+            mpg_frame(now += 50);
+        }
+        CHECK(strstr(notice_text, "Third joined the game. Third left the game.") != NULL,
+              "and one who leaves, after the line still there");
+        for (k = 0; k < (int)(MPG_FLASH_MS / 50) + 2; k++) {
+            mp_update(&host, NULL, now);
+            pause_ms(1);
+            mpg_frame(now += 50);
+        }
+        CHECK(!notice_text[0], "the lines go after MPG_FLASH_MS");
+    }
+    /* the host stops answering, then answers again */
+    for (k = 0; k < (int)((MP_TIMEOUT_MS + 2500) / 50); k++)
+        mpg_frame(now += 50);
+    CHECK(mpg.host_lost && strstr(notice_text, "The host (Host) doesn't answer.") != NULL,
+          "a host that stops answering is said on the screen, by name");
+    for (k = 0; k < 40 && mpg.host_lost; k++) {
+        mp_update(&host, NULL, now);
+        pause_ms(2);
+        mpg_frame(now += 50);
+    }
+    CHECK(!mpg.host_lost && mpg.net.slot >= 1 && !strcmp(notice_text, "The host answers again."),
+          "when it answers again, that's said, and nobody is said to join or leave");
     mpg_end();
     mp_close(&host);
     menu_shown = 0;

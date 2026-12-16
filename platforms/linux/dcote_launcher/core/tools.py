@@ -74,8 +74,10 @@ def multiplayer_session(role: str, name: str, address: str = "") -> str:
 
 def request_catchup(folder: Path) -> None:
     status = multiplayer_status(folder)
-    if status.get("role") != "join" or status.get("state") != "playing":
-        raise LauncherError("Join a game and enter 01 House before using Catch Up to Host.")
+    if status.get("state") != "playing":
+        raise LauncherError("Host or join a game and enter 01 House before using Teleport to Player.")
+    if status.get("players", "").isdigit() and int(status["players"]) < 2:
+        raise LauncherError("Nobody else is in the game yet.")
     (_engine(folder) / "multiplayer-catchup.txt").write_text(str(int(time.time())), encoding="ascii")
 
 

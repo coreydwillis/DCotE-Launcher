@@ -1024,12 +1024,122 @@ static void test_world(void)
     mp_close(&host);
 }
 
+/* The host's game stops for longer than the time-out (a long load or a hitch) while a player goes on. The player gives
+ * the host up and asks to join again; the host, reading the player's waiting datagrams first, still has it and lets it
+ * in to the same slot. Both copies of the table must still meet: the player starts its copy again, and the host must
+ * send it from where the player now is, and take the player's changes numbered from 1 again. */
+static void test_world_rejoin(void)
+{
+    static MpNet host, a;
+    MpNet *nets[2] = { &host, &a };
+    MpState states[2];
+    uint32_t now = 1000;
+    MpConfig hc = config(MP_HOST, 39861, "Host");
+    int i, old_slot;
+
+    states[0] = at(0, 0, now);
+    states[1] = at(100, 0, now);
+    mp_open(&host, &hc, say);
+    hc = config(MP_JOIN, 39861, "Ann");
+    mp_open(&a, &hc, say);
+    run(nets, states, 2, &now, 10);
+    for (i = 0; i < 12; i++) {
+        char key[MP_KEY];
+        snprintf(key, sizeof key, "01_HOUSE/Door%d", i);
+        mp_world_set(&host, MP_W_DOOR, key, 1);
+        snprintf(key, sizeof key, "01_HOUSE/Police%d", i);
+        mp_world_set(&a, MP_W_DEAD, key, 1);
+    }
+    run(nets, states, 2, &now, 10);
+    CHECK(world_has(&a, MP_W_DOOR, "01_HOUSE/Door11", 1) && world_has(&host, MP_W_DEAD, "01_HOUSE/Police11", 1),
+          "(both copies of the table have each side's facts)");
+    old_slot = a.slot;
+
+    /* the host's game stands still for 6 seconds; the player's goes on */
+    for (i = 0; i < 120; i++) {
+        now += MP_STATE_MS;
+        states[1].time = now;
+        mp_update(&a, &states[1], now);
+    }
+    pause_ms(10);
+    CHECK(a.slot < 0, "(the player gave the host up and asks to join again)");
+    run(nets, states, 2, &now, 10);
+    CHECK(a.slot == old_slot, "(the host let it in to the same slot)");
+
+    mp_world_set(&host, MP_W_DOOR, "01_HOUSE/HallDoor", 1);
+    mp_world_set(&a, MP_W_DEAD, "01_HOUSE/Cultist1", 1);
+    run(nets, states, 2, &now, 20);
+    CHECK(world_has(&a, MP_W_DOOR, "01_HOUSE/HallDoor", 1), "after the host's hitch, the player gets the host's new facts");
+    CHECK(world_has(&a, MP_W_DOOR, "01_HOUSE/Door3", 1) && a.world.seq == host.world.seq,
+          "and the whole table again");
+    CHECK(world_has(&host, MP_W_DEAD, "01_HOUSE/Cultist1", 1), "and the host gets the player's new facts");
+    CHECK(a.mine.count == 0, "and the player's changes are held by the table");
+    mp_close(&a);
+    mp_close(&host);
+}
+
+/* Catch-up for every player: the host goes to a guest too, and with more players each catch-up goes on to the next. */
+static void test_catchup_any(void)
+{
+    MpVec here = { 10, 20, 20 };
+    uint32_t now = 9000;
+    int i;
+    memset(&mpg, 0, sizeof mpg);
+    mpg.ops = (MpGameOps){ .rd32 = g_rd32, .point = MEM_BASE + MEM_SIZE, .wrf = g_wrf,
+                           .teleport = g_teleport, .teleport_player = g_teleport_player, .catchup_pressed = g_catchup_key };
+    mpg.net.cfg = config(MP_HOST, 39859, "Host");
+    mpg.net.slot = 0;
+    mpg.level_since = 1;
+    menu_shown = 0;
+    input_paused = 0;
+    key_down = 0;
+    g_make(0, 1);
+    g_wr32(mpg_char(0) + MPG_CHAR_DEATH, 0);
+    player_teleports = 0;
+    teleports = 0;
+    for (i = 1; i <= 2; i++) {
+        MpPeer *peer = &mpg.net.peers[i];
+        peer->used = 1;
+        peer->states = 1;
+        peer->came = now;
+        peer->s[0].pos = (MpVec){ 1000.0f * (float)i, 250, -600 };
+    }
+    key_down = 1;
+    mpg_progress(mpg_char(0), here, now++);
+    CHECK(player_teleports == 1 && last_point[0] == 1000, "the host catches up to the first guest");
+    key_down = 0;
+    mpg_progress(mpg_char(0), here, now++);
+    key_down = 1;
+    mpg_progress(mpg_char(0), here, now++);
+    CHECK(player_teleports == 2 && last_point[0] == 2000, "and the next press goes on to the next guest");
+    key_down = 0;
+    mpg_progress(mpg_char(0), here, now++);
+    key_down = 1;
+    mpg_progress(mpg_char(0), here, now++);
+    CHECK(player_teleports == 3 && last_point[0] == 1000, "and round to the first again");
+    key_down = 0;
+    mpg_progress(mpg_char(0), here, now++);
+    mpg.net.peers[1].s[0].vel.z = -400.0f;   /* falling: not a place to go to */
+    key_down = 1;
+    mpg_progress(mpg_char(0), here, now++);
+    CHECK(player_teleports == 4 && last_point[0] == 2000, "a falling player is passed over for one standing");
+    key_down = 0;
+    mpg_progress(mpg_char(0), here, now++);
+    mpg.net.peers[2].came = now - 5000;      /* and a silent one */
+    key_down = 1;
+    mpg_progress(mpg_char(0), here, now++);
+    CHECK(player_teleports == 4, "with nobody to go to, the player isn't moved");
+    key_down = 0;
+    CHECK(teleports == 0, "catch-up never uses the AI mover");
+}
+
 int main(void)
 {
     test_session_file();
     test_smoothing();
     test_network();
     test_world();
+    test_world_rejoin();
     quiet = 1;
     test_bad_datagrams();
     quiet = 0;
@@ -1037,6 +1147,7 @@ int main(void)
     test_world_game();
     test_world_doors();
     test_catchup();
+    test_catchup_any();
     test_join_wait();
     printf(fails ? "%d FAILED\n" : "all passed\n", fails);
     return fails != 0;

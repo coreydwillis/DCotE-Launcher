@@ -142,6 +142,11 @@ Notes
 
 Versions
 --------
+  0.6.4  Any player, the host too, can use Teleport to Player on the Multiplayer page or
+         press F10 to go to another player, such as past a door that closed behind
+         them. With more players, each use goes to the next one. A player who loses
+         the host for a few seconds and joins again keeps sharing doors, deaths and
+         keys. Players still need protocol 6, so 0.6.3 test builds can play along.
   0.6.3  Multiplayer shares door locks and selected 01 House story items. Guests
          can catch up with F10 or the launcher button, and the first door and
          hatch bring stragglers through. All players need protocol 6.

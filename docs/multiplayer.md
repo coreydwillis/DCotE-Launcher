@@ -94,9 +94,11 @@ Not shared yet: script globals, items picked up, triggers and use points, a char
 
 ### Status and Next Steps
 
-Last updated with Launcher 0.6.2 and DCotE Recomp 1.6.0-15, protocol version 5.
+Last updated with Launcher 0.6.4 and DCotE Recomp 1.6.0-18, protocol version 6.
 
-The 0.6.3 test build uses protocol 6 on all platforms. In 01 House, guests can select **Catch Up to Host** on the Multiplayer page or press **F10** in the game. The game uses a recently occupied position from the host and waits for the host to be out of a fall. The back door and hatch use shared one-time events. The receiving game runs the matching stock scene script. At the hatch it also plays the stair animation and disables the old stair collision without applying the original force to the guest.
+The 0.6.3 test build uses protocol 6 on all platforms, and 0.6.4 keeps it. Any player, host or guest, can select **Teleport to Player** on the Multiplayer page or press **F10** in the game (`mpg_catchup_target` in `mp_game.h`). The game uses a recently occupied position of another player and skips a player who is falling or hasn't been heard from for over a second. With more than two players, each use goes on to the next player in slot order. The back door and hatch use shared one-time events. The receiving game runs the matching stock scene script. At the hatch it also plays the stair animation and disables the old stair collision without applying the original force to the guest.
+
+A player whose game hears nothing from the host for 5 seconds (a long load or lost traffic) gives it up and joins again, and the host keeps it in the same slot. Since 0.6.4 the host follows that player's world acknowledgement down to what its fresh copy holds, and the player takes the host's count for its own changes, so doors, deaths and keys keep flowing both ways (`MSG_WORLD_ACK` in `mp_net.h`, checked by `test_world_rejoin`).
 
 Door locks synchronize separately from door movement. The runtime applies the latest lock state first, then uses the game's forced open or close path. The study and library keys and the cultists' meeting notes are shared once. The matching key pickup is disabled and spending a key removes it from each player's inventory. Other pickups, including ammunition and medical supplies, still use local inventory rules. Two-player in-game checks for these changes are tracked in [#187](https://github.com/coreydwillis/DCotE-Launcher/issues/187), [#188](https://github.com/coreydwillis/DCotE-Launcher/issues/188), and [#189](https://github.com/coreydwillis/DCotE-Launcher/issues/189).
 

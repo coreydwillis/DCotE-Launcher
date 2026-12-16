@@ -59,9 +59,9 @@ struct MultiplayerPage: View {
                 }
             }
             Section {
-                Button("Catch Up to Host") { catchUp() }
+                Button("Teleport to Player") { catchUp() }
                     .disabled(!model.playing)
-                Text("Use during play as a guest, or press F10 in the game.")
+                Text("Go to where another player is, such as past a door that closed behind you. Or press F10 in the game. With more players, each use goes on to the next one.")
                     .foregroundStyle(.secondary)
             }
         }
@@ -105,8 +105,12 @@ struct MultiplayerPage: View {
     private func catchUp() {
         guard let engine = model.gameFolder?.appending(path: "Engine") else { return }
         let current = status(in: engine)
-        guard current["role"] == "join", current["state"] == "playing" else {
-            problem = "Join a game and enter 01 House before using Catch Up to Host."
+        guard current["state"] == "playing" else {
+            problem = "Host or join a game and enter 01 House before using Teleport to Player."
+            return
+        }
+        if let players = current["players"].flatMap({ Int($0) }), players < 2 {
+            problem = "Nobody else is in the game yet."
             return
         }
         do {

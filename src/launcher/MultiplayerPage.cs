@@ -91,23 +91,28 @@ namespace CoCHD
             Card(p, ref y, Theme.GlyphGamepad, "Play Together",
                  (addresses.Count > 0 ? "Your address: " + string.Join(", ", addresses.ToArray()) + ". " : "") +
                  "Hosting uses UDP port " + MultiplayerPort + ": when Windows asks, let the game through its firewall.", pair);
-            var catchup = Theme.Button("Catch Up to Host", false, null).Fit(160);
+            var catchup = Theme.Button("Teleport to Player", false, null).Fit(170);
             catchup.Click += (o, e) =>
             {
                 string engine = Path.Combine(dir, Game.EngineDir);
                 var current = ReadKeyValues(Path.Combine(engine, "multiplayer-status.txt"));
-                string role, state;
-                if (!current.TryGetValue("role", out role) || role != "join" ||
-                    !current.TryGetValue("state", out state) || state != "playing")
+                string state, players;
+                int count;
+                if (!current.TryGetValue("state", out state) || state != "playing")
                 {
-                    MessageDialog.Show(this, Text, "Join a game and enter 01 House before using Catch Up to Host.", Severity.Warning);
+                    MessageDialog.Show(this, Text, "Host or join a game and enter 01 House before using Teleport to Player.", Severity.Warning);
+                    return;
+                }
+                if (current.TryGetValue("players", out players) && int.TryParse(players, out count) && count < 2)
+                {
+                    MessageDialog.Show(this, Text, "Nobody else is in the game yet.", Severity.Warning);
                     return;
                 }
                 try { File.WriteAllText(Path.Combine(engine, "multiplayer-catchup.txt"), DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(), Encoding.ASCII); }
                 catch (IOException ex) { MessageDialog.Show(this, Text, ex.Message, Severity.Error); }
                 catch (UnauthorizedAccessException ex) { MessageDialog.Show(this, Text, ex.Message, Severity.Error); }
             };
-            Card(p, ref y, Theme.GlyphPerson, "Guest Catch-Up", "Use during play as a guest, or press F10 in the game.", catchup);
+            Card(p, ref y, Theme.GlyphPerson, "Catch Up", "Go to where another player is, such as past a door that closed behind you. Or press F10 in the game. With more players, each use goes on to the next one.", catchup);
             return p;
         }
 

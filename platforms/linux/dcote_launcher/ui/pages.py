@@ -488,7 +488,7 @@ def _multiplayer(page: Page):
         except (tools.LauncherError, OSError) as error:
             show(str(error))
 
-    catchup = button("Catch Up to Host", catch_up)
+    catchup = button("Teleport to Player", catch_up)
     note = Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"])
     page.add(group("", "Up to 4 players, on a local network or over the internet. Everyone starts in 01 House and sees the "
                        "others walk around. Doors, deaths and selected story items are shared."
@@ -496,7 +496,8 @@ def _multiplayer(page: Page):
              group("", "", name, address),
              group("", "", action("Play Together", (f"Your address: {', '.join(mine)}. " if mine else "")
                                   + f"Hosting uses UDP port {tools.MULTIPLAYER_PORT}: a firewall must let it in.", join, host),
-                   action("Guest Catch-Up", "Use during play as a guest, or press F10 in the game.", catchup)))
+                   action("Catch Up", "Go to where another player is, such as past a door that closed behind you. Or press F10 "
+                                      "in the game. With more players, each use goes on to the next one.", catchup)))
     last_group = group("", "", note)
     page.add(last_group)
 

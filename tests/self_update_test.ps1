@@ -45,10 +45,10 @@ try {
     $good = [Activator]::CreateInstance($asm.GetType('CoCHD.UpdateCheck+Asset'))
     $good.GetType().GetField('Sha256').SetValue($good, 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
     $good.GetType().GetField('Size').SetValue($good, [long]3)
-    $failed = try { Call 'Verify' @([string]$file, $good.psobject.BaseObject); $false } catch { $true }
+    $failed = try { $null = Call 'Verify' @([string]$file, $good.psobject.BaseObject); $false } catch { $true }
     Check (-not $failed -and (Test-Path $file)) 'the right file passes'
     $good.GetType().GetField('Sha256').SetValue($good, $hash)
-    $failed = try { Call 'Verify' @([string]$file, $good.psobject.BaseObject); $false } catch { $true }
+    $failed = try { $null = Call 'Verify' @([string]$file, $good.psobject.BaseObject); $false } catch { $true }
     Check ($failed -and -not (Test-Path $file)) 'another one is refused and deleted'
 
     # ---- the setup that the launcher starts ----

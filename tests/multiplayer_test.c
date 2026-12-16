@@ -961,7 +961,7 @@ static void test_world_game(void)
 {
     static MpNet other;
     MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move,
-                      g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
+                      g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
     MpConfig hc = config(MP_HOST, 39846, "Host"), jc = config(MP_JOIN, 39846, "Guest");
     uint32_t now = 50000;
     int32_t v;
@@ -1144,7 +1144,7 @@ static void test_world_doors(void)
     static MpNet other;
     MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move,
                       g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, g_door,
-                      g_lock, g_inventory, g_hide, NULL, NULL, NULL, NULL, g_find, NULL, NULL, NULL };
+                      g_lock, g_inventory, g_hide, NULL, NULL, NULL, NULL, g_find, NULL, NULL, NULL, NULL };
     MpConfig hc = config(MP_HOST, 39847, "Host"), jc = config(MP_JOIN, 39847, "Guest");
     uint32_t now = 90000;
     int32_t v;
@@ -1247,7 +1247,7 @@ static void test_world_events(void)
     static MpNet other;
     MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move,
                       g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, g_door,
-                      g_lock, NULL, g_hide, g_event_script, NULL, NULL, NULL, g_find, NULL, g_global, NULL };
+                      g_lock, NULL, g_hide, g_event_script, NULL, NULL, NULL, g_find, NULL, g_global, NULL, NULL };
     MpConfig hc = config(MP_HOST, 39851, "Host"), jc = config(MP_JOIN, 39851, "Guest");
     uint32_t now = 95000;
     int32_t v;
@@ -1321,6 +1321,86 @@ static void frames_seen(MpNet *other, MpState *s, uint32_t *now, int count)
     }
 }
 
+static int hurts;
+static float hurt_part;
+static void g_hurt(float part) { hurts++; hurt_part = part; }
+
+/* Friendly fire (#204): the other player's character here can't be killed; this player's hits on it go to that player,
+ * whose own game takes them; off, it can't be hit */
+static void test_friendly_fire(void)
+{
+    static MpNet other;
+    MpGameOps ops = { .rd32 = g_rd32, .rdf = g_rdf, .wrf = g_wrf, .point = MEM_BASE + MEM_SIZE, .create_model = g_model,
+                      .add_character = g_add, .activate = g_activate, .deactivate = g_deactivate, .move_to = g_move,
+                      .teleport = g_teleport, .start_level = g_start, .log = say, .view = g_view,
+                      .hurt_player = g_hurt };
+    MpConfig hc = config(MP_HOST, 39871, "Host"), jc = config(MP_JOIN, 39871, "Guest");
+    uint32_t now = 300000, c;
+    MpState s;
+    int32_t v;
+
+    memset(mem, 0, sizeof mem);
+    memset(deaths, 0, sizeof deaths);
+    adds = models = hurts = 0;
+    menu_shown = 0;
+    input_paused = 0;
+    hc.friendly_fire = 1;
+    mpg_begin(&ops, &hc);
+    mp_open(&other, &jc, say);
+    g_wr32(MPG_PLAYER_SLOT, 0);
+    g_make(0, 1);
+    g_wr32(mpg_char(0) + MPG_CHAR_DEATH, 0);
+    g_set_pos(0, 0, 0);
+    s = at(300, 0, now);
+    frames_seen(&other, &s, &now, 60);
+    CHECK(other.host_friendly_fire == 1, "the host's welcome says friendly fire is on");
+    c = mpg.remote[1].id >= 0 ? mpg_find(mpg.remote[1].id) : 0;
+    CHECK(c && g_rdf(c + MPG_CHAR_HEALTH) == MPG_STANDIN_HEALTH && g_rdf(c + MPG_CHAR_HITTABLE) == 1.0f &&
+          g_rdf(c + MPG_CHAR_AI_TARGET) == 0.0f,
+          "the other player's character keeps so much health that nothing kills it, can be hit, and enemies leave it");
+    if (!c)
+        goto done;
+    g_wrf(c + MPG_CHAR_FULL_HEALTH, 100.0f);
+    g_wrf(c + MPG_CHAR_HEALTH, MPG_STANDIN_HEALTH - 25.0f);
+    frames_seen(&other, &s, &now, 10);
+    CHECK(mp_world_value(&other, MP_W_HURT, "01_HOUSE/1/0", &v) && v == 250 &&
+          g_rdf(c + MPG_CHAR_HEALTH) == MPG_STANDIN_HEALTH,
+          "a hit on it goes to that player, as a part of full health, and its health is put back");
+    g_wrf(c + MPG_CHAR_HEALTH, MPG_STANDIN_HEALTH - 10.0f);
+    frames_seen(&other, &s, &now, 10);
+    CHECK(mp_world_value(&other, MP_W_HURT, "01_HOUSE/1/0", &v) && v == 350, "hits add up");
+    g_wrf(c + MPG_CHAR_HEALTH, 100.0f);   /* its script sets its health again */
+    frames_seen(&other, &s, &now, 10);
+    CHECK(mp_world_value(&other, MP_W_HURT, "01_HOUSE/1/0", &v) && v == 350 &&
+          g_rdf(c + MPG_CHAR_HEALTH) == MPG_STANDIN_HEALTH, "health its script sets again isn't a hit");
+    /* the other player's shots */
+    mp_world_set(&other, MP_W_HURT, "01_HOUSE/0/1", 100);
+    frames_seen(&other, &s, &now, 10);
+    CHECK(hurts == 1 && fabsf(hurt_part - 0.1f) < 1e-4f, "the other player's hit on this player's character hurts here");
+    mp_world_set(&other, MP_W_HURT, "01_HOUSE/0/1", 300);
+    frames_seen(&other, &s, &now, 10);
+    CHECK(hurts == 2 && fabsf(hurt_part - 0.2f) < 1e-4f, "each new hit once");
+    g_wr32(mpg_char(0) + MPG_CHAR_DEATH, DEATH_BASE);
+    deaths[0][0] = 1;
+    mp_world_set(&other, MP_W_HURT, "01_HOUSE/0/1", 400);
+    frames_seen(&other, &s, &now, 10);
+    CHECK(hurts == 2, "a dead player isn't hurt");
+    deaths[0][0] = 0;
+    frames_seen(&other, &s, &now, 10);
+    CHECK(hurts == 2, "nor later by hits from while it was dead");
+    /* off */
+    mpg.net.cfg.friendly_fire = 0;
+    frames_seen(&other, &s, &now, 4);
+    g_wrf(c + MPG_CHAR_HEALTH, MPG_STANDIN_HEALTH - 25.0f);
+    frames_seen(&other, &s, &now, 10);
+    CHECK(g_rdf(c + MPG_CHAR_HITTABLE) == 0.0f && mp_world_value(&other, MP_W_HURT, "01_HOUSE/1/0", &v) && v == 350 &&
+          g_rdf(c + MPG_CHAR_HEALTH) == MPG_STANDIN_HEALTH,
+          "friendly fire off: the character can't be hit, and nothing is shared");
+done:
+    mp_close(&other);
+    mpg_end();
+}
+
 /* the game frees the level: its name map is empty, its doors aren't doors, they read closed and the pickups taken */
 static void g_free_level(void)
 {
@@ -1341,7 +1421,7 @@ static void test_level_unload(void)
     static MpNet other;
     MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move,
                       g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, g_door,
-                      g_lock, NULL, g_hide, NULL, NULL, NULL, NULL, g_find, NULL, NULL, NULL };
+                      g_lock, NULL, g_hide, NULL, NULL, NULL, NULL, g_find, NULL, NULL, NULL, NULL };
     MpConfig hc = config(MP_HOST, 39861, "Host"), jc = config(MP_JOIN, 39861, "Guest");
     uint32_t now = 200000;
     MpState s;
@@ -1685,6 +1765,7 @@ int main(void)
     test_world_game();
     test_world_doors();
     test_world_events();
+    test_friendly_fire();
     test_catchup();
     test_catchup_any();
     test_join_wait();

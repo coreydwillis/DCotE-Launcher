@@ -23,6 +23,7 @@ namespace CoCHD
         const byte MultiplayerProtocol = 9;   // MP_VERSION in src/multiplayer/mp_net.h
         TextField tbMpName, tbMpAddress;
         FluentCombo cbMpDifficulty;
+        CheckBox chkMpFriendlyFire;
 
         string MultiplayerPrefs { get { return Path.Combine(dir, Game.PatchDir, "multiplayer.txt"); } }
 
@@ -85,6 +86,8 @@ namespace CoCHD
             cbMpDifficulty.Width = 220;
             Select(cbMpDifficulty, prefs.TryGetValue("difficulty", out value) && value.Length == 1 && value[0] >= '1' && value[0] <= '4' ? value : "2");
             Card(p, ref y, Theme.GlyphGame, "Difficulty", "When you host: everyone plays at this difficulty. Players who join get the host's.", cbMpDifficulty);
+            chkMpFriendlyFire = Toggle(p, ref y, Theme.GlyphGame, "Friendly Fire", "When you host: players' shots hurt each other. Off: shooting another player does nothing.");
+            chkMpFriendlyFire.Checked = prefs.TryGetValue("friendly_fire", out value) && value == "1";
             var host = Theme.Button("Host", true, null).Fit(96);
             var join = Theme.Button("Join", false, null).Fit(96);
             var pair = new Panel { BackColor = Color.Transparent, Size = new Size(host.Width + 8 + join.Width, Math.Max(host.Height, join.Height)) };
@@ -221,7 +224,7 @@ namespace CoCHD
             }
             try
             {
-                File.WriteAllText(MultiplayerPrefs, "name=" + name + "\r\naddress=" + address + "\r\ndifficulty=" + Value(cbMpDifficulty) + "\r\n", new UTF8Encoding(false));
+                File.WriteAllText(MultiplayerPrefs, "name=" + name + "\r\naddress=" + address + "\r\ndifficulty=" + Value(cbMpDifficulty) + "\r\nfriendly_fire=" + (chkMpFriendlyFire.Checked ? "1" : "0") + "\r\n", new UTF8Encoding(false));
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
@@ -251,7 +254,10 @@ namespace CoCHD
             session.Append("name=").Append(name).Append('\n');
             session.Append("level=01_HOUSE\n");
             if (hosting)
+            {
                 session.Append("difficulty=").Append(Value(cbMpDifficulty)).Append('\n');
+                session.Append("friendly_fire=").Append(chkMpFriendlyFire.Checked ? '1' : '0').Append('\n');
+            }
             session.Append("created=").Append((long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds).Append('\n');
             Play(session.ToString(), false);
         }

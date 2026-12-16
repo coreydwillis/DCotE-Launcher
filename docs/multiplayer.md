@@ -94,6 +94,8 @@ Since 0.6.11 (protocol 9, #200) the late events of 01 House are shared through t
 
 Since 0.6.11 (protocol 9, #202) the host chooses the difficulty on the Multiplayer page. The session file gives it as `difficulty=1` to `4` (easy, normal, hard, mythos, as the main menu's difficulty screen counts them), the host's `MSG_WELCOME` gives it to every player who joins, and each game puts it where that screen does, `+0x668` of the object `0x4B1B80` returns (`D_GetDifficultyLevel` reads it there), before the session's level starts. `GeneralPreLevelSetup.hfs` and `AISetup.hfs` read it as each level starts: the player's health loss (0.3, 0.5, 0.7, 1) and the enemies' accuracy.
 
+Since 0.6.11 (protocol 9, #204) the host also chooses friendly fire (`friendly_fire=1` in the session file, a byte in `MSG_WELCOME`). Another player's character is a stand-in, so it never dies: a hit (`0x595560`) takes the damage off its Health (`+0x70`, the `CoCCharacterVariables` at `+0x50`) and kills it at 0, so each game keeps a stand-in's Health at 100000 and puts it back after every hit. Enemies leave stand-ins alone (CanBeAITarget `+0x90` is 0). With friendly fire off a stand-in can't be hit (Hittable `+0xC4` is 0). With it on, what this game's player took off a stand-in, as a part of its full Health (`+0xD0`), is added up for the level as `MP_W_HURT` (`<level>/<hurt slot>/<shooter slot>`, thousandths), and the hurt player's own game takes each new part as a bullet in the torso, the way `PlayerApplyDamage` does it (`0x580C90` on the wound manager `0x580730`), so the difficulty's health loss and the game's own death and reload apply. Hits from before a player came into the level, or while it was dead, aren't taken.
+
 Not shared yet: other script globals, triggers and use points, a character's health, a death played by a script without `CoCCharacterDeath` (some story deaths), and the player's own death. Each is a new type in the same table: a way to see it in the game and a way to make it happen.
 
 ### Testing
@@ -136,7 +138,7 @@ Open work, in the order it should be picked up:
 | [#188](https://github.com/coreydwillis/DCotE-Launcher/issues/188) | Picked-up items: 0.6.5 hides a taken pickup for everyone | A two-player check; giving the item to every player would need the inventory call |
 | [#190](https://github.com/coreydwillis/DCotE-Launcher/issues/190) | macOS and Linux don't show the waiting line yet | `notice` in `CoC-Recomp/multiplayer.c` is `NULL`: draw the text in the runtime's Present |
 | [#203](https://github.com/coreydwillis/DCotE-Launcher/issues/203) | More enemies in co-op | The level scripts' `AddCharacter` calls; `GS_nMaxNumCharactersActiveAtOnce` (8) in `AISetup.hfs` |
-| [#204](https://github.com/coreydwillis/DCotE-Launcher/issues/204) | Friendly fire that hurts, with a host switch | The other player's stand-in is a police character: what a hit does to it, and `PlayerApplyDamage` to send the hit to that player |
+| [#204](https://github.com/coreydwillis/DCotE-Launcher/issues/204) | Friendly fire that hurts, with a host switch: 0.6.11 makes it | Two players, friendly fire on and off: `mpg_friendly_fire` in `mp_game.h`; how a death from it should go on is still open |
 | [#186](https://github.com/coreydwillis/DCotE-Launcher/issues/186) | Jumping, crouching and other moves aren't shown | New flags in `MpState` (a new protocol version) |
 
 The wider plan (modes, maps, servers) is in #162, and the launcher page in #163.

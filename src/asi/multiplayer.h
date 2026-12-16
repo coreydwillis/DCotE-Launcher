@@ -173,6 +173,20 @@ static void mp_set_difficulty(int level)
         *(int32_t *)(settings + 0x668) = level;
 }
 
+/* A hit on this game's player, as PlayerApplyDamage makes it: 0x24 bytes of damage (+0 where, 2 the torso; +4 the part
+   of full health; +0x10 the kind, 1 a bullet) to 0x580C90 on the wound manager (0x580730) */
+static void mp_hurt_player(float part)
+{
+    uint32_t damage[9] = { 0 };
+    void *wounds = ((MpGame_t)0x00580730)();
+    if (!wounds)
+        return;
+    damage[0] = 2;
+    memcpy(&damage[1], &part, 4);
+    damage[4] = 1;
+    ((void (__fastcall *)(void *, void *, void *))0x00580C90)(wounds, NULL, damage);
+}
+
 static int mp_catchup_pressed(void)
 {
     return GetForegroundWindow() == *(HWND *)0x006C8044 && (GetAsyncKeyState(VK_F10) & 0x8000) != 0;
@@ -320,6 +334,7 @@ static void mp_start(void)
     ops.notice = mp_notice;
     ops.global_int = mp_global_int;
     ops.set_difficulty = mp_set_difficulty;
+    ops.hurt_player = mp_hurt_player;
     ops.start_level = mp_start_level;
     ops.log = mp_log;
     ops.fail = mp_fail;

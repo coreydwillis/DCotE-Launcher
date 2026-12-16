@@ -779,8 +779,11 @@ class SessionTests(unittest.TestCase):
         host = tools.multiplayer_session("host", "Ann", difficulty=3).splitlines()
         self.assertIn("difficulty=3", host)
         self.assertIn("difficulty=2", tools.multiplayer_session("host", "Ann", difficulty=9).splitlines())
-        guest = tools.multiplayer_session("join", "Bo", "10.0.0.2", 4)
+        self.assertIn("friendly_fire=0", host)
+        self.assertIn("friendly_fire=1", tools.multiplayer_session("host", "Ann", friendly_fire=True).splitlines())
+        guest = tools.multiplayer_session("join", "Bo", "10.0.0.2", 4, True)
         self.assertNotIn("difficulty", guest)
+        self.assertNotIn("friendly_fire", guest)
         self.assertIn("address=10.0.0.2", guest.splitlines())
 
 

@@ -16,6 +16,7 @@ struct MultiplayerPage: View {
     @AppStorage("multiplayerName") private var playerName = NSFullUserName()
     @AppStorage("multiplayerAddress") private var hostAddress = ""
     @AppStorage("multiplayerDifficulty") private var difficulty = 2
+    @AppStorage("multiplayerFriendlyFire") private var friendlyFire = false
     @State private var checking = false
     @State private var note: String?
     @State private var problem: String?
@@ -46,6 +47,9 @@ struct MultiplayerPage: View {
                 }
                 Text("When you host: everyone plays at this difficulty. Players who join get the host's.")
                     .foregroundStyle(.secondary)
+                Toggle("Friendly Fire", isOn: $friendlyFire)
+                Text("When you host: players' shots hurt each other. Off: shooting another player does nothing.")
+                    .foregroundStyle(.secondary)
             }
             Section {
                 LabeledContent {
@@ -54,7 +58,8 @@ struct MultiplayerPage: View {
                             .disabled(!model.canPlay || checking || !Self.usable(hostAddress))
                         Button("Host") {
                             if let why = HostCheck.checkPort() { problem = why; return }
-                            model.play(session: Recomp.multiplayerSession(role: "host", name: playerName, address: "", difficulty: difficulty))
+                            model.play(session: Recomp.multiplayerSession(role: "host", name: playerName, address: "", difficulty: difficulty,
+                                                                               friendlyFire: friendlyFire))
                         }
                         .buttonStyle(.borderedProminent)
                         .disabled(!model.canPlay || checking)

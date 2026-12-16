@@ -153,8 +153,11 @@ Versions
          01 House's late events happen for everyone: the yard gun battle and
          its slow motion, the autopsy button, the Yithian door, the crystal
          and the gate (#200). The host picks the difficulty on the
-         Multiplayer page, and every player plays at it (#202). Protocol 9:
-         every player needs 0.6.11.
+         Multiplayer page, and every player plays at it (#202). The host can
+         turn on friendly fire: a shot at another player's character hurts
+         that player in their own game, and the character never disappears;
+         off, shooting another player does nothing (#204). Protocol 9: every
+         player needs 0.6.11.
   0.6.10 Multiplayer: the end of 01 House no longer shares its freed doors and
          pickups or crashes the next level: the game keeps the player while it
          loads the next level, and that is now noticed. After the stairs under

@@ -146,12 +146,15 @@ Versions
          pickups or crashes the next level: the game keeps the player while it
          loads the next level, and that is now noticed. After the stairs under
          the hatch fall, another player's character that the game keeps putting
-         back upstairs is made again where that player is. Windows: if the
-         fixes don't run, the launcher starts the game again from Explorer, as
-         a double-click does; the setup always opens the launcher that way; a
+         back upstairs is made again where that player is. When one player
+         goes on to the next level, the others follow 15 seconds later.
+         Protocol 8: every player needs 0.6.10. Windows: if the fixes don't
+         run, the launcher starts the game again from Explorer, as a
+         double-click does; the setup always opens the launcher that way; a
          compatibility mode the launcher was started with is no longer passed
-         on to the game; and Engine\launcher-start.log says where dinput8.dll
-         and d3dx9_28.dll came from and how Windows picked them.
+         on to the game; Engine\launcher-start.log says where dinput8.dll and
+         d3dx9_28.dll came from and how Windows picked them; and the launcher
+         says when the game ended because of an error, as on macOS and Linux.
   0.6.9  Windows: Play, Host and Join now start the game the same way, so Host and
          Join no longer start the original game after a launcher update. The
          launcher checks that its fixes really run, starts the game again once if

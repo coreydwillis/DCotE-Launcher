@@ -1740,6 +1740,7 @@ namespace CoCHD
                 // The game needs the foreground at startup. Let it take it, and only hide this window once the game's
                 // window is in front - hiding earlier hands the focus to whatever window was before.
                 NativeMethods.AllowSetForegroundWindow(-1);
+                gameStarted = DateTime.Now;
                 var game = StartGame();
                 Hide();
                 var launchTime = Stopwatch.StartNew();
@@ -1829,6 +1830,7 @@ namespace CoCHD
         // ---- while the game runs ----------------------------------------------------------------
 
         Process playing;
+        DateTime gameStarted = DateTime.MaxValue;
 
         /// <summary>The launcher stays on the taskbar, minimized, while the game runs, and comes back when it exits.</summary>
         void StayWhilePlaying(Process game)
@@ -1836,19 +1838,78 @@ namespace CoCHD
             if (game == null || game.HasExited)
             {
                 ShowAfterGame();
+                SayIfCrashed(game);
                 return;
             }
             playing = game;
             game.EnableRaisingEvents = true;
             game.Exited += (o, e) =>
             {
-                try { BeginInvoke(new Action(() => { if (playing == game) ShowAfterGame(); })); }
+                try { BeginInvoke(new Action(() => { if (playing == game) { ShowAfterGame(); SayIfCrashed(game); } })); }
                 catch (InvalidOperationException) { }       // the launcher was closed meanwhile
             };
             WindowState = FormWindowState.Minimized;
             NativeMethods.ShowMinimizedQuietly(Handle);
-            if (game.HasExited)
+            if (game.HasExited && playing == game)
+            {
                 ShowAfterGame();
+                SayIfCrashed(game);
+            }
+        }
+
+        /// <summary>
+        /// Says so when the game ended because of an error, as the Linux launcher does and as DCotE Recomp does on macOS
+        /// (#207): CoCHD.asi wrote a crash report in Engine\crashes during this start, or Windows ended the game with an
+        /// error code (an exception that CoCHD.asi didn't see, for example before it ran).
+        /// </summary>
+        void SayIfCrashed(Process game)
+        {
+            string report = NewCrashReport(gameStarted);
+            uint code = ExitCode(game);
+            // 0xC000013A: closed from the console; 0xFFFFFFFF: ended from outside (Task Manager, or this launcher)
+            bool failed = code >= 0xC0000000u && code != 0xC000013Au && code != 0xFFFFFFFFu;
+            if (report == null && !failed)
+                return;
+            string text;
+            if (report != null)
+            {
+                string what = "";
+                try
+                {
+                    var lines = File.ReadAllLines(report);
+                    what = lines.FirstOrDefault(l => l.StartsWith("Exception ", StringComparison.Ordinal)) ?? "";
+                }
+                catch (Exception) { }
+                text = T.Get("game_ended_crash", what.Length > 0 ? what : Path.GetFileName(report));
+            }
+            else
+                text = T.Get("game_ended_code", code.ToString("X8", CultureInfo.InvariantCulture));
+            var folder = report != null ? Path.GetDirectoryName(report) : Path.Combine(dir, Game.EngineDir);
+            if (MessageDialog.Ask(this, T.Get("game_ended"), text, Severity.Error, T.Get("game_ended_folder")))
+                WindowsFiles.OpenFolder(folder);
+        }
+
+        /// <summary>The newest crash report (Engine\crashes\crash-*.txt, from CoCHD.asi) written since `since`, or null.</summary>
+        string NewCrashReport(DateTime since)
+        {
+            try
+            {
+                var folder = new DirectoryInfo(Path.Combine(dir, Game.EngineDir, "crashes"));
+                if (!folder.Exists || since == DateTime.MaxValue)
+                    return null;
+                return folder.GetFiles("crash-*.txt").Where(f => f.LastWriteTime >= since.AddSeconds(-2))
+                    .OrderBy(f => f.LastWriteTime).Select(f => f.FullName).LastOrDefault();
+            }
+            catch (Exception) { return null; }
+        }
+
+        /// <summary>The game's exit code, or 0 when it can't be read (a process this launcher didn't start may not say).</summary>
+        static uint ExitCode(Process game)
+        {
+            try { return game != null && game.HasExited ? unchecked((uint)game.ExitCode) : 0u; }
+            catch (InvalidOperationException) { return 0u; }
+            catch (System.ComponentModel.Win32Exception) { return 0u; }
+            catch (NotSupportedException) { return 0u; }
         }
 
         void ShowAfterGame()

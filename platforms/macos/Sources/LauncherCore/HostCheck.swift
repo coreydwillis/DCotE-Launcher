@@ -4,7 +4,7 @@ import Foundation
 /// Linux launchers. This is also what makes macOS ask for the Local Network permission while the launcher is in front,
 /// and not later behind the game.
 public enum HostCheck {
-    public static let protocolVersion: UInt8 = 7   // MP_VERSION in mp_net.h
+    public static let protocolVersion: UInt8 = 8   // MP_VERSION in mp_net.h
 
     /// (nil, "N players in LEVEL") when the host answered, else (why not, nil), for the player.
     public static func check(address: String, port: UInt16 = 39741, seconds: Double = 3) -> (problem: String?, answer: String?) {

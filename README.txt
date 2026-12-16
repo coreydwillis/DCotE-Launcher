@@ -142,6 +142,9 @@ Notes
 
 Versions
 --------
+  0.6.7  On Windows, the first start of the game after a launcher update could run
+         without the launcher's fixes and without multiplayer. The launcher now notices
+         and starts the game again by itself. Still protocol 7.
   0.6.6  On Windows, the host's game says on the main menu that it waits for another player,
          and a joining player's game says that it's joining, until the level starts. Still
          protocol 7, so 0.6.5 and 0.6.6 play together.

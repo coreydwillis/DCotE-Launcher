@@ -271,30 +271,9 @@ namespace CoCHD
             if (!File.Exists(file))
                 return true;
             bool running = !game.HasExited;
-            var log = new StringBuilder();
-            log.Append("Multiplayer start, ").Append(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture))
-               .Append(": the game ").Append(running ? "was still running" : "had exited")
-               .Append(" at ").Append(launchTime.Elapsed.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture))
-               .Append(" seconds without reading multiplayer-session.txt.\r\n");
-            if (!running)
-                log.Append("Exit code: ").Append(game.ExitCode).Append("\r\n");
-            log.Append("Launcher ").Append(Version.Text).Append(", game ").Append(Path.Combine(dir, Game.Exe)).Append("\r\n");
-            foreach (var f in new[] { @"Engine\dinput8.dll", @"Engine\scripts\CoCHD.asi" })
-            {
-                var path = Path.Combine(dir, f);
-                log.Append(f).Append(": ").Append(File.Exists(path) ? new FileInfo(path).Length + " bytes, " +
-                    File.GetLastWriteTime(path).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) : "missing").Append("\r\n");
-            }
-            log.Append("Last observed game modules:\r\n");
-            if (loadedModules.Length == 0)
-                log.Append("  No modules were captured.\r\n");
-            foreach (var module in loadedModules)
-                log.Append("  ").Append(module).Append("\r\n");
-            try
-            {
-                File.WriteAllText(Path.Combine(engine, "multiplayer-start.log"), log.ToString(), new UTF8Encoding(false));
-                File.Delete(file);
-            }
+            WriteStartLog("multiplayer-start.log", "the game " + (running ? "was still running" : "had exited") +
+                " without reading multiplayer-session.txt", game, launchTime, loadedModules);
+            try { File.Delete(file); }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
             MessageDialog.Show(null, Text, "The game did not load the multiplayer session. " +

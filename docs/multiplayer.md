@@ -28,6 +28,7 @@ Known limits:
 - Everyone starts on the same spot, so at first the others stand where you stand.
 - Cutscenes and level scripts run on each computer. They start together, but a cutscene one player skips still plays for the others.
 - In a session the level's animation pools (`StaticPools`) get 40 more places. 01 House's 96 ran out in the hatch scene with another player's character in the level, and the game crashed.
+- If the game opens its window without `CoCHD.asi`, the Windows launcher closes it and starts it once more, and writes what the first start loaded to `Engine\launcher-start.log` (#184). This happens on the first start after a launcher update.
 - If the game starts without `CoCHD.asi` and doesn't read the session, the Windows launcher says so after 30 seconds and writes what the game loaded to `Engine\multiplayer-start.log`.
 - The first time a computer hosts, Windows asks to let the game through its firewall and macOS asks to allow incoming connections. Allow it, or nobody can join.
 - On macOS 15 and later, the first Join asks to let the launcher find devices on the local network. Click **Allow**, then **Join** again. A new launcher version can ask again, because the app isn't signed by Apple.
@@ -96,9 +97,9 @@ Not shared yet: script globals, triggers and use points, a character's health, a
 
 ### Status and Next Steps
 
-Last updated with Launcher 0.6.6 and DCotE Recomp 1.6.0-20, protocol version 7.
+Last updated with Launcher 0.6.7 and DCotE Recomp 1.6.0-20, protocol version 7.
 
-0.6.5 uses protocol 7 on all platforms, so every player needs 0.6.5 or later; 0.6.6 keeps it. Any player, host or guest, can select **Teleport to Player** on the Multiplayer page or press **F10** in the game (`mpg_catchup_target` in `mp_game.h`). The game uses a recently occupied position of another player and skips a player who is falling or hasn't been heard from for over a second. With more than two players, each use goes on to the next player in slot order. The back door and hatch use shared one-time events. The receiving game runs the matching stock scene script. At the hatch it also plays the stair animation and disables the old stair collision without applying the original force to the guest.
+0.6.5 uses protocol 7 on all platforms, so every player needs 0.6.5 or later; 0.6.6 and 0.6.7 keep it. Any player, host or guest, can select **Teleport to Player** on the Multiplayer page or press **F10** in the game (`mpg_catchup_target` in `mp_game.h`). The game uses a recently occupied position of another player and skips a player who is falling or hasn't been heard from for over a second. With more than two players, each use goes on to the next player in slot order. The back door and hatch use shared one-time events. The receiving game runs the matching stock scene script. At the hatch it also plays the stair animation and disables the old stair collision without applying the original force to the guest.
 
 A player whose game hears nothing from the host for 5 seconds (a long load or lost traffic) gives it up and joins again, and the host keeps it in the same slot. Since 0.6.4 the host follows that player's world acknowledgement down to what its fresh copy holds, and the player takes the host's count for its own changes, so doors, deaths and keys keep flowing both ways (`MSG_WORLD_ACK` in `mp_net.h`, checked by `test_world_rejoin`).
 
@@ -111,6 +112,7 @@ Door locks synchronize separately from door movement. The runtime applies the la
 | Doors that open and close | Works between two real computers |
 | Deaths | Checked with game copies and the test player only |
 | The host waits at the main menu for a player | Checked with game copies only. Since 0.6.6 Windows shows a line saying so (`ops.notice`, drawn by `draw_notice` in `cochd.c`); macOS and Linux don't draw it yet (#190) |
+| The first door in 01 House | Works between two real computers: once it closes, the player left outside is teleported through (#189) |
 | The hatch scene in 01 House | No longer crashes (real computers). The closing hatch shuts out the player left above (#189) |
 | Linux in a real session, 3 or 4 players, over the internet | Not tried |
 
@@ -118,7 +120,7 @@ Open work, in the order it should be picked up:
 
 | Issue | What | Where to start |
 |---|---|---|
-| [#184](https://github.com/coreydwillis/DCotE-Launcher/issues/184) | The first Host or Join after an update starts the game without `CoCHD.asi` (Windows) | `Engine\multiplayer-start.log` from the next failure; `CheckSessionTaken` in `src/launcher/MultiplayerPage.cs` |
+| [#184](https://github.com/coreydwillis/DCotE-Launcher/issues/184) | The first game start after an update runs without `CoCHD.asi` (Windows). Since 0.6.7 the launcher closes that game and starts it again, and writes `Engine\launcher-start.log` | The cause; `Engine\launcher-start.log` shows which `dinput8.dll` the first start loaded. `HookMissing` in `src/launcher/LauncherForm.cs` |
 | [#185](https://github.com/coreydwillis/DCotE-Launcher/issues/185) | Standing players look jittery and blurry | 0.6.5 stops the walk once (`MPG_STOP_MS` in `mpg_drive`). If it still jitters, look at `mpg_face` |
 | [#189](https://github.com/coreydwillis/DCotE-Launcher/issues/189) | Events that close the way behind one player shut the others out | The 01 House scripts for the first door and the hatch; teleport with `0x5BD5F0` on the player's mover |
 | [#187](https://github.com/coreydwillis/DCotE-Launcher/issues/187) | Locked doors aren't shared | A new fact type next to Door in `mpg_world_doors` |

@@ -23,7 +23,7 @@ struct MultiplayerPage: View {
         Form {
             Section {
                 Text("Up to 4 players, on a local network or over the internet. Everyone starts in 01 House and sees the " +
-                     "others walk around. Doors and deaths are shared; the rest of the story isn't yet." +
+                     "others walk around. Doors, deaths and selected story items are shared." +
                      " After Host, the game waits at its main menu until another player joins, then both go into 01 House together: don't choose anything in the menu.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -58,6 +58,12 @@ struct MultiplayerPage: View {
                         .textSelection(.enabled)
                 }
             }
+            Section {
+                Button("Teleport to Player") { catchUp() }
+                    .disabled(!model.playing)
+                Text("Go to where another player is, such as past a door that closed behind you. Or press F10 in the game. With more players, each use goes on to the next one.")
+                    .foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
         .alert("Multiplayer", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
@@ -86,6 +92,33 @@ struct MultiplayerPage: View {
         }
     }
 
+    private func status(in engine: URL) -> [String: String] {
+        guard let text = try? String(contentsOf: engine.appending(path: "multiplayer-status.txt"), encoding: .utf8) else { return [:] }
+        var values: [String: String] = [:]
+        for line in text.split(whereSeparator: \.isNewline) {
+            let parts = line.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+            if parts.count == 2 { values[parts[0]] = parts[1] }
+        }
+        return values
+    }
+
+    private func catchUp() {
+        guard let engine = model.gameFolder?.appending(path: "Engine") else { return }
+        let current = status(in: engine)
+        guard current["state"] == "playing" else {
+            problem = "Host or join a game and enter 01 House before using Teleport to Player."
+            return
+        }
+        if let players = current["players"].flatMap({ Int($0) }), players < 2 {
+            problem = "Nobody else is in the game yet."
+            return
+        }
+        do {
+            try String(Int(Date.now.timeIntervalSince1970)).write(to: engine.appending(path: "multiplayer-catchup.txt"),
+                                                                 atomically: true, encoding: .utf8)
+        } catch { problem = error.localizedDescription }
+    }
+
     /// What happened at the last Host or Join, from the files the game left, or nil.
     private var lastStart: String? {
         guard !model.playing, let game = model.gameFolder else { return nil }
@@ -93,12 +126,7 @@ struct MultiplayerPage: View {
         if FileManager.default.fileExists(atPath: engine.appending(path: "multiplayer-session.txt").path) {
             return "Last start: the game did not pick up the session. Try again; if it happens again, report it with the game's log."
         }
-        guard let text = try? String(contentsOf: engine.appending(path: "multiplayer-status.txt"), encoding: .utf8) else { return nil }
-        var values: [String: String] = [:]
-        for line in text.split(whereSeparator: \.isNewline) {
-            let parts = line.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
-            if parts.count == 2 { values[parts[0]] = parts[1] }
-        }
+        let values = status(in: engine)
         guard values["state"] == "failed" else { return nil }
         return "Last start failed: \(values["reason"] ?? "no reason given"). The details are in " +
             engine.appending(path: "multiplayer.log").path + "."

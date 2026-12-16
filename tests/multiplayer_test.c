@@ -335,7 +335,7 @@ static uint8_t dobs_mgr[16], extra[0x2000];
 static MpVec view_dir = { 1, 0, 0 };
 static int models, adds, activations, moves, teleports, started;
 static float last_point[3];
-static uint32_t menu_shown, app_active = 1;
+static uint32_t menu_shown, input_paused, app_active = 1;
 static int wakes;
 
 static uint8_t *addr(uint32_t a)
@@ -344,6 +344,8 @@ static uint8_t *addr(uint32_t a)
         return (uint8_t *)&menu_shown;
     if (a == MPG_APP_ACTIVE)
         return (uint8_t *)&app_active;
+    if (a == MPG_INPUT_PAUSED)
+        return (uint8_t *)&input_paused;
     if (a >= BODY_BASE && a < BODY_BASE + MPG_CHAR_COUNT * 0x20)
         return &bodies[0][0] + (a - BODY_BASE);
     if (a >= ACTOR_PTR && a < ACTOR_PTR + MPG_CHAR_COUNT * 4)
@@ -433,7 +435,9 @@ static void g_kill(uint32_t c)
 static void test_game(void)
 {
     static MpNet other;
-    MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move, g_teleport, g_start, say, g_wake, g_fail, g_view, NULL, NULL };
+    MpGameOps ops = { .rd32 = g_rd32, .rdf = g_rdf, .wrf = g_wrf, .point = MEM_BASE + MEM_SIZE, .create_model = g_model,
+                      .add_character = g_add, .activate = g_activate, .deactivate = g_deactivate, .move_to = g_move,
+                      .teleport = g_teleport, .start_level = g_start, .log = say, .wake = g_wake, .fail = g_fail, .view = g_view };
     MpConfig hc = config(MP_HOST, 39844, "Host"), jc = config(MP_JOIN, 39844, "Guest");
     MpState s;
     uint32_t now = 10000;
@@ -627,7 +631,9 @@ static void test_session_file(void)
 static void test_join_wait(void)
 {
     static MpNet host;
-    MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move, g_teleport, g_start, say, g_wake, g_fail, g_view, NULL, NULL };
+    MpGameOps ops = { .rd32 = g_rd32, .rdf = g_rdf, .wrf = g_wrf, .point = MEM_BASE + MEM_SIZE, .create_model = g_model,
+                      .add_character = g_add, .activate = g_activate, .deactivate = g_deactivate, .move_to = g_move,
+                      .teleport = g_teleport, .start_level = g_start, .log = say, .wake = g_wake, .fail = g_fail, .view = g_view };
     MpConfig jc = config(MP_JOIN, 39850, "Guest"), hc = config(MP_HOST, 39851, "Host");
     uint32_t now = 50000, menu;
     int k;
@@ -664,7 +670,7 @@ static void test_world_game(void)
 {
     static MpNet other;
     MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move,
-                      g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, NULL };
+                      g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
     MpConfig hc = config(MP_HOST, 39846, "Host"), jc = config(MP_JOIN, 39846, "Guest");
     uint32_t now = 50000;
     int32_t v;
@@ -762,8 +768,45 @@ static void g_doors(void)
     g_wr32(BACK_DOOR, MPG_DOOR_VTABLE);
     g_wr32(HALL_DOOR + MPG_DOOR_STATE, 1);   /* open from the start */
     g_wr32(BACK_DOOR + MPG_DOOR_STATE, 0);
+    g_wr32(HALL_DOOR + MPG_DOOR_LOCK_OBJECT, EXTRA_BASE + 0x230);
+    g_wr32(BACK_DOOR + MPG_DOOR_LOCK_OBJECT, EXTRA_BASE + 0x260);
 }
 static void g_door(uint32_t door, int open) { door_moves++; g_wr32(door + MPG_DOOR_STATE, open ? 1u : 0u); }
+static void g_lock(uint32_t door, int locked)
+{
+    g_wr32(g_rd32(door + MPG_DOOR_LOCK_OBJECT) + MPG_DOOR_LOCK_BYTE, (uint32_t)locked);
+}
+
+static int inventory_study, inventory_grants, hidden_keys, key_down, replayed, stairs;
+static int g_inventory(const char *name, int change)
+{
+    if (strcmp(name, "HOUSESTUDYKEY"))
+        return -1;
+    if (change)
+        inventory_study = change > 0;
+    if (change > 0)
+        inventory_grants++;
+    return inventory_study;
+}
+static int g_hide(const char *name)
+{
+    CHECK(!strcmp(name, "COPPER_STUDY_KEY"), "the shared key hides its named pickup");
+    hidden_keys++;
+    return 1;
+}
+static int g_barrier(const char *script)
+{
+    CHECK(strstr(script, "ClockScreamLock.hfs") != NULL || strstr(script, "SlamShoot.hfs") != NULL,
+          "a barrier replays only its known story script");
+    replayed++;
+    return 1;
+}
+static int g_catchup_key(void) { return key_down; }
+static void g_stairs(int type, const char *name)
+{
+    if (type == MPG_SCENE_STATIC && strstr(name, "NON_BROKEN_STAIR_"))
+        stairs++;
+}
 
 static void frames(MpNet *other, uint32_t *now, int count)
 {
@@ -781,7 +824,8 @@ static void test_world_doors(void)
 {
     static MpNet other;
     MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move,
-                      g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, g_door };
+                      g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, g_door,
+                      g_lock, g_inventory, g_hide, NULL, NULL, NULL, NULL };
     MpConfig hc = config(MP_HOST, 39847, "Host"), jc = config(MP_JOIN, 39847, "Guest");
     uint32_t now = 90000;
     int32_t v;
@@ -817,8 +861,91 @@ static void test_world_doors(void)
     mp_world_set(&other, MP_W_DOOR, "01_HOUSE/HALLWAY_DOOR_01", 1);
     frames(&other, &now, 10);
     CHECK(g_rd32(HALL_DOOR + MPG_DOOR_STATE) == 1 && door_moves == 2, "a door can be opened again from the other side");
+    mp_world_set(&other, MP_W_LOCK, "01_HOUSE/HALLWAY_DOOR_01", 1);
+    frames(&other, &now, 10);
+    CHECK(g_rd32(EXTRA_BASE + 0x238) == 1 && door_moves == 2, "a remote lock doesn't move the door");
+    g_lock(HALL_DOOR, 0);
+    frames(&other, &now, 10);
+    CHECK(mp_world_value(&other, MP_W_LOCK, "01_HOUSE/HALLWAY_DOOR_01", &v) && v == 0, "a local unlock reaches the other player");
+    mp_world_set(&other, MP_W_ITEM, "01_HOUSE/HOUSESTUDYKEY", 1);
+    frames(&other, &now, 10);
+    CHECK(inventory_study && inventory_grants == 1 && hidden_keys == 1, "one shared key is granted and its physical pickup is disabled");
+    inventory_study = 0;
+    frames(&other, &now, 10);
+    CHECK(mp_world_value(&other, MP_W_SPENT, "01_HOUSE/HOUSESTUDYKEY", &v) && v == 1 &&
+          inventory_grants == 1 && hidden_keys == 1, "a consumed key is shared and never granted again");
     mp_close(&other);
     mpg_end();
+}
+
+static int player_teleports;
+
+static int g_teleport_player(uint32_t point)
+{
+    player_teleports++;
+    memcpy(last_point, addr(point), 12);
+    return 1;
+}
+
+static void test_catchup(void)
+{
+    MpVec here = { 10, 20, 20 };
+    MpPeer *peer = &mpg.net.peers[0];
+    uint32_t now = 4000;
+    memset(&mpg, 0, sizeof mpg);
+    mpg.ops = (MpGameOps){ .rd32 = g_rd32, .point = MEM_BASE + MEM_SIZE, .wrf = g_wrf,
+                           .teleport = g_teleport, .teleport_player = g_teleport_player, .catchup_pressed = g_catchup_key,
+                           .run_script = g_barrier, .scene_object = g_stairs };
+    mpg.net.cfg = config(MP_JOIN, 39858, "Guest");
+    mpg.net.slot = 1;
+    mpg.level_since = 1;
+    menu_shown = 0;
+    input_paused = 0;
+    g_make(0, 1);
+    g_wr32(mpg_char(0) + MPG_CHAR_DEATH, 0);
+    teleports = 0;
+    player_teleports = 0;
+    peer->used = 1;
+    peer->states = 1;
+    peer->came = now;
+    peer->s[0].pos = (MpVec){ 400, 250, -600 };
+    CHECK(!g_rd32(MPG_MENU_SHOWN) && !g_rd32(MPG_INPUT_PAUSED) && !g_rd32(mpg_char(0) + MPG_CHAR_DEATH),
+          "catch-up starts in play");
+    {
+        MpVec target;
+        CHECK(mpg_follow_position(0, now, 1, &target) && target.z == -600, "the host's snapshot can be used for catch-up");
+    }
+    key_down = 1;
+    mpg_progress(mpg_char(0), here, now++);
+    mpg_progress(mpg_char(0), here, now++);
+    CHECK(player_teleports == 1 && last_point[2] == -600, "a guest's held key requests one player teleport to a fresh host position");
+    key_down = 0;
+    mpg_progress(mpg_char(0), here, now++);
+    input_paused = 1;
+    key_down = 1;
+    mpg_progress(mpg_char(0), here, now++);
+    input_paused = 0;
+    mpg_progress(mpg_char(0), here, now++);
+    CHECK(player_teleports == 1, "pressing catch-up in a paused game does not queue a teleport");
+    key_down = 0;
+    mpg_progress(mpg_char(0), here, now++);
+    key_down = 1;
+    mpg_progress(mpg_char(0), here, now + 2000);
+    CHECK(player_teleports == 1, "a stale remote position cannot be used for catch-up");
+    mp_world_put(&mpg.net, &mpg.net.world, MP_W_GATE, mpg_gates[1].key, 1, 1);
+    mpg_progress(mpg_char(0), here, now++);
+    mpg_progress(mpg_char(0), here, now++);
+    CHECK(player_teleports == 2 && replayed == 1 && stairs == 10, "the hatch replays and moves the follower once, with all old stair collision removed");
+    mp_world_put(&mpg.net, &mpg.net.world, MP_W_GATE, mpg_gates[0].key, 1, 2);
+    mpg.ops.teleport_player = NULL;
+    mpg_progress(mpg_char(0), here, now++);
+    CHECK(player_teleports == 2 && replayed == 2 && !mpg.gate_done[0],
+          "an unavailable player teleport leaves the gate catch-up pending");
+    mpg.ops.teleport_player = g_teleport_player;
+    mpg_progress(mpg_char(0), here, now++);
+    mpg_progress(mpg_char(0), here, now++);
+    CHECK(player_teleports == 3 && replayed == 2 && stairs == 10, "the first door replays once and only applies its own effects");
+    CHECK(teleports == 0, "local-player catch-up never uses the AI mover, which requires a navigation actor");
 }
 
 static int world_has(MpNet *n, int type, const char *key, int32_t want)
@@ -897,18 +1024,130 @@ static void test_world(void)
     mp_close(&host);
 }
 
+/* The host's game stops for longer than the time-out (a long load or a hitch) while a player goes on. The player gives
+ * the host up and asks to join again; the host, reading the player's waiting datagrams first, still has it and lets it
+ * in to the same slot. Both copies of the table must still meet: the player starts its copy again, and the host must
+ * send it from where the player now is, and take the player's changes numbered from 1 again. */
+static void test_world_rejoin(void)
+{
+    static MpNet host, a;
+    MpNet *nets[2] = { &host, &a };
+    MpState states[2];
+    uint32_t now = 1000;
+    MpConfig hc = config(MP_HOST, 39861, "Host");
+    int i, old_slot;
+
+    states[0] = at(0, 0, now);
+    states[1] = at(100, 0, now);
+    mp_open(&host, &hc, say);
+    hc = config(MP_JOIN, 39861, "Ann");
+    mp_open(&a, &hc, say);
+    run(nets, states, 2, &now, 10);
+    for (i = 0; i < 12; i++) {
+        char key[MP_KEY];
+        snprintf(key, sizeof key, "01_HOUSE/Door%d", i);
+        mp_world_set(&host, MP_W_DOOR, key, 1);
+        snprintf(key, sizeof key, "01_HOUSE/Police%d", i);
+        mp_world_set(&a, MP_W_DEAD, key, 1);
+    }
+    run(nets, states, 2, &now, 10);
+    CHECK(world_has(&a, MP_W_DOOR, "01_HOUSE/Door11", 1) && world_has(&host, MP_W_DEAD, "01_HOUSE/Police11", 1),
+          "(both copies of the table have each side's facts)");
+    old_slot = a.slot;
+
+    /* the host's game stands still for 6 seconds; the player's goes on */
+    for (i = 0; i < 120; i++) {
+        now += MP_STATE_MS;
+        states[1].time = now;
+        mp_update(&a, &states[1], now);
+    }
+    pause_ms(10);
+    CHECK(a.slot < 0, "(the player gave the host up and asks to join again)");
+    run(nets, states, 2, &now, 10);
+    CHECK(a.slot == old_slot, "(the host let it in to the same slot)");
+
+    mp_world_set(&host, MP_W_DOOR, "01_HOUSE/HallDoor", 1);
+    mp_world_set(&a, MP_W_DEAD, "01_HOUSE/Cultist1", 1);
+    run(nets, states, 2, &now, 20);
+    CHECK(world_has(&a, MP_W_DOOR, "01_HOUSE/HallDoor", 1), "after the host's hitch, the player gets the host's new facts");
+    CHECK(world_has(&a, MP_W_DOOR, "01_HOUSE/Door3", 1) && a.world.seq == host.world.seq,
+          "and the whole table again");
+    CHECK(world_has(&host, MP_W_DEAD, "01_HOUSE/Cultist1", 1), "and the host gets the player's new facts");
+    CHECK(a.mine.count == 0, "and the player's changes are held by the table");
+    mp_close(&a);
+    mp_close(&host);
+}
+
+/* Catch-up for every player: the host goes to a guest too, and with more players each catch-up goes on to the next. */
+static void test_catchup_any(void)
+{
+    MpVec here = { 10, 20, 20 };
+    uint32_t now = 9000;
+    int i;
+    memset(&mpg, 0, sizeof mpg);
+    mpg.ops = (MpGameOps){ .rd32 = g_rd32, .point = MEM_BASE + MEM_SIZE, .wrf = g_wrf,
+                           .teleport = g_teleport, .teleport_player = g_teleport_player, .catchup_pressed = g_catchup_key };
+    mpg.net.cfg = config(MP_HOST, 39859, "Host");
+    mpg.net.slot = 0;
+    mpg.level_since = 1;
+    menu_shown = 0;
+    input_paused = 0;
+    key_down = 0;
+    g_make(0, 1);
+    g_wr32(mpg_char(0) + MPG_CHAR_DEATH, 0);
+    player_teleports = 0;
+    teleports = 0;
+    for (i = 1; i <= 2; i++) {
+        MpPeer *peer = &mpg.net.peers[i];
+        peer->used = 1;
+        peer->states = 1;
+        peer->came = now;
+        peer->s[0].pos = (MpVec){ 1000.0f * (float)i, 250, -600 };
+    }
+    key_down = 1;
+    mpg_progress(mpg_char(0), here, now++);
+    CHECK(player_teleports == 1 && last_point[0] == 1000, "the host catches up to the first guest");
+    key_down = 0;
+    mpg_progress(mpg_char(0), here, now++);
+    key_down = 1;
+    mpg_progress(mpg_char(0), here, now++);
+    CHECK(player_teleports == 2 && last_point[0] == 2000, "and the next press goes on to the next guest");
+    key_down = 0;
+    mpg_progress(mpg_char(0), here, now++);
+    key_down = 1;
+    mpg_progress(mpg_char(0), here, now++);
+    CHECK(player_teleports == 3 && last_point[0] == 1000, "and round to the first again");
+    key_down = 0;
+    mpg_progress(mpg_char(0), here, now++);
+    mpg.net.peers[1].s[0].vel.z = -400.0f;   /* falling: not a place to go to */
+    key_down = 1;
+    mpg_progress(mpg_char(0), here, now++);
+    CHECK(player_teleports == 4 && last_point[0] == 2000, "a falling player is passed over for one standing");
+    key_down = 0;
+    mpg_progress(mpg_char(0), here, now++);
+    mpg.net.peers[2].came = now - 5000;      /* and a silent one */
+    key_down = 1;
+    mpg_progress(mpg_char(0), here, now++);
+    CHECK(player_teleports == 4, "with nobody to go to, the player isn't moved");
+    key_down = 0;
+    CHECK(teleports == 0, "catch-up never uses the AI mover");
+}
+
 int main(void)
 {
     test_session_file();
     test_smoothing();
     test_network();
     test_world();
+    test_world_rejoin();
     quiet = 1;
     test_bad_datagrams();
     quiet = 0;
     test_game();
     test_world_game();
     test_world_doors();
+    test_catchup();
+    test_catchup_any();
     test_join_wait();
     printf(fails ? "%d FAILED\n" : "all passed\n", fails);
     return fails != 0;

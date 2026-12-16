@@ -11,10 +11,18 @@ typedef void (__fastcall *MpById_t)(void *registry, void *edx, int32_t id);
 typedef void (__fastcall *MpMoveTo_t)(void *mover, void *edx, void *point, int run, int a, int ctx, int suspend, int b, int c);
 typedef void (__fastcall *MpTeleport_t)(void *mover, void *edx, void *point);
 typedef void *(*MpGame_t)(void);
+typedef const float *(__fastcall *MpCameraRotation_t)(void *camera, void *edx);
+typedef void (__cdecl *MpPlayerTeleport_t)(float x, float y, float z, float w, const void *point, int convert_rotation);
 typedef void (__fastcall *MpStartLevel_t)(void *menus, void *edx, const char *level);
 typedef float *(__fastcall *MpCamFacing_t)(void *camera, void *edx);
 typedef BYTE (__fastcall *MpDeath_t)(void *death, void *edx, void *character);
 typedef void (__fastcall *MpDoorMove_t)(void *door, void *edx, int at_once, void *script);
+typedef void (__fastcall *MpToggle_t)(void *object, void *edx, int on);
+typedef int (__fastcall *MpLookup_t)(void *object, void *edx, const char *name);
+typedef int (__fastcall *MpPickup_t)(void *registry, void *edx, const char *name, int type);
+typedef uint32_t (__fastcall *MpItem_t)(void *inventory, void *edx, int id);
+typedef void (__fastcall *MpAddItem_t)(void *inventory, void *edx, int id, int count, int notify);
+typedef int (__fastcall *MpRunScript_t)(void *scripts, void *edx, const char *path);
 typedef void (__fastcall *MpPoolSize_t)(void *pool, void *edx, DWORD count, DWORD lasting);
 
 #define MP_POOL_SIZE 0x00565BC0u        /* a static pool's places: thiscall (count, lasting); the level's StaticPools */
@@ -62,6 +70,18 @@ static void mp_move_to(uint32_t mover, uint32_t point, int run)
     ((MpMoveTo_t)0x005BD970)((void *)mover, NULL, (void *)point, run ? 1 : 0, 0, 0, 0, 0, 1);
 }
 static void mp_teleport(uint32_t mover, uint32_t point) { ((MpTeleport_t)0x005BD5F0)((void *)mover, NULL, (void *)point); }
+
+/* The stock PlayerTeleportXb script command moves Jack through the camera/physics path.
+ * The AI teleport above expects a navigation actor Jack does not have. */
+static int mp_teleport_player(uint32_t point)
+{
+    void *camera = ((MpGame_t)0x00540EC0)();
+    const float *rotation = camera ? ((MpCameraRotation_t)0x0045D130)(camera, NULL) : NULL;
+    if (!rotation)
+        return 0;
+    ((MpPlayerTeleport_t)0x005F2AA0)(rotation[0], rotation[1], rotation[2], rotation[3], (const void *)point, 0);
+    return 1;
+}
 static void mp_start_level(const char *level)
 {
     static char copy[MP_LEVEL];
@@ -97,6 +117,59 @@ static void mp_door(uint32_t door, int open)
     uint32_t vtable = mp_rd32(door), fn = vtable ? mp_rd32(vtable + (open ? 0x50 : 0x54)) : 0;
     if (fn)
         ((MpDoorMove_t)fn)((void *)door, NULL, 1, NULL);
+}
+
+/* D_SetDoorLocked uses the door's lock and unlock methods, independently of opening it. */
+static void mp_lock(uint32_t door, int locked)
+{
+    ((void (__fastcall *)(void *, void *))(locked ? 0x004FDD10 : 0x004FDD20))((void *)door, NULL);
+}
+
+static int mp_inventory(const char *name, int change)
+{
+    void *inventory = ((MpGame_t)0x0042ADD0)();
+    int id = ((MpLookup_t)0x0042B320)(inventory, NULL, name);
+    if (id < 0 || id >= 64)
+        return -1;
+    if (change > 0)
+        ((MpAddItem_t)0x0042A090)(inventory, NULL, id, 1, 1);
+    else if (change < 0)
+        ((MpById_t)0x0042A370)(inventory, NULL, id);
+    return ((MpItem_t)0x0042A020)(inventory, NULL, id) != 0;
+}
+
+static int mp_hide_pickup(const char *name)
+{
+    uint32_t pickup = (uint32_t)((MpPickup_t)0x004FA810)(((MpGame_t)0x004FD170)(), NULL, name, 0x12);
+    if (!pickup || !mp_rd32(pickup + 0x5C))
+        return 0;
+    ((MpToggle_t)0x0051A890)((void *)pickup, NULL, 0);
+    return 1;
+}
+
+static int mp_run_script(const char *path)
+{
+    return ((MpRunScript_t)0x004895A0)(((MpGame_t)0x00489BB0)(), NULL, path) != 0;
+}
+
+static int mp_catchup_pressed(void)
+{
+    return GetForegroundWindow() == *(HWND *)0x006C8044 && (GetAsyncKeyState(VK_F10) & 0x8000) != 0;
+}
+
+static void mp_scene_object(int type, const char *name)
+{
+    uint32_t object = (uint32_t)((MpPickup_t)0x004FA810)(((MpGame_t)0x004FD170)(), NULL, name, type);
+    if (!object)
+        return;
+    if (type == MPG_SCENE_PLANAR)
+        ((MpToggle_t)0x0050DEC0)((void *)object, NULL, 0);
+    else if (type == MPG_SCENE_ANIMATION)
+        ((float (__fastcall *)(void *, void *))0x00516AC0)((void *)object, NULL);
+    else if (type == MPG_SCENE_STATIC && mp_rd32(object + 0x2C) && mp_rd32(object + 0x30)) {
+        ((MpToggle_t)0x00510F50)((void *)object, NULL, 0);
+        ((MpToggle_t)0x00510F30)((void *)object, NULL, 0);
+    }
 }
 
 static void mp_wake(void)
@@ -201,7 +274,14 @@ static void mp_start(void)
     ops.view = mp_view;
     ops.kill = mp_kill;
     ops.door = mp_door;
+    ops.lock = mp_lock;
+    ops.inventory = mp_inventory;
+    ops.hide_pickup = mp_hide_pickup;
+    ops.run_script = mp_run_script;
+    ops.catchup_pressed = mp_catchup_pressed;
+    ops.scene_object = mp_scene_object;
     ops.teleport = mp_teleport;
+    ops.teleport_player = mp_teleport_player;
     ops.start_level = mp_start_level;
     ops.log = mp_log;
     ops.fail = mp_fail;

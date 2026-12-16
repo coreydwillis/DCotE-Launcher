@@ -563,3 +563,38 @@ class HostCheck(unittest.TestCase):
         self.assertTrue(problem.startswith("No answer from a host at 127.0.0.1"))
         self.assertIsNone(answer)
         self.assertIsNotNone(tools.check_host("no-such-host.invalid", seconds=0.5)[0])
+
+
+class CatchUpTests(unittest.TestCase):
+    """Teleport to Player writes the request the game reads; the host can use it as well as a guest."""
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        make_game(self.dir)
+
+    def tearDown(self):
+        shutil.rmtree(self.dir)
+
+    def status(self, text):
+        (self.dir / "Engine" / "multiplayer-status.txt").write_text(text)
+
+    def test_host_and_guest(self):
+        for role in ("host", "join"):
+            request = self.dir / "Engine" / "multiplayer-catchup.txt"
+            request.unlink(missing_ok=True)
+            self.status(f"state=playing\nrole={role}\nslot=0\nplayers=2\n")
+            tools.request_catchup(self.dir)
+            self.assertTrue(request.read_text().isdigit())
+
+    def test_not_playing(self):
+        with self.assertRaises(tools.LauncherError):
+            tools.request_catchup(self.dir)
+        self.status("state=waiting\nrole=join\nslot=-1\nplayers=0\n")
+        with self.assertRaises(tools.LauncherError):
+            tools.request_catchup(self.dir)
+
+    def test_alone(self):
+        self.status("state=playing\nrole=host\nslot=0\nplayers=1\n")
+        with self.assertRaisesRegex(tools.LauncherError, "Nobody else"):
+            tools.request_catchup(self.dir)
+        self.assertFalse((self.dir / "Engine" / "multiplayer-catchup.txt").exists())

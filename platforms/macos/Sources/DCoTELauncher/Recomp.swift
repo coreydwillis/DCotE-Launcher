@@ -46,6 +46,13 @@ enum Recomp {
         Bundle(url: bundle)?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
     }
 
+    /// The game runs (from inside the launcher's app, so the launcher can't be replaced now).
+    @MainActor
+    static var isRunning: Bool {
+        guard let id = Bundle(url: bundle)?.bundleIdentifier else { return false }
+        return NSRunningApplication.runningApplications(withBundleIdentifier: id).contains { !$0.isTerminated }
+    }
+
     /// Brings a game that is running to the front.
     @MainActor
     static func showRunning() -> Bool {

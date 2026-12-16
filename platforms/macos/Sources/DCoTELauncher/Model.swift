@@ -140,6 +140,8 @@ final class LauncherModel {
     var forceWelcome = false
 
     init(options: Options) {
+        // after an update: this version started, so the one before can go
+        SelfUpdate.confirmStarted(app: Bundle.main.bundleURL)
         self.options = options
         demo = options.demo.map { URL(fileURLWithPath: $0).standardizedFileURL }
         let data = options.demo == nil
@@ -191,7 +193,11 @@ final class LauncherModel {
         } else if !ready {
             await search()
         }
-        if options.snapshot == nil { await checkForUpdates(asked: false) }
+        guard options.snapshot == nil else { return }
+        if demo == nil, let version = SelfUpdate.takeFailedUpdate(Self.failedUpdateNote) {
+            report(t("mac_upd_failed"), t("mac_upd_rolled_back", version, Product.value("version")))
+        }
+        await checkForUpdates(asked: false)
     }
 
     func search() async {
@@ -412,6 +418,58 @@ final class LauncherModel {
             }
         } catch {
             if asked { report(t("info_updates"), t("upd_failed")) }
+        }
+    }
+
+    /// Written by the script that puts this version back when the new one didn't start (SelfUpdate).
+    private static var failedUpdateNote: URL {
+        URL.applicationSupportDirectory.appending(path: Bundle.main.bundleIdentifier ?? "DCoTE Launcher").appending(path: "update-failed")
+    }
+
+    /// The update can be installed from here: a Mac download that GitHub lists with its SHA-256, and an app in a place that can change.
+    func canInstall(_ release: Updates.Release) -> Bool {
+        release.file != nil && demo == nil && SelfUpdate.place(of: Bundle.main.bundleURL) == .ok
+    }
+
+    func updateMessage(_ release: Updates.Release) -> String {
+        let have = Product.value("version")
+        guard release.file != nil, demo == nil else { return t("upd_available", release.version, have) }
+        switch SelfUpdate.place(of: Bundle.main.bundleURL) {
+        case .ok: return t("mac_upd_available", release.version, have)
+        case .readOnly, .translocated: return t("mac_upd_move", release.version, have)
+        case .notWritable: return t("mac_upd_no_write", release.version, have)
+        }
+    }
+
+    /// Downloads the release, checks it, puts it in the place of this app, and quits. A script opens the new version, or
+    /// puts this one back if it doesn't start. Cancel works until the apps are swapped.
+    func installUpdate(_ release: Updates.Release) {
+        guard let file = release.file, canInstall(release) else { return }
+        guard !playing, !Recomp.isRunning else { return report(t("mac_upd_failed"), t("mac_upd_game_running")) }
+        let app = Bundle.main.bundleURL, have = Product.value("version"), id = Bundle.main.bundleIdentifier ?? ""
+        let name = Product.value("name") + ".app"   // in the disk image; the player may have renamed this one
+        start(t("mac_upd_title", release.version), t("mac_upd_downloading"), failed: t("mac_upd_failed")) { progress in
+            let folder = try SelfUpdate.makeFolder(beside: app)
+            do {
+                let image = try await SelfUpdate.download(file, into: folder) { progress($0 * 0.9) }
+                self.work?.detail = t("mac_upd_checking")
+                try await Task.detached {
+                    try SelfUpdate.verify(image, file)
+                    let new = try SelfUpdate.unpack(image, app: name, into: folder)
+                    try? FileManager.default.removeItem(at: image)
+                    try SelfUpdate.check(new, bundleID: id, version: release.version)
+                }.value
+                progress(1)
+                try Task.checkCancellation()
+                guard !self.playing, !Recomp.isRunning else { throw LauncherError(t("mac_upd_game_running")) }
+                self.work?.detail = t("mac_upd_restarting")
+                try SelfUpdate.install(folder.appending(path: "new.app"), over: app, folder: folder, failedNote: Self.failedUpdateNote,
+                                       version: have, pid: ProcessInfo.processInfo.processIdentifier)
+            } catch {
+                try? FileManager.default.removeItem(at: folder)
+                throw error
+            }
+            NSApp.terminate(nil)
         }
     }
 

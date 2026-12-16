@@ -46,6 +46,19 @@ Settings are saved right away, and apply the next time you start the game.
 3. The app isn't notarized. The first time, open it, then go to **System Settings > Privacy & Security** and click
    **Open Anyway**.
 
+### Update on macOS
+
+When a new version is out, the launcher asks whether to install it (at most once a day, or with **Check now** in
+Settings). **Install and restart** downloads the disk image from the release, checks it against the SHA-256 that GitHub
+lists for it, puts the new app in place of the old one, and opens it. You don't approve it in Privacy & Security again,
+because the launcher downloads the file itself. If the new version doesn't start, the launcher puts the old one back
+and says so.
+
+This works when the app is in a folder you can change, such as **Applications**. From the disk image, or from where it
+was downloaded, it asks you to move it to Applications first. You can always update by hand instead: download the new
+disk image and drag the app to Applications again. Test builds of one system (tags such as `v0.6.9-macos.17`) aren't
+offered as updates.
+
 To build it:
 
 ```sh

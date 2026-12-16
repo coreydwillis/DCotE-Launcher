@@ -35,10 +35,14 @@ struct RootView: View {
             Text(t("mac_mods_anyway", model.modErrors))
         }
         .alert(t("info_updates"), isPresented: $model.showingUpdate, presenting: model.update) { release in
+            if model.canInstall(release) {
+                Button(t("mac_upd_install")) { model.installUpdate(release) }
+                    .keyboardShortcut(.defaultAction)
+            }
             Link(t("upd_open"), destination: release.page)
             Button(t("btn_cancel"), role: .cancel) {}
         } message: { release in
-            Text(t("upd_available", release.version, Product.value("version")))
+            Text(model.updateMessage(release))
         }
     }
 }
@@ -187,7 +191,7 @@ struct LauncherSettings: View {
             }
             Toggle(isOn: model.checksForUpdates) {
                 Text(t("info_updates"))
-                Text(t("info_updates_desc"))
+                Text(t("mac_updates_desc"))
             }
             LabeledContent(t("info_version", Product.value("version"))) {
                 Button(t("info_check_now")) { Task { await model.checkForUpdates(asked: true) } }

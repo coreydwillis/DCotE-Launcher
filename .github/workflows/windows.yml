@@ -46,6 +46,8 @@ jobs:
             powershell -NoProfile -ExecutionPolicy Bypass -File "tests\${test}_test.ps1"
             if ($LASTEXITCODE) { throw "$test failed" }
           }
+      - name: First game start after the setup (#184)
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\first_start_test.ps1
       - name: Open the setup and the launcher
         run: |
           python platforms\tools\make_demo_game.py "$env:RUNNER_TEMP\game"

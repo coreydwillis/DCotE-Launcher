@@ -3684,7 +3684,7 @@ static void write_crash_files(EXCEPTION_POINTERS *ep)
     if (file != INVALID_HANDLE_VALUE) {
         GlobalMemoryStatusEx(&mem);
         len = _snprintf_s(text, sizeof(text), _TRUNCATE,
-            "CoCHD 0.6.8\r\nException %08lX at %p, thread %lu\r\n"
+            "CoCHD 0.6.9\r\nException %08lX at %p, thread %lu\r\n"
             "Backbuffer %lux%lu, display mode %d, MSAA %u, refresh %lu Hz, Xbox lighting %d\r\n"
             "Free virtual address space: %llu MiB\r\nVerbose game log: %s\r\n",
             ep->ExceptionRecord->ExceptionCode, ep->ExceptionRecord->ExceptionAddress, GetCurrentThreadId(),
@@ -3812,6 +3812,16 @@ static void init_trace(void)
 
 /* ---- entry --------------------------------------------------------------------------------- */
 
+/* The launcher checks that the fixes run in the game it started (#184): an event named Local\CoCHD.<what>.<process id>,
+ * "loaded" when Windows loads this DLL and "started" once start_fixes is done. It stays until the game exits. */
+static void mark_running(const char *what)
+{
+    char name[64];
+    sprintf(name, "Local\\CoCHD.%s.%lu", what, (unsigned long)GetCurrentProcessId());
+    if (!CreateEventA(NULL, TRUE, TRUE, name))
+        logm("launcher marker %s: error %lu", name, (unsigned long)GetLastError());
+}
+
 /* Everything that reads or changes the game's code or imports. */
 static void start_fixes(void)
 {
@@ -3894,6 +3904,7 @@ static void start_fixes(void)
         if (!real_CreateFileA)
             mpg_say("the game's file opens aren't seen: after the first level, the other players have no characters");
     }
+    mark_running("started");
 }
 
 /* Steam's exe: see game_build.h. The first call from the game's own code starts the fixes. */
@@ -3949,10 +3960,11 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
             HMODULE pinned;
             GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCSTR)DllMain, &pinned);
         }
+        mark_running("loaded");
         load_settings();
         if (cfg.log)
             log_file = fopen(log_path, "w");
-        logm("CoCHD.asi 0.6.8 - %s", ini_path);
+        logm("CoCHD.asi 0.6.9 - %s", ini_path);
         if (cfg.single_core) {
             DWORD_PTR process_mask, system_mask;
             BOOL applied = GetProcessAffinityMask(GetCurrentProcess(), &process_mask, &system_mask) &&

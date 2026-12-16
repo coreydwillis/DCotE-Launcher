@@ -142,6 +142,11 @@ Notes
 
 Versions
 --------
+  0.6.9  Windows: Play, Host and Join now start the game the same way, so Host and
+         Join no longer start the original game after a launcher update. The
+         launcher checks that its fixes really run, starts the game again once if
+         they don't, and writes what it found to Engine\launcher-start.log. The
+         launcher now stays open, minimized, while you play, as on macOS and Linux.
   0.6.8  Multiplayer no longer crashes the game when a level ends and the next one
          loads: the game no longer makes the other player's character there with
          01 House's setup. Players don't see each other after 01 House yet. Still

@@ -246,6 +246,78 @@ namespace CoCHD
         public static extern bool SetForegroundWindow(IntPtr hwnd);
 
         [DllImport("user32.dll")]
+        static extern bool ShowWindow(IntPtr hwnd, int how);
+
+        /// <summary>Shows a window minimized on the taskbar without taking the focus (SW_SHOWMINNOACTIVE).</summary>
+        public static void ShowMinimizedQuietly(IntPtr hwnd) { ShowWindow(hwnd, 7); }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern IntPtr OpenEventW(int access, bool inherit, string name);
+
+        [DllImport("kernel32.dll")]
+        static extern bool CloseHandle(IntPtr handle);
+
+        /// <summary>
+        /// True when CoCHD.asi in the process marked itself: Local\CoCHD.loaded.&lt;pid&gt; when Windows loaded it,
+        /// Local\CoCHD.started.&lt;pid&gt; once its fixes run (src\asi\cochd.c, mark_running). A marker that this
+        /// launcher may not open (a game with admin rights) still exists. CoCHD.asi before 0.6.9 makes none.
+        /// </summary>
+        public static bool HookMarked(int pid, string what)
+        {
+            var handle = OpenEventW(0x00100000 /* SYNCHRONIZE */, false, @"Local\CoCHD." + what + "." + pid);
+            if (handle != IntPtr.Zero)
+            {
+                CloseHandle(handle);
+                return true;
+            }
+            return Marshal.GetLastWin32Error() == 5;      // ERROR_ACCESS_DENIED
+        }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct PROCESSENTRY32W
+        {
+            public int dwSize, cntUsage, th32ProcessID;
+            public IntPtr th32DefaultHeapID;
+            public int th32ModuleID, cntThreads, th32ParentProcessID, pcPriClassBase, dwFlags;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string szExeFile;
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern IntPtr CreateToolhelp32Snapshot(int flags, int pid);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+        static extern bool Process32FirstW(IntPtr snapshot, ref PROCESSENTRY32W entry);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+        static extern bool Process32NextW(IntPtr snapshot, ref PROCESSENTRY32W entry);
+
+        /// <summary>"name (id)" of the program that started process <paramref name="pid"/>, or "unknown".</summary>
+        public static string ParentOf(int pid)
+        {
+            var snapshot = CreateToolhelp32Snapshot(2 /* TH32CS_SNAPPROCESS */, 0);
+            if (snapshot == IntPtr.Zero || snapshot == new IntPtr(-1))
+                return "unknown";
+            try
+            {
+                var names = new Dictionary<int, string>();
+                int parent = -1;
+                var e = new PROCESSENTRY32W { dwSize = Marshal.SizeOf(typeof(PROCESSENTRY32W)) };
+                for (bool ok = Process32FirstW(snapshot, ref e); ok; ok = Process32NextW(snapshot, ref e))
+                {
+                    names[e.th32ProcessID] = e.szExeFile;
+                    if (e.th32ProcessID == pid)
+                        parent = e.th32ParentProcessID;
+                }
+                string name;
+                return parent < 0 ? "unknown" : (names.TryGetValue(parent, out name) ? name : "a program that has exited") + " (" + parent + ")";
+            }
+            finally
+            {
+                CloseHandle(snapshot);
+            }
+        }
+
+        [DllImport("user32.dll")]
         public static extern bool AllowSetForegroundWindow(int pid);
 
         [DllImport("psapi.dll", SetLastError = true)]

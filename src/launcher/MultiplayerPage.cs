@@ -251,7 +251,7 @@ namespace CoCHD
         /// CoCHD.asi deletes the session when it reads it. Keep sampling modules while the file is pending so a
         /// quick exit still leaves evidence of which input DLL and game hook loaded.
         /// </summary>
-        bool CheckSessionTaken(Process game, Stopwatch launchTime, string[] loadedModules)
+        bool CheckSessionTaken(Process game, Stopwatch launchTime, ref string[] loadedModules, StringBuilder log)
         {
             string engine = Path.Combine(dir, Game.EngineDir), file = Path.Combine(engine, "multiplayer-session.txt");
             long sampleAfter = 0;
@@ -269,16 +269,23 @@ namespace CoCHD
                 System.Threading.Thread.Sleep(200);
             }
             if (!File.Exists(file))
+            {
+                log.Append("Multiplayer session: read by the game after ").Append(launchTime.Elapsed.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture)).Append(" seconds\r\n");
                 return true;
+            }
             bool running = !game.HasExited;
-            WriteStartLog("multiplayer-start.log", "the game " + (running ? "was still running" : "had exited") +
-                " without reading multiplayer-session.txt", game, launchTime, loadedModules);
+            log.Append("Multiplayer session: NOT read; after ").Append(launchTime.Elapsed.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture))
+               .Append(" seconds the game ").Append(running ? "was still running" : "had exited").Append("\r\n");
+            log.Append("Game modules then:\r\n");
+            foreach (var module in loadedModules)
+                log.Append("  ").Append(module).Append("\r\n");
             try { File.Delete(file); }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
+            WriteStartLog(log);
             MessageDialog.Show(null, Text, "The game did not load the multiplayer session. " +
                 (running ? "Close the game before trying Host or Join again." : "Try Host or Join again.") +
-                "\n\nStartup details are in Engine\\multiplayer-start.log.", Severity.Warning);
+                "\n\nStartup details are in Engine\\launcher-start.log.", Severity.Warning);
             return false;
         }
 

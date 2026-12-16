@@ -28,8 +28,8 @@ Known limits:
 - Everyone starts on the same spot, so at first the others stand where you stand.
 - Cutscenes and level scripts run on each computer. They start together, but a cutscene one player skips still plays for the others.
 - In a session the level's animation pools (`StaticPools`) get 40 more places. 01 House's 96 ran out in the hatch scene with another player's character in the level, and the game crashed.
-- If the game opens its window without `CoCHD.asi`, the Windows launcher closes it and starts it once more, and writes what the first start loaded to `Engine\launcher-start.log` (#184). This happens on the first start after a launcher update.
-- If the game starts without `CoCHD.asi` and doesn't read the session, the Windows launcher says so after 30 seconds and writes what the game loaded to `Engine\multiplayer-start.log`.
+- On Windows, Play, Host and Join start the game the same way, through the Windows shell (since 0.6.9; before, Host and Join started it directly and could get the original game after an update, #184). If the game opens its window and `CoCHD.asi` isn't running in it, the launcher closes it and starts it once more, and says so if the fixes still don't run.
+- Every start on Windows writes `Engine\launcher-start.log`: who started the launcher and with what rights, the hook's files, Windows' copies of game files (VirtualStore), compatibility settings, whether the fixes ran, the DLLs the game loaded and whether it read the session.
 - The first time a computer hosts, Windows asks to let the game through its firewall and macOS asks to allow incoming connections. Allow it, or nobody can join.
 - On macOS 15 and later, the first Join asks to let the launcher find devices on the local network. Click **Allow**, then **Join** again. A new launcher version can ask again, because the app isn't signed by Apple.
 
@@ -65,7 +65,7 @@ Every start with Host or Join writes `multiplayer.log` next to the game's `CoCMa
 9. Positions are only used once the game has placed the player: in a level's first frames a character is at 0 0 0, and a character put there crashes the game. Distances for following are on the ground (x and y), since a character's position is about 130 units above the player's.
 10. In a session, the loading screen isn't held for the Loading Screen Time setting, and the game's own shortest time for a hint is cleared, so the level starts as soon as it is loaded.
 11. A level's static pools are sized by `0x4CF2C0` from the level's `StaticPools` node, through `0x565BC0` (count, lasting) on each pool. In a session, a level pool with places gets 40 more (`mpg_pool_size`). Without it, 01 House's 96 `HfSkeletonAnimPlayer` places ran out in the hatch scene with another player's character in the level, and the game's error text overran its buffer and crashed it.
-12. The Windows launcher waits up to 30 seconds after Host or Join for the game to read and delete `multiplayer-session.txt`. If it hasn't, it writes `Engine\multiplayer-start.log` (the hook's files, and the DLLs the game loaded if it still runs), deletes the session and tells the player to start again. See #184.
+12. The Windows launcher waits up to 30 seconds after Host or Join for the game to read and delete `multiplayer-session.txt`. If it hasn't, it adds that to `Engine\launcher-start.log`, deletes the session and tells the player to start again. CoCHD.asi (0.6.9 and later) makes the events `Local\CoCHD.loaded.<pid>` and `Local\CoCHD.started.<pid>`, which the launcher checks after the game's window opens (`CheckHook`). See #184.
 
 ### The Shared World
 
@@ -97,9 +97,9 @@ Not shared yet: script globals, triggers and use points, a character's health, a
 
 ### Status and Next Steps
 
-Last updated with Launcher 0.6.8 and DCotE Recomp 1.6.0-22, protocol version 7.
+Last updated with Launcher 0.6.9 and DCotE Recomp 1.6.0-22, protocol version 7.
 
-0.6.5 uses protocol 7 on all platforms, so every player needs 0.6.5 or later; 0.6.6 to 0.6.8 keep it. Any player, host or guest, can select **Teleport to Player** on the Multiplayer page or press **F10** in the game (`mpg_catchup_target` in `mp_game.h`). The game uses a recently occupied position of another player and skips a player who is falling or hasn't been heard from for over a second. With more than two players, each use goes on to the next player in slot order. The back door and hatch use shared one-time events. The receiving game runs the matching stock scene script. At the hatch it also plays the stair animation and disables the old stair collision without applying the original force to the guest.
+0.6.5 uses protocol 7 on all platforms, so every player needs 0.6.5 or later; 0.6.6 to 0.6.9 keep it. Any player, host or guest, can select **Teleport to Player** on the Multiplayer page or press **F10** in the game (`mpg_catchup_target` in `mp_game.h`). The game uses a recently occupied position of another player and skips a player who is falling or hasn't been heard from for over a second. With more than two players, each use goes on to the next player in slot order. The back door and hatch use shared one-time events. The receiving game runs the matching stock scene script. At the hatch it also plays the stair animation and disables the old stair collision without applying the original force to the guest.
 
 A player whose game hears nothing from the host for 5 seconds (a long load or lost traffic) gives it up and joins again, and the host keeps it in the same slot. Since 0.6.4 the host follows that player's world acknowledgement down to what its fresh copy holds, and the player takes the host's count for its own changes, so doors, deaths and keys keep flowing both ways (`MSG_WORLD_ACK` in `mp_net.h`, checked by `test_world_rejoin`).
 
@@ -122,7 +122,7 @@ Open work, in the order it should be picked up:
 
 | Issue | What | Where to start |
 |---|---|---|
-| [#184](https://github.com/coreydwillis/DCotE-Launcher/issues/184) | The first game start after an update runs without `CoCHD.asi` (Windows). Since 0.6.7 the launcher closes that game and starts it again, and writes `Engine\launcher-start.log` | The cause; `Engine\launcher-start.log` shows which `dinput8.dll` the first start loaded. `HookMissing` in `src/launcher/LauncherForm.cs` |
+| [#184](https://github.com/coreydwillis/DCotE-Launcher/issues/184) | Host and Join right after an update started the original game (Windows). 0.6.9 starts the game the same way for all three buttons and checks the fixes with CoCHD.asi's markers | Confirm with a player's `Engine\launcher-start.log`; `Play`, `StartGame` and `CheckHook` in `src/launcher/LauncherForm.cs` |
 | [#185](https://github.com/coreydwillis/DCotE-Launcher/issues/185) | Standing players look jittery and blurry | 0.6.5 stops the walk once (`MPG_STOP_MS` in `mpg_drive`). If it still jitters, look at `mpg_face` |
 | [#189](https://github.com/coreydwillis/DCotE-Launcher/issues/189) | Events that close the way behind one player shut the others out | The 01 House scripts for the first door and the hatch; teleport with `0x5BD5F0` on the player's mover |
 | [#187](https://github.com/coreydwillis/DCotE-Launcher/issues/187) | Locked doors aren't shared | A new fact type next to Door in `mpg_world_doors` |

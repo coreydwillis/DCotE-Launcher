@@ -412,6 +412,9 @@ static void g_teleport(uint32_t mover, uint32_t point)
 }
 static void g_wake(void) { wakes++; app_active = 1; }
 static void g_start(const char *level) { started += !strcmp(level, "01_HOUSE") ? 1 : 100; }
+static char notice_text[256];
+static int notices;
+static void g_notice(const char *text) { snprintf(notice_text, sizeof notice_text, "%s", text ? text : ""); notices++; }
 static int failed;
 static char fail_text[512];
 static void g_fail(const char *text) { failed++; snprintf(fail_text, sizeof fail_text, "%s", text); }
@@ -437,7 +440,8 @@ static void test_game(void)
     static MpNet other;
     MpGameOps ops = { .rd32 = g_rd32, .rdf = g_rdf, .wrf = g_wrf, .point = MEM_BASE + MEM_SIZE, .create_model = g_model,
                       .add_character = g_add, .activate = g_activate, .deactivate = g_deactivate, .move_to = g_move,
-                      .teleport = g_teleport, .start_level = g_start, .log = say, .wake = g_wake, .fail = g_fail, .view = g_view };
+                      .teleport = g_teleport, .start_level = g_start, .log = say, .wake = g_wake, .fail = g_fail, .view = g_view,
+                      .notice = g_notice };
     MpConfig hc = config(MP_HOST, 39844, "Host"), jc = config(MP_JOIN, 39844, "Guest");
     MpState s;
     uint32_t now = 10000;
@@ -462,6 +466,8 @@ static void test_game(void)
     now += 100;
     mpg_frame(now);
     CHECK(!started, "the host waits at the main menu while nobody has joined");
+    CHECK(strstr(notice_text, "Waiting for another player to join") && notices == 1,
+          "and says so on the screen, once (#190)");
     CHECK(wakes == 0, "a game with the focus isn't woken");
     app_active = 0;
     mpg_frame(now);
@@ -486,6 +492,7 @@ static void test_game(void)
         mpg_frame(now);
     }
     CHECK(started == 1, "and starts the session's level, once, when another player has joined");
+    CHECK(!notice_text[0] && notices == 2, "the text goes away when the level starts");
     menu_shown = 0;
     CHECK(adds == 1 && activations == 1 && models == 1, "the other player gets one character");
     CHECK(teleports >= 1 && fabsf(last_point[0] - 300) < 1, "it starts where that player is");
@@ -665,7 +672,8 @@ static void test_join_wait(void)
     static MpNet host;
     MpGameOps ops = { .rd32 = g_rd32, .rdf = g_rdf, .wrf = g_wrf, .point = MEM_BASE + MEM_SIZE, .create_model = g_model,
                       .add_character = g_add, .activate = g_activate, .deactivate = g_deactivate, .move_to = g_move,
-                      .teleport = g_teleport, .start_level = g_start, .log = say, .wake = g_wake, .fail = g_fail, .view = g_view };
+                      .teleport = g_teleport, .start_level = g_start, .log = say, .wake = g_wake, .fail = g_fail, .view = g_view,
+                      .notice = g_notice };
     MpConfig jc = config(MP_JOIN, 39850, "Guest"), hc = config(MP_HOST, 39851, "Host");
     uint32_t now = 50000, menu;
     int k;
@@ -677,10 +685,12 @@ static void test_join_wait(void)
     for (k = 0; k < 290; k++)
         mpg_frame(now += 100);
     CHECK(!started && !failed && mpg.on, "it waits at the main menu while the host doesn't answer");
+    CHECK(strstr(notice_text, "Joining the host at 127.0.0.1") != NULL, "and says on the screen that it's joining");
     while (now - menu <= MPG_GIVE_UP_MS + 1000)
         mpg_frame(now += 100);
     CHECK(!started && failed == 1 && !mpg.on, "after MPG_GIVE_UP_MS it gives up, and doesn't start the level alone");
     CHECK(strstr(fail_text, "no answer from the host at 127.0.0.1") != NULL, "and says the host didn't answer");
+    CHECK(!notice_text[0], "the joining text goes away when it gives up");
 
     started = failed = 0;
     mp_open(&host, &hc, say);
@@ -702,7 +712,7 @@ static void test_world_game(void)
 {
     static MpNet other;
     MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move,
-                      g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
+                      g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
     MpConfig hc = config(MP_HOST, 39846, "Host"), jc = config(MP_JOIN, 39846, "Guest");
     uint32_t now = 50000;
     int32_t v;
@@ -885,7 +895,7 @@ static void test_world_doors(void)
     static MpNet other;
     MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move,
                       g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, g_door,
-                      g_lock, g_inventory, g_hide, NULL, NULL, NULL, NULL, g_find };
+                      g_lock, g_inventory, g_hide, NULL, NULL, NULL, NULL, g_find, NULL };
     MpConfig hc = config(MP_HOST, 39847, "Host"), jc = config(MP_JOIN, 39847, "Guest");
     uint32_t now = 90000;
     int32_t v;

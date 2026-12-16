@@ -2128,6 +2128,7 @@ static volatile LONG ramp_dirty, ramp_identity = 1;
 static IDirect3DTexture9 *gamma_copy, *gamma_lut;
 static IDirect3DPixelShader9 *gamma_ps;
 static IDirect3DStateBlock9 *gamma_state;
+static IDirect3DStateBlock9 *notice_state;   /* draw_notice's, also D3DPOOL_DEFAULT */
 static UINT gamma_w, gamma_h;
 static D3DFORMAT gamma_fmt;
 static BOOL gamma_failed;
@@ -2220,6 +2221,9 @@ static void gamma_release_default(void)
         IDirect3DStateBlock9_Release(gamma_state);
     gamma_copy = NULL;
     gamma_state = NULL;
+    if (notice_state)
+        IDirect3DStateBlock9_Release(notice_state);
+    notice_state = NULL;
 }
 
 static BOOL gamma_fail(const char *what, HRESULT hr)
@@ -2364,6 +2368,221 @@ static void apply_gamma(IDirect3DDevice9 *dev)
             IDirect3DSurface9_Release(old_ds);
     }
     IDirect3DSurface9_Release(copy);
+    IDirect3DSurface9_Release(bb);
+}
+
+/*
+ * Multiplayer notice (#190): a line of text that the session wants on the screen, such as "Waiting for another player
+ * to join" on the host's main menu (mp_notice). GDI draws it once into a texture, white on a dark panel, and each
+ * frame before Present a quad with that texture goes over the bottom of the back buffer, after the gamma ramp.
+ */
+static IDirect3DTexture9 *notice_tex;
+static char notice_drawn[200];
+static UINT notice_for_w, notice_for_h, notice_tw, notice_th, notice_pw, notice_ph;
+static BOOL notice_failed;
+
+static UINT notice_pow2(UINT n)
+{
+    UINT p = 1;
+    while (p < n)
+        p <<= 1;
+    return p;
+}
+
+/* the text into notice_tex, for a back buffer of w x h */
+static BOOL notice_make(IDirect3DDevice9 *dev, UINT w, UINT h)
+{
+    BITMAPINFO bi;
+    HDC dc;
+    HFONT font, old_font;
+    HBITMAP bmp, old_bmp;
+    DWORD *bits = NULL;
+    RECT r;
+    D3DLOCKED_RECT lr;
+    int font_h = (int)h / 28, pad, x, y;
+    UINT tw, th;
+    BOOL ok = FALSE;
+
+    if (notice_tex)
+        IDirect3DTexture9_Release(notice_tex);
+    notice_tex = NULL;
+    if (font_h < 14)
+        font_h = 14;
+    pad = font_h / 2;
+    dc = CreateCompatibleDC(NULL);
+    if (!dc)
+        return FALSE;
+    font = CreateFontA(-font_h, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                       CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_SWISS, "Segoe UI");
+    old_font = (HFONT)SelectObject(dc, font);
+    r.left = r.top = 0;
+    r.right = (LONG)(w * 3 / 4);
+    r.bottom = 0;
+    DrawTextA(dc, notice_drawn, -1, &r, DT_CALCRECT | DT_CENTER | DT_WORDBREAK | DT_NOPREFIX);
+    tw = (UINT)(r.right - r.left) + 2 * (UINT)pad;
+    th = (UINT)(r.bottom - r.top) + 2 * (UINT)pad;
+    if (tw > w)
+        tw = w;
+    if (th > h / 2)
+        th = h / 2;
+    ZeroMemory(&bi, sizeof bi);
+    bi.bmiHeader.biSize = sizeof bi.bmiHeader;
+    bi.bmiHeader.biWidth = (LONG)tw;
+    bi.bmiHeader.biHeight = -(LONG)th;   /* top-down */
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+    bmp = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, (void **)&bits, NULL, 0);
+    if (bmp && bits) {
+        old_bmp = (HBITMAP)SelectObject(dc, bmp);
+        ZeroMemory(bits, (SIZE_T)tw * th * 4);
+        SetBkMode(dc, TRANSPARENT);
+        SetTextColor(dc, RGB(255, 255, 255));
+        r.left = pad;
+        r.top = pad;
+        r.right = (LONG)tw - pad;
+        r.bottom = (LONG)th - pad;
+        DrawTextA(dc, notice_drawn, -1, &r, DT_CENTER | DT_WORDBREAK | DT_NOPREFIX);
+        GdiFlush();
+        notice_pw = notice_pow2(tw);
+        notice_ph = notice_pow2(th);
+        if (SUCCEEDED(IDirect3DDevice9_CreateTexture(dev, notice_pw, notice_ph, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED,
+                                                     &notice_tex, NULL)) &&
+            SUCCEEDED(IDirect3DTexture9_LockRect(notice_tex, 0, &lr, NULL, 0))) {
+            for (y = 0; y < (int)notice_ph; y++) {
+                DWORD *row = (DWORD *)((BYTE *)lr.pBits + y * lr.Pitch);
+                for (x = 0; x < (int)notice_pw; x++) {
+                    /* the panel is black at 160 of 255; the text's coverage (GDI's grey) blends white over it */
+                    DWORD c = 0, cov, a, v;
+                    if (x < (int)tw && y < (int)th) {
+                        DWORD p = bits[y * (int)tw + x];
+                        cov = (p >> 16 & 0xFF) > (p & 0xFF) ? p >> 16 & 0xFF : p & 0xFF;
+                        if ((p >> 8 & 0xFF) > cov)
+                            cov = p >> 8 & 0xFF;
+                        a = cov + (255 - cov) * 160 / 255;
+                        v = a ? cov * 255 / a : 0;
+                        c = a << 24 | v << 16 | v << 8 | v;
+                    }
+                    row[x] = c;
+                }
+            }
+            IDirect3DTexture9_UnlockRect(notice_tex, 0);
+            notice_tw = tw;
+            notice_th = th;
+            ok = TRUE;
+        }
+        SelectObject(dc, old_bmp);
+    }
+    if (bmp)
+        DeleteObject(bmp);
+    SelectObject(dc, old_font);
+    DeleteObject(font);
+    DeleteDC(dc);
+    if (!ok && notice_tex) {
+        IDirect3DTexture9_Release(notice_tex);
+        notice_tex = NULL;
+    }
+    return ok;
+}
+
+static void draw_notice(IDirect3DDevice9 *dev)
+{
+    IDirect3DSurface9 *bb = NULL, *old_rt = NULL, *old_ds = NULL;
+    D3DSURFACE_DESC bd;
+    D3DVIEWPORT9 vp;
+    struct { float x, y, z, rhw, u, v; } quad[4];
+    float left, top;
+    int i;
+
+    if (!mp_notice_text[0] || notice_failed)
+        return;
+    if (FAILED(IDirect3DDevice9_GetBackBuffer(dev, 0, 0, D3DBACKBUFFER_TYPE_MONO, &bb)))
+        return;
+    IDirect3DSurface9_GetDesc(bb, &bd);
+    if (!notice_tex || strcmp(notice_drawn, mp_notice_text) || notice_for_w != bd.Width || notice_for_h != bd.Height) {
+        lstrcpynA(notice_drawn, mp_notice_text, sizeof notice_drawn);
+        notice_for_w = bd.Width;
+        notice_for_h = bd.Height;
+        if (!notice_make(dev, bd.Width, bd.Height)) {
+            logm("multiplayer notice off: its texture couldn't be made");
+            notice_failed = TRUE;
+            IDirect3DSurface9_Release(bb);
+            return;
+        }
+    }
+    if (!notice_state && FAILED(IDirect3DDevice9_CreateStateBlock(dev, D3DSBT_ALL, &notice_state))) {
+        notice_failed = TRUE;
+        IDirect3DSurface9_Release(bb);
+        return;
+    }
+    IDirect3DStateBlock9_Capture(notice_state);
+    IDirect3DDevice9_GetRenderTarget(dev, 0, &old_rt);
+    IDirect3DDevice9_GetDepthStencilSurface(dev, &old_ds);
+    IDirect3DDevice9_SetRenderTarget(dev, 0, bb);
+    IDirect3DDevice9_SetDepthStencilSurface(dev, NULL);
+    vp.X = vp.Y = 0;
+    vp.Width = bd.Width;
+    vp.Height = bd.Height;
+    vp.MinZ = 0;
+    vp.MaxZ = 1;
+    IDirect3DDevice9_SetViewport(dev, &vp);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_ZENABLE, D3DZB_FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_ZWRITEENABLE, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_ALPHABLENDENABLE, TRUE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_SEPARATEALPHABLENDENABLE, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_BLENDOP, D3DBLENDOP_ADD);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_ALPHATESTENABLE, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_STENCILENABLE, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_SCISSORTESTENABLE, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_FOGENABLE, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_LIGHTING, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_CULLMODE, D3DCULL_NONE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_COLORWRITEENABLE, 0xF);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_SRGBWRITEENABLE, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_FILLMODE, D3DFILL_SOLID);
+    IDirect3DDevice9_SetVertexShader(dev, NULL);
+    IDirect3DDevice9_SetPixelShader(dev, NULL);
+    IDirect3DDevice9_SetFVF(dev, D3DFVF_XYZRHW | D3DFVF_TEX1);
+    IDirect3DDevice9_SetTexture(dev, 0, (IDirect3DBaseTexture9 *)notice_tex);
+    IDirect3DDevice9_SetTexture(dev, 1, NULL);
+    IDirect3DDevice9_SetTextureStageState(dev, 0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
+    IDirect3DDevice9_SetTextureStageState(dev, 0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+    IDirect3DDevice9_SetTextureStageState(dev, 0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+    IDirect3DDevice9_SetTextureStageState(dev, 0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+    IDirect3DDevice9_SetTextureStageState(dev, 0, D3DTSS_TEXCOORDINDEX, 0);
+    IDirect3DDevice9_SetTextureStageState(dev, 0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
+    IDirect3DDevice9_SetTextureStageState(dev, 1, D3DTSS_COLOROP, D3DTOP_DISABLE);
+    IDirect3DDevice9_SetTextureStageState(dev, 1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+    IDirect3DDevice9_SetSamplerState(dev, 0, D3DSAMP_MINFILTER, D3DTEXF_POINT);
+    IDirect3DDevice9_SetSamplerState(dev, 0, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
+    IDirect3DDevice9_SetSamplerState(dev, 0, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
+    IDirect3DDevice9_SetSamplerState(dev, 0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+    IDirect3DDevice9_SetSamplerState(dev, 0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+    IDirect3DDevice9_SetSamplerState(dev, 0, D3DSAMP_SRGBTEXTURE, FALSE);
+    /* centred, a little above the bottom of the screen, below the menu's items */
+    left = (float)((bd.Width - notice_tw) / 2);
+    top = (float)bd.Height - (float)notice_th - (float)bd.Height / 14.0f;
+    for (i = 0; i < 4; i++) {
+        quad[i].x = left + (i & 1 ? (float)notice_tw : 0.0f) - 0.5f;
+        quad[i].y = top + (i & 2 ? (float)notice_th : 0.0f) - 0.5f;
+        quad[i].z = 0.0f;
+        quad[i].rhw = 1.0f;
+        quad[i].u = i & 1 ? (float)notice_tw / (float)notice_pw : 0.0f;
+        quad[i].v = i & 2 ? (float)notice_th / (float)notice_ph : 0.0f;
+    }
+    if (SUCCEEDED(IDirect3DDevice9_BeginScene(dev))) {
+        IDirect3DDevice9_DrawPrimitiveUP(dev, D3DPT_TRIANGLESTRIP, 2, quad, sizeof(quad[0]));
+        IDirect3DDevice9_EndScene(dev);
+    }
+    IDirect3DDevice9_SetRenderTarget(dev, 0, old_rt);
+    IDirect3DDevice9_SetDepthStencilSurface(dev, old_ds);
+    IDirect3DStateBlock9_Apply(notice_state);
+    if (old_rt)
+        IDirect3DSurface9_Release(old_rt);
+    if (old_ds)
+        IDirect3DSurface9_Release(old_ds);
     IDirect3DSurface9_Release(bb);
 }
 
@@ -2560,6 +2779,7 @@ static HRESULT STDMETHODCALLTYPE Hook_Present(IDirect3DDevice9 *dev, const RECT 
 
     corona_frame++;
     apply_gamma(dev);
+    draw_notice(dev);
     limit_frame();
     hr = real_Present(dev, src, dst, wnd, dirty);
     mp_frame();
@@ -3462,7 +3682,7 @@ static void write_crash_files(EXCEPTION_POINTERS *ep)
     if (file != INVALID_HANDLE_VALUE) {
         GlobalMemoryStatusEx(&mem);
         len = _snprintf_s(text, sizeof(text), _TRUNCATE,
-            "CoCHD 0.6.5\r\nException %08lX at %p, thread %lu\r\n"
+            "CoCHD 0.6.6\r\nException %08lX at %p, thread %lu\r\n"
             "Backbuffer %lux%lu, display mode %d, MSAA %u, refresh %lu Hz, Xbox lighting %d\r\n"
             "Free virtual address space: %llu MiB\r\nVerbose game log: %s\r\n",
             ep->ExceptionRecord->ExceptionCode, ep->ExceptionRecord->ExceptionAddress, GetCurrentThreadId(),
@@ -3724,7 +3944,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         load_settings();
         if (cfg.log)
             log_file = fopen(log_path, "w");
-        logm("CoCHD.asi 0.6.5 - %s", ini_path);
+        logm("CoCHD.asi 0.6.6 - %s", ini_path);
         if (cfg.single_core) {
             DWORD_PTR process_mask, system_mask;
             BOOL applied = GetProcessAffinityMask(GetCurrentProcess(), &process_mask, &system_mask) &&

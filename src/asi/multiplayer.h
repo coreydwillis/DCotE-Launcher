@@ -38,6 +38,72 @@ static int32_t __fastcall mp_add_character_hook(void *registry, void *edx, int p
     return mp_real_add_character(registry, edx, player, name, script, model);
 }
 
+#define MP_VM_DISPATCH 0x00608BC0u      /* the script functions' dispatcher: cdecl (number, script context), the result */
+#define MP_VM_VALUES 0x008AA554u        /* the scripts' values: 0x5AE060 gives one, 0x5AE0F0 takes it back */
+typedef uint32_t (__cdecl *MpVmDispatch_t)(int id, void *ctx);
+static MpVmDispatch_t mp_real_vm_dispatch;
+
+/* argument i of a call's n: a value (a type byte, then 4 bytes) on the context's stack (+0xC, its count at +0x8C),
+   the last argument on top */
+static uint32_t mp_vm_arg(uint32_t ctx, int n, int i, int type)
+{
+    uint32_t count, value;
+    if (IsBadReadPtr((void *)ctx, 0xC0))
+        return 0;
+    count = *(uint32_t *)(ctx + 0x8C);
+    if (count < (uint32_t)n || count > 32)
+        return 0;
+    value = *(uint32_t *)(ctx + 0xC + 4 * (count - (uint32_t)n + (uint32_t)i));
+    return value && !IsBadReadPtr((void *)value, 5) && *(BYTE *)value == type ? value : 0;
+}
+
+/* a level script calls one of the game's script functions: the ones that set an object's state are shared (#230) */
+static uint32_t __cdecl mp_vm_dispatch(int id, void *ctx)
+{
+    int shape = mpg.on && !mpg.wc_applying ? mpg_world_command_shape((uint32_t)id) : 0;
+    if (shape) {
+        int n = shape == MPG_WC_NAME_TWO ? 3 : 2;
+        uint32_t c = (uint32_t)ctx, name = mp_vm_arg(c, n, 0, 3), a = mp_vm_arg(c, n, 1, 2),
+                 b = n == 3 ? mp_vm_arg(c, n, 2, 2) : a;
+        const char *text = name ? *(const char **)(name + 1) : NULL, *script = *(const char **)(c + 0xBC);
+        if (a && b && text && !IsBadStringPtrA(text, MP_KEY))
+            mpg_world_command((uint32_t)id, script && !IsBadStringPtrA(script, 256) ? script : NULL, text,
+                              *(int32_t *)(a + 1), *(int32_t *)(b + 1), GetTickCount());
+    }
+    return mp_real_vm_dispatch(id, ctx);
+}
+
+/* calls a script function as a level script would: a context of its own (only the stack is read, and the caller's
+   script for a message), values from the scripts' own (0x5B16E0 copies a name into their strings) */
+static int mp_vm_call(uint32_t id, const char *name, int count, const int32_t *numbers)
+{
+    static uint32_t ctx[0x100 / 4];
+    BYTE from[8];
+    int k;
+    void *value;
+    uint32_t result;
+    if (!mp_real_vm_dispatch || count < 0 || count > 4)
+        return 0;
+    memset(ctx, 0, sizeof ctx);
+    for (k = 0; k <= count; k++) {
+        value = ((void *(__fastcall *)(void *, void *))0x005AE060)((void *)MP_VM_VALUES, NULL);
+        if (!value)
+            return 0;   /* the values made so far stay with the scripts: they'd assert sooner than leak */
+        from[0] = k ? 2 : 3;
+        if (k)
+            memcpy(from + 1, &numbers[k - 1], 4);
+        else
+            memcpy(from + 1, &name, 4);
+        ((void (__fastcall *)(void *, void *, const void *))0x005B16E0)(value, NULL, from);
+        ctx[(0xC >> 2) + k] = (uint32_t)value;
+    }
+    ctx[0x8C >> 2] = (uint32_t)count + 1;
+    result = mp_real_vm_dispatch((int)id, ctx);
+    if (result)
+        ((void (__fastcall *)(void *, void *, uint32_t))0x005AE0F0)((void *)MP_VM_VALUES, NULL, result);
+    return 1;
+}
+
 #define MP_POOL_SIZE 0x00565BC0u        /* a static pool's places: thiscall (count, lasting); the level's StaticPools */
 static MpPoolSize_t mp_real_pool_size;
 static void *install_detour(DWORD address, const BYTE *expected, SIZE_T length, void *hook);
@@ -347,6 +413,7 @@ static void mp_start(void)
     ops.global_int = mp_global_int;
     ops.set_difficulty = mp_set_difficulty;
     ops.hurt_player = mp_hurt_player;
+    ops.vm_call = mp_vm_call;
     ops.start_level = mp_start_level;
     ops.log = mp_log;
     ops.fail = mp_fail;
@@ -364,6 +431,14 @@ static void mp_start(void)
         mp_real_pool_size = (MpPoolSize_t)install_detour(MP_POOL_SIZE, pool_size, sizeof pool_size, mp_pool_size);
         if (!mp_real_pool_size)
             mpg_say("the level's animation pools keep their sizes: the game's code isn't as expected");
+    }
+    {
+        static const BYTE vm_dispatch[] = { 0x56, 0x8B, 0x74, 0x24, 0x08 };
+        mp_real_vm_dispatch = (MpVmDispatch_t)install_detour(MP_VM_DISPATCH, vm_dispatch, sizeof vm_dispatch, mp_vm_dispatch);
+        if (!mp_real_vm_dispatch) {
+            mpg.ops.vm_call = NULL;
+            mpg_say("what level scripts set to objects isn't shared: the game's script functions aren't as expected");
+        }
     }
     if (cfg.role == MP_HOST ? cfg.coop_enemies : 1) {   /* a joining player learns the host's choice later */
         static const BYTE add_character[] = { 0x53, 0x8B, 0xD9, 0x56, 0x33, 0xF6 };

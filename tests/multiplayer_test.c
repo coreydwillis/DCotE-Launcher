@@ -1023,7 +1023,7 @@ static void test_world_game(void)
 {
     static MpNet other;
     MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move,
-                      g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
+                      g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
     MpConfig hc = config(MP_HOST, 39846, "Host"), jc = config(MP_JOIN, 39846, "Guest");
     uint32_t now = 50000;
     int32_t v;
@@ -1206,7 +1206,7 @@ static void test_world_doors(void)
     static MpNet other;
     MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move,
                       g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, g_door,
-                      g_lock, g_inventory, g_hide, NULL, NULL, NULL, NULL, g_find, NULL, NULL, NULL, NULL };
+                      g_lock, g_inventory, g_hide, NULL, NULL, NULL, NULL, g_find, NULL, NULL, NULL, NULL, NULL };
     MpConfig hc = config(MP_HOST, 39847, "Host"), jc = config(MP_JOIN, 39847, "Guest");
     uint32_t now = 90000;
     int32_t v;
@@ -1319,7 +1319,7 @@ static void test_world_events(void)
     static MpNet other;
     MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move,
                       g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, g_door,
-                      g_lock, NULL, g_hide, g_event_script, NULL, g_lift, NULL, g_find, NULL, g_global, NULL, NULL };
+                      g_lock, NULL, g_hide, g_event_script, NULL, g_lift, NULL, g_find, NULL, g_global, NULL, NULL, NULL };
     MpConfig hc = config(MP_HOST, 39851, "Host"), jc = config(MP_JOIN, 39851, "Guest");
     uint32_t now = 95000;
     int32_t v;
@@ -1390,6 +1390,108 @@ static void test_world_events(void)
     globals[1] = 0;
     frames(&other, &now, 10);
     CHECK(lift_count == 1 && played_count == 4, "the policeman talking here afterwards changes nothing");
+    mp_close(&other);
+    mpg_end();
+}
+
+/* what level scripts set to objects (#230): shared once the level's start is over, set in the other games */
+static int vm_calls;
+static uint32_t vm_id;
+static char vm_name[MP_KEY];
+static int vm_count;
+static int32_t vm_numbers[4];
+static int g_vm_call(uint32_t id, const char *name, int count, const int32_t *numbers)
+{
+    int k;
+    vm_calls++;
+    vm_id = id;
+    snprintf(vm_name, sizeof vm_name, "%s", name);
+    vm_count = count;
+    for (k = 0; k < count && k < 4; k++)
+        vm_numbers[k] = numbers[k];
+    /* the game's handler runs the call: the dispatcher's hook sees it, as it does a level script's */
+    mpg_world_command(id, NULL, name, numbers[0], count > 1 ? numbers[1] : 0, 0);
+    return 1;
+}
+
+static void test_world_commands(void)
+{
+    static MpNet other;
+    MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move,
+                      g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, g_door,
+                      g_lock, NULL, g_hide, g_event_script, NULL, g_lift, NULL, g_find, NULL, NULL, NULL, NULL, NULL };
+    MpConfig hc = config(MP_HOST, 39853, "Host"), jc = config(MP_JOIN, 39853, "Guest");
+    uint32_t now = 125000;
+    int32_t v;
+    int k;
+    const char *long_name = "*REMOVEINSTATIC*NOFOG_$PARENT_CULTIST_BLOOD_PUDDLE_AND_MORE_01";
+    char key[MP_KEY];
+
+    ops.vm_call = g_vm_call;
+    memset(mem, 0, sizeof mem);
+    memset(deaths, 0, sizeof deaths);
+    g_doors();
+    played_count = 0;
+    vm_calls = 0;
+    menu_shown = 0;
+    input_paused = 0;
+    mpg_begin(&ops, &hc);
+    mp_open(&other, &jc, say);
+    g_wr32(MPG_PLAYER_SLOT, 0);
+    g_make(0, 1);
+    g_wr32(mpg_char(0) + MPG_CHAR_DEATH, 0);
+    g_name(0, "Player");
+    g_set_pos(0, 2658, -3275);
+    frames(&other, &now, 20);
+    /* the level's start sets its triggers up */
+    mpg_world_command(334, "scripts\\01_house\\house1.hfs", "JAIL_BATHROOM", 0, 0, now);
+    mpg_world_command(357, "scripts\\01_house\\house1.hfs", "SP_TOP_STEPS_01", 0, 0, now);
+    frames(&other, &now, 10);
+    CHECK(!mp_world_value(&other, MP_W_CMD, "01_HOUSE/334/JAIL_BATHROOM", &v),
+          "what a level's start sets isn't shared: every game's start sets it");
+    mpg_world_command(612, "scripts\\01_house\\house1.hfs", "BUBBLES", 1, 0, now);
+    frames(&other, &now, 170);
+    CHECK(vm_calls == 0, "nothing is set here while the world has nothing");
+    /* later, a script here turns the trigger on, and the fight puts the barrier up */
+    mpg_world_command(334, "scripts\\01_house\\triggers\\bathroom.hfs", "JAIL_BATHROOM", 1, 0, now);
+    mpg_world_command(357, "scripts\\01_house\\police\\police1\\police1start.hfs", "SP_TOP_STEPS_01", 1, 1, now);
+    mpg_world_command(324, "scripts\\01_house\\house1.hfs", long_name, 1, 0, now);
+    frames(&other, &now, 10);
+    CHECK(mp_world_value(&other, MP_W_CMD, "01_HOUSE/334/JAIL_BATHROOM", &v) && v == 1,
+          "a script's change after the level's start goes to the others");
+    CHECK(mp_world_value(&other, MP_W_CMD, "01_HOUSE/357/SP_TOP_STEPS_01", &v) && v == 0x10001,
+          "with both numbers of a two-number function");
+    snprintf(key, sizeof key, "01_HOUSE/324/%s", long_name);
+    CHECK(mp_world_value(&other, MP_W_CMD, key, &v) && v == 1, "an object with a long name is shared");
+    CHECK(!mp_world_value(&other, MP_W_CMD, "01_HOUSE/612/BUBBLES", &v), "a function that isn't shared isn't");
+    /* an event's script that this code played here (the game that played it first shared what it set) */
+    mpg_run_script("01_HOUSE/Corner_Cultist_Run.hfs");
+    mpg_world_command(357, "SCRIPTS\\01_HOUSE\\Corner_Cultist_Run.hfs", "SP_TOP_STEPS_01", 0, 0, now);
+    frames(&other, &now, 10);
+    CHECK(mp_world_value(&other, MP_W_CMD, "01_HOUSE/357/SP_TOP_STEPS_01", &v) && v == 0x10001,
+          "what a script this code started sets isn't shared");
+    CHECK(vm_calls == 1 && vm_id == 357 && !strcmp(vm_name, "SP_TOP_STEPS_01") && vm_count == 2 &&
+          vm_numbers[0] == 1 && vm_numbers[1] == 1, "and the world's value is set here again");
+    /* the other player's game lifts the barrier and turns an action node on */
+    mp_world_set(&other, MP_W_CMD, "01_HOUSE/357/SP_TOP_STEPS_01", 0);
+    mp_world_set(&other, MP_W_CMD, "01_HOUSE/478/HENRY_CURLED", 1);
+    mp_world_set(&other, MP_W_CMD, "04_JAIL/478/HENRY_CURLED", 0);
+    frames(&other, &now, 10);
+    CHECK(vm_calls == 3, "another game's changes are set here");
+    CHECK(vm_id == 478 && !strcmp(vm_name, "HENRY_CURLED") && vm_count == 1 && vm_numbers[0] == 1,
+          "with the function, the object and its number");
+    frames(&other, &now, 40);
+    CHECK(vm_calls == 3, "once, and not another level's");
+    CHECK(mp_world_value(&other, MP_W_CMD, "01_HOUSE/357/SP_TOP_STEPS_01", &v) && v == 0,
+          "setting it here doesn't send it back");
+    /* a light the level keeps flickering */
+    for (k = 0; k < 7; k++) {
+        mpg_world_command(497, "scripts\\01_house\\flicker.hfs", "HALL_LIGHT", k % 2 ? 0 : 1, 0, now);
+        frames(&other, &now, 3);
+    }
+    frames(&other, &now, 20);
+    CHECK(mp_world_value(&other, MP_W_CMD, "01_HOUSE/497/HALL_LIGHT", &v) && v == 0 && vm_calls == 3,
+          "an object a level keeps turning over is kept to this game, and isn't set back from the world");
     mp_close(&other);
     mpg_end();
 }
@@ -1643,7 +1745,7 @@ static void test_level_unload(void)
     static MpNet other;
     MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move,
                       g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, g_door,
-                      g_lock, NULL, g_hide, NULL, NULL, NULL, NULL, g_find, NULL, NULL, NULL, NULL };
+                      g_lock, NULL, g_hide, NULL, NULL, NULL, NULL, g_find, NULL, NULL, NULL, NULL, NULL };
     MpConfig hc = config(MP_HOST, 39861, "Host"), jc = config(MP_JOIN, 39861, "Guest");
     uint32_t now = 200000;
     MpState s;
@@ -1987,6 +2089,7 @@ int main(void)
     test_world_game();
     test_world_doors();
     test_world_events();
+    test_world_commands();
     test_friendly_fire();
     test_coop_enemies();
     test_catchup();

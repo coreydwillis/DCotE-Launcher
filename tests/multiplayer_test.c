@@ -404,10 +404,13 @@ static int32_t g_add(const char *name, const char *script, const char *model)
 static void g_activate(int32_t id) { (void)id; activations++; }
 static void g_deactivate(int32_t id) { int i; for (i = 0; i < MPG_CHAR_COUNT; i++) if ((int32_t)g_rd32(mpg_char(i) + MPG_CHAR_ID) == id) g_wr32(mpg_char(i), 0); }
 static void g_move(uint32_t mover, uint32_t point, int run) { (void)mover; (void)run; moves++; memcpy(last_point, addr(point), 12); }
+static int undo_teleports;   /* the game puts a teleported character back where it was (#199) */
 static void g_teleport(uint32_t mover, uint32_t point)
 {
     teleports++;
     memcpy(last_point, addr(point), 12);
+    if (undo_teleports)
+        return;
     g_set_pos((int)(mover - 0x00700000u), last_point[0], last_point[1]);
 }
 static void g_wake(void) { wakes++; app_active = 1; }
@@ -676,6 +679,51 @@ static void test_game(void)
         mpg_frame(now);
     }
     CHECK(adds == 5 && !strcmp(mpg.level_now, "01_HOUSE"), "a new start of the level without its file keeps the level");
+    /* the other player goes down 01 House's hatch, and the game puts the character back upstairs after every teleport
+     * (#199): no teleport ten times a second, the character is made again where its player is */
+    {
+        int before_tp, before_adds = adds;
+        MpVec at;
+        for (k = 0; k < 20; k++) {
+            now += 50;
+            s.time = now;
+            mp_update(&other, &s, now);
+            pause_ms(2);
+            mpg_frame(now);
+        }
+        undo_teleports = 1;
+        before_tp = teleports;
+        s.pos.x += 3000;
+        for (k = 0; k < 60; k++) {
+            now += 50;
+            s.time = now;
+            mp_update(&other, &s, now);
+            pause_ms(2);
+            mpg_frame(now);
+        }
+        CHECK(teleports - before_tp <= 4, "a teleport the game undoes isn't tried again ten times a second");
+        CHECK(adds == before_adds + 1 && !(g_rd32(mpg_char(10 + before_adds)) & 0xFF),
+              "the character is made again where its player is, and the old one taken out");
+        for (k = 0; k < 200; k++) {
+            now += 50;
+            s.time = now;
+            mp_update(&other, &s, now);
+            pause_ms(2);
+            mpg_frame(now);
+        }
+        CHECK(adds <= before_adds + 1 + 2 && mpg.remote[1].remakes <= MPG_REMAKES,
+              "while the game keeps undoing it, the character is made again at most every 10 seconds");
+        undo_teleports = 0;
+        for (k = 0; k < 60; k++) {
+            now += 50;
+            s.time = now;
+            mp_update(&other, &s, now);
+            pause_ms(2);
+            mpg_frame(now);
+        }
+        CHECK(mpg.remote[1].id >= 0 && mpg_position(mpg_find(mpg.remote[1].id), &at) && fabsf(at.x - s.pos.x) < 1 &&
+              mpg.remote[1].tp_undone == 0, "once a teleport holds, the character is with its player again");
+    }
     /* the other player quits */
     mp_close(&other);
     for (k = 0; k < 4; k++) {

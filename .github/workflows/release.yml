@@ -1,27 +1,42 @@
 # Builds the launcher for Windows, macOS, and Linux from one commit, and puts the files in a draft release.
 # Start it on main after the version changed. Then write the notes in the draft and publish it.
+# With one system chosen, only that one is built, for a quick test: the draft is a pre-release with its own tag
+# (v<version>-<system>.<run>), which the launchers' update check doesn't offer, and a full release of the version still works.
 name: Release
 
 on:
   workflow_dispatch:
+    inputs:
+      system:
+        description: Which launchers to build
+        type: choice
+        options: [all, windows, macos, linux]
+        default: all
 
 permissions:
   contents: read
 
 jobs:
   windows:
+    if: inputs.system == 'all' || inputs.system == 'windows'
     uses: ./.github/workflows/windows.yml
   platforms:
+    if: inputs.system != 'windows'
     uses: ./.github/workflows/platforms.yml
+    with:
+      systems: ${{ inputs.system }}
 
   draft:
     needs: [windows, platforms]
+    # a system that wasn't chosen is skipped, which isn't a failure
+    if: ${{ !cancelled() && !failure() }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
+      SYSTEM: ${{ inputs.system }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -36,11 +51,24 @@ jobs:
           grep -q "Text = \"$version\"" src/common/Text.cs
           cd files
           rm -f ./*.sha256
-          set -- "DCoTE_Launcher_${version}_Windows_Setup.exe" "DCoTE_Launcher_${version}_macOS.dmg" "DCoTE_Launcher_${version}_Linux.tar.xz" "DCoTE_Launcher_${version}_SteamOS_Bazzite.flatpak"
+          windows="DCoTE_Launcher_${version}_Windows_Setup.exe" macos="DCoTE_Launcher_${version}_macOS.dmg"
+          linux="DCoTE_Launcher_${version}_Linux.tar.xz DCoTE_Launcher_${version}_SteamOS_Bazzite.flatpak"
+          built="Built by $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          case "$SYSTEM" in
+            windows) set -- $windows; tag="v$version-windows.$GITHUB_RUN_NUMBER"; name=Windows ;;
+            macos) set -- $macos; tag="v$version-macos.$GITHUB_RUN_NUMBER"; name=macOS ;;
+            linux) set -- $linux; tag="v$version-linux.$GITHUB_RUN_NUMBER"; name="Linux and SteamOS" ;;
+            *) set -- $windows $macos $linux; tag="v$version" ;;
+          esac
           for file; do sha256sum "$file" | tee "$file.sha256"; done
+          if [ "$tag" != "v$version" ]; then
+            gh release create "$tag" --draft --prerelease --target "$GITHUB_SHA" --title "v$version · DCoTE Launcher · $name test build" \
+              --notes "A test build for $name only, not a release. $built" "$@" ./*.sha256
+            exit 0
+          fi
           # a release that players have isn't changed
           state=$(gh release view "v$version" --json isDraft --jq .isDraft 2> /dev/null || echo none)
           if [ "$state" = false ]; then echo "::error::v$version is already published"; exit 1; fi
           if [ "$state" = true ]; then gh release delete "v$version" --yes; fi
           gh release create "v$version" --draft --target "$GITHUB_SHA" --title "v$version · DCoTE Launcher" \
-            --notes "Built by $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" "$@" ./*.sha256
+            --notes "$built" "$@" ./*.sha256

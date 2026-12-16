@@ -29,7 +29,14 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 9.0.x
+      # it takes a minute to build, and changes only with platforms/dcotemod.commit
+      - uses: actions/cache@v6
+        id: dcotemod
+        with:
+          path: ${{ runner.temp }}/mods/dist
+          key: dcotemod-windows-${{ hashFiles('platforms/dcotemod.commit') }}
       - name: dcotemod from DCoTE Mod Studio's sources
+        if: steps.dcotemod.outputs.cache-hit != 'true'
         run: |
           $commit = (Get-Content platforms\dcotemod.commit).Trim()
           git clone -q https://github.com/coreydwillis/DCoTE-mods "$env:RUNNER_TEMP\mods"

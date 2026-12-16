@@ -8,7 +8,18 @@ on:
   pull_request:
     paths: [platforms/**, assets/**, .github/workflows/platforms.yml]
   workflow_dispatch:
+    inputs:
+      systems:
+        description: Which launchers to build
+        type: choice
+        options: [all, macos, linux]
+        default: all
   workflow_call:   # release.yml
+    inputs:
+      systems:
+        description: all, macos or linux
+        type: string
+        default: all
 
 permissions:
   contents: read
@@ -19,22 +30,55 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  linux:
+  # Which launchers this run builds. A change only in platforms/linux doesn't build the Mac app, and the other way round
+  plan:
     runs-on: ubuntu-24.04
-    needs: test-installer
+    outputs:
+      macos: ${{ steps.plan.outputs.macos }}
+      linux: ${{ steps.plan.outputs.linux }}
+    steps:
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SYSTEMS: ${{ inputs.systems }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          set -eu
+          macos=true linux=true
+          if [ -n "$SYSTEMS" ]; then
+            [ "$SYSTEMS" = linux ] && macos=false
+            [ "$SYSTEMS" = macos ] && linux=false
+          else
+            files=
+            if [ "$EVENT" = pull_request ]; then
+              files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --paginate --jq '.[].filename') || files=
+            elif [ "$EVENT" = push ] && [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ]; then
+              files=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BEFORE...$AFTER" --jq '.files[].filename') || files=
+            fi
+            # without a list of files, both are built
+            if [ -n "$files" ]; then
+              echo "$files"
+              echo "$files" | grep -qv '^platforms/linux/' || macos=false
+              echo "$files" | grep -qv '^platforms/macos/' || linux=false
+            fi
+          fi
+          echo "macos=$macos linux=$linux"
+          echo "macos=$macos" >> "$GITHUB_OUTPUT"
+          echo "linux=$linux" >> "$GITHUB_OUTPUT"
+
+  # The Linux download, without its tests, so that the tests and the Flatpak can start at the same time
+  linux-build:
+    runs-on: ubuntu-24.04
+    needs: plan
+    if: needs.plan.outputs.linux == 'true'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 9.0.x
-      - name: Install GTK 4 and libadwaita
-        timeout-minutes: 6
-        run: |
-          apt() { sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 "$@"; }
-          sudo rm -f /etc/apt/sources.list.d/microsoft*   # not needed here, and sometimes it refuses runners
-          apt update
-          apt install -y --no-install-recommends python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 xvfb adwaita-icon-theme librsvg2-common fonts-cantarell zstd \
-            zlib1g-dev libbz2-dev libzstd-dev liblzma-dev libboost-iostreams-dev libboost-filesystem-dev libboost-date-time-dev libboost-system-dev libboost-program-options-dev
       # as on macOS: a build of the game that isn't released yet, and its SHA-256 is checked
       - name: DCoTE Recomp from its build
         working-directory: platforms/linux
@@ -46,27 +90,66 @@ jobs:
           gh run download "$run" --repo coreydwillis/DCotE-Recomp --name recomp-linux --dir "$RUNNER_TEMP/recomp"
           mkdir -p helpers
           mv "$RUNNER_TEMP"/recomp/*.tar.zst helpers/recomp.tar.zst
+      # innoextract and dcotemod take minutes to build. The game isn't kept here: it changes with almost every fix, and
+      # helpers.sh puts the one in recomp.json in place. An older cache gives innoextract when only dcotemod changed
       - uses: actions/cache@v6
         with:
-          path: platforms/linux/helpers
-          key: helpers-linux-${{ hashFiles('platforms/linux/helpers.sh', 'platforms/linux/recomp.json', 'platforms/dcotemod.commit') }}
+          path: |
+            platforms/linux/helpers/innoextract
+            platforms/linux/helpers/dcotemod
+            platforms/linux/helpers/dcotemod-version
+            platforms/linux/helpers/licenses
+          key: helpers-linux-${{ hashFiles('platforms/linux/helpers.sh') }}-${{ hashFiles('platforms/dcotemod.commit') }}
+          restore-keys: helpers-linux-${{ hashFiles('platforms/linux/helpers.sh') }}-
       - name: Programs that come with the launcher
-        run: platforms/linux/helpers.sh
+        timeout-minutes: 10
+        run: |
+          if [ ! -x platforms/linux/helpers/innoextract ]; then
+            apt() { sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 "$@"; }
+            sudo rm -f /etc/apt/sources.list.d/microsoft*   # not needed here, and sometimes it refuses runners
+            apt update
+            apt install -y --no-install-recommends zstd zlib1g-dev libbz2-dev libzstd-dev liblzma-dev libboost-iostreams-dev \
+              libboost-filesystem-dev libboost-date-time-dev libboost-system-dev libboost-program-options-dev
+          fi
+          platforms/linux/helpers.sh
+      - name: Build the download
+        run: platforms/linux/build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-app
+          path: platforms/linux/out/*.tar.xz
+
+  linux:
+    runs-on: ubuntu-24.04
+    needs: [linux-build, test-installer]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install GTK 4 and libadwaita
+        timeout-minutes: 6
+        run: |
+          apt() { sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 "$@"; }
+          sudo rm -f /etc/apt/sources.list.d/microsoft*   # not needed here, and sometimes it refuses runners
+          apt update
+          apt install -y --no-install-recommends python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 xvfb adwaita-icon-theme librsvg2-common fonts-cantarell
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-app
+          path: ${{ runner.temp }}/app
       - uses: actions/download-artifact@v8
         with:
           name: test-installer
           path: ${{ runner.temp }}/installer
+      # the programs of the download itself
       - name: Unit tests
         run: |
-          export DCOTE_INNOEXTRACT="$PWD/platforms/linux/helpers/innoextract" DCOTE_INSTALLER="$RUNNER_TEMP/installer/setup_test.exe"
-          export DCOTE_DCOTEMOD="$PWD/platforms/linux/helpers/dcotemod/dcotemod"
+          mkdir "$RUNNER_TEMP/download"
+          tar -xf "$RUNNER_TEMP"/app/*.tar.xz -C "$RUNNER_TEMP/download"
+          helpers="$RUNNER_TEMP/download/DCoTE_Launcher/helpers"
+          export DCOTE_INNOEXTRACT="$helpers/innoextract" DCOTE_INSTALLER="$RUNNER_TEMP/installer/setup_test.exe"
+          export DCOTE_DCOTEMOD="$helpers/dcotemod/dcotemod"
           python3 -m unittest discover -v platforms/linux/tests
-      - name: Build the download
-        run: platforms/linux/build.sh
       - name: Install the download
         run: |
-          mkdir "$RUNNER_TEMP/download"
-          tar -xf platforms/linux/out/*.tar.xz -C "$RUNNER_TEMP/download"
           cd "$RUNNER_TEMP/download/DCoTE_Launcher"
           ./install.sh --prefix "$RUNNER_TEMP/prefix"
           test -x "$RUNNER_TEMP/prefix/bin/dcote-launcher"
@@ -96,25 +179,55 @@ jobs:
           test -z "$(find "$RUNNER_TEMP/prefix" -type f -o -type l | grep -v mimeinfo.cache)"
       - uses: actions/upload-artifact@v7
         with:
-          name: linux-app
-          path: platforms/linux/out/*.tar.xz
-      - uses: actions/upload-artifact@v7
-        with:
           name: linux-screenshots
           path: ${{ runner.temp }}/shots
 
   # The same launcher as a Flatpak, for SteamOS and Bazzite. It is installed and used here as a player does
+  # It makes its own folder of the download rather than waiting for linux-build: the bundle takes minutes
   flatpak:
     runs-on: ubuntu-24.04
-    needs: linux
+    needs: plan
+    if: needs.plan.outputs.linux == 'true'
     env:
       ID: io.github.coreydwillis.DCoTELauncher
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: actions/setup-dotnet@v6
         with:
-          name: linux-app
-          path: ${{ runner.temp }}/download
+          dotnet-version: 9.0.x
+      # as on macOS: a build of the game that isn't released yet, and its SHA-256 is checked
+      - name: DCoTE Recomp from its build
+        working-directory: platforms/linux
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(sed -n 's/^ *"run": "\(.*\)",*$/\1/p' recomp.json)
+          [ -n "$run" ] || exit 0
+          gh run download "$run" --repo coreydwillis/DCotE-Recomp --name recomp-linux --dir "$RUNNER_TEMP/recomp"
+          mkdir -p helpers
+          mv "$RUNNER_TEMP"/recomp/*.tar.zst helpers/recomp.tar.zst
+      # innoextract and dcotemod take minutes to build. The game isn't kept here: it changes with almost every fix, and
+      # helpers.sh puts the one in recomp.json in place. An older cache gives innoextract when only dcotemod changed
+      - uses: actions/cache@v6
+        with:
+          path: |
+            platforms/linux/helpers/innoextract
+            platforms/linux/helpers/dcotemod
+            platforms/linux/helpers/dcotemod-version
+            platforms/linux/helpers/licenses
+          key: helpers-linux-${{ hashFiles('platforms/linux/helpers.sh') }}-${{ hashFiles('platforms/dcotemod.commit') }}
+          restore-keys: helpers-linux-${{ hashFiles('platforms/linux/helpers.sh') }}-
+      - name: Programs that come with the launcher
+        timeout-minutes: 10
+        run: |
+          if [ ! -x platforms/linux/helpers/innoextract ]; then
+            apt() { sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 "$@"; }
+            sudo rm -f /etc/apt/sources.list.d/microsoft*   # not needed here, and sometimes it refuses runners
+            apt update
+            apt install -y --no-install-recommends zstd zlib1g-dev libbz2-dev libzstd-dev liblzma-dev libboost-iostreams-dev \
+              libboost-filesystem-dev libboost-date-time-dev libboost-system-dev libboost-program-options-dev
+          fi
+          platforms/linux/helpers.sh
       - name: Install Flatpak
         timeout-minutes: 6
         run: |
@@ -125,8 +238,7 @@ jobs:
           sudo sysctl -q kernel.apparmor_restrict_unprivileged_userns=0
       - name: Build the Flatpak
         run: |
-          mkdir -p platforms/linux/out
-          tar -xf "$RUNNER_TEMP"/download/*.tar.xz -C platforms/linux/out
+          platforms/linux/build.sh --no-archive
           desktop-file-validate "platforms/linux/data/$ID.desktop"
           platforms/linux/flatpak.sh
       - name: Install it
@@ -173,6 +285,8 @@ jobs:
   # An installer made like GOG's (the same Inno Setup generation), with the stand-in game in it
   test-installer:
     runs-on: windows-latest
+    needs: plan
+    if: needs.plan.outputs.macos == 'true' || needs.plan.outputs.linux == 'true'
     steps:
       - uses: actions/checkout@v7
       - name: Make the installer
@@ -202,7 +316,8 @@ jobs:
 
   macos:
     runs-on: macos-26
-    needs: test-installer
+    needs: [plan, test-installer]
+    if: needs.plan.outputs.macos == 'true'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -219,15 +334,21 @@ jobs:
           gh run download "$run" --repo coreydwillis/DCotE-Recomp --name recomp --dir "$RUNNER_TEMP/recomp"
           mkdir -p helpers
           mv "$RUNNER_TEMP"/recomp/*.zip helpers/recomp.zip
-      # innoextract takes minutes to build; helpers.sh makes only what is missing or has another version
+      # innoextract and dcotemod take minutes to build; helpers.sh makes only what is missing or has another version.
+      # The game isn't kept here: it changes with almost every fix. An older cache gives innoextract when only dcotemod changed
       - uses: actions/cache@v6
         with:
-          path: platforms/macos/helpers
-          key: helpers-${{ hashFiles('platforms/macos/helpers.sh', 'platforms/macos/recomp.json', 'platforms/dcotemod.commit') }}
+          path: |
+            platforms/macos/helpers/innoextract
+            platforms/macos/helpers/dcotemod
+            platforms/macos/helpers/dcotemod-version
+            platforms/macos/helpers/licenses
+          key: helpers-macos-${{ hashFiles('platforms/macos/helpers.sh') }}-${{ hashFiles('platforms/dcotemod.commit') }}
+          restore-keys: helpers-macos-${{ hashFiles('platforms/macos/helpers.sh') }}-
       - name: Programs that come with the app
         working-directory: platforms/macos
         run: |
-          brew install --quiet boost xz
+          [ -x helpers/innoextract ] || brew install --quiet boost xz
           ./helpers.sh
       - uses: actions/download-artifact@v8
         with:

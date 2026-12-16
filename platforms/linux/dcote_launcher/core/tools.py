@@ -9,7 +9,7 @@ import threading
 import zipfile
 import zlib
 from pathlib import Path
-from typing import Callable, List, Optional
+from typing import Callable, List, NamedTuple, Optional
 
 from . import data, game, modpacks
 from .i18n import t
@@ -379,10 +379,17 @@ def _unpack_reason(output: str) -> str:
 
 # ---- updates ----
 
+class Release(NamedTuple):
+    version: str
+    page: str
+    setup: object = None                      # selfupdate.Asset: the Linux download that the launcher can install
+
+
 def newest_release():
-    """(version, page) of the newest release that has a file like this one, or None. Asks GitHub; nothing about the player is sent."""
+    """The newest Release that has a file like this one, or None. Asks GitHub; nothing about the player is sent."""
     import json
     import urllib.request
+    from . import selfupdate
     repo = data.product()["repo"]
     owner = repo.replace("https://github.com/", "https://api.github.com/repos/")
     request = urllib.request.Request(owner + "/releases/latest", headers={"User-Agent": "DCoTE-Launcher"})
@@ -394,7 +401,8 @@ def newest_release():
     kind = "_SteamOS_Bazzite." if os.environ.get("FLATPAK_ID") else "_Linux."
     if not any(kind in str(a.get("name")) for a in doc.get("assets", [])):
         return None                           # a release can be for another system only
-    return str(doc["tag_name"]).lstrip("v"), page
+    setup = None if os.environ.get("FLATPAK_ID") else selfupdate.setup_asset(doc, repo)
+    return Release(str(doc["tag_name"]).lstrip("v"), page, setup)
 
 
 def is_newer(a: str, b: str) -> bool:

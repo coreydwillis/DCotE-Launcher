@@ -366,9 +366,11 @@ static uint32_t g_rd32(uint32_t a) { uint32_t v; memcpy(&v, addr(a), 4); return 
 static float g_rdf(uint32_t a) { float v; memcpy(&v, addr(a), 4); return v; }
 static void g_wr32(uint32_t a, uint32_t v) { memcpy(addr(a), &v, 4); }
 static void g_wrf(uint32_t a, float v) { memcpy(addr(a), &v, 4); }
+static char last_model[32], last_added[32];
 static void g_model(const char *name, int type, int variant)
 {
-    (void)name; (void)variant;
+    (void)variant;
+    snprintf(last_model, sizeof last_model, "%s", name);
     models++;
     last_type = type;
     g_wr32(MPG_MODEL_COUNT, g_rd32(MPG_MODEL_COUNT) + 1);
@@ -395,7 +397,8 @@ static float actor_yaw(int index) { return g_rdf(ACTOR_BASE + (uint32_t)index * 
 static int g_view(MpVec *d) { *d = view_dir; return 1; }
 static int32_t g_add(const char *name, const char *script, const char *model)
 {
-    (void)name; (void)model;
+    (void)model;
+    snprintf(last_added, sizeof last_added, "%s", name);
     adds++;
     CHECK(script && strstr(script, "Stage1Hybrids"), "a character gets the level's stats-only startup script");
     g_make(10 + adds, 500 + adds);
@@ -718,7 +721,8 @@ static void test_game(void)
     /* the other player goes down 01 House's hatch, and the game puts the character back upstairs after every teleport
      * (#199): no teleport ten times a second, the character is made again where its player is */
     {
-        int before_tp, before_adds = adds;
+        int before_tp, before_adds = adds, before_models = models;
+        char first_name[32];
         MpVec at;
         for (k = 0; k < 20; k++) {
             now += 50;
@@ -727,9 +731,28 @@ static void test_game(void)
             pause_ms(2);
             mpg_frame(now);
         }
+        snprintf(first_name, sizeof first_name, "%s", last_added);
         undo_teleports = 1;
         before_tp = teleports;
         s.pos.x += 3000;
+        for (k = 0; k < 90; k++) {   /* 4.5 s: two undone teleports, as in a cutscene's walk (#219) */
+            now += 50;
+            s.time = now;
+            mp_update(&other, &s, now);
+            pause_ms(2);
+            mpg_frame(now);
+        }
+        CHECK(teleports - before_tp <= 3, "a teleport the game undoes isn't tried again ten times a second");
+        CHECK(adds == before_adds, "two undone teleports don't make the character again");
+        for (k = 0; k < 40; k++) {   /* the third one */
+            now += 50;
+            s.time = now;
+            mp_update(&other, &s, now);
+            pause_ms(2);
+            mpg_frame(now);
+        }
+        CHECK(adds == before_adds && !(g_rd32(mpg_char(10 + before_adds)) & 0xFF),
+              "after a third, the old character is taken out, and the new one waits a moment");
         for (k = 0; k < 60; k++) {
             now += 50;
             s.time = now;
@@ -737,9 +760,9 @@ static void test_game(void)
             pause_ms(2);
             mpg_frame(now);
         }
-        CHECK(teleports - before_tp <= 4, "a teleport the game undoes isn't tried again ten times a second");
-        CHECK(adds == before_adds + 1 && !(g_rd32(mpg_char(10 + before_adds)) & 0xFF),
-              "the character is made again where its player is, and the old one taken out");
+        CHECK(adds == before_adds + 1 && models == before_models + 1 && strcmp(last_added, first_name) &&
+              strstr(last_model, "_1") && strstr(last_added, "_1"),
+              "then it is made again where its player is, with a model and a name of its own");
         for (k = 0; k < 200; k++) {
             now += 50;
             s.time = now;

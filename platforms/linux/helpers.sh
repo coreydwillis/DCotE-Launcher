@@ -65,7 +65,7 @@ if [ "$(cat helpers/dcotemod-version 2> /dev/null)" != "$mods" ]; then
     work=$(mktemp -d)
     git clone -q https://github.com/coreydwillis/DCoTE-mods "$work"
     git -C "$work" checkout -q "$mods"
-    rm -rf helpers/dcotemod
+    rm -rf helpers/dcotemod helpers/licenses/dcotemod
     # invariant: not every computer has the ICU library
     dotnet publish "$work/src/DCoTEMod/DCoTEMod.csproj" -c Release -r linux-x64 --self-contained -p:PublishSingleFile=true \
         -p:InvariantGlobalization=true -p:DebugType=none -o helpers/dcotemod > "$work/log" 2>&1 || { tail -50 "$work/log"; exit 1; }

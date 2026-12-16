@@ -1733,28 +1733,27 @@ namespace CoCHD
                 // The game needs the foreground at startup. Let it take it, and only close once its
                 // window is in front - closing earlier hands the focus to whatever window was before.
                 NativeMethods.AllowSetForegroundWindow(-1);
-                // Start multiplayer directly, as Steam already does, so we can track the actual game process.
-                var game = Process.Start(new ProcessStartInfo(Path.Combine(dir, Game.Exe))
-                {
-                    WorkingDirectory = Path.Combine(dir, Game.EngineDir),
-                    UseShellExecute = !check.Steam && !multiplayer
-                });
+                var game = StartGame(multiplayer);
                 Hide();
                 var launchTime = Stopwatch.StartNew();
                 var loadedModules = new string[0];
-                var until = DateTime.Now.AddSeconds(20);
-                while (game != null && !game.HasExited && DateTime.Now < until)
+                bool shown = WaitForWindow(game, ref loadedModules);
+                // The first start after a setup update can run the game without CoCHD.asi (#184). The game is
+                // still at its intro then, so close it and start it once more, which has always worked.
+                if (shown && HookMissing(game, ref loadedModules))
                 {
-                    if (multiplayer && loadedModules.Length == 0)
-                        loadedModules = NativeMethods.ModulesOf(game);
-                    game.Refresh();
-                    if (game.MainWindowHandle != IntPtr.Zero)
+                    WriteStartLog("launcher-start.log", "CoCHD.asi was not loaded once the game's window opened, so the launcher started the game again", game, launchTime, loadedModules);
+                    try
                     {
-                        NativeMethods.SetForegroundWindow(game.MainWindowHandle);
-                        break;
+                        game.Kill();
+                        game.WaitForExit(10000);
                     }
-                    Application.DoEvents();
-                    System.Threading.Thread.Sleep(100);
+                    catch (InvalidOperationException) { }
+                    catch (System.ComponentModel.Win32Exception) { }
+                    game = StartGame(multiplayer);
+                    launchTime = Stopwatch.StartNew();
+                    loadedModules = new string[0];
+                    WaitForWindow(game, ref loadedModules);
                 }
                 if (multiplayer && game != null && !CheckSessionTaken(game, launchTime, loadedModules))
                 {
@@ -1770,6 +1769,99 @@ namespace CoCHD
                 padTimer.Start();
                 MessageDialog.Show(this, Text, T.Get("err_start", ex.Message), Severity.Error);
             }
+        }
+
+        /// <summary>Starts the game. Multiplayer starts it directly, as Steam already does, so the launcher tracks the actual game process.</summary>
+        Process StartGame(bool multiplayer)
+        {
+            return Process.Start(new ProcessStartInfo(Path.Combine(dir, Game.Exe))
+            {
+                WorkingDirectory = Path.Combine(dir, Game.EngineDir),
+                UseShellExecute = !check.Steam && !multiplayer
+            });
+        }
+
+        /// <summary>Waits up to 20 seconds for the game's window and brings it to the front. Notes the game's DLLs on the way.</summary>
+        static bool WaitForWindow(Process game, ref string[] loadedModules)
+        {
+            var until = DateTime.Now.AddSeconds(20);
+            while (game != null && !game.HasExited && DateTime.Now < until)
+            {
+                if (loadedModules.Length == 0)
+                    loadedModules = NativeMethods.ModulesOf(game);
+                game.Refresh();
+                if (game.MainWindowHandle != IntPtr.Zero)
+                {
+                    NativeMethods.SetForegroundWindow(game.MainWindowHandle);
+                    return true;
+                }
+                Application.DoEvents();
+                System.Threading.Thread.Sleep(100);
+            }
+            return false;
+        }
+
+        static bool IsHook(string module)
+        {
+            return module.EndsWith(@"\CoCHD.asi", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// True when the running game's DLL list could be read for 3 seconds after its window opened and never held CoCHD.asi.
+        /// The ASI loader loads it before the game makes its window, so it is missing for good. An unreadable list is not a miss.
+        /// </summary>
+        bool HookMissing(Process game, ref string[] loadedModules)
+        {
+            if (!File.Exists(Path.Combine(dir, @"Engine\scripts\CoCHD.asi")))
+                return false;
+            bool seen = false;
+            var until = DateTime.Now.AddSeconds(3);
+            while (!game.HasExited)
+            {
+                var modules = NativeMethods.ModulesOf(game);
+                if (modules.Length > 0)
+                {
+                    loadedModules = modules;
+                    seen = true;
+                    if (modules.Any(IsHook))
+                        return false;
+                }
+                if (DateTime.Now >= until)
+                    return seen;
+                Application.DoEvents();
+                System.Threading.Thread.Sleep(200);
+            }
+            return false;
+        }
+
+        /// <summary>Writes Engine\<paramref name="name"/>: what happened, the installed hook files and the game's DLLs.</summary>
+        void WriteStartLog(string name, string what, Process game, Stopwatch launchTime, string[] loadedModules)
+        {
+            bool running = !game.HasExited;
+            var log = new System.Text.StringBuilder();
+            log.Append("Game start, ").Append(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture))
+               .Append(", ").Append(launchTime.Elapsed.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture))
+               .Append(" seconds after it started: ").Append(what).Append(".\r\n");
+            if (!running)
+                log.Append("Exit code: ").Append(game.ExitCode).Append("\r\n");
+            log.Append("Launcher ").Append(Version.Text).Append(", game ").Append(Path.Combine(dir, Game.Exe)).Append("\r\n");
+            foreach (var f in new[] { @"Engine\dinput8.dll", @"Engine\scripts\CoCHD.asi" })
+            {
+                var path = Path.Combine(dir, f);
+                log.Append(f).Append(": ").Append(File.Exists(path) ? new FileInfo(path).Length + " bytes, " +
+                    File.GetLastWriteTime(path).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) : "missing").Append("\r\n");
+            }
+            log.Append("Last observed game modules:\r\n");
+            if (loadedModules.Length == 0)
+                log.Append("  No modules were captured.\r\n");
+            foreach (var module in loadedModules)
+                log.Append("  ").Append(module).Append("\r\n");
+            try
+            {
+                File.WriteAllText(Path.Combine(dir, Game.EngineDir, name), log.ToString(), new System.Text.UTF8Encoding(false));
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
         }
 
         // a warning about the installation stays; everything else is a short confirmation

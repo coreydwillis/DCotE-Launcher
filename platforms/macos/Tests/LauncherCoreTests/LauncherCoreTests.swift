@@ -351,7 +351,7 @@ final class LauncherCoreTests: XCTestCase {
             }
             guard got == 16, d[5] == 7 else { return }
             var pong: [UInt8] = Array("DCMP".utf8) + [HostCheck.protocolVersion, 8, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 2]
-            pong += Array("01_HOUSE".utf8) + [UInt8](repeating: 0, count: 24 - 8)
+            pong += Array("01_HOUSE".utf8) + [UInt8](repeating: 0, count: 24 - 8) + [3]
             _ = withUnsafePointer(to: &from) {
                 $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sendto(fd, pong, pong.count, 0, $0, size) }
             }
@@ -359,7 +359,7 @@ final class LauncherCoreTests: XCTestCase {
         host.start()
         let result = HostCheck.check(address: "127.0.0.1", port: port, seconds: 2)
         XCTAssertNil(result.problem)
-        XCTAssertEqual(result.answer, "2 players in 01_HOUSE")
+        XCTAssertEqual(result.answer, "2 players in 01_HOUSE, on Hard")
         let none = HostCheck.check(address: "127.0.0.1", port: port + 1, seconds: 0.5)
         XCTAssertTrue(none.problem?.hasPrefix("No answer from a host at 127.0.0.1") ?? false)
         XCTAssertNotNil(HostCheck.check(address: "no-such-host.invalid", seconds: 0.5).problem)

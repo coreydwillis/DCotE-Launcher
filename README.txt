@@ -150,6 +150,11 @@ Versions
          Windows: the launcher comes back whole after the game closes, not
          minimized and half drawn (#220). Linux: the multiplayer lines are drawn
          in the game, as on Windows and macOS, not in the window title (#207).
+         01 House's late events happen for everyone: the yard gun battle and
+         its slow motion, the autopsy button, the Yithian door, the crystal
+         and the gate (#200). The host picks the difficulty on the
+         Multiplayer page, and every player plays at it (#202). Protocol 9:
+         every player needs 0.6.11.
   0.6.10 Multiplayer: the end of 01 House no longer shares its freed doors and
          pickups or crashes the next level: the game keeps the player while it
          loads the next level, and that is now noticed. After the stairs under

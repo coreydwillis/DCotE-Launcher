@@ -20,8 +20,9 @@ namespace CoCHD
     partial class LauncherForm
     {
         const int MultiplayerPort = 39741;
-        const byte MultiplayerProtocol = 8;   // MP_VERSION in src/multiplayer/mp_net.h
+        const byte MultiplayerProtocol = 9;   // MP_VERSION in src/multiplayer/mp_net.h
         TextField tbMpName, tbMpAddress;
+        FluentCombo cbMpDifficulty;
 
         string MultiplayerPrefs { get { return Path.Combine(dir, Game.PatchDir, "multiplayer.txt"); } }
 
@@ -80,6 +81,10 @@ namespace CoCHD
             tbMpAddress.Box.MaxLength = 63;
             tbMpAddress.Box.Text = prefs.TryGetValue("address", out value) ? value : "";
             Card(p, ref y, Theme.GlyphGame, "Host Address", "To join: the address the host's launcher shows.", tbMpAddress);
+            cbMpDifficulty = Options("1", "Easy", "2", "Normal", "3", "Hard", "4", "Mythos");
+            cbMpDifficulty.Width = 220;
+            Select(cbMpDifficulty, prefs.TryGetValue("difficulty", out value) && value.Length == 1 && value[0] >= '1' && value[0] <= '4' ? value : "2");
+            Card(p, ref y, Theme.GlyphGame, "Difficulty", "When you host: everyone plays at this difficulty. Players who join get the host's.", cbMpDifficulty);
             var host = Theme.Button("Host", true, null).Fit(96);
             var join = Theme.Button("Join", false, null).Fit(96);
             var pair = new Panel { BackColor = Color.Transparent, Size = new Size(host.Width + 8 + join.Width, Math.Max(host.Height, join.Height)) };
@@ -175,10 +180,12 @@ namespace CoCHD
                     if (d[5] == 3 && d.Length == 17)
                         return d[16] == 3 ? "The host at " + address + " has another version of the launcher. Every player needs the same version."
                              : d[16] == 1 ? "The game at " + address + " is full: 4 players already." : "The host at " + address + " refused to play together.";
-                    if (d[4] == MultiplayerProtocol && d[5] == 8 && d.Length == 16 + 1 + 24)
+                    if (d[4] == MultiplayerProtocol && d[5] == 8 && d.Length == 16 + 1 + 24 + 1)
                     {
                         string level = Encoding.ASCII.GetString(d, 17, 24).TrimEnd('\0');
-                        answer = d[16] + (d[16] == 1 ? " player" : " players") + " in " + level;
+                        string[] difficulties = { "", "Easy", "Normal", "Hard", "Mythos" };
+                        answer = d[16] + (d[16] == 1 ? " player" : " players") + " in " + level +
+                                 (d[41] >= 1 && d[41] <= 4 ? ", on " + difficulties[d[41]] : "");
                         return null;
                     }
                 }
@@ -214,7 +221,7 @@ namespace CoCHD
             }
             try
             {
-                File.WriteAllText(MultiplayerPrefs, "name=" + name + "\r\naddress=" + address + "\r\n", new UTF8Encoding(false));
+                File.WriteAllText(MultiplayerPrefs, "name=" + name + "\r\naddress=" + address + "\r\ndifficulty=" + Value(cbMpDifficulty) + "\r\n", new UTF8Encoding(false));
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
@@ -243,6 +250,8 @@ namespace CoCHD
             session.Append("port=").Append(MultiplayerPort).Append('\n');
             session.Append("name=").Append(name).Append('\n');
             session.Append("level=01_HOUSE\n");
+            if (hosting)
+                session.Append("difficulty=").Append(Value(cbMpDifficulty)).Append('\n');
             session.Append("created=").Append((long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds).Append('\n');
             Play(session.ToString(), false);
         }

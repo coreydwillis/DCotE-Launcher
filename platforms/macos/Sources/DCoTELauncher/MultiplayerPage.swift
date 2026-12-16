@@ -15,6 +15,7 @@ struct MultiplayerPage: View {
     @Environment(LauncherModel.self) private var model
     @AppStorage("multiplayerName") private var playerName = NSFullUserName()
     @AppStorage("multiplayerAddress") private var hostAddress = ""
+    @AppStorage("multiplayerDifficulty") private var difficulty = 2
     @State private var checking = false
     @State private var note: String?
     @State private var problem: String?
@@ -37,6 +38,14 @@ struct MultiplayerPage: View {
             Section {
                 TextField("Player Name", text: $playerName)
                 TextField("Host Address", text: $hostAddress, prompt: Text("To join: the address the host's launcher shows"))
+                Picker("Difficulty", selection: $difficulty) {
+                    Text("Easy").tag(1)
+                    Text("Normal").tag(2)
+                    Text("Hard").tag(3)
+                    Text("Mythos").tag(4)
+                }
+                Text("When you host: everyone plays at this difficulty. Players who join get the host's.")
+                    .foregroundStyle(.secondary)
             }
             Section {
                 LabeledContent {
@@ -45,7 +54,7 @@ struct MultiplayerPage: View {
                             .disabled(!model.canPlay || checking || !Self.usable(hostAddress))
                         Button("Host") {
                             if let why = HostCheck.checkPort() { problem = why; return }
-                            model.play(session: Recomp.multiplayerSession(role: "host", name: playerName, address: ""))
+                            model.play(session: Recomp.multiplayerSession(role: "host", name: playerName, address: "", difficulty: difficulty))
                         }
                         .buttonStyle(.borderedProminent)
                         .disabled(!model.canPlay || checking)

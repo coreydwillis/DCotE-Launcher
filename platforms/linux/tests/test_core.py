@@ -762,14 +762,26 @@ class HostCheck(unittest.TestCase):
                 d, frm = host.recvfrom(64)
                 if len(d) == 16 and d[5] == 7:
                     host.sendto(b"DCMP" + bytes([tools.MULTIPLAYER_PROTOCOL, 8, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 2])
-                                + b"01_HOUSE".ljust(24, b"\0"), frm)
+                                + b"01_HOUSE".ljust(24, b"\0") + bytes([3]), frm)
 
             threading.Thread(target=answer, daemon=True).start()
-            self.assertEqual(tools.check_host("127.0.0.1", port, seconds=2), (None, "2 players in 01_HOUSE"))
+            self.assertEqual(tools.check_host("127.0.0.1", port, seconds=2), (None, "2 players in 01_HOUSE, on Hard"))
         problem, answer = tools.check_host("127.0.0.1", port, seconds=0.5)
         self.assertTrue(problem.startswith("No answer from a host at 127.0.0.1"))
         self.assertIsNone(answer)
         self.assertIsNotNone(tools.check_host("no-such-host.invalid", seconds=0.5)[0])
+
+
+class SessionTests(unittest.TestCase):
+    """The session file: only the host gives a difficulty, and only 1 to 4 (#202)."""
+
+    def test_difficulty(self):
+        host = tools.multiplayer_session("host", "Ann", difficulty=3).splitlines()
+        self.assertIn("difficulty=3", host)
+        self.assertIn("difficulty=2", tools.multiplayer_session("host", "Ann", difficulty=9).splitlines())
+        guest = tools.multiplayer_session("join", "Bo", "10.0.0.2", 4)
+        self.assertNotIn("difficulty", guest)
+        self.assertIn("address=10.0.0.2", guest.splitlines())
 
 
 class CatchUpTests(unittest.TestCase):

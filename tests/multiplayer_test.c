@@ -221,10 +221,10 @@ static void test_bad_datagrams(void)
             pause_ms(5);
             mp_update(&host, NULL, now += 10);
             while (!pong && (got = try_recv(s, d, sizeof d)) >= 0)
-                pong = got == MP_HEADER + 1 + MP_LEVEL && d[4] == MP_VERSION && d[5] == MSG_PONG && d[MP_HEADER] == players &&
-                       !memcmp(d + MP_HEADER + 1, "01_HOUSE", 9);
+                pong = got == MP_HEADER + 1 + MP_LEVEL + 1 && d[4] == MP_VERSION && d[5] == MSG_PONG && d[MP_HEADER] == players &&
+                       !memcmp(d + MP_HEADER + 1, "01_HOUSE", 9) && d[MP_HEADER + 1 + MP_LEVEL] == host.cfg.difficulty;
         }
-        CHECK(pong, "the host answers the launcher's check with its players and level");
+        CHECK(pong, "the host answers the launcher's check with its players, level and difficulty");
         CHECK(mp_players(&host) == players, "and the check doesn't join");
         p[4] = MP_VERSION + 1;
         sendto(s, (const char *)p, (int)sizeof p, 0, (struct sockaddr *)&to, sizeof to);
@@ -422,6 +422,8 @@ static void g_start(const char *level)
     started += !strcmp(level, "01_HOUSE") ? 1 : 100;
     mpg_level_file("..\\Scripts\\01_house.bat");   /* the game opens the level's file */
 }
+static int difficulty_set;
+static void g_difficulty(int level) { difficulty_set = level; }
 static char notice_text[256];
 static int notices;
 static void g_notice(const char *text) { snprintf(notice_text, sizeof notice_text, "%s", text ? text : ""); notices++; }
@@ -451,13 +453,14 @@ static void test_game(void)
     MpGameOps ops = { .rd32 = g_rd32, .rdf = g_rdf, .wrf = g_wrf, .point = MEM_BASE + MEM_SIZE, .create_model = g_model,
                       .add_character = g_add, .activate = g_activate, .deactivate = g_deactivate, .move_to = g_move,
                       .teleport = g_teleport, .start_level = g_start, .log = say, .wake = g_wake, .fail = g_fail, .view = g_view,
-                      .notice = g_notice };
+                      .notice = g_notice, .set_difficulty = g_difficulty };
     MpConfig hc = config(MP_HOST, 39844, "Host"), jc = config(MP_JOIN, 39844, "Guest");
     MpState s;
     uint32_t now = 10000;
     int k;
 
     memset(mem, 0, sizeof mem);
+    hc.difficulty = 3;
     CHECK(mpg_begin(&ops, &hc), "a session starts");
     CHECK(mpg_pool_size(96, 0) == 96 + MPG_POOL_SPARE + MPG_POOL_PER_PLAYER * (MP_MAX_PLAYERS - 1) &&
           mpg_pool_size(10, 1) == 10 && mpg_pool_size(0, 0) == 0,
@@ -502,6 +505,8 @@ static void test_game(void)
         mpg_frame(now);
     }
     CHECK(started == 1, "and starts the session's level, once, when another player has joined");
+    CHECK(difficulty_set == 3, "with the difficulty the host chose (#202)");
+    CHECK(other.host_difficulty == 3, "which the host's welcome gives the joining player");
     CHECK(!notice_text[0] && notices == 2, "the text goes away when the level starts");
     menu_shown = 0;
     CHECK(adds == 1 && activations == 1 && models == 1, "the other player gets one character");
@@ -956,7 +961,7 @@ static void test_world_game(void)
 {
     static MpNet other;
     MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move,
-                      g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
+                      g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
     MpConfig hc = config(MP_HOST, 39846, "Host"), jc = config(MP_JOIN, 39846, "Guest");
     uint32_t now = 50000;
     int32_t v;
@@ -1139,7 +1144,7 @@ static void test_world_doors(void)
     static MpNet other;
     MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move,
                       g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, g_door,
-                      g_lock, g_inventory, g_hide, NULL, NULL, NULL, NULL, g_find, NULL };
+                      g_lock, g_inventory, g_hide, NULL, NULL, NULL, NULL, g_find, NULL, NULL, NULL };
     MpConfig hc = config(MP_HOST, 39847, "Host"), jc = config(MP_JOIN, 39847, "Guest");
     uint32_t now = 90000;
     int32_t v;
@@ -1206,6 +1211,103 @@ static void test_world_doors(void)
     mpg_end();
 }
 
+/* script globals of the level, as D_SetGlobalInt keeps them; -1: not set up yet */
+static int32_t globals[MPG_EVENT_COUNT];
+static char played[8][96];
+static int played_count;
+static int g_global(const char *name, int32_t *value)
+{
+    size_t i;
+    for (i = 0; i < MPG_EVENT_COUNT; i++)
+        if (!strcmp(name, mpg_events[i].global)) {
+            *value = globals[i] < 0 ? 0 : globals[i];
+            return globals[i] >= 0;
+        }
+    return 0;
+}
+/* the stock script of an event: what it sets as it starts (the Yith door's turns it over) */
+static int g_event_script(const char *script)
+{
+    size_t i;
+    if (played_count < 8)
+        snprintf(played[played_count++], sizeof played[0], "%s", script);
+    for (i = 0; i < MPG_EVENT_COUNT; i++)
+        if (!strcmp(script, mpg_events[i].script)) {
+            globals[i] = mpg_events[i].once ? 1 : !globals[i];
+            return 1;
+        }
+    CHECK(0, "only an event's own script is played");
+    return 0;
+}
+
+/* A level's events (#200): one that starts here is shared once, one that started in another game is played here once,
+ * in order, and the Yith door's switch follows whichever game turned it last */
+static void test_world_events(void)
+{
+    static MpNet other;
+    MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move,
+                      g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, g_door,
+                      g_lock, NULL, g_hide, g_event_script, NULL, NULL, NULL, g_find, NULL, g_global, NULL };
+    MpConfig hc = config(MP_HOST, 39851, "Host"), jc = config(MP_JOIN, 39851, "Guest");
+    uint32_t now = 95000;
+    int32_t v;
+    size_t i;
+
+    memset(mem, 0, sizeof mem);
+    memset(deaths, 0, sizeof deaths);
+    g_doors();
+    for (i = 0; i < MPG_EVENT_COUNT; i++)
+        globals[i] = -1;
+    played_count = 0;
+    menu_shown = 0;
+    input_paused = 0;
+    mpg_begin(&ops, &hc);
+    mp_open(&other, &jc, say);
+    g_wr32(MPG_PLAYER_SLOT, 0);
+    g_make(0, 1);
+    g_wr32(mpg_char(0) + MPG_CHAR_DEATH, 0);
+    g_name(0, "Player");
+    g_set_pos(0, 2658, -3275);
+    frames(&other, &now, 40);
+    CHECK(played_count == 0 && !mp_world_value(&other, MP_W_INT, "01_HOUSE/Gun_Battle_Started", &v),
+          "nothing is shared or played while the level's scripts haven't set the globals up");
+    for (i = 0; i < MPG_EVENT_COUNT; i++)
+        globals[i] = 0;
+    frames(&other, &now, 10);
+    CHECK(played_count == 0 && !mp_world_value(&other, MP_W_INT, "01_HOUSE/Gun_Battle_Started", &v),
+          "nor while none of them has happened");
+    /* the gun battle starts in the yard here */
+    globals[0] = 1;
+    frames(&other, &now, 10);
+    CHECK(mp_world_value(&other, MP_W_INT, "01_HOUSE/Gun_Battle_Started", &v) && v == 1 && played_count == 0,
+          "an event that starts here is shared, with this player's slot, and not played again here");
+    /* the other player presses the autopsy room's button */
+    mp_world_set(&other, MP_W_INT, "01_HOUSE/nElectrocuting", 2);
+    frames(&other, &now, 10);
+    CHECK(played_count == 1 && !strcmp(played[0], mpg_events[1].script), "an event of another game is played here");
+    globals[1] = 0;   /* the script ends */
+    frames(&other, &now, 20);
+    CHECK(played_count == 1, "and played once");
+    /* the other player puts the crystal in and opens the gate before this game has heard of either */
+    mp_world_set(&other, MP_W_INT, "01_HOUSE/Yithian_Cutscene_Skip", 2);
+    mp_world_set(&other, MP_W_INT, "01_HOUSE/Crystal_Inserted", 2);
+    frames(&other, &now, 20);
+    CHECK(played_count == 3 && !strcmp(played[1], mpg_events[3].script) && !strcmp(played[2], mpg_events[4].script),
+          "the crystal goes in here before the gate opens");
+    /* the Yith door: opened in the other game, then closed here */
+    mp_world_set(&other, MP_W_INT, "01_HOUSE/Yith_Door_Status", 1);
+    frames(&other, &now, 10);
+    CHECK(played_count == 4 && globals[2] == 1, "a switch turned in another game is turned here");
+    frames(&other, &now, 80);
+    CHECK(played_count == 4, "and once");
+    globals[2] = 0;
+    frames(&other, &now, 10);
+    CHECK(played_count == 4 && mp_world_value(&other, MP_W_INT, "01_HOUSE/Yith_Door_Status", &v) && v == 0,
+          "a switch turned here goes to the others");
+    mp_close(&other);
+    mpg_end();
+}
+
 /* frames in which the other player is at s */
 static void frames_seen(MpNet *other, MpState *s, uint32_t *now, int count)
 {
@@ -1239,7 +1341,7 @@ static void test_level_unload(void)
     static MpNet other;
     MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move,
                       g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, g_door,
-                      g_lock, NULL, g_hide, NULL, NULL, NULL, NULL, g_find, NULL };
+                      g_lock, NULL, g_hide, NULL, NULL, NULL, NULL, g_find, NULL, NULL, NULL };
     MpConfig hc = config(MP_HOST, 39861, "Host"), jc = config(MP_JOIN, 39861, "Guest");
     uint32_t now = 200000;
     MpState s;
@@ -1582,6 +1684,7 @@ int main(void)
     test_game();
     test_world_game();
     test_world_doors();
+    test_world_events();
     test_catchup();
     test_catchup_any();
     test_join_wait();

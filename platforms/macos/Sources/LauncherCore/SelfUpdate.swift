@@ -28,7 +28,7 @@ public enum SelfUpdate {
     /// The new app makes this file once it started: set for it by the script.
     public static let startedVariable = "DCOTE_UPDATE_STARTED"
     /// How long the script waits for the new version to start before it puts the old one back.
-    static let startSeconds = 120
+    public static let startSeconds = 120
 
     // ---- 1 ----
 

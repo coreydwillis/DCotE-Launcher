@@ -337,9 +337,20 @@ static int models, adds, activations, moves, teleports, started;
 static float last_point[3];
 static uint32_t menu_shown, input_paused, app_active = 1;
 static int wakes;
+/* the navigation meshes (#226): MPG_NAV_MESHES holds nav_list_at (0: none, nothing checked), which points to
+ * nav_list (data at +0, count at +0xC); the data at NAV_DATA is nav_meshes */
+#define NAV_LIST 0x00960000u
+#define NAV_DATA 0x00960100u
+static uint32_t nav_list_at, nav_list[4], nav_meshes[4];
 
 static uint8_t *addr(uint32_t a)
 {
+    if (a == MPG_NAV_MESHES)
+        return (uint8_t *)&nav_list_at;
+    if (a >= NAV_LIST && a < NAV_LIST + sizeof nav_list)
+        return (uint8_t *)nav_list + (a - NAV_LIST);
+    if (a >= NAV_DATA && a < NAV_DATA + sizeof nav_meshes)
+        return (uint8_t *)nav_meshes + (a - NAV_DATA);
     if (a == MPG_MENU_SHOWN)
         return (uint8_t *)&menu_shown;
     if (a == MPG_APP_ACTIVE)
@@ -788,6 +799,57 @@ static void test_game(void)
         CHECK(mpg.remote[1].id >= 0 && mpg_position(mpg_find(mpg.remote[1].id), &at) && fabsf(at.x - s.pos.x) < 1 &&
               mpg.remote[1].tp_undone == 0, "once a teleport holds, the character is with its player again");
     }
+    /* the ground under the other player's character is taken away (#226): the game's AI would crash on it */
+    {
+        int before_adds = adds;
+        uint32_t c = mpg_find(mpg.remote[1].id), actor = g_rd32(g_rd32(c + MPG_CHAR_ACTOR));
+        nav_meshes[0] = nav_meshes[1] = 0x1234;
+        nav_list[0] = NAV_DATA;
+        nav_list[3] = 2;
+        nav_list_at = NAV_LIST;
+        g_wr32(actor + MPG_ACTOR_MESH, 1);
+        for (k = 0; k < 20; k++) {
+            now += 50;
+            s.time = now;
+            mp_update(&other, &s, now);
+            pause_ms(2);
+            mpg_frame(now);
+        }
+        CHECK(adds == before_adds && mpg_find(mpg.remote[1].id) == c,
+              "a character on a mesh the game has is left alone");
+        nav_meshes[1] = 0;   /* 01 House's stairs fall */
+        now += 50;
+        s.time = now;
+        mp_update(&other, &s, now);
+        pause_ms(2);
+        mpg_frame(now);
+        CHECK(mpg.remote[1].id < 0 && !(g_rd32(c) & 0xFF), "a character whose mesh is gone is taken out at once");
+        for (k = 0; k < 220; k++) {
+            now += 50;
+            s.time = now;
+            mp_update(&other, &s, now);
+            pause_ms(2);
+            mpg_frame(now);
+        }
+        CHECK(adds == before_adds + 1 && mpg.remote[1].id >= 0, "and made again where its player is");
+        c = mpg_find(mpg.remote[1].id);
+        g_wr32(g_rd32(g_rd32(c + MPG_CHAR_ACTOR)) + MPG_ACTOR_MESH, 0xFFFFFFFFu);
+        now += 50;
+        s.time = now;
+        mp_update(&other, &s, now);
+        pause_ms(2);
+        mpg_frame(now);
+        CHECK(mpg.remote[1].id < 0 && !(g_rd32(c) & 0xFF), "so is one on no mesh at all");
+        nav_list_at = 0;
+        nav_meshes[1] = 0x1234;
+        for (k = 0; k < 220; k++) {
+            now += 50;
+            s.time = now;
+            mp_update(&other, &s, now);
+            pause_ms(2);
+            mpg_frame(now);
+        }
+    }
     /* the other player quits */
     mp_close(&other);
     for (k = 0; k < 4; k++) {
@@ -1225,6 +1287,16 @@ static int g_global(const char *name, int32_t *value)
         }
     return 0;
 }
+/* static physics turned off by an event's lift (#227) */
+static char lifted[64];
+static int lift_count;
+static void g_lift(int type, const char *name)
+{
+    if (type == MPG_SCENE_STATIC) {
+        snprintf(lifted, sizeof lifted, "%s", name);
+        lift_count++;
+    }
+}
 /* the stock script of an event: what it sets as it starts (the Yith door's turns it over) */
 static int g_event_script(const char *script)
 {
@@ -1232,7 +1304,7 @@ static int g_event_script(const char *script)
     if (played_count < 8)
         snprintf(played[played_count++], sizeof played[0], "%s", script);
     for (i = 0; i < MPG_EVENT_COUNT; i++)
-        if (!strcmp(script, mpg_events[i].script)) {
+        if (mpg_events[i].script && !strcmp(script, mpg_events[i].script)) {
             globals[i] = mpg_events[i].once ? 1 : !globals[i];
             return 1;
         }
@@ -1247,7 +1319,7 @@ static void test_world_events(void)
     static MpNet other;
     MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move,
                       g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, g_door,
-                      g_lock, NULL, g_hide, g_event_script, NULL, NULL, NULL, g_find, NULL, g_global, NULL, NULL };
+                      g_lock, NULL, g_hide, g_event_script, NULL, g_lift, NULL, g_find, NULL, g_global, NULL, NULL };
     MpConfig hc = config(MP_HOST, 39851, "Host"), jc = config(MP_JOIN, 39851, "Guest");
     uint32_t now = 95000;
     int32_t v;
@@ -1259,6 +1331,7 @@ static void test_world_events(void)
     for (i = 0; i < MPG_EVENT_COUNT; i++)
         globals[i] = -1;
     played_count = 0;
+    lift_count = 0;
     menu_shown = 0;
     input_paused = 0;
     mpg_begin(&ops, &hc);
@@ -1284,26 +1357,39 @@ static void test_world_events(void)
     /* the other player presses the autopsy room's button */
     mp_world_set(&other, MP_W_INT, "01_HOUSE/nElectrocuting", 2);
     frames(&other, &now, 10);
-    CHECK(played_count == 1 && !strcmp(played[0], mpg_events[1].script), "an event of another game is played here");
-    globals[1] = 0;   /* the script ends */
+    CHECK(played_count == 1 && !strcmp(played[0], mpg_events[2].script), "an event of another game is played here");
+    globals[2] = 0;   /* the script ends */
     frames(&other, &now, 20);
     CHECK(played_count == 1, "and played once");
     /* the other player puts the crystal in and opens the gate before this game has heard of either */
     mp_world_set(&other, MP_W_INT, "01_HOUSE/Yithian_Cutscene_Skip", 2);
     mp_world_set(&other, MP_W_INT, "01_HOUSE/Crystal_Inserted", 2);
     frames(&other, &now, 20);
-    CHECK(played_count == 3 && !strcmp(played[1], mpg_events[3].script) && !strcmp(played[2], mpg_events[4].script),
+    CHECK(played_count == 3 && !strcmp(played[1], mpg_events[4].script) && !strcmp(played[2], mpg_events[5].script),
           "the crystal goes in here before the gate opens");
     /* the Yith door: opened in the other game, then closed here */
     mp_world_set(&other, MP_W_INT, "01_HOUSE/Yith_Door_Status", 1);
     frames(&other, &now, 10);
-    CHECK(played_count == 4 && globals[2] == 1, "a switch turned in another game is turned here");
+    CHECK(played_count == 4 && globals[3] == 1, "a switch turned in another game is turned here");
     frames(&other, &now, 80);
     CHECK(played_count == 4, "and once");
-    globals[2] = 0;
+    globals[3] = 0;
     frames(&other, &now, 10);
     CHECK(played_count == 4 && mp_world_value(&other, MP_W_INT, "01_HOUSE/Yith_Door_Status", &v) && v == 0,
           "a switch turned here goes to the others");
+    /* the policeman's instructions play in the other game (#227) */
+    CHECK(lift_count == 0, "no barrier is lifted before the policeman talks anywhere");
+    mp_world_set(&other, MP_W_INT, "01_HOUSE/Disable_Police1Action", 2);
+    frames(&other, &now, 10);
+    CHECK(lift_count == 1 && !strcmp(lifted, "SP_TOP_STEPS_01") && played_count == 4,
+          "the policeman's talk in another game lifts the top steps barrier here, with no cutscene");
+    frames(&other, &now, 40);
+    CHECK(lift_count == 1, "and lifts it once");
+    globals[1] = 1;
+    frames(&other, &now, 10);
+    globals[1] = 0;
+    frames(&other, &now, 10);
+    CHECK(lift_count == 1 && played_count == 4, "the policeman talking here afterwards changes nothing");
     mp_close(&other);
     mpg_end();
 }

@@ -115,12 +115,10 @@ namespace CoCHD
             btnLaunch.Visible = false;
             btnLaunch.Click += (o, e) =>
             {
-                // Explorer starts it, as a double-click does, so the launcher and the game it starts don't run with
-                // this setup's admin rights after a setup that asked for them (#184)
-                if (Installer.IsElevated())
-                    using (Process.Start(new ProcessStartInfo(WindowsFiles.Explorer, "\"" + Path.Combine(Dir, Game.LauncherExe) + "\"") { UseShellExecute = false })) { }
-                else
-                    using (Process.Start(new ProcessStartInfo(Path.Combine(Dir, Game.LauncherExe)) { WorkingDirectory = Path.Combine(Dir, Game.EngineDir) })) { }
+                // Explorer starts it, as a double-click does, whether or not this setup asked for admin rights: the
+                // launcher right after an update runs as it does when opened from the Start menu, and so does every
+                // game it starts (#184)
+                using (Process.Start(new ProcessStartInfo(WindowsFiles.Explorer, "\"" + Path.Combine(Dir, Game.LauncherExe) + "\"") { UseShellExecute = false })) { }
                 Close();
             };
             bottom.Controls.AddRange(new Control[] { btnClose, btnInstall, btnLaunch });

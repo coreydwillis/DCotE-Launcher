@@ -28,7 +28,7 @@ Known limits:
 - Everyone starts on the same spot, so at first the others stand where you stand.
 - Cutscenes and level scripts run on each computer. They start together, but a cutscene one player skips still plays for the others.
 - In a session the level's animation pools (`StaticPools`) get 40 more places. 01 House's 96 ran out in the hatch scene with another player's character in the level, and the game crashed.
-- On Windows, Play, Host and Join start the game the same way, through the Windows shell (since 0.6.9; before, Host and Join started it directly and could get the original game after an update, #184). If the game opens its window and `CoCHD.asi` isn't running in it, the launcher closes it and starts it once more, and says so if the fixes still don't run.
+- On Windows, Play, Host and Join start the game the same way, through the Windows shell (since 0.6.9; before, Host and Join started it directly and could get the original game after an update, #184). If the game opens its window and `CoCHD.asi` isn't running in it, the launcher closes it and starts it once more, from Explorer as a double-click does (since 0.6.10), and says so if the fixes still don't run.
 - Every start on Windows writes `Engine\launcher-start.log`: who started the launcher and with what rights, the hook's files, Windows' copies of game files (VirtualStore), compatibility settings, whether the fixes ran, the DLLs the game loaded and whether it read the session.
 - The first time a computer hosts, Windows asks to let the game through its firewall and macOS asks to allow incoming connections. Allow it, or nobody can join.
 - On macOS 15 and later, the first Join asks to let the launcher find devices on the local network. Click **Allow**, then **Join** again. A new launcher version can ask again, because the app isn't signed by Apple.
@@ -97,7 +97,7 @@ Not shared yet: script globals, triggers and use points, a character's health, a
 
 ### Status and Next Steps
 
-Last updated with Launcher 0.6.9 and DCotE Recomp 1.6.0-22, protocol version 7.
+Last updated with Launcher 0.6.10 and DCotE Recomp 1.6.0-23, protocol version 7.
 
 0.6.5 uses protocol 7 on all platforms, so every player needs 0.6.5 or later; 0.6.6 to 0.6.9 keep it. Any player, host or guest, can select **Teleport to Player** on the Multiplayer page or press **F10** in the game (`mpg_catchup_target` in `mp_game.h`). The game uses a recently occupied position of another player and skips a player who is falling or hasn't been heard from for over a second. With more than two players, each use goes on to the next player in slot order. The back door and hatch use shared one-time events. The receiving game runs the matching stock scene script. At the hatch it also plays the stair animation and disables the old stair collision without applying the original force to the guest.
 
@@ -115,7 +115,7 @@ Door locks synchronize separately from door movement. The runtime applies the la
 | A player joins or leaves, the host stops answering | Since 0.6.7 the game says so on the screen for 6 seconds (`mpg_players` in `mp_game.h`, #197). Checked with game copies only |
 | The first door in 01 House | Works between two real computers: once it closes, the player left outside is teleported through (#189) |
 | The hatch scene in 01 House | No longer crashes (real computers). The closing hatch shuts out the player left above (#189) |
-| The level after 01 House | Crashed the game until 0.6.8: the other player's character was made with 01 House's startup script. Since 0.6.8 the game's level file opens (`mpg_level_file` in `mp_game.h`) say which level loads, and a level without a character for other players gets none (#201). Players don't see each other there yet |
+| The level after 01 House | Crashed the game until 0.6.8: the other player's character was made with 01 House's startup script. Since 0.6.8 the game's level file opens (`mpg_level_file` in `mp_game.h`) say which level loads, and a level without a character for other players gets none (#201). Players don't see each other there yet. The game keeps the player's character while it loads the next level, so until 0.6.10 the level change went unnoticed: the freed level's doors were shared as closed and its pickups as taken, and the character was made again with 01 House's script, which crashed the next level. Since 0.6.10 (`mpg_check_level`, `mpg_objects_changed`) the next level's file opening, the level's objects going away, a freed door or four changes at once mean the level is going away: nothing is shared and nobody appears until the next level is there |
 | Linux in a real session, 3 or 4 players, over the internet | Not tried |
 
 Open work, in the order it should be picked up:

@@ -1759,7 +1759,11 @@ namespace CoCHD
                     catch (System.ComponentModel.Win32Exception) { }
                     if (multiplayer && session != null)
                         WriteMultiplayerSession(session);
-                    game = StartGame();
+                    // started again from Explorer, as a double-click does: nothing of this launcher's process (its
+                    // rights, environment or DLL search) can reach the game this time (#184)
+                    if (!check.Steam)
+                        log.Append("\r\nStarting the game again through Explorer, as a double-click does\r\n");
+                    game = check.Steam ? StartGame() : StartGameFromExplorer();
                     launchTime = Stopwatch.StartNew();
                     loadedModules = new string[0];
                     shown = WaitForWindow(game, ref loadedModules);
@@ -1798,6 +1802,28 @@ namespace CoCHD
                 WorkingDirectory = Path.Combine(dir, Game.EngineDir),
                 UseShellExecute = !check.Steam
             });
+        }
+
+        /// <summary>
+        /// Starts the game as a double-click in Explorer does, and finds its process: a new CoCMainWin32.exe within
+        /// 15 seconds, or null. Explorer, not this launcher, is then the game's parent (#184).
+        /// </summary>
+        Process StartGameFromExplorer()
+        {
+            var exe = Path.Combine(dir, Game.Exe);
+            var name = Path.GetFileNameWithoutExtension(exe);
+            var before = new HashSet<int>(Process.GetProcessesByName(name).Select(p => p.Id));
+            using (Process.Start(new ProcessStartInfo(WindowsFiles.Explorer, "\"" + exe + "\"") { UseShellExecute = false })) { }
+            var until = DateTime.Now.AddSeconds(15);
+            while (DateTime.Now < until)
+            {
+                foreach (var p in Process.GetProcessesByName(name))
+                    if (!before.Contains(p.Id))
+                        return p;
+                Application.DoEvents();
+                System.Threading.Thread.Sleep(100);
+            }
+            return null;
         }
 
         // ---- while the game runs ----------------------------------------------------------------
@@ -1954,9 +1980,16 @@ namespace CoCHD
             catch (Exception) { }
             log.Append("Launcher has admin rights: ").Append(admin ? "yes" : "no").Append("\r\n");
             log.Append("Launcher command line: ").Append(Environment.CommandLine).Append("\r\n");
-            var layer = Environment.GetEnvironmentVariable("__COMPAT_LAYER");
-            if (!string.IsNullOrEmpty(layer))
-                log.Append("__COMPAT_LAYER: ").Append(layer).Append("\r\n");
+            log.Append("Compatibility layers passed to the launcher (__COMPAT_LAYER, not passed on to the game): ").Append(
+                Program.InheritedCompatLayer.Length > 0 ? Program.InheritedCompatLayer : "none").Append("\r\n");
+            var dllFolder = NativeMethods.DllDirectory();
+            log.Append("Launcher's DLL folder (SetDllDirectory): ").Append(dllFolder.Length > 0 ? dllFolder : "none").Append("\r\n");
+            try
+            {
+                using (var me = Process.GetCurrentProcess())
+                    log.Append("Launcher's DLL policy: ").Append(NativeMethods.ImageLoadPolicy(me.Id)).Append("\r\n");
+            }
+            catch (Exception) { }
             log.Append("Started ").Append(check.Steam ? "directly (Steam)" : "through the Windows shell").Append("\r\n");
             bool writable = false;
             try
@@ -2018,6 +2051,18 @@ namespace CoCHD
                 hook == Hook.NotLoaded ? "NOT loaded" : "could not be checked").Append("\r\n");
             if (game.HasExited)
                 log.Append("Exit code: ").Append(game.ExitCode).Append("\r\n");
+            else
+                log.Append("Game's DLL policy: ").Append(NativeMethods.ImageLoadPolicy(game.Id)).Append("\r\n");
+            // the game's own dinput8.dll loads the fixes, and d3dx9_28.dll is the game's too: from System32, the game
+            // looked in Windows' folder before its own (#184)
+            foreach (var dll in new[] { @"\dinput8.dll", @"\d3dx9_28.dll" })
+            {
+                var found = loadedModules.Where(m => m.EndsWith(dll, StringComparison.OrdinalIgnoreCase)).ToArray();
+                if (loadedModules.Length > 0)
+                    log.Append(dll.Substring(1)).Append(": ").Append(found.Length == 0 ? "not loaded" : string.Join(", ", found)).Append(
+                        found.Any(m => m.StartsWith(Path.Combine(dir, Game.EngineDir), StringComparison.OrdinalIgnoreCase)) ? " (the game's own)" :
+                        found.Length > 0 ? " (NOT the game's own)" : "").Append("\r\n");
+            }
             log.Append("Game modules:\r\n");
             if (loadedModules.Length == 0)
                 log.Append("  none could be read\r\n");

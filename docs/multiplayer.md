@@ -92,6 +92,8 @@ Pickups in the level (type `0x12`, found by name with `0x4FA810` on `0x4FD170`) 
 
 Since 0.6.11 (protocol 9, #200) the late events of 01 House are shared through the globals their scripts set: the yard gun battle and its slow motion (`Gun_Battle_Started`, `Corner_Cultist_Run.hfs`), the autopsy room button (`nElectrocuting`), the Yithian door (`Yith_Door_Status`, a switch), the crystal (`Crystal_Inserted`) and the gate with its cutscene (`Yithian_Cutscene_Skip`, which first brings the player to the one who opened it). A game that sees one of these globals change shares it; a game that sees another player's event plays the same script, one script a turn, in table order, and only while its player is in the level, alive and not in a menu. The game's own script then sets the global, so it isn't sent back. A switch that was turned here is left alone for 3 seconds. More events are a line each in `mpg_events`.
 
+Since 0.6.11 (protocol 9, #202) the host chooses the difficulty on the Multiplayer page. The session file gives it as `difficulty=1` to `4` (easy, normal, hard, mythos, as the main menu's difficulty screen counts them), the host's `MSG_WELCOME` gives it to every player who joins, and each game puts it where that screen does, `+0x668` of the object `0x4B1B80` returns (`D_GetDifficultyLevel` reads it there), before the session's level starts. `GeneralPreLevelSetup.hfs` and `AISetup.hfs` read it as each level starts: the player's health loss (0.3, 0.5, 0.7, 1) and the enemies' accuracy.
+
 Not shared yet: other script globals, triggers and use points, a character's health, a death played by a script without `CoCCharacterDeath` (some story deaths), and the player's own death. Each is a new type in the same table: a way to see it in the game and a way to make it happen.
 
 ### Testing
@@ -133,6 +135,8 @@ Open work, in the order it should be picked up:
 | [#187](https://github.com/coreydwillis/DCotE-Launcher/issues/187) | Locked doors aren't shared | A new fact type next to Door in `mpg_world_doors` |
 | [#188](https://github.com/coreydwillis/DCotE-Launcher/issues/188) | Picked-up items: 0.6.5 hides a taken pickup for everyone | A two-player check; giving the item to every player would need the inventory call |
 | [#190](https://github.com/coreydwillis/DCotE-Launcher/issues/190) | macOS and Linux don't show the waiting line yet | `notice` in `CoC-Recomp/multiplayer.c` is `NULL`: draw the text in the runtime's Present |
+| [#203](https://github.com/coreydwillis/DCotE-Launcher/issues/203) | More enemies in co-op | The level scripts' `AddCharacter` calls; `GS_nMaxNumCharactersActiveAtOnce` (8) in `AISetup.hfs` |
+| [#204](https://github.com/coreydwillis/DCotE-Launcher/issues/204) | Friendly fire that hurts, with a host switch | The other player's stand-in is a police character: what a hit does to it, and `PlayerApplyDamage` to send the hit to that player |
 | [#186](https://github.com/coreydwillis/DCotE-Launcher/issues/186) | Jumping, crouching and other moves aren't shown | New flags in `MpState` (a new protocol version) |
 
 The wider plan (modes, maps, servers) is in #162, and the launcher page in #163.

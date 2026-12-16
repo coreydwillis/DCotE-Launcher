@@ -13,13 +13,16 @@ enum Recomp {
     /// straight into 01 House, hosting or joining. See docs/multiplayer.md.
     static let multiplayerPort = 39741
 
-    static func multiplayerSession(role: String, name: String, address: String) -> String {
+    /// difficulty: the host's, 1 easy to 4 mythos; players who join get it from the host.
+    static func multiplayerSession(role: String, name: String, address: String, difficulty: Int = 2) -> String {
         var clean = String(name.trimmingCharacters(in: .whitespaces).unicodeScalars
             .filter { (32...126).contains($0.value) && $0 != "=" }.map(Character.init).prefix(23))
         if clean.isEmpty { clean = "Player" }
         var lines = ["role=\(role)"]
         if role == "join" { lines.append("address=\(address)") }
-        lines += ["port=\(multiplayerPort)", "name=\(clean)", "level=01_HOUSE", "created=\(Int(Date().timeIntervalSince1970))"]
+        lines += ["port=\(multiplayerPort)", "name=\(clean)", "level=01_HOUSE"]
+        if role == "host" { lines.append("difficulty=\((1...4).contains(difficulty) ? difficulty : 2)") }
+        lines.append("created=\(Int(Date().timeIntervalSince1970))")
         return lines.joined(separator: "\n") + "\n"
     }
 

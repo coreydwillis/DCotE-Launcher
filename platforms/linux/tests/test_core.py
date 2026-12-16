@@ -772,6 +772,18 @@ class HostCheck(unittest.TestCase):
         self.assertIsNotNone(tools.check_host("no-such-host.invalid", seconds=0.5)[0])
 
 
+class SessionTests(unittest.TestCase):
+    """The session file: only the host gives a difficulty, and only 1 to 4 (#202)."""
+
+    def test_difficulty(self):
+        host = tools.multiplayer_session("host", "Ann", difficulty=3).splitlines()
+        self.assertIn("difficulty=3", host)
+        self.assertIn("difficulty=2", tools.multiplayer_session("host", "Ann", difficulty=9).splitlines())
+        guest = tools.multiplayer_session("join", "Bo", "10.0.0.2", 4)
+        self.assertNotIn("difficulty", guest)
+        self.assertIn("address=10.0.0.2", guest.splitlines())
+
+
 class CatchUpTests(unittest.TestCase):
     """Teleport to Player writes the request the game reads; the host can use it as well as a guest."""
 

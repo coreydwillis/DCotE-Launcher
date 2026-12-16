@@ -480,8 +480,13 @@ def _multiplayer(page: Page):
     name.set_text(prefs.get("name") or GLib.get_user_name())
     address = Adw.EntryRow(title="Host Address")
     address.set_text(prefs.get("address", ""))
-    host = button("Host", lambda: win.start_multiplayer("host", name.get_text(), address.get_text()), style="suggested-action")
-    join = button("Join", lambda: win.start_multiplayer("join", name.get_text(), address.get_text()))
+    difficulty = Adw.ComboRow(title="Difficulty", subtitle="When you host: everyone plays at this difficulty. Players who join get the host's.",
+                              model=Gtk.StringList.new(["Easy", "Normal", "Hard", "Mythos"]))
+    saved = prefs.get("difficulty", "2")
+    difficulty.set_selected(int(saved) - 1 if saved in ("1", "2", "3", "4") else 1)
+    host = button("Host", lambda: win.start_multiplayer("host", name.get_text(), address.get_text(), difficulty.get_selected() + 1),
+                  style="suggested-action")
+    join = button("Join", lambda: win.start_multiplayer("join", name.get_text(), address.get_text(), difficulty.get_selected() + 1))
     def catch_up():
         try:
             tools.request_catchup(win.game_dir)
@@ -493,7 +498,7 @@ def _multiplayer(page: Page):
     page.add(group("", "Up to 4 players, on a local network or over the internet. Everyone starts in 01 House and sees the "
                        "others walk around. Doors, deaths and selected story items are shared."
                        " After Host, the game waits at its main menu until another player joins, then both go into 01 House together: don't choose anything in the menu."),
-             group("", "", name, address),
+             group("", "", name, address, difficulty),
              group("", "", action("Play Together", (f"Your address: {', '.join(mine)}. " if mine else "")
                                   + f"Hosting uses UDP port {tools.MULTIPLAYER_PORT}: a firewall must let it in.", join, host),
                    action("Catch Up", "Go to where another player is, such as past a door that closed behind you. Or press F10 "

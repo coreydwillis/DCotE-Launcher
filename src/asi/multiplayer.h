@@ -164,6 +164,15 @@ static int mp_global_int(const char *name, int32_t *value)
     return ((MpGetInt_t)0x00488F00)((void *)scripts, NULL, name, value, 0) != 0;
 }
 
+/* The difficulty (1 easy to 4 mythos) where the main menu's difficulty screen puts it: +0x668 of the object
+   0x4B1B80 returns (D_GetDifficultyLevel reads it there). */
+static void mp_set_difficulty(int level)
+{
+    uint32_t settings = (uint32_t)((MpGame_t)0x004B1B80)();
+    if (settings && !IsBadWritePtr((void *)(settings + 0x668), 4))
+        *(int32_t *)(settings + 0x668) = level;
+}
+
 static int mp_catchup_pressed(void)
 {
     return GetForegroundWindow() == *(HWND *)0x006C8044 && (GetAsyncKeyState(VK_F10) & 0x8000) != 0;
@@ -310,6 +319,7 @@ static void mp_start(void)
     ops.find_object = mp_find_object;
     ops.notice = mp_notice;
     ops.global_int = mp_global_int;
+    ops.set_difficulty = mp_set_difficulty;
     ops.start_level = mp_start_level;
     ops.log = mp_log;
     ops.fail = mp_fail;

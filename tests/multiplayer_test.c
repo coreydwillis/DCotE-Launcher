@@ -679,6 +679,42 @@ static void test_game(void)
         mpg_frame(now);
     }
     CHECK(adds == 5 && !strcmp(mpg.level_now, "01_HOUSE"), "a new start of the level without its file keeps the level");
+    /* the next level, together (#201): the other player went on to a level, and this game follows after a while */
+    {
+        int before = started;
+        int32_t v;
+        CHECK(mp_world_value(&mpg.net, MP_W_LEVEL, "02_STREETS_ONE", &v) && v == mpg.net.slot + 1,
+              "a level this player went on to is shared");
+        mp_world_set(&other, MP_W_LEVEL, "01_HOUSE", other.slot + 1);
+        mp_world_set(&other, MP_W_LEVEL, "03_MARSH", other.slot + 1);
+        for (k = 0; k < 100; k++) {
+            now += 50;
+            s.time = now;
+            mp_update(&other, &s, now);
+            pause_ms(2);
+            mpg_frame(now);
+        }
+        CHECK(mp_world_value(&mpg.net, MP_W_LEVEL, "03_MARSH", &v) && v == other.slot + 1 && started == before,
+              "the other player's next level comes here, and this game doesn't go there at once");
+        for (k = 0; k < 300; k++) {
+            now += 50;
+            s.time = now;
+            mp_update(&other, &s, now);
+            pause_ms(1);
+            mpg_frame(now);
+        }
+        CHECK(started == before + 100, "after a while it goes there, once, and never back to a level it has been in");
+        mpg_level_file("..\\Scripts\\01_house.bat");   /* the game didn't go there (as g_start does) */
+        mpg_new_level();
+        for (k = 0; k < 400; k++) {
+            now += 50;
+            s.time = now;
+            mp_update(&other, &s, now);
+            pause_ms(1);
+            mpg_frame(now);
+        }
+        CHECK(started == before + 100 && adds > 5, "it isn't asked twice");
+    }
     /* the other player goes down 01 House's hatch, and the game puts the character back upstairs after every teleport
      * (#199): no teleport ten times a second, the character is made again where its player is */
     {

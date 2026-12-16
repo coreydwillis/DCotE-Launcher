@@ -49,7 +49,7 @@ def dcotemod() -> Path:
 
 
 MULTIPLAYER_PORT = 39741
-MULTIPLAYER_PROTOCOL = 8   # MP_VERSION in DCoTE Recomp's mp_net.h
+MULTIPLAYER_PROTOCOL = 9   # MP_VERSION in DCoTE Recomp's mp_net.h
 
 
 def _engine(folder: Path) -> Path:
@@ -136,9 +136,10 @@ def check_host(address: str, port: int = MULTIPLAYER_PORT, seconds: float = 3.0)
                 if d[16] == 1:
                     return f"The game at {address} is full: 4 players already.", None
                 return f"The host at {address} refused to play together.", None
-            if d[4] == MULTIPLAYER_PROTOCOL and d[5] == 8 and len(d) == 16 + 1 + 24:
-                level = d[17:].split(b"\0")[0].decode("ascii", "replace")
-                return None, f"{d[16]} {'player' if d[16] == 1 else 'players'} in {level}"
+            if d[4] == MULTIPLAYER_PROTOCOL and d[5] == 8 and len(d) == 16 + 1 + 24 + 1:
+                level = d[17:41].split(b"\0")[0].decode("ascii", "replace")
+                on = f", on {('Easy', 'Normal', 'Hard', 'Mythos')[d[41] - 1]}" if 1 <= d[41] <= 4 else ""
+                return None, f"{d[16]} {'player' if d[16] == 1 else 'players'} in {level}{on}"
     return (f"No answer from a host at {address}. Check that the host has clicked Host and its game is running, that the "
             f"address is right, that everyone has this version of the launcher, and that the host's firewall lets the game "
             f"use UDP port {port}. Over the internet, the host forwards that port, or both use a VPN such as Tailscale."), None

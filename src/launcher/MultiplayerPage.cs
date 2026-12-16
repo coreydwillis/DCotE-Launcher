@@ -180,10 +180,12 @@ namespace CoCHD
                     if (d[5] == 3 && d.Length == 17)
                         return d[16] == 3 ? "The host at " + address + " has another version of the launcher. Every player needs the same version."
                              : d[16] == 1 ? "The game at " + address + " is full: 4 players already." : "The host at " + address + " refused to play together.";
-                    if (d[4] == MultiplayerProtocol && d[5] == 8 && d.Length == 16 + 1 + 24)
+                    if (d[4] == MultiplayerProtocol && d[5] == 8 && d.Length == 16 + 1 + 24 + 1)
                     {
                         string level = Encoding.ASCII.GetString(d, 17, 24).TrimEnd('\0');
-                        answer = d[16] + (d[16] == 1 ? " player" : " players") + " in " + level;
+                        string[] difficulties = { "", "Easy", "Normal", "Hard", "Mythos" };
+                        answer = d[16] + (d[16] == 1 ? " player" : " players") + " in " + level +
+                                 (d[41] >= 1 && d[41] <= 4 ? ", on " + difficulties[d[41]] : "");
                         return null;
                     }
                 }

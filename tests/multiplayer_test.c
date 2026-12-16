@@ -221,10 +221,10 @@ static void test_bad_datagrams(void)
             pause_ms(5);
             mp_update(&host, NULL, now += 10);
             while (!pong && (got = try_recv(s, d, sizeof d)) >= 0)
-                pong = got == MP_HEADER + 1 + MP_LEVEL && d[4] == MP_VERSION && d[5] == MSG_PONG && d[MP_HEADER] == players &&
-                       !memcmp(d + MP_HEADER + 1, "01_HOUSE", 9);
+                pong = got == MP_HEADER + 1 + MP_LEVEL + 1 && d[4] == MP_VERSION && d[5] == MSG_PONG && d[MP_HEADER] == players &&
+                       !memcmp(d + MP_HEADER + 1, "01_HOUSE", 9) && d[MP_HEADER + 1 + MP_LEVEL] == host.cfg.difficulty;
         }
-        CHECK(pong, "the host answers the launcher's check with its players and level");
+        CHECK(pong, "the host answers the launcher's check with its players, level and difficulty");
         CHECK(mp_players(&host) == players, "and the check doesn't join");
         p[4] = MP_VERSION + 1;
         sendto(s, (const char *)p, (int)sizeof p, 0, (struct sockaddr *)&to, sizeof to);

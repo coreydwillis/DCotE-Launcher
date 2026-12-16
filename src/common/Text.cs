@@ -5,7 +5,7 @@ namespace CoCHD
 {
     static class Version
     {
-        public const string Text = "0.6.8";
+        public const string Text = "0.6.9";
     }
 
     /// <summary>The product's name and its web pages.</summary>
@@ -3101,6 +3101,13 @@ namespace CoCHD
                 "Impossible de lancer le jeu\u00A0: {0}",
                 "ゲームを起動できませんでした: {0}",
                 "Hru se nepodařilo spustit: {0}" } },
+            { "err_nohook", new[] {
+                "Das Spiel ist ohne die Fixes des Launchers gestartet (CoCHD.asi läuft nicht) und spielt sich wie das Originalspiel. Schließe das Spiel und klicke erneut auf Spielen.\n\nDetails zum Start stehen in Engine\\launcher-start.log.",
+                "The game started without the launcher's fixes (CoCHD.asi isn't running), so it plays as the original game. Close the game and press Play again.\n\nDetails of the start are in Engine\\launcher-start.log.",
+                "El juego se inició sin las correcciones del lanzador (CoCHD.asi no se está ejecutando), así que funciona como el juego original. Cierra el juego y pulsa Jugar de nuevo.\n\nLos detalles del inicio están en Engine\\launcher-start.log.",
+                "Le jeu a démarré sans les correctifs du lanceur (CoCHD.asi ne tourne pas) et se joue donc comme le jeu d'origine. Fermez le jeu et cliquez de nouveau sur Jouer.\n\nLes détails du lancement sont dans Engine\\launcher-start.log.",
+                "ランチャーの修正なしでゲームが起動しました (CoCHD.asi が動作していません)。オリジナルのままで動作します。ゲームを閉じて、もう一度 [プレイ] を押してください。\n\n起動の詳細は Engine\\launcher-start.log にあります。",
+                "Hra se spustila bez oprav launcheru (CoCHD.asi neběží), takže se hraje jako původní hra. Zavři hru a znovu klikni na Hrát.\n\nPodrobnosti o spuštění jsou v Engine\\launcher-start.log." } },
             { "err_nogame", new[] {
                 "Call of Cthulhu: Dark Corners of the Earth (GOG oder Steam) wurde nicht gefunden.",
                 "Call of Cthulhu: Dark Corners of the Earth (GOG or Steam) was not found.",

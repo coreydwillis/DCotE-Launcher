@@ -115,7 +115,12 @@ namespace CoCHD
             btnLaunch.Visible = false;
             btnLaunch.Click += (o, e) =>
             {
-                Process.Start(new ProcessStartInfo(Path.Combine(Dir, Game.LauncherExe)) { WorkingDirectory = Path.Combine(Dir, Game.EngineDir) });
+                // Explorer starts it, as a double-click does, so the launcher and the game it starts don't run with
+                // this setup's admin rights after a setup that asked for them (#184)
+                if (Installer.IsElevated())
+                    using (Process.Start(new ProcessStartInfo(WindowsFiles.Explorer, "\"" + Path.Combine(Dir, Game.LauncherExe) + "\"") { UseShellExecute = false })) { }
+                else
+                    using (Process.Start(new ProcessStartInfo(Path.Combine(Dir, Game.LauncherExe)) { WorkingDirectory = Path.Combine(Dir, Game.EngineDir) })) { }
                 Close();
             };
             bottom.Controls.AddRange(new Control[] { btnClose, btnInstall, btnLaunch });

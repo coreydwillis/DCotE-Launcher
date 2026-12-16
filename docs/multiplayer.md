@@ -97,7 +97,7 @@ Not shared yet: script globals, triggers and use points, a character's health, a
 
 ### Status and Next Steps
 
-Last updated with Launcher 0.6.7 and DCotE Recomp 1.6.0-20, protocol version 7.
+Last updated with Launcher 0.6.7 and DCotE Recomp 1.6.0-21, protocol version 7.
 
 0.6.5 uses protocol 7 on all platforms, so every player needs 0.6.5 or later; 0.6.6 and 0.6.7 keep it. Any player, host or guest, can select **Teleport to Player** on the Multiplayer page or press **F10** in the game (`mpg_catchup_target` in `mp_game.h`). The game uses a recently occupied position of another player and skips a player who is falling or hasn't been heard from for over a second. With more than two players, each use goes on to the next player in slot order. The back door and hatch use shared one-time events. The receiving game runs the matching stock scene script. At the hatch it also plays the stair animation and disables the old stair collision without applying the original force to the guest.
 
@@ -111,7 +111,8 @@ Door locks synchronize separately from door movement. The runtime applies the la
 | Movement and where each player looks | Works between two real computers. Since 0.6.5 a standing player's character gets one stop order and then none, for the jitter in #185 (not yet checked in a real session) |
 | Doors that open and close | Works between two real computers |
 | Deaths | Checked with game copies and the test player only |
-| The host waits at the main menu for a player | Checked with game copies only. Since 0.6.6 Windows shows a line saying so (`ops.notice`, drawn by `draw_notice` in `cochd.c`); macOS and Linux don't draw it yet (#190) |
+| The host waits at the main menu for a player | Checked with game copies only. Since 0.6.6 Windows shows a line saying so (`ops.notice`, drawn by `draw_notice` in `cochd.c`). Since 0.6.7 (DCotE Recomp 1.6.0-21) macOS draws it too (`rt_cocoa_notice` in `cocoa32.m`), and Linux puts it in the window's title (#190) |
+| A player joins or leaves, the host stops answering | Since 0.6.7 the game says so on the screen for 6 seconds (`mpg_players` in `mp_game.h`, #197). Checked with game copies only |
 | The first door in 01 House | Works between two real computers: once it closes, the player left outside is teleported through (#189) |
 | The hatch scene in 01 House | No longer crashes (real computers). The closing hatch shuts out the player left above (#189) |
 | Linux in a real session, 3 or 4 players, over the internet | Not tried |

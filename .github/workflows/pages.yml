@@ -32,6 +32,7 @@ jobs:
           REPO: ${{ github.repository }}
           REF: ${{ github.ref_name }}
         run: |
+          sudo chown -R "$(id -u):$(id -g)" _site
           python3 - <<'PY'
           import os, posixpath, re
           from pathlib import Path

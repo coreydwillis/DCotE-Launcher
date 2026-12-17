@@ -49,7 +49,41 @@ def dcotemod() -> Path:
 
 
 MULTIPLAYER_PORT = 39741
-MULTIPLAYER_PROTOCOL = 10   # MP_VERSION in DCoTE Recomp's mp_net.h
+MULTIPLAYER_PROTOCOL = 11   # MP_VERSION in DCoTE Recomp's mp_net.h
+MULTIPLAYER_MODES = [
+    ("coop", "Co-op"),
+    ("deathmatch", "Deathmatch"),
+    ("tdm", "Team Deathmatch"),
+    ("elimination", "Elimination"),
+    ("relic_hunt", "Relic Hunt"),
+    ("relic_keeper", "Relic Keeper"),
+    ("zones", "Zones"),
+    ("contagion", "Contagion"),
+    ("hunted", "Hunted"),
+    ("tribute", "Tribute"),
+    ("bloodthirst", "Bloodthirst"),
+    ("raid", "Raid"),
+    ("last_stand", "Last Stand (Horde)"),
+    ("escape", "Escape from Innsmouth"),
+]
+MULTIPLAYER_MAPS = [
+    ("01_HOUSE", "01 House"),
+    ("02_STREETS_ONE", "02 Innsmouth Streets"),
+    ("04_JAIL_BREAK", "04 Jail Break"),
+    ("05_STREETS_THREE", "05 Streets Three"),
+    ("06_REFINERY", "06 Refinery"),
+    ("07_ESOTERIC_ORDER", "07 Esoteric Order"),
+    ("08_BOAT", "08 Urania Boat"),
+    ("10_AIR_FILLED_TUNNELS", "10 Air-Filled Tunnels"),
+]
+
+
+class HostInfo(NamedTuple):
+    answer: str
+    level: str
+    mode: str
+    allow_mods: bool
+    max_players: int
 
 
 def _engine(folder: Path) -> Path:
@@ -63,17 +97,23 @@ def _engine(folder: Path) -> Path:
 
 
 def multiplayer_session(role: str, name: str, address: str = "", difficulty: int = 2, friendly_fire: bool = False,
-                        coop_enemies: bool = False) -> str:
+                        coop_enemies: bool = False, level: str = "01_HOUSE", mode: str = "coop",
+                        allow_mods: bool = False, mods_active: bool = False) -> str:
     """The session file the game reads at its start (mp_game.h in DCoTE Recomp): it goes straight into the level.
-    difficulty: the host's, 1 easy to 4 mythos; players who join get it from the host. friendly_fire: the host's,
-    whether players' shots hurt each other. coop_enemies: the host's, whether each enemy comes twice."""
+    difficulty: the host's, 1 easy to 4 mythos; players who join get it from the host. allow_mods: when off,
+    everyone's mods are turned off while in multiplayer."""
     name = "".join(c for c in name.strip() if " " <= c <= "~" and c != "=")[:23] or "Player"
+    valid_modes = {m[0] for m in MULTIPLAYER_MODES}
+    mode = mode if mode in valid_modes else "coop"
+    level = level if re.fullmatch(r"[A-Z0-9_]{1,23}", level or "") else "01_HOUSE"
     lines = [f"role={role}"]
     if role == "join":
         lines.append(f"address={address}")
-    lines += [f"port={MULTIPLAYER_PORT}", f"name={name}", "level=01_HOUSE"]
+    lines += [f"port={MULTIPLAYER_PORT}", f"name={name}", f"level={level}", f"mode={mode}",
+              f"mods_active={1 if mods_active else 0}"]
     if role == "host":
         lines.append(f"difficulty={difficulty if difficulty in (1, 2, 3, 4) else 2}")
+        lines.append(f"allow_mods={1 if allow_mods else 0}")
         lines.append(f"friendly_fire={1 if friendly_fire else 0}")
         lines.append(f"coop_enemies={1 if coop_enemies else 0}")
     lines.append(f"created={int(time.time())}")
@@ -102,7 +142,7 @@ def multiplayer_status(folder: Path) -> dict:
 
 
 def check_host(address: str, port: int = MULTIPLAYER_PORT, seconds: float = 3.0):
-    """Before Join: asks the host whether it is there, with the PING of mp_net.h. (None, "N players in LEVEL") when it
+    """Before Join: asks the host whether it is there, with the PING of mp_net.h. (None, HostInfo) when it
     answered, else (why not, None), for the player."""
     import errno
     import select
@@ -138,12 +178,20 @@ def check_host(address: str, port: int = MULTIPLAYER_PORT, seconds: float = 3.0)
                 if d[16] == 3:
                     return f"The host at {address} has another version of the launcher. Every player needs the same version.", None
                 if d[16] == 1:
-                    return f"The game at {address} is full: 4 players already.", None
+                    return f"The game at {address} is full.", None
+                if d[16] == 5:
+                    return f"The host at {address} does not allow mods. Turn off mods and try again.", None
                 return f"The host at {address} refused to play together.", None
-            if d[4] == MULTIPLAYER_PROTOCOL and d[5] == 8 and len(d) == 16 + 1 + 24 + 1:
-                level = d[17:41].split(b"\0")[0].decode("ascii", "replace")
+            if d[4] == MULTIPLAYER_PROTOCOL and d[5] == 8 and len(d) == 16 + 1 + 24 + 4:
+                level = d[17:41].split(b"\0")[0].decode("ascii", "replace") or "01_HOUSE"
                 on = f", on {('Easy', 'Normal', 'Hard', 'Mythos')[d[41] - 1]}" if 1 <= d[41] <= 4 else ""
-                return None, f"{d[16]} {'player' if d[16] == 1 else 'players'} in {level}{on}"
+                allow_mods = bool(d[42] & 1)
+                mode_idx = d[43] if d[43] < len(MULTIPLAYER_MODES) else 0
+                mode_id, mode_label = MULTIPLAYER_MODES[mode_idx]
+                max_players = d[44] if d[44] > 0 else 8
+                mods_note = "mods allowed" if allow_mods else "mods off"
+                summary = f"{d[16]}/{max_players} {'player' if d[16] == 1 else 'players'} in {level} ({mode_label}, {mods_note}){on}"
+                return None, HostInfo(summary, level, mode_id, allow_mods, max_players)
     return (f"No answer from a host at {address}. Check that the host has clicked Host and its game is running, that the "
             f"address is right, that everyone has this version of the launcher, and that the host's firewall lets the game "
             f"use UDP port {port}. Over the internet, the host forwards that port, or both use a VPN such as Tailscale."), None

@@ -88,17 +88,31 @@ static void test_network(void)
     CHECK(mp_remote(&host, 1, now + 1000, &r) && fabsf(r.pos.x + 200) < 1, "the host sees a player's position");
     CHECK(!mp_remote(&a, 1, now, &r), "no position is given for this player itself");
 
-    /* a full game: 4 players, a fifth is refused */
-    hc = config(MP_JOIN, 39841, "Cid");
-    mp_open(&c, &hc, say);
-    hc = config(MP_JOIN, 39841, "Dee");
-    mp_open(&d, &hc, say);
-    run(nets, states, 5, &now, 10);
-    CHECK(c.slot == 3 && mp_players(&host) == 4, "a fourth player joins");
-    CHECK(d.slot < 0 && d.refused == REFUSE_FULL, "a fifth player is told the game is full");
+    /* a full game: MP_MAX_PLAYERS players, one more is refused */
+    {
+        static MpNet extra[MP_MAX_PLAYERS];
+        MpNet *all[MP_MAX_PLAYERS + 1];
+        MpState all_s[MP_MAX_PLAYERS + 1];
+        all[0] = &host; all[1] = &a; all[2] = &b;
+        for (i = 0; i < MP_MAX_PLAYERS + 1; i++)
+            all_s[i] = at((float)(i * 100), 0, now);
+        for (i = 3; i <= MP_MAX_PLAYERS; i++) {
+            char nm[16];
+            snprintf(nm, sizeof nm, "P%d", i);
+            hc = config(MP_JOIN, 39841, nm);
+            mp_open(&extra[i - 3], &hc, say);
+            all[i] = &extra[i - 3];
+        }
+        run(all, all_s, MP_MAX_PLAYERS + 1, &now, 15);
+        CHECK(extra[MP_MAX_PLAYERS - 4].slot == MP_MAX_PLAYERS - 1 && mp_players(&host) == MP_MAX_PLAYERS,
+              "up to MP_MAX_PLAYERS players join");
+        CHECK(extra[MP_MAX_PLAYERS - 3].slot < 0 && extra[MP_MAX_PLAYERS - 3].refused == REFUSE_FULL,
+              "one player past MP_MAX_PLAYERS is told the game is full");
+        for (i = 3; i <= MP_MAX_PLAYERS; i++)
+            mp_close(&extra[i - 3]);
+    }
 
     /* leaving, and going silent */
-    mp_close(&c);
     run(nets, states, 3, &now, 25);
     CHECK(!host.peers[3].used && !a.peers[3].used, "a player who quits is gone for everyone");
     run(nets, states, 2, &now, (int)(MP_TIMEOUT_MS / MP_STATE_MS) + 25);
@@ -114,7 +128,8 @@ static void test_network(void)
     CHECK(a.slot < 0 && !a.peers[0].used, "when the host quits, the players know");
     mp_close(&a);
     mp_close(&b);
-    mp_close(&d);
+    (void)c;
+    (void)d;
 
     hc = config(MP_HOST, 39842, "Host");
     mp_open(&host, &hc, say);
@@ -221,8 +236,9 @@ static void test_bad_datagrams(void)
             pause_ms(5);
             mp_update(&host, NULL, now += 10);
             while (!pong && (got = try_recv(s, d, sizeof d)) >= 0)
-                pong = got == MP_HEADER + 1 + MP_LEVEL + 1 && d[4] == MP_VERSION && d[5] == MSG_PONG && d[MP_HEADER] == players &&
-                       !memcmp(d + MP_HEADER + 1, "01_HOUSE", 9) && d[MP_HEADER + 1 + MP_LEVEL] == host.cfg.difficulty;
+                pong = got == MP_HEADER + 1 + MP_LEVEL + 4 && d[4] == MP_VERSION && d[5] == MSG_PONG && d[MP_HEADER] == players &&
+                       !memcmp(d + MP_HEADER + 1, "01_HOUSE", 9) && d[MP_HEADER + 1 + MP_LEVEL] == host.cfg.difficulty &&
+                       d[MP_HEADER + 1 + MP_LEVEL + 3] == MP_MAX_PLAYERS;
         }
         CHECK(pong, "the host answers the launcher's check with its players, level and difficulty");
         CHECK(mp_players(&host) == players, "and the check doesn't join");
@@ -2134,11 +2150,231 @@ static void test_catchup_any(void)
     CHECK(teleports == 0, "catch-up never uses the AI mover");
 }
 
+static void test_mods_policy(void)
+{
+    static MpNet host, modded, stock;
+    MpNet *nets[3] = { &host, &modded, &stock };
+    MpConfig hc = config(MP_HOST, 39871, "Host"), jc;
+    uint32_t now = 1000;
+    struct sockaddr_in to;
+    mp_socket s;
+    uint8_t p[MP_HEADER] = { 'D', 'C', 'M', 'P', MP_VERSION, MSG_PING, 0xFF }, d[128];
+    int got, tries, ok = 0;
+
+    hc.allow_mods = 0;
+    hc.mode = MP_MODE_DEATHMATCH;
+    mp_open(&host, &hc, say);
+    /* PONG advertises allow_mods=0 and mode=MP_MODE_DEATHMATCH */
+    s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    memset(&to, 0, sizeof to);
+    to.sin_family = AF_INET;
+    to.sin_port = htons(39871);
+    to.sin_addr.s_addr = htonl(0x7F000001);
+    sendto(s, (const char *)p, (int)sizeof p, 0, (struct sockaddr *)&to, sizeof to);
+    for (tries = 0; tries < 50 && !ok; tries++) {
+        pause_ms(5);
+        mp_update(&host, NULL, now += 10);
+        while (!ok && (got = try_recv(s, d, sizeof d)) >= 0)
+            ok = got == MP_HEADER + 1 + MP_LEVEL + 4 && d[5] == MSG_PONG &&
+                 (d[MP_HEADER + 1 + MP_LEVEL + 1] & 1) == 0 &&
+                 d[MP_HEADER + 1 + MP_LEVEL + 2] == MP_MODE_DEATHMATCH &&
+                 d[MP_HEADER + 1 + MP_LEVEL + 3] == MP_MAX_PLAYERS;
+    }
+    CHECK(ok, "PONG carries allow_mods=0, mode and max_players");
+    mp_close_socket(s);
+
+    jc = config(MP_JOIN, 39871, "Modded");
+    jc.mods_active = 1;
+    mp_open(&modded, &jc, say);
+    jc = config(MP_JOIN, 39871, "Stock");
+    jc.mods_active = 0;
+    mp_open(&stock, &jc, say);
+    run(nets, NULL, 3, &now, 10);
+    CHECK(modded.slot < 0 && modded.refused == REFUSE_MODS, "host with mods off refuses a modded client");
+    CHECK(stock.slot == 1 && stock.host_allow_mods == 0 && stock.host_mode == MP_MODE_DEATHMATCH,
+          "host with mods off accepts an unmodded client and shares mode");
+    mp_close(&host);
+    mp_close(&modded);
+    mp_close(&stock);
+
+    /* host with allow_mods=1 accepts modded clients */
+    hc.allow_mods = 1;
+    hc.port = 39872;
+    mp_open(&host, &hc, say);
+    jc = config(MP_JOIN, 39872, "Modded");
+    jc.mods_active = 1;
+    mp_open(&modded, &jc, say);
+    run(nets, NULL, 2, &now, 10);
+    CHECK(modded.slot == 1 && modded.host_allow_mods == 1, "host with mods allowed accepts a modded client");
+    mp_close(&host);
+    mp_close(&modded);
+}
+
+static void setup_mode_host(int mode, int score_limit, int time_limit, int lives)
+{
+    int i;
+    memset(&mpg, 0, sizeof mpg);
+    mpg.on = 1;
+    mpg.ops = (MpGameOps){ .rd32 = g_rd32, .rdf = g_rdf, .wrf = g_wrf, .point = MEM_BASE + MEM_SIZE,
+                           .create_model = g_model, .add_character = g_add,
+                           .activate = g_activate, .deactivate = g_deactivate, .teleport = g_teleport,
+                           .hurt_player = g_hurt, .notice = g_notice };
+    mpg.net.cfg = config(MP_HOST, 39875, "Host");
+    mpg.net.cfg.mode = mode;
+    mpg.net.cfg.score_limit = score_limit;
+    mpg.net.cfg.time_limit = time_limit;
+    mpg.net.cfg.lives = lives;
+    mpg.net.slot = 0;
+    mpg.net.peers[0].used = 1;
+    snprintf(mpg.net.peers[0].name, MP_NAME, "Host");
+    mpg.net.peers[1].used = 1;
+    snprintf(mpg.net.peers[1].name, MP_NAME, "Guest");
+    mpg.net.peers[1].states = 1;
+    mpg.net.peers[1].s[0] = at(500, 0, 2000);
+    mpg.net.peers[1].came = 2000;
+    mpg.level_since = 1;
+    snprintf(mpg.level_now, sizeof mpg.level_now, "01_HOUSE");
+    for (i = 0; i < MP_MAX_PLAYERS; i++)
+        mpg.remote[i].id = mpg.remote[i].ff_id = -1;
+    g_make(0, 1);
+    g_wr32(mpg_char(0) + MPG_CHAR_DEATH, MEM_BASE + 0x100);
+    g_wr32(MEM_BASE + 0x100, 0);
+}
+
+static void test_modes(void)
+{
+    MpVec origin = { 100, 100, 0 };
+    uint32_t now = 2000;
+
+    /* 1. Deathmatch: PvP always hittable, kill reaches score limit and wins */
+    setup_mode_host(MP_MODE_DEATHMATCH, 2, 300, 0);
+    CHECK(mpg_can_hit(1) == 1, "Deathmatch always allows PvP damage");
+    mpg_match_frame(mpg_char(0), origin, now);
+    CHECK(mpg_match_get("phase", 0) == 1, "Deathmatch round starts active");
+    mpg_match_set("kd/1", (1 << 8) | 1); /* slot 1 killed by slot 0 */
+    mpg_match_frame(mpg_char(0), origin, now += 1000);
+    CHECK(mpg_match_get("k/0", 0) == 1 && mpg_match_get("s/0", 0) == 1, "Deathmatch counts kills");
+    mpg_match_set("kd/1", (2 << 8) | 1);
+    mpg_match_frame(mpg_char(0), origin, now += 1000);
+    CHECK(mpg_match_get("phase", 0) == 2 && mpg_match_get("win", 0) == 1, "Deathmatch ends when score limit is reached");
+    CHECK(strstr(mpg.hud, "Host wins!") != NULL, "Deathmatch HUD announces the winner");
+
+    /* 2. Team Deathmatch: enemy team hittable, teammate protected when FF off, team score wins */
+    setup_mode_host(MP_MODE_TDM, 1, 300, 0);
+    mpg.net.peers[2].used = 1;
+    mpg.net.cfg.friendly_fire = 0;
+    CHECK(mpg_can_hit(1) == 1 && mpg_can_hit(2) == 0, "TDM allows hitting enemies and protects teammates when FF is off");
+    mpg_match_frame(mpg_char(0), origin, now = 2000);
+    mpg_match_set("kd/1", (1 << 8) | 1);
+    mpg_match_frame(mpg_char(0), origin, now += 1000);
+    CHECK(mpg_match_get("ts/1", 0) == 1 && mpg_match_get("win", 0) == 101, "TDM scores for Team 1 and wins at limit");
+
+    /* 3. Elimination: losing all lives eliminates player and awards win to survivor */
+    setup_mode_host(MP_MODE_ELIMINATION, 0, 300, 2);
+    mpg_match_frame(mpg_char(0), origin, now = 2000);
+    mpg_match_set("kd/1", (1 << 8) | 1);
+    mpg_match_frame(mpg_char(0), origin, now += 1000);
+    CHECK(mpg_match_get("l/1", 0) == 1 && mpg_match_get("phase", 0) == 1, "Elimination decrements lives");
+    mpg_match_set("kd/1", (2 << 8) | 1);
+    mpg_match_frame(mpg_char(0), origin, now += 1000);
+    CHECK(mpg_match_get("l/1", 0) == 0 && mpg_match_get("win", 0) == 1, "Elimination ends when one player remains");
+
+    /* 4. Relic Keeper: standing at center picks up relic and scores over time */
+    setup_mode_host(MP_MODE_RELIC_KEEPER, 2, 300, 0);
+    mpg_match_frame(mpg_char(0), origin, now = 2000);
+    mpg_match_frame(mpg_char(0), origin, now += 1000);
+    CHECK(mpg_match_get("relic/0", 0) == 1, "Relic Keeper picks up relic at center");
+    mpg_match_frame(mpg_char(0), origin, now += 1000);
+    mpg_match_frame(mpg_char(0), origin, now += 1000);
+    CHECK(mpg_match_get("win", 0) == 1, "Relic Keeper wins when score limit is reached");
+
+    /* 5. Relic Hunt: Team 1 picks up Team 2 relic at base 2 and scores at base 1 */
+    setup_mode_host(MP_MODE_RELIC_HUNT, 1, 300, 0);
+    mpg_match_frame(mpg_char(0), origin, now = 2000);
+    mpg_match_frame(mpg_char(0), mpg_anchor(2), now += 1000);
+    CHECK(mpg_match_get("relic/2", 0) == 1, "Relic Hunt picks up opposing relic");
+    mpg_match_frame(mpg_char(0), mpg_anchor(1), now += 1000);
+    CHECK(mpg_match_get("ts/1", 0) == 1 && mpg_match_get("win", 0) == 101, "Relic Hunt captures at home base");
+
+    /* 6. Zones: standing in zone A captures and scores */
+    setup_mode_host(MP_MODE_ZONES, 2, 300, 0);
+    mpg_match_frame(mpg_char(0), origin, now = 2000);
+    mpg_match_frame(mpg_char(0), origin, now += 1000);
+    CHECK(mpg_match_get("zone/0", 0) == 1 && mpg_match_get("ts/1", 0) >= 1, "Zones captures and ticks score");
+
+    /* 7. Contagion: killing last human infects them and Deep Ones win */
+    setup_mode_host(MP_MODE_CONTAGION, 0, 180, 0);
+    mpg_match_frame(mpg_char(0), origin, now = 2000);
+    mpg_match_set("kd/0", (1 << 8) | 2);
+    mpg_match_frame(mpg_char(0), origin, now += 1000);
+    CHECK(mpg_match_get("inf/0", 0) == 1 && mpg_match_get("win", 0) == 104, "Contagion infects humans and Deep Ones win");
+
+    /* 8. Hunted: killing the marked player passes the mark */
+    setup_mode_host(MP_MODE_HUNTED, 60, 300, 0);
+    mpg_match_frame(mpg_char(0), origin, now = 2000);
+    CHECK(mpg_match_get("hunted", 0) == 1, "Hunted starts with slot 0 marked");
+    mpg_match_set("kd/0", (1 << 8) | 2);
+    mpg_match_frame(mpg_char(0), origin, now += 1000);
+    CHECK(mpg_match_get("hunted", 0) == 2, "Hunted passes the mark to the killer");
+
+    /* 9. Tribute: kill drops gold and collecting it scores */
+    setup_mode_host(MP_MODE_TRIBUTE, 1, 300, 0);
+    mpg_match_frame(mpg_char(0), origin, now = 2000);
+    mpg_match_set("kd/1", (1 << 8) | 1);
+    mpg_match_frame(mpg_char(0), origin, now += 1000);
+    CHECK(mpg_match_get("trib/n", 0) == 1, "Tribute drops a gold token on kill");
+    mpg_match_frame(mpg_char(0), (MpVec){ 500, 0, 0 }, now += 1000);
+    CHECK(mpg_match_get("s/0", 0) == 1 && mpg_match_get("win", 0) == 1, "Tribute awards score when collected");
+
+    /* 10. Bloodthirst: drains health over time unless recently landed a hit */
+    setup_mode_host(MP_MODE_BLOODTHIRST, 10, 300, 0);
+    hurts = 0;
+    mpg_match_frame(mpg_char(0), origin, now = 2000);
+    mpg_match_frame(mpg_char(0), origin, now += 1000);
+    mpg_match_frame(mpg_char(0), origin, now += 2000);
+    CHECK(hurts >= 1, "Bloodthirst drains health while active");
+
+    /* 11. Raid: attacker captures objective A after 5s hold (defender is away) */
+    setup_mode_host(MP_MODE_RAID, 3, 300, 0);
+    mpg.net.peers[1].s[0] = at(-900, -900, 2000);
+    mpg_match_frame(mpg_char(0), origin, now = 2000);
+    {
+        int s;
+        for (s = 0; s < 5; s++)
+            mpg_match_frame(mpg_char(0), mpg_anchor(1), now += 1000);
+    }
+    CHECK(mpg_match_get("raid/obj", 0) == 1 && mpg_match_get("ts/1", 0) == 1, "Raid captures objective A and advances");
+
+    /* 12. Escape from Innsmouth: empty HUD while roaming, extracts after 5s at exit */
+    setup_mode_host(MP_MODE_ESCAPE, 0, 900, 1);
+    mpg_match_frame(mpg_char(0), origin, now = 2000);
+    CHECK(mpg.hud[0] == 0, "Escape from Innsmouth keeps HUD empty while roaming");
+    mpg_match_frame(mpg_char(0), mpg_anchor(1), now += 1000);
+    CHECK(mpg.extract_since != 0 && strstr(mpg.hud, "Extracting") != NULL, "Escape shows extraction countdown at exit");
+    mpg_match_frame(mpg_char(0), mpg_anchor(1), now += 5500);
+    CHECK(mpg.escape_extracted == 1 && mpg_match_get("ext/0", 0) == 1, "Escape completes extraction after 5 seconds");
+
+    /* 13. #186 jumping flag skips vertical floor teleport */
+    setup_mode_host(MP_MODE_COOP, 0, 0, 0);
+    mpg.remote[1].id = 42;
+    g_make(1, 42);
+    g_set_pos(1, 100, 100);
+    teleports = 0;
+    {
+        MpState js = at(100, 100, 5000);
+        js.pos.z = 500;
+        js.flags = MP_JUMPING;
+        mpg_drive(1, &js, 5000);
+        CHECK(teleports == 0, "jumping flag prevents mid-air vertical floor teleport (#186)");
+    }
+}
+
 int main(void)
 {
     test_session_file();
     test_smoothing();
     test_network();
+    test_mods_policy();
     test_world();
     test_world_rejoin();
     quiet = 1;
@@ -2152,6 +2388,7 @@ int main(void)
     test_world_globals();
     test_friendly_fire();
     test_coop_enemies();
+    test_modes();
     test_catchup();
     test_catchup_any();
     test_join_wait();

@@ -262,3 +262,45 @@ def list_packs(game_folder) -> List[ModPack]:
     rank = {pid: i for i, pid in enumerate(order)}
     packs.sort(key=lambda p: (rank.get(p.id, len(rank)), p.name.lower()))
     return packs
+
+
+def _mod_state_paths(game_folder: Path):
+    info = data.game_info()
+    state = find_file(game_folder, info["modState"]) or (game_folder / info["modState"])
+    backup = state.with_name("modpacks.mp-backup.json")
+    return state, backup
+
+
+def suspend_mods(game_folder: Path) -> bool:
+    """Temporarily disables all enabled mod packs in modpacks.json while keeping a backup so the player's
+    mod selection is restored right after dcotemod clears applied files. Returns True if a backup was made."""
+    if not game_folder:
+        return False
+    state, backup = _mod_state_paths(Path(game_folder))
+    if not state.is_file():
+        return False
+    try:
+        if not backup.exists():
+            backup.write_bytes(state.read_bytes())
+        doc = json.loads(state.read_text(encoding="utf-8-sig"))
+        if not isinstance(doc, dict):
+            doc = {}
+        doc["enabled"] = []
+        state.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+        return True
+    except _BAD_FILE:
+        return False
+
+
+def restore_mods(game_folder: Path) -> bool:
+    """Restores modpacks.json from a multiplayer backup if one exists. Safe to call on startup for crash recovery."""
+    if not game_folder:
+        return False
+    state, backup = _mod_state_paths(Path(game_folder))
+    if not backup.is_file():
+        return False
+    try:
+        backup.replace(state)
+        return True
+    except OSError:
+        return False

@@ -471,7 +471,7 @@ def _pack_row(win, index: int, pack) -> Adw.ExpanderRow:
 # ---- multiplayer ----
 
 def _multiplayer(page: Page):
-    """Host or Join start the game as Play does, with a session file that takes it straight to 01 House
+    """Host or Join start the game as Play does, with a session file that takes it straight to the chosen map
     (docs/multiplayer.md). The same page, with the same fields, is in the Windows and macOS launchers."""
     win = page.win
     prefs = win.multiplayer_prefs()
@@ -480,20 +480,37 @@ def _multiplayer(page: Page):
     name.set_text(prefs.get("name") or GLib.get_user_name())
     address = Adw.EntryRow(title="Host Address")
     address.set_text(prefs.get("address", ""))
+    mode_ids = [m[0] for m in tools.MULTIPLAYER_MODES]
+    mode = Adw.ComboRow(title="Mode",
+                        subtitle="When you host: Co-op, Deathmatch, Team Deathmatch, Last Stand (Horde), Escape from Innsmouth and other arcade modes.",
+                        model=Gtk.StringList.new([m[1] for m in tools.MULTIPLAYER_MODES]))
+    mode.set_selected(mode_ids.index(prefs["mode"]) if prefs.get("mode") in mode_ids else 0)
+    map_ids = [m[0] for m in tools.MULTIPLAYER_MAPS]
+    mp_map = Adw.ComboRow(title="Map",
+                          subtitle="When you host: the level everyone starts in. Players who join load the host's map.",
+                          model=Gtk.StringList.new([m[1] for m in tools.MULTIPLAYER_MAPS]))
+    mp_map.set_selected(map_ids.index(prefs["level"]) if prefs.get("level") in map_ids else 0)
     difficulty = Adw.ComboRow(title="Difficulty", subtitle="When you host: everyone plays at this difficulty. Players who join get the host's.",
                               model=Gtk.StringList.new(["Easy", "Normal", "Hard", "Mythos"]))
     saved = prefs.get("difficulty", "2")
     difficulty.set_selected(int(saved) - 1 if saved in ("1", "2", "3", "4") else 1)
+    allow_mods = Adw.SwitchRow(title="Allow Mods",
+                               subtitle="When you host: off turns off everyone's mod packs while in multiplayer. On lets players keep their own mods.")
+    allow_mods.set_active(prefs.get("allow_mods") == "1")
     friendly_fire = Adw.SwitchRow(title="Friendly Fire",
-                                  subtitle="When you host: players' shots hurt each other. Off: shooting another player does nothing.")
+                                  subtitle="When you host: players' shots hurt each other. Off: shooting another player does nothing in co-op and on the same team.")
     friendly_fire.set_active(prefs.get("friendly_fire") == "1")
     coop_enemies = Adw.SwitchRow(title="Twice the Enemies", subtitle="When you host: each enemy a level adds comes twice, in every player's game.")
     coop_enemies.set_active(prefs.get("coop_enemies") == "1")
     host = button("Host", lambda: win.start_multiplayer("host", name.get_text(), address.get_text(), difficulty.get_selected() + 1,
-                                                        friendly_fire.get_active(), coop_enemies.get_active()),
+                                                        friendly_fire.get_active(), coop_enemies.get_active(),
+                                                        mode_ids[mode.get_selected()], map_ids[mp_map.get_selected()],
+                                                        allow_mods.get_active()),
                   style="suggested-action")
     join = button("Join", lambda: win.start_multiplayer("join", name.get_text(), address.get_text(), difficulty.get_selected() + 1,
-                                                        friendly_fire.get_active(), coop_enemies.get_active()))
+                                                        friendly_fire.get_active(), coop_enemies.get_active(),
+                                                        mode_ids[mode.get_selected()], map_ids[mp_map.get_selected()],
+                                                        allow_mods.get_active()))
     def catch_up():
         try:
             tools.request_catchup(win.game_dir)
@@ -502,10 +519,9 @@ def _multiplayer(page: Page):
 
     catchup = button("Teleport to Player", catch_up)
     note = Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"])
-    page.add(group("", "Up to 4 players, on a local network or over the internet. Everyone starts in 01 House and sees the "
-                       "others walk around. Doors, deaths and selected story items are shared."
-                       " After Host, the game waits at its main menu until another player joins, then both go into 01 House together: don't choose anything in the menu."),
-             group("", "", name, address, difficulty, friendly_fire, coop_enemies),
+    page.add(group("", "Up to 8 players across Windows, macOS and Linux. Host chooses the mode, map and whether mod packs are allowed."
+                       " After Host, the game waits at its main menu until another player joins, then everyone starts together: don't choose anything in the menu."),
+             group("", "", name, address, mode, mp_map, difficulty, allow_mods, friendly_fire, coop_enemies),
              group("", "", action("Play Together", (f"Your address: {', '.join(mine)}. " if mine else "")
                                   + f"Hosting uses UDP port {tools.MULTIPLAYER_PORT}: a firewall must let it in.", join, host),
                    action("Catch Up", "Go to where another player is, such as past a door that closed behind you. Or press F10 "

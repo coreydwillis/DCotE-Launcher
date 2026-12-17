@@ -142,6 +142,16 @@ Notes
 
 Versions
 --------
+  0.7.0  Multiplayer: added a host Allow Mods toggle on Windows, macOS and
+         Linux. When off, applied mod packs are temporarily turned off for the
+         host and every joining player while in multiplayer (preserving each
+         player's saved mod list), and modded clients are refused at the
+         protocol level. Raised the player limit to 8 and added Mode and Map
+         selection for Deathmatch, Team Deathmatch, Elimination, Relic Hunt,
+         Relic Keeper, Zones, Contagion, Hunted, Tribute, Bloodthirst, Raid,
+         Last Stand (Horde) and Escape from Innsmouth (#162, #211). Added
+         jumping and death movement flags to prevent mid-air floor teleports
+         (#186). Protocol 11: every player needs 0.7.0.
   0.6.13 Multiplayer: fixed the host check before Join on Windows, macOS and
          Linux to send protocol 10 instead of 9, so players on the latest
          version can connect to each other across every system (#235).

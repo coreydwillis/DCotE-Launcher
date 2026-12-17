@@ -440,8 +440,9 @@ namespace CoCHD
             return candidates.FirstOrDefault(File.Exists);
         }
 
-        /// <summary>Writes the ticked packs into the mods folder before the game starts. False: don't start.</summary>
-        bool ApplyMods()
+        /// <summary>Writes the ticked packs into the mods folder before the game starts, or clears applied mod files
+        /// without changing the player's saved mod selection when allowMods is false. False: don't start.</summary>
+        bool ApplyMods(bool allowMods = true)
         {
             ModLibrary lib;
             try { lib = new ModLibrary(dir); }
@@ -450,7 +451,7 @@ namespace CoCHD
             var old = Cursor;
             try
             {
-                if (lib.EnabledPacks().Count == 0)
+                if (!allowMods || lib.EnabledPacks().Count == 0)
                 {
                     lib.Clear();
                     return true;

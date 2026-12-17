@@ -179,7 +179,10 @@ final class LauncherModel {
     private func load(_ folder: URL) {
         gameFolder = folder
         check = GameFinder.check(folder)
-        if usable(check) { ModPackReader.addBuiltIn(folder) }
+        if usable(check) {
+            ModPackReader.restore(folder)
+            ModPackReader.addBuiltIn(folder)
+        }
         packs = ModPackReader.list(folder)
     }
 
@@ -479,16 +482,28 @@ final class LauncherModel {
     var canPlay: Bool { Recomp.included && ready && work == nil && !playing && !changingMods }
 
     /// session: a multiplayer session for the game (Recomp.multiplayerSession), or nil for a normal start.
-    func play(session: String? = nil) {
+    /// When allowMods is false, applied mod files are cleared before starting without changing the player's saved mod selection.
+    func play(session: String? = nil, allowMods: Bool = true) {
         guard canPlay, let game = gameFolder else { return }
+        if allowMods {
+            ModPackReader.restore(game)
+        }
         // also without a pack that is on: the files of packs that were turned off go away
         let applied = FileManager.default.fileExists(atPath: game.appending(path: "mods/.modpacks.txt").path)
         guard ModTool.included, applied || packs.contains(where: \.enabled) else { return run(game, session) }
         start(t("st_mods"), "", failed: t("mac_mods_failed")) { progress in
             progress(1)   // how long it takes isn't known
-            let errors = try await ModTool.run(game, ["apply"]) { line in
-                Task { @MainActor in self.work?.detail = line }
+            if !allowMods { ModPackReader.suspend(game) }
+            let errors: [String]
+            do {
+                errors = try await ModTool.run(game, ["apply"]) { line in
+                    Task { @MainActor in self.work?.detail = line }
+                }
+            } catch {
+                if !allowMods { ModPackReader.restore(game) }
+                throw error
             }
+            if !allowMods { ModPackReader.restore(game) }
             try Task.checkCancellation()
             guard errors.isEmpty else { throw ModsError(text: errors.joined(separator: "\n")) }
             self.work = Work(title: t("mac_preparing"), detail: t("mac_preparing_desc"), failed: t("mac_prepare_title"))

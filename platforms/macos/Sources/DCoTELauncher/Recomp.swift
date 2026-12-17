@@ -13,18 +13,24 @@ enum Recomp {
     /// straight into 01 House, hosting or joining. See docs/multiplayer.md.
     static let multiplayerPort = 39741
 
-    /// difficulty: the host's, 1 easy to 4 mythos; players who join get it from the host. friendlyFire: the host's,
-    /// whether players' shots hurt each other. coopEnemies: the host's, whether each enemy comes twice.
+    /// difficulty: the host's, 1 easy to 4 mythos; players who join get it from the host. allowMods: when off,
+    /// everyone's mod packs are turned off while in multiplayer.
     static func multiplayerSession(role: String, name: String, address: String, difficulty: Int = 2,
-                                   friendlyFire: Bool = false, coopEnemies: Bool = false) -> String {
+                                   friendlyFire: Bool = false, coopEnemies: Bool = false,
+                                   level: String = "01_HOUSE", mode: String = "coop",
+                                   allowMods: Bool = false, modsActive: Bool = false) -> String {
         var clean = String(name.trimmingCharacters(in: .whitespaces).unicodeScalars
             .filter { (32...126).contains($0.value) && $0 != "=" }.map(Character.init).prefix(23))
         if clean.isEmpty { clean = "Player" }
+        let safeLevel = level.range(of: #"^[A-Z0-9_]{1,23}$"#, options: .regularExpression) != nil ? level : "01_HOUSE"
+        let safeMode = HostCheck.modes.contains { $0.id == mode } ? mode : "coop"
         var lines = ["role=\(role)"]
         if role == "join" { lines.append("address=\(address)") }
-        lines += ["port=\(multiplayerPort)", "name=\(clean)", "level=01_HOUSE"]
+        lines += ["port=\(multiplayerPort)", "name=\(clean)", "level=\(safeLevel)", "mode=\(safeMode)",
+                  "mods_active=\(modsActive ? 1 : 0)"]
         if role == "host" {
             lines.append("difficulty=\((1...4).contains(difficulty) ? difficulty : 2)")
+            lines.append("allow_mods=\(allowMods ? 1 : 0)")
             lines.append("friendly_fire=\(friendlyFire ? 1 : 0)")
             lines.append("coop_enemies=\(coopEnemies ? 1 : 0)")
         }

@@ -2,7 +2,7 @@
 
 > The planned modes, characters and rules for multiplayer in Call of Cthulhu: Dark Corners of the Earth.
 
-Nothing on this page can be played yet. The [multiplayer design](multiplayer.md) covers the connection, hosting and
+Initial playable versions of these modes are available in Launcher 0.7.0 (protocol 11, DCotE Recomp 1.6.0-33) on the **Multiplayer** page. The [multiplayer design](multiplayer.md) covers the connection, hosting and
 platforms. This page covers what players do once they're in.
 
 There are two styles of play, built on the same characters, maps and weapons:

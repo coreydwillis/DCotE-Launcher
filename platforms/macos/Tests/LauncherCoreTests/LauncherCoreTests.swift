@@ -351,7 +351,7 @@ final class LauncherCoreTests: XCTestCase {
             }
             guard got == 16, d[5] == 7 else { return }
             var pong: [UInt8] = Array("DCMP".utf8) + [HostCheck.protocolVersion, 8, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 2]
-            pong += Array("01_HOUSE".utf8) + [UInt8](repeating: 0, count: 24 - 8) + [3]
+            pong += Array("01_HOUSE".utf8) + [UInt8](repeating: 0, count: 24 - 8) + [3, 0, 1, 8]
             _ = withUnsafePointer(to: &from) {
                 $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sendto(fd, pong, pong.count, 0, $0, size) }
             }
@@ -359,9 +359,29 @@ final class LauncherCoreTests: XCTestCase {
         host.start()
         let result = HostCheck.check(address: "127.0.0.1", port: port, seconds: 2)
         XCTAssertNil(result.problem)
-        XCTAssertEqual(result.answer, "2 players in 01_HOUSE, on Hard")
+        XCTAssertEqual(result.info?.answer, "2/8 players in 01_HOUSE (Deathmatch, mods off), on Hard")
+        XCTAssertEqual(result.info?.mode, "deathmatch")
+        XCTAssertEqual(result.info?.allowMods, false)
+        XCTAssertEqual(result.info?.maxPlayers, 8)
         let none = HostCheck.check(address: "127.0.0.1", port: port + 1, seconds: 0.5)
         XCTAssertTrue(none.problem?.hasPrefix("No answer from a host at 127.0.0.1") ?? false)
         XCTAssertNotNil(HostCheck.check(address: "no-such-host.invalid", seconds: 0.5).problem)
+    }
+
+    func testModPackSuspendAndRestore() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("dcote-mods-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let state = dir.appendingPathComponent("mods/ModPacks/modpacks.json")
+        try FileManager.default.createDirectory(at: state.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let original = #"{"enabled":["pack-a"],"order":["pack-a"]}"#
+        try original.write(to: state, atomically: true, encoding: .utf8)
+        XCTAssertTrue(ModPackReader.suspend(dir))
+        let suspendedData = try Data(contentsOf: state)
+        let suspended = try XCTUnwrap(JSONSerialization.jsonObject(with: suspendedData) as? [String: Any])
+        XCTAssertEqual(suspended["enabled"] as? [String], [])
+        XCTAssertTrue(ModPackReader.restore(dir))
+        let restoredText = try String(contentsOf: state, encoding: .utf8)
+        XCTAssertEqual(restoredText, original)
+        XCTAssertFalse(ModPackReader.restore(dir))
     }
 }

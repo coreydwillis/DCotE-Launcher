@@ -10,6 +10,7 @@ using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
 using System.Windows.Forms;
+using DCoTEMods.Packs;
 
 namespace CoCHD
 {
@@ -20,11 +21,37 @@ namespace CoCHD
     partial class LauncherForm
     {
         const int MultiplayerPort = 39741;
-        const byte MultiplayerProtocol = 10;   // MP_VERSION in src/multiplayer/mp_net.h
+        const byte MultiplayerProtocol = 11;   // MP_VERSION in src/multiplayer/mp_net.h
+        static readonly string[] MpModeIds = {
+            "coop", "deathmatch", "tdm", "elimination", "relic_hunt", "relic_keeper", "zones",
+            "contagion", "hunted", "tribute", "bloodthirst", "raid", "last_stand", "escape"
+        };
+        static readonly string[] MpModeNames = {
+            "Co-op", "Deathmatch", "Team Deathmatch", "Elimination", "Relic Hunt", "Relic Keeper", "Zones",
+            "Contagion", "Hunted", "Tribute", "Bloodthirst", "Raid", "Last Stand (Horde)", "Escape from Innsmouth"
+        };
+        static readonly string[] MpMapIds = {
+            "01_HOUSE", "02_STREETS_ONE", "04_JAIL_BREAK", "05_STREETS_THREE",
+            "06_REFINERY", "07_ESOTERIC_ORDER", "08_BOAT", "10_AIR_FILLED_TUNNELS"
+        };
+        static readonly string[] MpMapNames = {
+            "01 House", "02 Innsmouth Streets", "04 Jail Break", "05 Streets Three",
+            "06 Refinery", "07 Esoteric Order", "08 Urania Boat", "10 Air-Filled Tunnels"
+        };
         TextField tbMpName, tbMpAddress;
-        FluentCombo cbMpDifficulty;
+        FluentCombo cbMpMode, cbMpMap, cbMpDifficulty;
+        CheckBox chkMpAllowMods;
         CheckBox chkMpFriendlyFire;
         CheckBox chkMpCoopEnemies;
+
+        sealed class HostPingInfo
+        {
+            public string Answer;
+            public string Level = "01_HOUSE";
+            public int Mode;
+            public bool AllowMods;
+            public int MaxPlayers = 8;
+        }
 
         string MultiplayerPrefs { get { return Path.Combine(dir, Game.PatchDir, "multiplayer.txt"); } }
 
@@ -71,7 +98,7 @@ namespace CoCHD
             var prefs = ReadKeyValues(MultiplayerPrefs);
             string value;
             var addresses = LocalAddresses();
-            Note(p, ref y, "Up to 4 players start together in 01 House. Doors, deaths and selected story items are shared. After Host, wait at the game's main menu for someone to join.");
+            Note(p, ref y, "Up to 8 players across Windows, macOS and Linux. Host chooses the mode, map and whether mod packs are allowed. After Host, wait at the game's main menu for someone to join.");
             string last = LastMultiplayerStart();
             if (last != null)
                 Note(p, ref y, last);
@@ -83,11 +110,25 @@ namespace CoCHD
             tbMpAddress.Box.MaxLength = 63;
             tbMpAddress.Box.Text = prefs.TryGetValue("address", out value) ? value : "";
             Card(p, ref y, Theme.GlyphGame, "Host Address", "To join: the address the host's launcher shows.", tbMpAddress);
+            var modePairs = new string[MpModeIds.Length * 2];
+            for (int i = 0; i < MpModeIds.Length; i++) { modePairs[i * 2] = MpModeIds[i]; modePairs[i * 2 + 1] = MpModeNames[i]; }
+            cbMpMode = Options(modePairs);
+            cbMpMode.Width = 220;
+            Select(cbMpMode, prefs.TryGetValue("mode", out value) && MpModeIds.Contains(value) ? value : "coop");
+            Card(p, ref y, Theme.GlyphGamepad, "Mode", "When you host: Co-op, Deathmatch, Team Deathmatch, Last Stand (Horde), Escape from Innsmouth and other arcade modes.", cbMpMode);
+            var mapPairs = new string[MpMapIds.Length * 2];
+            for (int i = 0; i < MpMapIds.Length; i++) { mapPairs[i * 2] = MpMapIds[i]; mapPairs[i * 2 + 1] = MpMapNames[i]; }
+            cbMpMap = Options(mapPairs);
+            cbMpMap.Width = 220;
+            Select(cbMpMap, prefs.TryGetValue("level", out value) && MpMapIds.Contains(value) ? value : "01_HOUSE");
+            Card(p, ref y, Theme.GlyphGame, "Map", "When you host: the level everyone starts in. Players who join load the host's map.", cbMpMap);
             cbMpDifficulty = Options("1", "Easy", "2", "Normal", "3", "Hard", "4", "Mythos");
             cbMpDifficulty.Width = 220;
             Select(cbMpDifficulty, prefs.TryGetValue("difficulty", out value) && value.Length == 1 && value[0] >= '1' && value[0] <= '4' ? value : "2");
             Card(p, ref y, Theme.GlyphGame, "Difficulty", "When you host: everyone plays at this difficulty. Players who join get the host's.", cbMpDifficulty);
-            chkMpFriendlyFire = Toggle(p, ref y, Theme.GlyphGame, "Friendly Fire", "When you host: players' shots hurt each other. Off: shooting another player does nothing.");
+            chkMpAllowMods = Toggle(p, ref y, Theme.GlyphPuzzle, "Allow Mods", "When you host: off turns off everyone's mod packs while in multiplayer. On lets players keep their own mods.");
+            chkMpAllowMods.Checked = prefs.TryGetValue("allow_mods", out value) && value == "1";
+            chkMpFriendlyFire = Toggle(p, ref y, Theme.GlyphGame, "Friendly Fire", "When you host: players' shots hurt each other. Off: shooting another player does nothing in co-op and on the same team.");
             chkMpFriendlyFire.Checked = prefs.TryGetValue("friendly_fire", out value) && value == "1";
             chkMpCoopEnemies = Toggle(p, ref y, Theme.GlyphGame, "Twice the Enemies", "When you host: each enemy a level adds comes twice, in every player's game.");
             chkMpCoopEnemies.Checked = prefs.TryGetValue("coop_enemies", out value) && value == "1";
@@ -144,11 +185,11 @@ namespace CoCHD
 
         /// <summary>
         /// Before Join: asks the host whether it is there, with the PING of src/multiplayer/mp_net.h, for 3 seconds.
-        /// Null when it answered (answer: its players and level), else why not, for the player.
+        /// Null when it answered (info: its players, level, mode and mod policy), else why not, for the player.
         /// </summary>
-        static string CheckHost(string address, out string answer)
+        static string CheckHost(string address, out HostPingInfo info)
         {
-            answer = null;
+            info = null;
             IPAddress ip;
             if (!IPAddress.TryParse(address, out ip))
             {
@@ -185,13 +226,27 @@ namespace CoCHD
                         continue;
                     if (d[5] == 3 && d.Length == 17)
                         return d[16] == 3 ? "The host at " + address + " has another version of the launcher. Every player needs the same version."
-                             : d[16] == 1 ? "The game at " + address + " is full: 4 players already." : "The host at " + address + " refused to play together.";
-                    if (d[4] == MultiplayerProtocol && d[5] == 8 && d.Length == 16 + 1 + 24 + 1)
+                             : d[16] == 1 ? "The game at " + address + " is full."
+                             : d[16] == 5 ? "The host at " + address + " does not allow mods. Turn off mods and try again."
+                             : "The host at " + address + " refused to play together.";
+                    if (d[4] == MultiplayerProtocol && d[5] == 8 && d.Length == 16 + 1 + 24 + 4)
                     {
                         string level = Encoding.ASCII.GetString(d, 17, 24).TrimEnd('\0');
+                        if (string.IsNullOrEmpty(level)) level = "01_HOUSE";
                         string[] difficulties = { "", "Easy", "Normal", "Hard", "Mythos" };
-                        answer = d[16] + (d[16] == 1 ? " player" : " players") + " in " + level +
-                                 (d[41] >= 1 && d[41] <= 4 ? ", on " + difficulties[d[41]] : "");
+                        bool allowMods = (d[42] & 1) != 0;
+                        int mode = d[43] < MpModeNames.Length ? d[43] : 0;
+                        int maxPlayers = d[44] > 0 ? d[44] : 8;
+                        info = new HostPingInfo
+                        {
+                            Level = level,
+                            Mode = mode,
+                            AllowMods = allowMods,
+                            MaxPlayers = maxPlayers,
+                            Answer = d[16] + "/" + maxPlayers + (d[16] == 1 ? " player" : " players") + " in " + level +
+                                     " (" + MpModeNames[mode] + (allowMods ? ", mods allowed" : ", mods off") + ")" +
+                                     (d[41] >= 1 && d[41] <= 4 ? ", on " + difficulties[d[41]] : "")
+                        };
                         return null;
                     }
                 }
@@ -225,20 +280,23 @@ namespace CoCHD
                 SetStatus("Type the host's address to join.", Ink.Warn);
                 return;
             }
+            string modeId = Value(cbMpMode);
+            string mapId = Value(cbMpMap);
             try
             {
-                File.WriteAllText(MultiplayerPrefs, "name=" + name + "\r\naddress=" + address + "\r\ndifficulty=" + Value(cbMpDifficulty) + "\r\nfriendly_fire=" + (chkMpFriendlyFire.Checked ? "1" : "0") + "\r\ncoop_enemies=" + (chkMpCoopEnemies.Checked ? "1" : "0") + "\r\n", new UTF8Encoding(false));
+                File.WriteAllText(MultiplayerPrefs, "name=" + name + "\r\naddress=" + address + "\r\nmode=" + modeId + "\r\nlevel=" + mapId + "\r\ndifficulty=" + Value(cbMpDifficulty) + "\r\nallow_mods=" + (chkMpAllowMods.Checked ? "1" : "0") + "\r\nfriendly_fire=" + (chkMpFriendlyFire.Checked ? "1" : "0") + "\r\ncoop_enemies=" + (chkMpCoopEnemies.Checked ? "1" : "0") + "\r\n", new UTF8Encoding(false));
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
-            string problem, answer = null;
+            string problem;
+            HostPingInfo info = null;
             if (hosting)
                 problem = CheckHostPort();
             else
             {
                 SetStatus("Checking the host at " + address + "...", Ink.Secondary);
                 Cursor = Cursors.WaitCursor;
-                try { problem = CheckHost(address, out answer); }
+                try { problem = CheckHost(address, out info); }
                 finally { Cursor = Cursors.Default; }
             }
             if (problem != null)
@@ -247,23 +305,33 @@ namespace CoCHD
                 MessageDialog.Show(this, Text, problem, Severity.Warning);
                 return;
             }
-            if (!hosting)
-                SetStatus("The host answered: " + answer + ". Starting the game...", Ink.Good);
+            bool allowMods = hosting ? chkMpAllowMods.Checked : (info != null && info.AllowMods);
+            if (!hosting && info != null)
+                SetStatus("The host answered: " + info.Answer + ". Starting the game...", Ink.Good);
+            bool modsActive = false;
+            if (allowMods)
+            {
+                try { modsActive = new ModLibrary(dir).EnabledPacks().Count > 0; }
+                catch (Exception) { }
+            }
             var session = new StringBuilder();
             session.Append("role=").Append(hosting ? "host" : "join").Append('\n');
             if (!hosting)
                 session.Append("address=").Append(address).Append('\n');
             session.Append("port=").Append(MultiplayerPort).Append('\n');
             session.Append("name=").Append(name).Append('\n');
-            session.Append("level=01_HOUSE\n");
+            session.Append("level=").Append(hosting ? mapId : (info != null ? info.Level : "01_HOUSE")).Append('\n');
+            session.Append("mode=").Append(hosting ? modeId : MpModeIds[info != null && info.Mode < MpModeIds.Length ? info.Mode : 0]).Append('\n');
+            session.Append("mods_active=").Append(modsActive ? '1' : '0').Append('\n');
             if (hosting)
             {
                 session.Append("difficulty=").Append(Value(cbMpDifficulty)).Append('\n');
+                session.Append("allow_mods=").Append(allowMods ? '1' : '0').Append('\n');
                 session.Append("friendly_fire=").Append(chkMpFriendlyFire.Checked ? '1' : '0').Append('\n');
                 session.Append("coop_enemies=").Append(chkMpCoopEnemies.Checked ? '1' : '0').Append('\n');
             }
             session.Append("created=").Append((long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds).Append('\n');
-            Play(session.ToString(), false);
+            Play(session.ToString(), false, allowMods);
         }
 
         /// <summary>

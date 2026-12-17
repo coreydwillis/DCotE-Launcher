@@ -771,10 +771,26 @@ class HostCheck(unittest.TestCase):
                 d, frm = host.recvfrom(64)
                 if len(d) == 16 and d[5] == 7:
                     host.sendto(b"DCMP" + bytes([tools.MULTIPLAYER_PROTOCOL, 8, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 2])
-                                + b"01_HOUSE".ljust(24, b"\0") + bytes([3]), frm)
+                                + b"01_HOUSE".ljust(24, b"\0") + bytes([3, 0, 1, 8]), frm)
 
             threading.Thread(target=answer, daemon=True).start()
-            self.assertEqual(tools.check_host("127.0.0.1", port, seconds=2), (None, "2 players in 01_HOUSE, on Hard"))
+            problem, info = tools.check_host("127.0.0.1", port, seconds=2)
+            self.assertIsNone(problem)
+            self.assertEqual(info.answer, "2/8 players in 01_HOUSE (Deathmatch, mods off), on Hard")
+            self.assertEqual(info.level, "01_HOUSE")
+            self.assertEqual(info.mode, "deathmatch")
+            self.assertFalse(info.allow_mods)
+            self.assertEqual(info.max_players, 8)
+
+            def refuse_mods():
+                d, frm = host.recvfrom(64)
+                if len(d) == 16 and d[5] == 7:
+                    host.sendto(b"DCMP" + bytes([tools.MULTIPLAYER_PROTOCOL, 3, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 5]), frm)
+
+            threading.Thread(target=refuse_mods, daemon=True).start()
+            problem, info = tools.check_host("127.0.0.1", port, seconds=2)
+            self.assertIn("does not allow mods", problem)
+            self.assertIsNone(info)
         problem, answer = tools.check_host("127.0.0.1", port, seconds=0.5)
         self.assertTrue(problem.startswith("No answer from a host at 127.0.0.1"))
         self.assertIsNone(answer)
@@ -782,21 +798,51 @@ class HostCheck(unittest.TestCase):
 
 
 class SessionTests(unittest.TestCase):
-    """The session file: only the host gives a difficulty, and only 1 to 4 (#202)."""
+    """The session file: mode, map, mod policy and difficulty (#202)."""
 
     def test_difficulty(self):
-        host = tools.multiplayer_session("host", "Ann", difficulty=3).splitlines()
+        host = tools.multiplayer_session("host", "Ann", difficulty=3, mode="deathmatch", level="02_STREETS_ONE",
+                                         allow_mods=False, mods_active=False).splitlines()
         self.assertIn("difficulty=3", host)
+        self.assertIn("mode=deathmatch", host)
+        self.assertIn("level=02_STREETS_ONE", host)
+        self.assertIn("allow_mods=0", host)
+        self.assertIn("mods_active=0", host)
         self.assertIn("difficulty=2", tools.multiplayer_session("host", "Ann", difficulty=9).splitlines())
         self.assertIn("friendly_fire=0", host)
         self.assertIn("friendly_fire=1", tools.multiplayer_session("host", "Ann", friendly_fire=True).splitlines())
         self.assertIn("coop_enemies=0", host)
         self.assertIn("coop_enemies=1", tools.multiplayer_session("host", "Ann", coop_enemies=True).splitlines())
-        guest = tools.multiplayer_session("join", "Bo", "10.0.0.2", 4, True)
+        guest = tools.multiplayer_session("join", "Bo", "10.0.0.2", 4, True, level="07_ESOTERIC_ORDER", mode="tdm", mods_active=True)
         self.assertNotIn("difficulty", guest)
+        self.assertNotIn("allow_mods", guest)
         self.assertNotIn("friendly_fire", guest)
         self.assertNotIn("coop_enemies", guest)
         self.assertIn("address=10.0.0.2", guest.splitlines())
+        self.assertIn("level=07_ESOTERIC_ORDER", guest.splitlines())
+        self.assertIn("mode=tdm", guest.splitlines())
+        self.assertIn("mods_active=1", guest.splitlines())
+
+    def test_suspend_and_restore_mods(self):
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            packs_dir = tmp / "mods" / "ModPacks"
+            packs_dir.mkdir(parents=True)
+            state = packs_dir / "modpacks.json"
+            original = {"enabled": ["pack-a", "pack-b"], "order": ["pack-a", "pack-b"]}
+            state.write_text(json.dumps(original), encoding="utf-8")
+            self.assertTrue(modpacks.suspend_mods(tmp))
+            suspended = json.loads(state.read_text(encoding="utf-8"))
+            self.assertEqual(suspended["enabled"], [])
+            self.assertEqual(suspended["order"], ["pack-a", "pack-b"])
+            # Idempotent second suspend does not overwrite the original backup
+            self.assertTrue(modpacks.suspend_mods(tmp))
+            self.assertTrue(modpacks.restore_mods(tmp))
+            restored = json.loads(state.read_text(encoding="utf-8"))
+            self.assertEqual(restored, original)
+            self.assertFalse(modpacks.restore_mods(tmp))
+        finally:
+            shutil.rmtree(tmp)
 
 
 class CatchUpTests(unittest.TestCase):

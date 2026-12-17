@@ -440,12 +440,12 @@ static void mp_start(void)
             mpg_say("what level scripts set to objects isn't shared: the game's script functions aren't as expected");
         }
     }
-    if (cfg.role == MP_HOST ? cfg.coop_enemies : 1) {   /* a joining player learns the host's choice later */
+    {
         static const BYTE add_character[] = { 0x53, 0x8B, 0xD9, 0x56, 0x33, 0xF6 };
         mp_real_add_character = (MpAddCharacter_t)install_detour(MP_ADD_CHARACTER, add_character, sizeof add_character,
                                                                  mp_add_character_hook);
         if (!mp_real_add_character)
-            mpg_say("co-op enemies are off: the game's AddCharacter isn't as expected");
+            mpg_say("co-op enemies and multi-map characters are off: the game's AddCharacter isn't as expected");
     }
     /* straight into the level: no intro videos; mpg_frame starts the level once the main menu shows */
     write_code((void *)MP_VIDEO_JUMP, skip, sizeof skip);

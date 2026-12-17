@@ -144,8 +144,14 @@ Versions
 --------
   0.6.12 Multiplayer: the host can turn on Twice the Enemies: each enemy a
          level adds comes twice in every player's game, beside the first one,
-         and its death is shared like any other (#203). Protocol 10: every
-         player needs 0.6.12.
+         and its death is shared like any other (#203). A character whose
+         ground falls away, like the cultist when the stairs collapse, is taken
+         out of every game instead of crashing the other player (#226). When
+         one player talks to the cop, the barrier he clears opens for everyone
+         (#227). What the level scripts change in the world, like barriers,
+         triggers and doors, and the story globals they set, like who is dead
+         and what has been done, now reach every player (#230, #232).
+         Protocol 10: every player needs 0.6.12.
   0.6.11 Multiplayer: when one player set off a cutscene that walked them away, as
          upstairs in 01 House, the other player's game crashed. Making another
          player's character again now waits until the game has let go of the

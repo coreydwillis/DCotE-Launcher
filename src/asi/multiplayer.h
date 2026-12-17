@@ -108,6 +108,8 @@ static int mp_vm_call(uint32_t id, const char *name, int count, const int32_t *n
 static MpPoolSize_t mp_real_pool_size;
 static void *install_detour(DWORD address, const BYTE *expected, SIZE_T length, void *hook);
 
+static uint32_t mp_rd32(uint32_t at);
+
 /* 0x4A6FA0: MoveAI::GetCurrentZones (thiscall, 0 args, returns 64-bit zone bitmask in eax:edx).
  * When an actor stands off the navigation mesh (mesh == -1, gone, or poly out of range), the game only asserts
  * and crashes at 0x4A6FD4 ([esi+0x10]) or 0x4A7007 ([esi]). Return 0 cleanly so off-mesh characters never crash. */

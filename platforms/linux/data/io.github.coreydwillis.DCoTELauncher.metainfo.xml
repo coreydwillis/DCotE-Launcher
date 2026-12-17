@@ -2,7 +2,7 @@
 <component type="desktop-application">
   <id>io.github.coreydwillis.DCoTELauncher</id>
   <name>Dark Corners of the Earth Launcher</name>
-  <summary>Play Call of Cthulhu: Dark Corners of the Earth natively with fixes, mod packs and multiplayer</summary>
+  <summary>Fixes, mod packs and multiplayer for Dark Corners of the Earth</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>PolyForm-Noncommercial-1.0.0</project_license>
   <developer id="io.github.coreydwillis">

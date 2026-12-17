@@ -1,0 +1,50 @@
+title: Dark Corners of the Earth Launcher
+description: "Modern launcher for Call of Cthulhu: Dark Corners of the Earth on Windows, macOS, and Linux (Bazzite / SteamOS)."
+url: "https://coreydwillis.github.io"
+baseurl: "/DCotE-Launcher"
+repo_url: "https://github.com/coreydwillis/DCotE-Launcher"
+releases_url: "https://github.com/coreydwillis/DCotE-Launcher/releases/latest"
+recomp_site: "https://coreydwillis.github.io/DCotE-Recomp/"
+mods_site: "https://coreydwillis.github.io/DCoTE-mods/"
+hub_site: "https://coreydwillis.github.io/my-linux-configs/"
+
+markdown: kramdown
+kramdown:
+  input: GFM
+  syntax_highlighter: rouge
+
+plugins:
+  - jekyll-relative-links
+  - jekyll-titles-from-headings
+  - jekyll-seo-tag
+
+relative_links:
+  enabled: true
+  collections: true
+
+titles_from_headings:
+  enabled: true
+  strip_title: false
+  collections: true
+
+defaults:
+  - scope:
+      path: ""
+    values:
+      layout: default
+
+exclude:
+  - src/
+  - payload/
+  - tools/
+  - tests/
+  - build.ps1
+  - README.txt
+  - platforms/linux/
+  - platforms/macos/
+  - platforms/shared/
+  - platforms/tools/
+  - platforms/dcotemod.commit
+  - .github/
+  - .gitignore
+  - .gitattributes

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if page.title %}{{ page.title }} | {% endif %}{{ site.title }}</title>
+  <meta name="description" content="{{ page.description | default: site.description | escape }}">
+  <link rel="icon" type="image/svg+xml" href="{{ '/assets/icon.svg' | relative_url }}">
+  <link rel="icon" type="image/png" href="{{ '/assets/icon.png' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/assets/css/style.css' | relative_url }}">
+  <script>
+    (function () {
+      var saved = localStorage.getItem('site-theme');
+      if (saved === 'dark' || saved === 'light') {
+        document.documentElement.setAttribute('data-theme', saved);
+      }
+    })();
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <button class="menu-toggle" id="menuToggle" type="button" aria-label="Toggle navigation">Menu</button>
+        <a class="brand" href="{{ '/' | relative_url }}">
+          <img class="brand-icon" src="{{ '/assets/icon.svg' | relative_url }}" alt="">
+          <span>{{ site.title }}</span>
+        </a>
+      </div>
+      <div class="topbar-right">
+        <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle color theme">Theme</button>
+        <a class="gh-link" href="{{ site.releases_url }}" target="_blank" rel="noopener">Download</a>
+        <a class="gh-link" href="{{ site.repo_url }}" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar" aria-label="Documentation navigation">
+      <nav>
+        <div class="nav-group">
+          <div class="nav-heading">Overview</div>
+          <a class="nav-link{% if page.url == '/' or page.url == '/index.html' %} active{% endif %}" href="{{ '/' | relative_url }}">Home</a>
+          <a class="nav-link{% if page.url contains '/docs/getting-started' %} active{% endif %}" href="{{ '/docs/getting-started.html' | relative_url }}">Getting Started</a>
+          <a class="nav-link{% if page.url contains '/platforms/' %} active{% endif %}" href="{{ '/platforms/' | relative_url }}">macOS &amp; Linux</a>
+          <a class="nav-link{% if page.url contains '/docs/launcher' %} active{% endif %}" href="{{ '/docs/launcher.html' | relative_url }}">Using the Launcher</a>
+        </div>
+        <div class="nav-group">
+          <div class="nav-heading">Features</div>
+          <a class="nav-link{% if page.url contains '/docs/controller' %} active{% endif %}" href="{{ '/docs/controller.html' | relative_url }}">Controllers</a>
+          <a class="nav-link{% if page.url contains '/docs/mods' %} active{% endif %}" href="{{ '/docs/mods.html' | relative_url }}">Mod Packs</a>
+          <a class="nav-link{% if page.url contains '/docs/multiplayer.html' %} active{% endif %}" href="{{ '/docs/multiplayer.html' | relative_url }}">Multiplayer</a>
+          <a class="nav-link{% if page.url contains '/docs/multiplayer-modes' %} active{% endif %}" href="{{ '/docs/multiplayer-modes.html' | relative_url }}">Multiplayer Modes</a>
+        </div>
+        <div class="nav-group">
+          <div class="nav-heading">Fix Guides &amp; Tech</div>
+          <a class="nav-link{% if page.url == '/docs/fixes/' or page.url == '/docs/fixes/index.html' %} active{% endif %}" href="{{ '/docs/fixes/' | relative_url }}">All Fix Guides</a>
+          <a class="nav-link{% if page.url contains '/docs/troubleshooting' %} active{% endif %}" href="{{ '/docs/troubleshooting.html' | relative_url }}">Troubleshooting</a>
+          <a class="nav-link{% if page.url contains '/docs/technical-notes' %} active{% endif %}" href="{{ '/docs/technical-notes.html' | relative_url }}">Technical Notes</a>
+          <a class="nav-link{% if page.url contains '/docs/development' %} active{% endif %}" href="{{ '/docs/development.html' | relative_url }}">Development</a>
+          <a class="nav-link{% if page.url contains '/docs/roadmap' %} active{% endif %}" href="{{ '/docs/roadmap.html' | relative_url }}">Roadmap</a>
+          <a class="nav-link{% if page.url contains '/CREDITS' %} active{% endif %}" href="{{ '/CREDITS.html' | relative_url }}">Credits</a>
+        </div>
+        <div class="nav-group">
+          <div class="nav-heading">Related Projects</div>
+          <a class="nav-link" href="{{ site.recomp_site }}">DCoTE Recomp</a>
+          <a class="nav-link" href="{{ site.mods_site }}">DCoTE Mod Studio</a>
+          <a class="nav-link" href="{{ site.hub_site }}">Linux &amp; Bazzite Configs</a>
+        </div>
+      </nav>
+    </aside>
+
+    <main class="content">
+      <article class="markdown-body">
+        {{ content }}
+      </article>
+      <footer class="site-footer">
+        <p>
+          {{ site.title }} (PolyForm Noncommercial 1.0.0) &middot;
+          <a href="{{ site.repo_url }}" target="_blank" rel="noopener">GitHub</a> &middot;
+          <a href="{{ site.recomp_site }}">DCoTE Recomp</a> &middot;
+          <a href="{{ site.mods_site }}">DCoTE Mod Studio</a>
+        </p>
+      </footer>
+    </main>
+  </div>
+
+  <script src="{{ '/assets/js/site.js' | relative_url }}"></script>
+</body>
+</html>

@@ -418,6 +418,7 @@ static void g_make(int index, int32_t id)
     g_wr32(c + MPG_CHAR_MOVER, 0x00700000u + (uint32_t)index);
     g_wr32(c + MPG_CHAR_ACTOR, ACTOR_PTR + (uint32_t)index * 4);
     g_wr32(ACTOR_PTR + (uint32_t)index * 4, ACTOR_BASE + (uint32_t)index * 0x60);
+    g_wr32(ACTOR_BASE + (uint32_t)index * 0x60, 1);   /* on_navmesh */
     g_wrf(ACTOR_BASE + (uint32_t)index * 0x60 + MPG_ACTOR_YAW, 0.0f);
 }
 static float actor_yaw(int index) { return g_rdf(ACTOR_BASE + (uint32_t)index * 0x60 + MPG_ACTOR_TURN_TO); }
@@ -815,10 +816,12 @@ static void test_game(void)
         CHECK(mpg.remote[1].id >= 0 && mpg_position(mpg_find(mpg.remote[1].id), &at) && fabsf(at.x - s.pos.x) < 1 &&
               mpg.remote[1].tp_undone == 0, "once a teleport holds, the character is with its player again");
     }
-    /* the ground under the other player's character is taken away (#226): the game's AI would crash on it */
+    /* the ground under the other player's character is taken away (01 House's stairs fall / underground):
+     * keep the character visible by placing it directly instead of deleting and remaking it in a loop */
     {
         int before_adds = adds;
         uint32_t c = mpg_find(mpg.remote[1].id), actor = g_rd32(g_rd32(c + MPG_CHAR_ACTOR));
+        MpVec at;
         nav_meshes[0] = nav_meshes[1] = 0x1234;
         nav_list[0] = NAV_DATA;
         nav_list[3] = 2;
@@ -831,40 +834,34 @@ static void test_game(void)
             pause_ms(2);
             mpg_frame(now);
         }
-        CHECK(adds == before_adds && mpg_find(mpg.remote[1].id) == c,
+        CHECK(adds == before_adds && mpg_find(mpg.remote[1].id) == c && !mpg.remote[1].off_nav,
               "a character on a mesh the game has is left alone");
-        nav_meshes[1] = 0;   /* 01 House's stairs fall */
-        now += 50;
-        s.time = now;
-        mp_update(&other, &s, now);
-        pause_ms(2);
-        mpg_frame(now);
-        CHECK(mpg.remote[1].id < 0 && !(g_rd32(c) & 0xFF), "a character whose mesh is gone is taken out at once");
-        for (k = 0; k < 220; k++) {
+        nav_meshes[1] = 0;   /* 01 House's stairs fall / underground off-mesh */
+        s.pos.x = 1299; s.pos.y = 2087; s.pos.z = -1190;
+        for (k = 0; k < 10; k++) {
             now += 50;
             s.time = now;
             mp_update(&other, &s, now);
             pause_ms(2);
             mpg_frame(now);
         }
-        CHECK(adds == before_adds + 1 && mpg.remote[1].id >= 0, "and made again where its player is");
-        c = mpg_find(mpg.remote[1].id);
-        g_wr32(g_rd32(g_rd32(c + MPG_CHAR_ACTOR)) + MPG_ACTOR_MESH, 0xFFFFFFFFu);
-        now += 50;
-        s.time = now;
-        mp_update(&other, &s, now);
-        pause_ms(2);
-        mpg_frame(now);
-        CHECK(mpg.remote[1].id < 0 && !(g_rd32(c) & 0xFF), "so is one on no mesh at all");
-        nav_list_at = 0;
+        CHECK(adds == before_adds && mpg.remote[1].id >= 0 && mpg.remote[1].off_nav,
+              "an off-mesh character switches to direct placement instead of being deleted");
+        CHECK(mpg_position(c, &at) && fabsf(at.x - 1299.0f) < 1.0f && fabsf(at.z - (-1190.0f)) < 1.0f &&
+              fabsf(g_rdf(actor + MPG_ACTOR_RENDER) - 1299.0f) < 1.0f &&
+              fabsf(g_rdf(actor + MPG_ACTOR_RENDER + 8) - (-1190.0f - MPG_BODY_HEIGHT)) < 1.0f,
+              "direct placement updates both body and render actor coordinates");
+        /* back on a valid navigation mesh: probe restores normal AI movement */
         nav_meshes[1] = 0x1234;
-        for (k = 0; k < 220; k++) {
+        for (k = 0; k < 40; k++) {
             now += 50;
             s.time = now;
             mp_update(&other, &s, now);
             pause_ms(2);
             mpg_frame(now);
         }
+        CHECK(adds == before_adds && !mpg.remote[1].off_nav, "returns to navigation mesh mode when ground exists again");
+        nav_list_at = 0;
     }
     /* the other player quits */
     mp_close(&other);
@@ -1406,6 +1403,18 @@ static void test_world_events(void)
     globals[1] = 0;
     frames(&other, &now, 10);
     CHECK(lift_count == 1 && played_count == 4, "the policeman talking here afterwards changes nothing");
+    /* once the officer opened SP_TOP_STEPS_01, Corner_Cultist_Run trying to re-enable it is not shared */
+    mpg_world_command(357, "scripts\\01_house\\corner_cultist_run.hfs", "SP_TOP_STEPS_01", 1, 0, now);
+    frames(&other, &now, 15);
+    CHECK(!mp_world_value(&other, MP_W_CMD, "01_HOUSE/357/SP_TOP_STEPS_01", &v) && lift_count == 2,
+          "SP_TOP_STEPS_01 stays open after Corner_Cultist_Run tries to re-enable it");
+    /* FMOD sound handles like Cultist1_Wheezing and Cultist1_Gargling are never shared */
+    mpg_world_command(210, "scripts\\01_house\\under\\start_autopsy_anim.hfs", "Cultist1_Wheezing", 73138190, 0, now);
+    mpg_world_command(210, "scripts\\01_house\\internal\\playgargleloud.hfs", "Cultist1_Gargling", 40370190, 0, now);
+    frames(&other, &now, 10);
+    CHECK(!mp_world_value(&other, MP_W_CMD, "01_HOUSE/210/Cultist1_Wheezing", &v) &&
+          !mp_world_value(&other, MP_W_CMD, "01_HOUSE/210/Cultist1_Gargling", &v),
+          "sound handle globals are kept local to each game");
     mp_close(&other);
     mpg_end();
 }

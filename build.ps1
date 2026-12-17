@@ -3,7 +3,7 @@
 # Output: out\DCotELauncher_Setup.exe (single file, everything embedded) and out\release\ (the setup and its SHA-256, for upload)
 #
 # -DCoTEMod: the dist folder of a DCoTE-mods build (https://github.com/coreydwillis/DCoTE-mods, .\build.ps1 there).
-# Its dcotemod.exe is installed into _HDPatch\DCoTE-mods, so the launcher can apply mod packs that edit level
+# Its dcotemod.exe is installed into _DCoTELauncher\DCoTE-mods, so the launcher can apply mod packs that edit level
 # scripts. Defaults to ..\DCoTE-mods\dist next to this repository.
 # -HookOnly: builds only CoCHD.asi, which DCoTE Mod Studio comes with. It doesn't need dcotemod.exe.
 param([string]$DCoTEMod, [switch]$HookOnly)
@@ -106,7 +106,7 @@ foreach ($f in Get-ChildItem "$payload\Engine", "$payload\mods" -File -Recurse) 
     $rel = $f.FullName.Substring($payload.Length + 1).Replace('\', '/')
     $resources += "/resource:$($f.FullName),payload/$rel"
 }
-# dcotemod.exe (DCoTE-mods, MIT) with the tables it reads and its license notices: installed into _HDPatch\DCoTE-mods
+# dcotemod.exe (DCoTE-mods, MIT) with the tables it reads and its license notices: installed into _DCoTELauncher\DCoTE-mods
 foreach ($f in $dcotemodFiles) { $resources += "/resource:$(Join-Path $DCoTEMod $f),payload/DCoTE-mods/$f" }
 $resources += "/resource:$obj\CoCHD.asi,payload/Engine/scripts/CoCHD.asi"
 $resources += "/resource:$launcher,payload/Engine/DCotELauncher.exe"

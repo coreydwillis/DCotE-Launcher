@@ -93,7 +93,7 @@ try {
     Call $rs 'SetOn' @($false) | Out-Null
     [IO.File]::WriteAllText("$e\ReShade.log", 'log')
     Call $rs 'Uninstall' | Out-Null
-    Remove-Item "$dir\_HDPatch" -ErrorAction SilentlyContinue
+    Remove-Item "$dir\_DCoTELauncher" -ErrorAction SilentlyContinue
     $left = Snap $dir
     Check ($left -eq $clean -and -not (Test-Path "$e\reshade-shaders")) 'removed without a trace'; if ($left -ne $clean) { $left }
 

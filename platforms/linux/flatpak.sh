@@ -24,9 +24,14 @@ ln -s ../share/dcote-launcher/dcote-launcher "$files/bin/dcote-launcher"
 cp "$source/LICENSE" "$files/share/licenses/$id/"
 cp "data/$id.desktop" "$files/share/applications/"
 cp "data/$id.metainfo.xml" "$files/share/metainfo/"
-mkdir -p "$files/share/icons/hicolor/scalable/apps" "$files/share/icons/hicolor/128x128/apps"
+if command -v desktop-file-validate >/dev/null 2>&1; then
+    desktop-file-validate "$files/share/applications/$id.desktop"
+fi
+appstreamcli validate --no-net --explain "$files/share/metainfo/$id.metainfo.xml"
+mkdir -p "$files/share/icons/hicolor/scalable/apps" "$files/share/icons/hicolor/128x128/apps" "$files/share/icons/hicolor/512x512/apps"
 cp "$source/data/icon.svg" "$files/share/icons/hicolor/scalable/apps/$id.svg"
 rsvg-convert -w 128 -h 128 "$source/data/icon.svg" -o "$files/share/icons/hicolor/128x128/apps/$id.png"
+rsvg-convert -w 512 -h 512 "$source/data/icon.svg" -o "$files/share/icons/hicolor/512x512/apps/$id.png"
 # the name, icon and version that an app store shows
 appstreamcli compose --print-report=full --prefix=/ --origin="$id" --result-root="$files" --data-dir="$files/share/app-info/xmls" \
     --icons-dir="$files/share/app-info/icons/flatpak" --components="$id" "$files"

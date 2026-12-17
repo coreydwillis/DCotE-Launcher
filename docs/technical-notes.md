@@ -14,8 +14,8 @@ To add a fix to your own mod, see the [Fix Guides](fixes/README.md). They cover 
 | `Engine\dinput8.dll` | [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader) 7.7.0 by [ThirteenAG](https://github.com/ThirteenAG). Loads `Engine\scripts\*.asi` |
 | `Engine\scripts\CoCHD.asi` and `.ini` | The launcher's own fixes, described below. Source in `src/asi/` |
 | `Engine\DCotELauncher.exe` | The launcher |
-| `Engine\CoCDCoTELauncher.exe` | Forwards GOG Galaxy's Settings entry to the launcher. The original is in `_HDPatch_Backup` |
-| `_HDPatch\DCoTE-mods\dcotemod.exe` | DCoTE Mod Studio's command-line tool, for mod packs |
+| `Engine\CoCDCoTELauncher.exe` | Forwards GOG Galaxy's Settings entry to the launcher. The original is in `_DCoTELauncher_Backup` |
+| `_DCoTELauncher\DCoTE-mods\dcotemod.exe` | DCoTE Mod Studio's command-line tool, for mod packs |
 
 ## Resolution
 
@@ -137,7 +137,7 @@ follow [DCoTEHook](https://github.com/sucklead/DCoTEHook) by [sucklead](https://
 
 ReShade is the 32-bit `Engine\d3d9.dll`, which the game loads instead of the one in Windows. `CoCHD.asi` works on top of
 it, so ReShade's effects come after the in-game brightness. The launcher turns ReShade off by renaming the file to
-`d3d9.dll.off`. Effects go to `Engine\reshade-shaders`, and presets go next to the exe. `_HDPatch\ReShade-files.txt`
+`d3d9.dll.off`. Effects go to `Engine\reshade-shaders`, and presets go next to the exe. `_DCoTELauncher\ReShade-files.txt`
 lists what the launcher added, for **Remove** and the uninstaller. A copy of ReShade you installed yourself is left in
 place.
 
@@ -174,7 +174,7 @@ start with the Modern layout. A table it doesn't know is left alone.
 
 The launcher writes `VideoModeSet`, `ScreenWidth`, `ScreenHeight`, `RefreshRate`, `MultisampleMode`,
 `ActivateSubtitles`, `Language`, and `Executable` under
-`HKCU\Software\Bethesda Softworks\Call Of Cthulhu DCoTE\Settings`, and `Adapter` if it's missing. The setup adds an Apps entry under `HKCU\...\Uninstall\CoCDCotEHDPatch`.
+`HKCU\Software\Bethesda Softworks\Call Of Cthulhu DCoTE\Settings`, and `Adapter` if it's missing. The setup adds an Apps entry under `HKCU\...\Uninstall\DCoTELauncher` (and migrates any older `CoCDCotEHDPatch` entry).
 
 `ActivateSubtitles` is a request: on 1, the game turns subtitles on in `Configuration.Data` and writes 2. It never turns
 them off from the registry, so the launcher also writes the option itself.

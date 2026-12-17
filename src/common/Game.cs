@@ -19,9 +19,11 @@ namespace CoCHD
         public const string LauncherExe = @"Engine\DCotELauncher.exe";
         public const string LegacyLauncherExe = @"Engine\CoCLauncher.exe";
         public const string GogLauncherExe = @"Engine\CoCDCoTELauncher.exe";
-        public const string PatchDir = "_HDPatch";
+        public const string PatchDir = "_DCoTELauncher";
+        public const string LegacyPatchDir = "_HDPatch";
         public const string SetupFileName = "DCotELauncher_Setup.exe";
-        public const string BackupDir = "_HDPatch_Backup";
+        public const string BackupDir = "_DCoTELauncher_Backup";
+        public const string LegacyBackupDir = "_HDPatch_Backup";
         public const string RegSettings = @"Software\Bethesda Softworks\Call Of Cthulhu DCoTE\Settings";
         public const string VideoDir = @"Development\pcvideo";
 
@@ -87,7 +89,7 @@ namespace CoCHD
 
         static IEnumerable<string> Candidates()
         {
-            // the folder this program runs from: Engine (replaced launcher) or _HDPatch (uninstaller copy)
+            // the folder this program runs from: Engine (replaced launcher) or _DCoTELauncher (uninstaller copy)
             var self = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
             yield return self;
             yield return Path.GetDirectoryName(self);

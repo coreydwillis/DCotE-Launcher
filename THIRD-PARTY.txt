@@ -24,7 +24,7 @@ DCoTE-mods mod pack support  (ModPacks.cs and MiniJson.cs in the launcher and se
   the mod pack format and the Mods tab's logic
   https://github.com/coreydwillis/DCoTE-mods
 
-dcotemod.exe  (_HDPatch\DCoTE-mods\: dcotemod.exe, functiontable.csv, fixtable.csv)
+dcotemod.exe  (_DCoTELauncher\DCoTE-mods\: dcotemod.exe, functiontable.csv, fixtable.csv)
   (c) 2026 Corey Willis - MIT License (DCoTE-mods-License.txt)
   the DCoTE Mod Studio command line tool; the launcher runs it to rebuild level scripts for mod packs that edit them
   https://github.com/coreydwillis/DCoTE-mods

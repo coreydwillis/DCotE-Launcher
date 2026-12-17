@@ -2568,12 +2568,12 @@ namespace CoCHD
                 "ゲームに関する情報",
                 "Poznámky ke hře" } },
             { "info_license", new[] {
-                "Lizenz: PolyForm Noncommercial 1.0.0. Alle Danksagungen und Lizenzen liegen im Spielordner unter _HDPatch.",
-                "License: PolyForm Noncommercial 1.0.0. Full credits and licenses are in the game folder, under _HDPatch.",
-                "Licencia: PolyForm Noncommercial 1.0.0. Los créditos y licencias completos están en la carpeta del juego, en _HDPatch.",
-                "Licence\u00A0: PolyForm Noncommercial 1.0.0. Les crédits et licences complets se trouvent dans le dossier du jeu, sous _HDPatch.",
-                "ライセンス: PolyForm Noncommercial 1.0.0。クレジットとライセンスの全文は、ゲームフォルダーの _HDPatch にあります。",
-                "Licence: PolyForm Noncommercial 1.0.0. Úplné poděkování a licence najdete ve složce hry v _HDPatch." } },
+                "Lizenz: PolyForm Noncommercial 1.0.0. Alle Danksagungen und Lizenzen liegen im Spielordner unter _DCoTELauncher.",
+                "License: PolyForm Noncommercial 1.0.0. Full credits and licenses are in the game folder, under _DCoTELauncher.",
+                "Licencia: PolyForm Noncommercial 1.0.0. Los créditos y licencias completos están en la carpeta del juego, en _DCoTELauncher.",
+                "Licence\u00A0: PolyForm Noncommercial 1.0.0. Les crédits et licences complets se trouvent dans le dossier du jeu, sous _DCoTELauncher.",
+                "ライセンス: PolyForm Noncommercial 1.0.0。クレジットとライセンスの全文は、ゲームフォルダーの _DCoTELauncher にあります。",
+                "Licence: PolyForm Noncommercial 1.0.0. Úplné poděkování a licence najdete ve složce hry v _DCoTELauncher." } },
             { "info_credits", new[] {
                 "Danksagung",
                 "Credits",

@@ -116,9 +116,9 @@ Not shared yet: float and point globals, a character's health, a death played by
 
 ### Status and Next Steps
 
-Last updated with Launcher 0.6.12 and DCotE Recomp 1.6.0-32, protocol version 10.
+Last updated with Launcher 0.6.13 and DCotE Recomp 1.6.0-32, protocol version 10.
 
-0.6.5 uses protocol 7 on all platforms, and 0.6.6 to 0.6.9 keep it. 0.6.10 uses protocol 8 (the next level together). 0.6.11 uses protocol 9 (01 House's late events), so every player needs 0.6.11 or later. 0.6.12 uses protocol 10 (co-op enemies), so every player needs 0.6.12. Any player, host or guest, can select **Teleport to Player** on the Multiplayer page or press **F10** in the game (`mpg_catchup_target` in `mp_game.h`). The game uses a recently occupied position of another player and skips a player who is falling or hasn't been heard from for over a second. With more than two players, each use goes on to the next player in slot order. The back door and hatch use shared one-time events. The receiving game runs the matching stock scene script. At the hatch it also plays the stair animation and disables the old stair collision without applying the original force to the guest.
+0.6.5 uses protocol 7 on all platforms, and 0.6.6 to 0.6.9 keep it. 0.6.10 uses protocol 8 (the next level together). 0.6.11 uses protocol 9 (01 House's late events), so every player needs 0.6.11 or later. 0.6.12 moved the game to protocol 10 (co-op enemies and shared world commands), and 0.6.13 updated the Windows, macOS and Linux launchers' Join check to protocol 10 (#235), so every player needs 0.6.13. Any player, host or guest, can select **Teleport to Player** on the Multiplayer page or press **F10** in the game (`mpg_catchup_target` in `mp_game.h`). The game uses a recently occupied position of another player and skips a player who is falling or hasn't been heard from for over a second. With more than two players, each use goes on to the next player in slot order. The back door and hatch use shared one-time events. The receiving game runs the matching stock scene script. At the hatch it also plays the stair animation and disables the old stair collision without applying the original force to the guest.
 
 A player whose game hears nothing from the host for 5 seconds (a long load or lost traffic) gives it up and joins again, and the host keeps it in the same slot. Since 0.6.4 the host follows that player's world acknowledgement down to what its fresh copy holds, and the player takes the host's count for its own changes, so doors, deaths and keys keep flowing both ways (`MSG_WORLD_ACK` in `mp_net.h`, checked by `test_world_rejoin`).
 
@@ -161,7 +161,7 @@ The wider plan (modes, maps, servers) is in #162, and the launcher page in #163.
 ### Making a Change
 
 1. Change the shared code in `src/multiplayer` here, and add a test to `tests/multiplayer_test.c`. Build with `build.ps1` and run the tests.
-2. When the datagrams change, raise `MP_VERSION` in `mp_net.h`, so older versions are refused with a reason instead of misreading.
+2. When the datagrams change, raise `MP_VERSION` in `mp_net.h`, and update the protocol constant in all three launchers (`src/launcher/MultiplayerPage.cs`, `platforms/linux/dcote_launcher/core/tools.py`, `platforms/macos/Sources/LauncherCore/HostCheck.swift`), so older versions are refused with a reason instead of misreading. `tests/shared_sources_test.ps1` checks that they all match.
 3. Copy `mp_net.h` and `mp_game.h` to `CoC-Recomp/` in DCotE Recomp, with any new calls it needs in `CoC-Recomp/multiplayer.c` and `patches.txt`. Open both PRs. Merge DCotE Recomp's first, then run the launcher PR's shared-sources check again.
 4. Check on Windows with two game copies (host, and join `127.0.0.1`) or one copy and `tests/multiplayer_bot.c`, with `Log=1` in the copies' `CoCHD.ini`. Never on the real install. Screen captures of the game come back black on the development PC, so ask a player to look.
 5. Ask players for `multiplayer.log` from every computer (next to `CoCMainWin32.exe`, or the `Engine` folder on macOS and Linux). Each Host or Join replaces it. A crash on Windows leaves a minidump in `%LOCALAPPDATA%\CrashDumps`.

@@ -142,6 +142,9 @@ Notes
 
 Versions
 --------
+  0.6.13 Multiplayer: fixed the host check before Join on Windows, macOS and
+         Linux to send protocol 10 instead of 9, so players on the latest
+         version can connect to each other across every system (#235).
   0.6.12 Multiplayer: the host can turn on Twice the Enemies: each enemy a
          level adds comes twice in every player's game, beside the first one,
          and its death is shared like any other (#203). A character whose

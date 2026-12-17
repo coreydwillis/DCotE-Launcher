@@ -49,7 +49,7 @@ def dcotemod() -> Path:
 
 
 MULTIPLAYER_PORT = 39741
-MULTIPLAYER_PROTOCOL = 9   # MP_VERSION in DCoTE Recomp's mp_net.h
+MULTIPLAYER_PROTOCOL = 10   # MP_VERSION in DCoTE Recomp's mp_net.h
 
 
 def _engine(folder: Path) -> Path:

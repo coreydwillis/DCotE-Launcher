@@ -31,4 +31,18 @@ foreach ($name in 'mp_net.h', 'mp_game.h') {
              else { Get-Web "https://raw.githubusercontent.com/coreydwillis/DCotE-Recomp/$recompRef/CoC-Recomp/$name" }
     if ($here -ceq (Get-Code $there)) { "PASS  $name matches DCotE-Recomp" } else { $fails++; "FAIL  $name differs from DCotE-Recomp. Change both together." }
 }
+# the three launchers' pre-Join host check must send the same protocol version as mp_net.h
+$mpNet = [IO.File]::ReadAllText("$root/src/multiplayer/mp_net.h")
+if ($mpNet -notmatch '(?m)^#define\s+MP_VERSION\s+(\d+)\b') { throw 'MP_VERSION not found in src/multiplayer/mp_net.h' }
+$mpVersion = $Matches[1]
+foreach ($check in @(
+    @{ Path = 'src/launcher/MultiplayerPage.cs'; Pattern = '\bMultiplayerProtocol\s*=\s*(\d+)\b' },
+    @{ Path = 'platforms/linux/dcote_launcher/core/tools.py'; Pattern = '\bMULTIPLAYER_PROTOCOL\s*=\s*(\d+)\b' },
+    @{ Path = 'platforms/macos/Sources/LauncherCore/HostCheck.swift'; Pattern = '\bprotocolVersion\s*:\s*UInt8\s*=\s*(\d+)\b' }
+)) {
+    $text = [IO.File]::ReadAllText("$root/$($check.Path)")
+    $got = if ($text -match $check.Pattern) { $Matches[1] } else { 'missing' }
+    if ($got -ceq $mpVersion) { "PASS  $($check.Path) matches MP_VERSION ($mpVersion)" }
+    else { $fails++; "FAIL  $($check.Path) has protocol $got, expected MP_VERSION $mpVersion." }
+}
 exit $fails

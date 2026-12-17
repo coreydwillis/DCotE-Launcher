@@ -75,11 +75,11 @@ removed. Your downloads stay where they are.
 | `Engine\CoCDCoTELauncher.exe` | Opens the launcher from GOG Galaxy's **Settings** entry. The original is backed up |
 | `Engine\CoCMainWin32.exe` | Only the Large Address Aware bit, while it's on. The original is backed up |
 | `Development\pcvideo\` | Skipped intro videos move to the backup until you play them again |
-| `_HDPatch\` | The uninstaller, the readme, licenses, and `dcotemod.exe` |
-| `_HDPatch_Backup\` | The original files |
+| `_DCoTELauncher\` | The uninstaller, the readme, licenses, and `dcotemod.exe` |
+| `_DCoTELauncher_Backup\` | The original files |
 | Registry | The game's own settings (display, subtitles, and language), and the entry in **Settings > Apps** |
 
-The names `_HDPatch` and `_HDPatch_Backup` come from the original HD Patch, so older installs can be updated.
+Older installs using `_HDPatch` and `_HDPatch_Backup` are moved to `_DCoTELauncher` and `_DCoTELauncher_Backup` automatically on update.
 
 ## Related
 

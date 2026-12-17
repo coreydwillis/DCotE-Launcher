@@ -2,24 +2,81 @@
 <component type="desktop-application">
   <id>io.github.coreydwillis.DCoTELauncher</id>
   <name>Dark Corners of the Earth Launcher</name>
-  <summary>Settings and mod packs for Call of Cthulhu: Dark Corners of the Earth</summary>
+  <summary>Play Call of Cthulhu: Dark Corners of the Earth natively with fixes, mod packs and multiplayer</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>PolyForm-Noncommercial-1.0.0</project_license>
   <developer id="io.github.coreydwillis">
     <name>Corey Willis</name>
   </developer>
   <description>
-    <p>Starts the GOG release of the game without Wine, with fixes for modern computers. It changes the game's settings
-    and key bindings, and adds mod packs.</p>
-    <p>You need your own copy of the game. The launcher finds it in Wine prefixes, Heroic, Lutris, Bottles and Steam
-    folders, or takes it out of GOG's offline backup installer.</p>
+    <p>Starts the GOG release of Call of Cthulhu: Dark Corners of the Earth natively on Linux without Wine, with fixes for modern displays, controllers and frame rates.</p>
+    <ul>
+      <li>Configure graphics, display, audio, accessibility, mouse, keyboard and controller settings</li>
+      <li>Install, reorder and toggle mod packs with one click</li>
+      <li>Host or join up to 8-player co-op and arcade multiplayer sessions across Linux, macOS and Windows</li>
+      <li>Detect your game automatically from GOG offline installers, Heroic, Lutris, Bottles, Wine or Steam</li>
+    </ul>
+    <p>You need your own copy of Call of Cthulhu: Dark Corners of the Earth. No game files are included.</p>
   </description>
   <launchable type="desktop-id">io.github.coreydwillis.DCoTELauncher.desktop</launchable>
+  <branding>
+    <color type="primary" scheme_preference="light">#e8daf5</color>
+    <color type="primary" scheme_preference="dark">#3b2152</color>
+  </branding>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Game page with language, intro video and gameplay options</caption>
+      <image width="1504" height="1187">https://raw.githubusercontent.com/coreydwillis/DCotE-Launcher/main/docs/images/launcher-game-dark.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Display settings for modern resolutions, frame rates and field of view</caption>
+      <image width="1504" height="1187">https://raw.githubusercontent.com/coreydwillis/DCotE-Launcher/main/docs/images/launcher-display-dark.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Mod packs manager with load order and overlap checks</caption>
+      <image width="1504" height="1187">https://raw.githubusercontent.com/coreydwillis/DCotE-Launcher/main/docs/images/launcher-mods-dark.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>General settings and game folder detection</caption>
+      <image width="1504" height="1187">https://raw.githubusercontent.com/coreydwillis/DCotE-Launcher/main/docs/images/launcher-settings-dark.png</image>
+    </screenshot>
+  </screenshots>
   <url type="homepage">https://github.com/coreydwillis/DCotE-Launcher</url>
   <url type="bugtracker">https://github.com/coreydwillis/DCotE-Launcher/issues</url>
+  <url type="vcs-browser">https://github.com/coreydwillis/DCotE-Launcher</url>
+  <url type="help">https://github.com/coreydwillis/DCotE-Launcher/tree/main/docs</url>
+  <categories>
+    <category>Game</category>
+  </categories>
+  <keywords>
+    <keyword>Call of Cthulhu</keyword>
+    <keyword>DCotE</keyword>
+    <keyword>Dark Corners of the Earth</keyword>
+    <keyword>launcher</keyword>
+    <keyword>mods</keyword>
+    <keyword>multiplayer</keyword>
+    <keyword>co-op</keyword>
+  </keywords>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>gamepad</control>
+  </supports>
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="0.7.0" date="2026-12-17"/>
+    <release version="0.7.0" date="2026-12-17">
+      <description>
+        <p>Multiplayer expansion and co-op fixes:</p>
+        <ul>
+          <li>Added host Allow Mods enforcement across Windows, macOS and Linux</li>
+          <li>Added Deathmatch, Team Deathmatch, Elimination, Relic Hunt, Relic Keeper, Zones, Contagion, Hunted, Tribute, Bloodthirst, Raid, Last Stand (Horde) and Escape from Innsmouth modes plus map selection</li>
+          <li>Fixed 01 House top-steps barrier staying open for joining players, off-navmesh player visibility after the stairs collapse, and the off-mesh crash in MoveAI</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.6.13" date="2026-12-17"/>
     <release version="0.6.12" date="2026-12-16"/>
     <release version="0.6.11" date="2026-12-16"/>

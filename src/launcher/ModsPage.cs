@@ -434,7 +434,8 @@ namespace CoCHD
             if (mods != null && !string.IsNullOrEmpty(mods.Tool) && !mods.Tool.StartsWith(@"\\") && !mods.Tool.StartsWith("//") &&
                 mods.Tool.Replace('/', '\\').EndsWith(@"\dcotemod.exe", StringComparison.OrdinalIgnoreCase))
                 candidates.Add(mods.Tool);
-            candidates.Add(Path.Combine(dir, @"_HDPatch\DCoTE-mods\dcotemod.exe"));
+            candidates.Add(Path.Combine(dir, Game.PatchDir, @"DCoTE-mods\dcotemod.exe"));
+            candidates.Add(Path.Combine(dir, Game.LegacyPatchDir, @"DCoTE-mods\dcotemod.exe"));
             candidates.Add(Path.Combine(dir, @"Engine\dcotemod.exe"));
             candidates.Add(Path.Combine(dir, ModLibrary.PacksFolder, "dcotemod.exe"));
             return candidates.FirstOrDefault(File.Exists);

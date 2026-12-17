@@ -48,7 +48,7 @@ The macOS and Linux launchers take the game out of GOG's offline backup installe
 - **Adapted code** - The Xbox lighting shaders and vertex lighting, the Xbox brightness curve, 5.1 output, and audio tracing.
 - **Research and reference** - The centered 4:3 UI, text scaling, camera aspect, and inventory fixes in `src/asi/cochd.c`, controller rumble, analog lean, the skippable legal video, the save notice, and the script offsets behind the **Cheats** page.
 
-Its license notice is installed at `_HDPatch\licenses\CoCFix-MIT.txt`.
+Its license notice is installed at `_DCoTELauncher\licenses\CoCFix-MIT.txt`.
 
 ## sucklead
 

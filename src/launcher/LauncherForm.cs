@@ -1145,7 +1145,8 @@ namespace CoCHD
             var readme = Theme.Button(T.Get("info_readme"), false, Theme.GlyphDocument).Fit(120);
             readme.Click += (o, e) =>
             {
-                var r = Path.Combine(dir, @"_HDPatch\README.txt");
+                var r = Path.Combine(dir, Game.PatchDir, "README.txt");
+                if (!File.Exists(r)) r = Path.Combine(dir, Game.LegacyPatchDir, "README.txt");
                 if (File.Exists(r)) Process.Start(WindowsFiles.System("notepad.exe"), "\"" + r + "\"");
             };
             AppCard(p, ref y, "launcher.png", Product.Name, T.Get("info_version", Version.Text), Product.Repo, readme);
@@ -1210,7 +1211,7 @@ namespace CoCHD
             if (string.IsNullOrEmpty(found) || !found.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) || !File.Exists(found))
             {
                 found = null;
-                var places = new List<string> { dir, Path.Combine(dir, "_HDPatch") };
+                var places = new List<string> { dir, Path.Combine(dir, Game.PatchDir), Path.Combine(dir, Game.LegacyPatchDir) };
                 string downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
                 places.Add(downloads);
                 foreach (var place in places.Where(Directory.Exists))

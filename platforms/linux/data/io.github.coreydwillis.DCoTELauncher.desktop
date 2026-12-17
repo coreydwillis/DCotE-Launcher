@@ -7,8 +7,9 @@ Exec=dcote-launcher
 Icon=io.github.coreydwillis.DCoTELauncher
 Terminal=false
 Categories=Game;
-Keywords=Call of Cthulhu;DCotE;mods;launcher;
+Keywords=Call of Cthulhu;DCotE;mods;launcher;multiplayer;
 StartupNotify=true
+StartupWMClass=io.github.coreydwillis.DCoTELauncher
 Actions=Play;
 
 [Desktop Action Play]

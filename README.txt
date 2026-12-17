@@ -151,7 +151,15 @@ Versions
          Relic Keeper, Zones, Contagion, Hunted, Tribute, Bloodthirst, Raid,
          Last Stand (Horde) and Escape from Innsmouth (#162, #211). Added
          jumping and death movement flags to prevent mid-air floor teleports
-         (#186). Protocol 11: every player needs 0.7.0.
+         (#186). Fixed 01 House co-op issues: the top-steps barrier stays open
+         for all players after talking to the officer, other players stay
+         visible underground after the stairs collapse via direct off-navmesh
+         placement, the MoveAI off-mesh crash near the autopsy/crystal room is
+         fixed on all platforms, sound handles are kept local and the Yithian
+         crystal is shared. Renamed the Windows install folders from _HDPatch
+         to _DCoTELauncher with automatic migration, and added full AppStream
+         and Flathub/Bazaar metadata for the Flatpak. Protocol 11: every player
+         needs 0.7.0.
   0.6.13 Multiplayer: fixed the host check before Join on Windows, macOS and
          Linux to send protocol 10 instead of 9, so players on the latest
          version can connect to each other across every system (#235).
@@ -345,11 +353,11 @@ Technical details
   * Engine\scripts\CoCHD.asi/.ini: the launcher's fixes (resolution, fullscreen, frame rate,
     gamma, film grain, mouse, controller, mods folder). How they work:
     https://github.com/coreydwillis/DCotE-Launcher/blob/main/docs/technical-notes.md
-  * Engine\CoCMainWin32.exe: Large Address Aware bit (optional; original in _HDPatch_Backup)
+  * Engine\CoCMainWin32.exe: Large Address Aware bit (optional; original in _DCoTELauncher_Backup)
   * Engine\DCotELauncher.exe: the launcher
-  * Engine\CoCDCoTELauncher.exe: GOG Settings forwarder (original in _HDPatch_Backup)
-  * Development\pcvideo: logo videos moved to _HDPatch_Backup\pcvideo when skipped
-  * _HDPatch\DCoTE-mods\dcotemod.exe: applies mod packs that rebuild level scripts
+  * Engine\CoCDCoTELauncher.exe: GOG Settings forwarder (original in _DCoTELauncher_Backup)
+  * Development\pcvideo: logo videos moved to _DCoTELauncher_Backup\pcvideo when skipped
+  * _DCoTELauncher\DCoTE-mods\dcotemod.exe: applies mod packs that rebuild level scripts
   * Registry (HKCU\Software\Bethesda Softworks\Call Of Cthulhu DCoTE\Settings):
     the game's own display, subtitle and language settings
 

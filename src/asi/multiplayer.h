@@ -108,6 +108,29 @@ static int mp_vm_call(uint32_t id, const char *name, int count, const int32_t *n
 static MpPoolSize_t mp_real_pool_size;
 static void *install_detour(DWORD address, const BYTE *expected, SIZE_T length, void *hook);
 
+/* 0x4A6FA0: MoveAI::GetCurrentZones (thiscall, 0 args, returns 64-bit zone bitmask in eax:edx).
+ * When an actor stands off the navigation mesh (mesh == -1, gone, or poly out of range), the game only asserts
+ * and crashes at 0x4A6FD4 ([esi+0x10]) or 0x4A7007 ([esi]). Return 0 cleanly so off-mesh characters never crash. */
+#define MP_ACTOR_ZONES 0x004A6FA0u
+typedef uint64_t (__fastcall *MpActorZones_t)(void *actor, void *edx);
+static MpActorZones_t mp_real_actor_zones;
+static uint64_t __fastcall mp_actor_zones(void *actor, void *edx)
+{
+    uint32_t a = (uint32_t)actor;
+    if (a && !IsBadReadPtr((void *)a, 12)) {
+        uint32_t mesh = *(uint32_t *)(a + 4), poly = *(uint32_t *)(a + 8), list = mp_rd32(MPG_NAV_MESHES);
+        if (list && mesh != 0xFFFFFFFFu) {
+            uint32_t data = mp_rd32(list), count = mp_rd32(list + 0xC);
+            if (data && mesh < count) {
+                uint32_t nav = mp_rd32(data + 4u * mesh);
+                if (nav && poly < mp_rd32(nav + 0x10) && mp_rd32(nav + 0x14))
+                    return mp_real_actor_zones(actor, edx);
+            }
+        }
+    }
+    return 0;
+}
+
 /* the level sets its pools' sizes (0x4CF2C0): in a session, room for the other players' characters (mpg_pool_size) */
 static void __fastcall mp_pool_size(void *pool, void *edx, DWORD count, DWORD lasting)
 {
@@ -446,6 +469,13 @@ static void mp_start(void)
                                                                  mp_add_character_hook);
         if (!mp_real_add_character)
             mpg_say("co-op enemies and multi-map characters are off: the game's AddCharacter isn't as expected");
+    }
+    {
+        static const BYTE actor_zones[] = { 0x56, 0x57, 0x8B, 0xF9, 0x8B, 0x47, 0x04 };
+        mp_real_actor_zones = (MpActorZones_t)install_detour(MP_ACTOR_ZONES, actor_zones, sizeof actor_zones,
+                                                             mp_actor_zones);
+        if (!mp_real_actor_zones)
+            mpg_say("off-mesh crash guard is off: 0x4A6FA0 isn't as expected");
     }
     /* straight into the level: no intro videos; mpg_frame starts the level once the main menu shows */
     write_code((void *)MP_VIDEO_JUMP, skip, sizeof skip);

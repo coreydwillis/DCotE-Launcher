@@ -9,7 +9,7 @@ $script:fails = 0
 function Check($ok, $what) { if ($ok) { "PASS  $what" } else { $script:fails++; "FAIL  $what" } }
 . "$PSScriptRoot\lock-exe.ps1"
 $setup = "$root\out\DCotELauncher_Setup.exe"
-$key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\CoCDCotEHDPatch'
+$key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\DCoTELauncher'
 $steamKey = $key + 'Steam'
 if (Test-Path $steamKey) { throw 'The launcher is installed for a Steam version on this PC. This test would remove its entry.' }
 $reg = 'HKCU\Software\Bethesda Softworks\Call Of Cthulhu DCoTE'
@@ -31,7 +31,7 @@ try {
 
     Check ((Run-Setup '/install', '/nodesktop', '/nostartmenu') -eq 0 -and (Test-Path "$dir\Engine\scripts\CoCHD.asi")) 'the setup accepts the Steam version'
     Check ((Get-FileHash "$dir\Engine\CoCMainWin32.exe").Hash -eq $exe) "its exe isn't changed"
-    Check (-not (Test-Path "$dir\_HDPatch_Backup\Engine\CoCMainWin32.exe")) 'and not backed up, because Steam can replace it'
+    Check (-not (Test-Path "$dir\_DCoTELauncher_Backup\Engine\CoCMainWin32.exe")) 'and not backed up, because Steam can replace it'
     $entry = Get-ItemProperty $steamKey -ErrorAction SilentlyContinue
     Check ($entry.DisplayName -like '*(Steam)' -and $entry.InstallLocation -eq $dir) 'it has its own Apps & Features entry'
     Check (Test-Path "$dir\Dark Corners of the Earth Launcher (Steam).lnk") 'and its own shortcut'

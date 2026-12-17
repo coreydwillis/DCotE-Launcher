@@ -208,8 +208,9 @@ isn't there. `platforms\tools\check_settings.py` compares the settings and their
 
 Game files are **not** part of the repository. `reference/` and `out/` are in `.gitignore`.
 
-The setup keeps the `_HDPatch` and `_HDPatch_Backup` folders and the Apps entry `CoCDCotEHDPatch` from the original HD
-Patch, so it can update older installs. It removes launcher and setup files left under earlier names.
+The setup uses the `_DCoTELauncher` and `_DCoTELauncher_Backup` folders and the Apps entry `DCoTELauncher`, and
+automatically migrates older `_HDPatch` / `_HDPatch_Backup` folders and `CoCDCotEHDPatch` entries on update. It removes
+launcher and setup files left under earlier names.
 
 ## macOS and Linux
 

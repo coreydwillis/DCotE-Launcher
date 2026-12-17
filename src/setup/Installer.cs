@@ -22,12 +22,14 @@ namespace CoCHD
     /// <summary>Install / uninstall. Every step logs; any exception aborts before the next step.</summary>
     class Installer
     {
-        const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\CoCDCotEHDPatch";
+        const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\DCoTELauncher";
+        const string LegacyUninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\CoCDCotEHDPatch";
         public const string ShortcutName = Product.Name + ".lnk";
         // both versions can be installed, so the Steam version's shortcuts and Apps & Features entry have their own names
         const string SteamSuffix = " (Steam)";
         static string ShortcutFor(bool steam) { return steam ? Product.Name + SteamSuffix + ".lnk" : ShortcutName; }
         static string UninstallKeyFor(bool steam) { return steam ? UninstallKey + "Steam" : UninstallKey; }
+        static string LegacyUninstallKeyFor(bool steam) { return steam ? LegacyUninstallKey + "Steam" : LegacyUninstallKey; }
         // the shortcut's earlier names (HD Patch 1.3.4 and earlier, Complete Launcher 1.4.0): removed on update and uninstall
         static readonly string[] OldShortcutNames = { "Call of Cthulhu - HD Launcher.lnk", "Dark Corners of the Earth Complete Launcher.lnk" };
         // start menu entries that run the uninstaller (every language, old and new names, so any of them is removed again)
@@ -94,8 +96,52 @@ namespace CoCHD
 
         public static bool IsInstalled(string dir)
         {
-            return dir != null && Directory.Exists(Path.Combine(dir, Game.BackupDir)) &&
-                   File.Exists(Path.Combine(dir, Game.BackupDir, Game.GogLauncherExe));
+            if (dir == null)
+                return false;
+            return (Directory.Exists(Path.Combine(dir, Game.BackupDir)) &&
+                    File.Exists(Path.Combine(dir, Game.BackupDir, Game.GogLauncherExe))) ||
+                   (Directory.Exists(Path.Combine(dir, Game.LegacyBackupDir)) &&
+                    File.Exists(Path.Combine(dir, Game.LegacyBackupDir, Game.GogLauncherExe)));
+        }
+
+        /// <summary>Moves legacy _HDPatch and _HDPatch_Backup folders into _DCoTELauncher / _DCoTELauncher_Backup.</summary>
+        void MigrateLegacyDirs(string dir)
+        {
+            MoveOrMergeDir(Path.Combine(dir, Game.LegacyBackupDir), Path.Combine(dir, Game.BackupDir));
+            MoveOrMergeDir(Path.Combine(dir, Game.LegacyPatchDir), Path.Combine(dir, Game.PatchDir));
+        }
+
+        static void MoveOrMergeDir(string legacy, string current)
+        {
+            if (!Directory.Exists(legacy))
+                return;
+            if (!Directory.Exists(current))
+            {
+                try
+                {
+                    Directory.Move(legacy, current);
+                    return;
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+            Directory.CreateDirectory(current);
+            foreach (var file in Directory.GetFiles(legacy, "*", SearchOption.AllDirectories))
+            {
+                var rel = file.Substring(legacy.Length).TrimStart('\\', '/');
+                var dst = Path.Combine(current, rel);
+                if (!File.Exists(dst))
+                {
+                    try
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(dst));
+                        File.Copy(file, dst, false);
+                    }
+                    catch (Exception) { }
+                }
+            }
+            try { Directory.Delete(legacy, true); }
+            catch (Exception) { }
         }
 
         // ---- install ---------------------------------------------------------------------------------
@@ -108,6 +154,7 @@ namespace CoCHD
             if (!check.Ok)
                 throw new InvalidOperationException(T.Get("err_check") + "\n" + string.Join("\n", check.Problems));
             bool update = IsInstalled(dir);
+            MigrateLegacyDirs(dir);
 
             // 1. back up the GOG originals (only once: on an update the backup already holds them)
             var backup = Path.Combine(dir, Game.BackupDir);
@@ -129,8 +176,8 @@ namespace CoCHD
             // It crashes at high back-buffer resolutions; only remove the exact bundled binary.
             RemoveLegacyWidescreenPlugin(dir);
 
-            // 2. payload: Engine\... into the game, doc\... into _HDPatch, DCoTE-mods\... (dcotemod.exe,
-            //    which the launcher runs for mod packs that edit level scripts) into _HDPatch\DCoTE-mods
+            // 2. payload: Engine\... into the game, doc\... into _DCoTELauncher, DCoTE-mods\... (dcotemod.exe,
+            //    which the launcher runs for mod packs that edit level scripts) into _DCoTELauncher\DCoTE-mods
             // migrate any existing packs from the old <game>\ModPacks folder into mods\ModPacks
             try { new DCoTEMods.Packs.ModLibrary(dir); }
             catch (Exception ex) { log(ex.Message); }
@@ -316,6 +363,9 @@ namespace CoCHD
                 k.SetValue("NoRepair", 1, RegistryValueKind.DWord);
                 k.SetValue("EstimatedSize", 4000, RegistryValueKind.DWord);
             }
+            foreach (var legacyKey in new[] { LegacyUninstallKeyFor(false), LegacyUninstallKeyFor(true) })
+                if (RegisteredFor(legacyKey, dir))
+                    Registry.CurrentUser.DeleteSubKeyTree(legacyKey, false);
         }
 
         // ---- uninstall -------------------------------------------------------------------------------
@@ -339,9 +389,10 @@ namespace CoCHD
         {
             if (Game.IsRunning())
                 throw new InvalidOperationException(T.Get("err_running"));
-            var backup = Path.Combine(dir, Game.BackupDir);
             if (!IsInstalled(dir))
                 throw new InvalidOperationException(T.Get("err_nobackup"));
+            MigrateLegacyDirs(dir);
+            var backup = Path.Combine(dir, Game.BackupDir);
 
             // intro videos come back first: they live in the backup folder
             PatchSettings.SetIntrosHidden(dir, false);
@@ -352,7 +403,7 @@ namespace CoCHD
             RemoveModPacks(dir);
             foreach (var name in new[] { MovementPackManifest, EnemyPackManifest })
                 RemoveBuiltInPack(dir, name);
-            // the launcher's copies of the Czech dub and (up to 0.4.22) of a texture pack, and the ReShade files it added (its list is in _HDPatch)
+            // the launcher's copies of the Czech dub and (up to 0.4.22) of a texture pack, and the ReShade files it added (its list is in _DCoTELauncher)
             Trees.Delete(Path.Combine(dir, @"mods\.VoicePacks"));
             Trees.Delete(Path.Combine(dir, @"mods\.TexturePacks"));
             new ReShade(dir).Uninstall();
@@ -377,22 +428,24 @@ namespace CoCHD
             foreach (var name in UninstallShortcuts)
                 DeleteShortcut(Path.Combine(StartMenuDir(), name), dir);
             Directory.Delete(backup, true);
-            var patch = Path.Combine(dir, Game.PatchDir);
-            try
+            foreach (var patch in new[] { Path.Combine(dir, Game.PatchDir), Path.Combine(dir, Game.LegacyPatchDir) })
             {
-                if (Directory.Exists(patch))
-                    Directory.Delete(patch, true);
+                try
+                {
+                    if (Directory.Exists(patch))
+                        Directory.Delete(patch, true);
+                }
+                catch (Exception ex)
+                {
+                    // only the folder of a still-running uninstaller copy can be locked; the game is clean
+                    log(T.Get("log_leftover", patch, ex.Message));
+                }
             }
-            catch (Exception ex)
-            {
-                // only the folder of a still-running uninstaller copy can be locked; the game is clean
-                log(T.Get("log_leftover", patch, ex.Message));
-            }
-            foreach (var key in new[] { UninstallKeyFor(false), UninstallKeyFor(true) })
+            foreach (var key in new[] { UninstallKeyFor(false), UninstallKeyFor(true), LegacyUninstallKeyFor(false), LegacyUninstallKeyFor(true) })
                 if (RegisteredFor(key, dir))
                     Registry.CurrentUser.DeleteSubKeyTree(key, false);
             // what the launcher keeps for itself (quotes, start profile), unless it's still installed for the other version
-            if (!new[] { UninstallKeyFor(false), UninstallKeyFor(true) }.Any(key => { using (var k = Registry.CurrentUser.OpenSubKey(key)) return k != null; }))
+            if (!new[] { UninstallKeyFor(false), UninstallKeyFor(true), LegacyUninstallKeyFor(false), LegacyUninstallKeyFor(true) }.Any(key => { using (var k = Registry.CurrentUser.OpenSubKey(key)) return k != null; }))
                 try { Trees.Delete(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DCoTE Launcher")); }
                 catch (Exception) { }
             log(T.Get("log_uninstalled"));
@@ -462,7 +515,7 @@ namespace CoCHD
         {
             try
             {
-                var probe = Path.Combine(dir, Game.EngineDir, "_hdpatch_write_test.tmp");
+                var probe = Path.Combine(dir, Game.EngineDir, "_dcotelauncher_write_test.tmp");
                 File.WriteAllText(probe, "x");
                 File.Delete(probe);
                 return true;

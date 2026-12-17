@@ -15,7 +15,10 @@ struct MultiplayerPage: View {
     @Environment(LauncherModel.self) private var model
     @AppStorage("multiplayerName") private var playerName = NSFullUserName()
     @AppStorage("multiplayerAddress") private var hostAddress = ""
+    @AppStorage("multiplayerMode") private var mode = "coop"
+    @AppStorage("multiplayerMap") private var mapLevel = "01_HOUSE"
     @AppStorage("multiplayerDifficulty") private var difficulty = 2
+    @AppStorage("multiplayerAllowMods") private var allowMods = false
     @AppStorage("multiplayerFriendlyFire") private var friendlyFire = false
     @AppStorage("multiplayerCoopEnemies") private var coopEnemies = false
     @State private var checking = false
@@ -25,9 +28,8 @@ struct MultiplayerPage: View {
     var body: some View {
         Form {
             Section {
-                Text("Up to 4 players, on a local network or over the internet. Everyone starts in 01 House and sees the " +
-                     "others walk around. Doors, deaths and selected story items are shared." +
-                     " After Host, the game waits at its main menu until another player joins, then both go into 01 House together: don't choose anything in the menu.")
+                Text("Up to 8 players across Windows, macOS and Linux. Host chooses the mode, map and whether mod packs are allowed." +
+                     " After Host, the game waits at its main menu until another player joins, then everyone starts together: don't choose anything in the menu.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if let note {
@@ -40,6 +42,20 @@ struct MultiplayerPage: View {
             Section {
                 TextField("Player Name", text: $playerName)
                 TextField("Host Address", text: $hostAddress, prompt: Text("To join: the address the host's launcher shows"))
+                Picker("Mode", selection: $mode) {
+                    ForEach(HostCheck.modes, id: \.id) { entry in
+                        Text(entry.name).tag(entry.id)
+                    }
+                }
+                Text("When you host: Co-op, Deathmatch, Team Deathmatch, Last Stand (Horde), Escape from Innsmouth and other arcade modes.")
+                    .foregroundStyle(.secondary)
+                Picker("Map", selection: $mapLevel) {
+                    ForEach(HostCheck.maps, id: \.id) { entry in
+                        Text(entry.name).tag(entry.id)
+                    }
+                }
+                Text("When you host: the level everyone starts in. Players who join load the host's map.")
+                    .foregroundStyle(.secondary)
                 Picker("Difficulty", selection: $difficulty) {
                     Text("Easy").tag(1)
                     Text("Normal").tag(2)
@@ -48,8 +64,11 @@ struct MultiplayerPage: View {
                 }
                 Text("When you host: everyone plays at this difficulty. Players who join get the host's.")
                     .foregroundStyle(.secondary)
+                Toggle("Allow Mods", isOn: $allowMods)
+                Text("When you host: off turns off everyone's mod packs while in multiplayer. On lets players keep their own mods.")
+                    .foregroundStyle(.secondary)
                 Toggle("Friendly Fire", isOn: $friendlyFire)
-                Text("When you host: players' shots hurt each other. Off: shooting another player does nothing.")
+                Text("When you host: players' shots hurt each other. Off: shooting another player does nothing in co-op and on the same team.")
                     .foregroundStyle(.secondary)
                 Toggle("Twice the Enemies", isOn: $coopEnemies)
                 Text("When you host: each enemy a level adds comes twice, in every player's game.")
@@ -62,8 +81,12 @@ struct MultiplayerPage: View {
                             .disabled(!model.canPlay || checking || !Self.usable(hostAddress))
                         Button("Host") {
                             if let why = HostCheck.checkPort() { problem = why; return }
+                            let modsActive = allowMods && model.packs.contains(where: \.enabled)
                             model.play(session: Recomp.multiplayerSession(role: "host", name: playerName, address: "", difficulty: difficulty,
-                                                                               friendlyFire: friendlyFire, coopEnemies: coopEnemies))
+                                                                          friendlyFire: friendlyFire, coopEnemies: coopEnemies,
+                                                                          level: mapLevel, mode: mode, allowMods: allowMods,
+                                                                          modsActive: modsActive),
+                                       allowMods: allowMods)
                         }
                         .buttonStyle(.borderedProminent)
                         .disabled(!model.canPlay || checking)
@@ -94,7 +117,6 @@ struct MultiplayerPage: View {
     /// Checks that the host answers, then starts the game; else says why not, without starting it.
     private func join() {
         let address = hostAddress.trimmingCharacters(in: .whitespaces)
-        let session = Recomp.multiplayerSession(role: "join", name: playerName, address: address)
         checking = true
         note = "Checking the host at \(address)..."
         Task {
@@ -103,9 +125,13 @@ struct MultiplayerPage: View {
             if let why = result.problem {
                 note = nil
                 problem = why
-            } else {
-                note = "The host answered: \(result.answer ?? ""). Starting the game..."
-                model.play(session: session)
+            } else if let info = result.info {
+                note = "The host answered: \(info.answer). Starting the game..."
+                let modsActive = info.allowMods && model.packs.contains(where: \.enabled)
+                let session = Recomp.multiplayerSession(role: "join", name: playerName, address: address,
+                                                        level: info.level, mode: info.mode,
+                                                        allowMods: info.allowMods, modsActive: modsActive)
+                model.play(session: session, allowMods: info.allowMods)
             }
         }
     }

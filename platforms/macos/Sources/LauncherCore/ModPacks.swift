@@ -217,4 +217,45 @@ public enum ModPackReader {
         findOverlaps(&packs, \.settings, \.settingOverlaps)
         return packs
     }
+
+    private static func statePaths(_ gameFolder: URL) -> (state: URL, backup: URL) {
+        let rel = Shared.json("game.json")["modState"] as? String ?? "mods/ModPacks/modpacks.json"
+        let state = GameFinder.findFile(gameFolder, rel) ?? gameFolder.appendingPathComponent(rel)
+        let backup = state.deletingLastPathComponent().appendingPathComponent("modpacks.mp-backup.json")
+        return (state, backup)
+    }
+
+    /// Temporarily disables all enabled mod packs in modpacks.json while keeping a backup so the player's
+    /// mod selection is restored right after dcotemod clears applied files.
+    @discardableResult
+    public static func suspend(_ gameFolder: URL) -> Bool {
+        let paths = statePaths(gameFolder)
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: paths.state.path),
+              let raw = try? Data(contentsOf: paths.state) else { return false }
+        if !fm.fileExists(atPath: paths.backup.path) {
+            try? raw.write(to: paths.backup, options: .atomic)
+        }
+        var doc = (try? JSONSerialization.jsonObject(with: raw) as? [String: Any]) ?? [:]
+        doc["enabled"] = [String]()
+        guard let updated = try? JSONSerialization.data(withJSONObject: doc, options: [.prettyPrinted, .sortedKeys]) else {
+            return false
+        }
+        return (try? updated.write(to: paths.state, options: .atomic)) != nil
+    }
+
+    /// Restores modpacks.json from a multiplayer backup if one exists. Safe to call on startup for crash recovery.
+    @discardableResult
+    public static func restore(_ gameFolder: URL) -> Bool {
+        let paths = statePaths(gameFolder)
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: paths.backup.path) else { return false }
+        do {
+            _ = try fm.replaceItemAt(paths.state, withItemAt: paths.backup)
+            return true
+        } catch {
+            try? fm.removeItem(at: paths.state)
+            return (try? fm.moveItem(at: paths.backup, to: paths.state)) != nil
+        }
+    }
 }

@@ -4,10 +4,54 @@ import Foundation
 /// Linux launchers. This is also what makes macOS ask for the Local Network permission while the launcher is in front,
 /// and not later behind the game.
 public enum HostCheck {
-    public static let protocolVersion: UInt8 = 10   // MP_VERSION in mp_net.h
+    public static let protocolVersion: UInt8 = 11   // MP_VERSION in mp_net.h
 
-    /// (nil, "N players in LEVEL") when the host answered, else (why not, nil), for the player.
-    public static func check(address: String, port: UInt16 = 39741, seconds: Double = 3) -> (problem: String?, answer: String?) {
+    public struct HostInfo: Sendable, Equatable {
+        public let answer: String
+        public let level: String
+        public let mode: String
+        public let allowMods: Bool
+        public let maxPlayers: Int
+
+        public init(answer: String, level: String, mode: String, allowMods: Bool, maxPlayers: Int) {
+            self.answer = answer
+            self.level = level
+            self.mode = mode
+            self.allowMods = allowMods
+            self.maxPlayers = maxPlayers
+        }
+    }
+
+    public static let modes: [(id: String, name: String)] = [
+        ("coop", "Co-op"),
+        ("deathmatch", "Deathmatch"),
+        ("tdm", "Team Deathmatch"),
+        ("elimination", "Elimination"),
+        ("relic_hunt", "Relic Hunt"),
+        ("relic_keeper", "Relic Keeper"),
+        ("zones", "Zones"),
+        ("contagion", "Contagion"),
+        ("hunted", "Hunted"),
+        ("tribute", "Tribute"),
+        ("bloodthirst", "Bloodthirst"),
+        ("raid", "Raid"),
+        ("last_stand", "Last Stand (Horde)"),
+        ("escape", "Escape from Innsmouth"),
+    ]
+
+    public static let maps: [(id: String, name: String)] = [
+        ("01_HOUSE", "01 House"),
+        ("02_STREETS_ONE", "02 Innsmouth Streets"),
+        ("04_JAIL_BREAK", "04 Jail Break"),
+        ("05_STREETS_THREE", "05 Streets Three"),
+        ("06_REFINERY", "06 Refinery"),
+        ("07_ESOTERIC_ORDER", "07 Esoteric Order"),
+        ("08_BOAT", "08 Urania Boat"),
+        ("10_AIR_FILLED_TUNNELS", "10 Air-Filled Tunnels"),
+    ]
+
+    /// (nil, HostInfo) when the host answered, else (why not, nil), for the player.
+    public static func check(address: String, port: UInt16 = 39741, seconds: Double = 3) -> (problem: String?, info: HostInfo?) {
         var hints = addrinfo()
         hints.ai_family = AF_INET
         hints.ai_socktype = SOCK_DGRAM
@@ -52,15 +96,23 @@ public enum HostCheck {
             if d[5] == 3 && got == 17 {
                 switch d[16] {
                 case 3: return ("The host at \(address) has another version of the launcher. Every player needs the same version.", nil)
-                case 1: return ("The game at \(address) is full: 4 players already.", nil)
+                case 1: return ("The game at \(address) is full.", nil)
+                case 5: return ("The host at \(address) does not allow mods. Turn off mods and try again.", nil)
                 default: return ("The host at \(address) refused to play together.", nil)
                 }
             }
-            if d[4] == protocolVersion && d[5] == 8 && got == 16 + 1 + 24 + 1 {
-                let level = String(decoding: d[17..<41].prefix { $0 != 0 }, as: UTF8.self)
+            if d[4] == protocolVersion && d[5] == 8 && got == 16 + 1 + 24 + 4 {
+                let rawLevel = String(decoding: d[17..<41].prefix { $0 != 0 }, as: UTF8.self)
+                let level = rawLevel.isEmpty ? "01_HOUSE" : rawLevel
                 let difficulties = ["", "Easy", "Normal", "Hard", "Mythos"]
                 let on = (1...4).contains(d[41]) ? ", on \(difficulties[Int(d[41])])" : ""
-                return (nil, "\(d[16]) \(d[16] == 1 ? "player" : "players") in \(level)\(on)")
+                let allowMods = (d[42] & 1) != 0
+                let modeIdx = Int(d[43]) < modes.count ? Int(d[43]) : 0
+                let modeEntry = modes[modeIdx]
+                let maxPlayers = d[44] > 0 ? Int(d[44]) : 8
+                let modsNote = allowMods ? "mods allowed" : "mods off"
+                let summary = "\(d[16])/\(maxPlayers) \(d[16] == 1 ? "player" : "players") in \(level) (\(modeEntry.name), \(modsNote))\(on)"
+                return (nil, HostInfo(answer: summary, level: level, mode: modeEntry.id, allowMods: allowMods, maxPlayers: maxPlayers))
             }
         }
         if denied {

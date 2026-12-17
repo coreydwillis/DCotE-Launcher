@@ -1720,9 +1720,9 @@ namespace CoCHD
         /// fixes run in the game, writes Engine\launcher-start.log, and stays open, minimized, until the game exits, as the
         /// macOS and Linux launchers do (#207).
         /// </remarks>
-        void Play(string session, bool steamContinues)
+        void Play(string session, bool steamContinues, bool allowMods = true)
         {
-            if (!SaveAll() || !ApplyMods())
+            if (!SaveAll() || !ApplyMods(allowMods))
                 return;
             var log = new System.Text.StringBuilder();
             try

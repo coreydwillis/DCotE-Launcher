@@ -264,6 +264,7 @@ class LauncherWindow(Adw.ApplicationWindow):
     def _load_game(self, folder: Path) -> None:
         self.game_dir, self.game_check = folder, game.check(folder)
         if self.usable(self.game_check):
+            modpacks.restore_mods(folder)
             modpacks.add_built_in(folder)
 
     def choose(self, chosen: Path) -> None:
@@ -453,43 +454,76 @@ class LauncherWindow(Adw.ApplicationWindow):
     def can_play(self) -> bool:
         return tools.included(tools.recomp()) and self.ready and not (self.work or self.playing or self.changing_mods)
 
-    def play(self, session: str = None) -> None:
-        """session: a multiplayer session for the game (start_multiplayer), or None for a normal start."""
+    def play(self, session: str = None, allow_mods: bool = True) -> None:
+        """session: a multiplayer session for the game (start_multiplayer), or None for a normal start.
+        When allow_mods is False, applied mod files are cleared before launching without losing the player's saved mod selection."""
         if not self.can_play:
             return
+        if allow_mods:
+            modpacks.restore_mods(self.game_dir)
+            if not tools.need_applying(self.game_dir):
+                self._prepare(session)
+                return
+
+            def apply(job):
+                errors = tools.mods(self.game_dir, ["apply"], job)
+                if errors:
+                    raise tools.ModsError("\n".join(errors))
+
+            self._start(t("st_mods"), "", t("mac_mods_failed"), apply, lambda _result: self._prepare(session), pulse=True)
+            return
+
         if not tools.need_applying(self.game_dir):
             self._prepare(session)
             return
 
-        def apply(job):
-            errors = tools.mods(self.game_dir, ["apply"], job)
-            if errors:
-                raise tools.ModsError("\n".join(errors))
+        def clear_mods(job):
+            modpacks.suspend_mods(self.game_dir)
+            try:
+                errors = tools.mods(self.game_dir, ["apply"], job)
+                if errors:
+                    raise tools.ModsError("\n".join(errors))
+            finally:
+                modpacks.restore_mods(self.game_dir)
 
-        self._start(t("st_mods"), "", t("mac_mods_failed"), apply, lambda _result: self._prepare(session), pulse=True)
+        self._start(t("st_mods"), "", t("mac_mods_failed"), clear_mods, lambda _result: self._prepare(session), pulse=True)
 
     def start_multiplayer(self, role: str, name: str, address: str, difficulty: int = 2, friendly_fire: bool = False,
-                          coop_enemies: bool = False) -> None:
+                          coop_enemies: bool = False, mode: str = "coop", level: str = "01_HOUSE",
+                          allow_mods: bool = False) -> None:
         """Host or Join from the Multiplayer page: start the game as Play does, with a session file."""
         if not self.can_play:
             return
         address = address.strip()
-        self._save_multiplayer_prefs(name.strip(), address, difficulty, friendly_fire, coop_enemies)
+        self._save_multiplayer_prefs(name.strip(), address, difficulty, friendly_fire, coop_enemies, mode, level, allow_mods)
         if role == "join" and (not address or any(c.isspace() or c == "=" for c in address)):
             alert = Adw.MessageDialog(transient_for=self, modal=True, heading=t("nav_multiplayer"),
                                       body="Type the host's address to join.")
             alert.add_response("close", t("btn_close"))
             alert.present()
             return
-        session = tools.multiplayer_session(role, name, address, difficulty, friendly_fire, coop_enemies)
         if role == "host":
-            self._multiplayer_checked(session, tools.check_host_port(), None)
+            mods_active = allow_mods and any(p.enabled for p in self.packs)
+            session = tools.multiplayer_session("host", name, "", difficulty, friendly_fire, coop_enemies,
+                                                level=level, mode=mode, allow_mods=allow_mods, mods_active=mods_active)
+            self._multiplayer_checked(session, tools.check_host_port(), None, allow_mods)
             return
         self._multiplayer_note(f"Checking the host at {address}...")
-        threading.Thread(target=lambda: GLib.idle_add(self._multiplayer_checked, session, *tools.check_host(address)),
-                         daemon=True).start()
 
-    def _multiplayer_checked(self, session: str, problem, answer) -> bool:
+        def check():
+            problem, info = tools.check_host(address)
+            if problem or info is None:
+                GLib.idle_add(self._multiplayer_checked, "", problem, None, False)
+                return
+            eff_allow = info.allow_mods
+            mods_active = eff_allow and any(p.enabled for p in self.packs)
+            session = tools.multiplayer_session("join", name, address, difficulty, friendly_fire, coop_enemies,
+                                                level=info.level, mode=info.mode, allow_mods=eff_allow, mods_active=mods_active)
+            GLib.idle_add(self._multiplayer_checked, session, None, info.answer, eff_allow)
+
+        threading.Thread(target=check, daemon=True).start()
+
+    def _multiplayer_checked(self, session: str, problem, answer, allow_mods: bool = True) -> bool:
         self._multiplayer_note("")
         if problem:
             alert = Adw.MessageDialog(transient_for=self, modal=True, heading=t("nav_multiplayer"), body=problem)
@@ -498,7 +532,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         else:
             if answer:
                 self._multiplayer_note(f"The host answered: {answer}. Starting the game...")
-            self.play(session)
+            self.play(session, allow_mods=allow_mods)
         return False
 
     def _multiplayer_note(self, text: str) -> None:
@@ -529,10 +563,12 @@ class LauncherWindow(Adw.ApplicationWindow):
         return values
 
     def _save_multiplayer_prefs(self, name: str, address: str, difficulty: int = 2, friendly_fire: bool = False,
-                                coop_enemies: bool = False) -> None:
+                                coop_enemies: bool = False, mode: str = "coop", level: str = "01_HOUSE",
+                                allow_mods: bool = False) -> None:
         try:
             tools.data_folder().mkdir(parents=True, exist_ok=True)
-            (tools.data_folder() / "multiplayer.txt").write_text(f"name={name}\naddress={address}\ndifficulty={difficulty}\n"
+            (tools.data_folder() / "multiplayer.txt").write_text(f"name={name}\naddress={address}\nmode={mode}\nlevel={level}\n"
+                                                                  f"difficulty={difficulty}\nallow_mods={1 if allow_mods else 0}\n"
                                                                   f"friendly_fire={1 if friendly_fire else 0}\n"
                                                                   f"coop_enemies={1 if coop_enemies else 0}\n")
         except OSError:

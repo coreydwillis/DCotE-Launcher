@@ -20,7 +20,7 @@ namespace CoCHD
     partial class LauncherForm
     {
         const int MultiplayerPort = 39741;
-        const byte MultiplayerProtocol = 9;   // MP_VERSION in src/multiplayer/mp_net.h
+        const byte MultiplayerProtocol = 10;   // MP_VERSION in src/multiplayer/mp_net.h
         TextField tbMpName, tbMpAddress;
         FluentCombo cbMpDifficulty;
         CheckBox chkMpFriendlyFire;

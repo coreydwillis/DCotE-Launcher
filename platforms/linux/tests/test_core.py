@@ -750,6 +750,15 @@ if __name__ == "__main__":
 class HostCheck(unittest.TestCase):
     """The check before Join, against a stand-in host that answers like mp_net.h, and with nobody there."""
 
+    def test_protocol_matches_mp_net(self):
+        import re
+        mp_net = REPO / "src/multiplayer/mp_net.h"
+        if not mp_net.is_file():
+            self.skipTest("mp_net.h not present")
+        match = re.search(r"^#define\s+MP_VERSION\s+(\d+)\b", mp_net.read_text(encoding="utf-8"), re.M)
+        self.assertIsNotNone(match)
+        self.assertEqual(tools.MULTIPLAYER_PROTOCOL, int(match.group(1)))
+
     def test_check_host(self):
         import socket
         import threading

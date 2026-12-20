@@ -420,7 +420,8 @@ static void test_psynet(void)
         for (i = 0, used = 0; i < MP_LINKS; i++)
             used += host.links[i].used && host.links[i].id[0] == MP_LINKS + 4;
         CHECK(used == 1, "and when they are full, a new one takes the oldest unfinished place");
-        host.links[3].opened = 1;
+        host.peers[1].used = 1;   /* a player joined through route 3 */
+        host.peers[1].addr = mp_link_addr(3);
         host.links[3].heard = now + 100;
         mp_psynet_update(&host, now + MP_PENDING_MS + 200);
         for (i = 0, used = 0; i < MP_LINKS; i++)

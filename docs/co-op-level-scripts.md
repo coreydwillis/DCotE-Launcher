@@ -24,7 +24,8 @@ depends on what started the script:
 | An event the game raises itself, such as `Action<Name>` when a player uses a character | The game where it happened |
 
 Most story progress comes from objects, so most of it happens in one game only. Across all levels, 7,290 world
-changes come from scripts that only one player's game runs. 302 events are raised only by such scripts, and 143
+changes come from scripts that only one player's game runs (7,264 in the first count on #230, before 08 Boat's
+level file was read). 302 events are raised only by such scripts, and 143
 more come from the game itself.
 
 The policeman on 01 House's top steps (#227) shows the whole chain. The trigger `PLANAR_TRIG_EXTERNAL_02` runs
@@ -40,7 +41,7 @@ list of script commands, so the plan shares the commands, not the events.
 
 The parent issue is [#229](https://github.com/coreydwillis/DCotE-Launcher/issues/229).
 
-### 1. World state (done, #230)
+### 1. World state (mostly done, #230)
 
 74 script commands set the state of a named object, and the last call decides it: barriers
 (`D_SetStaticPhysicsCollidable`), triggers (`D_EnablePlanarTrigger` and the other trigger kinds), use points
@@ -50,8 +51,9 @@ scenery morphs, pickups and particles. The full list is the "World state" group 
 
 Since 0.6.12 (protocol 10) the hook catches these calls at the game's script dispatcher and shares them as
 `MP_W_CMD` facts: the level, the game's function number and the object, with the call's values. The host keeps the
-last value, and a player who joins late gets the whole table. 43 functions are shared today
-(`mpg_world_commands` in `src/multiplayer/mp_game.h`); doors open, close and lock through their own door facts. A trigger switched off is now off in every game,
+last value, and a player who joins late gets the whole table. 43 of the 74 functions are shared
+today (`mpg_world_commands` in `src/multiplayer/mp_game.h`). Doors open, close and lock through their own door facts;
+the other surveyed commands aren't shared yet, and the command list shows which they are. A trigger switched off is now off in every game,
 so it can't fire a second time in another player's game.
 
 ### 2. Scripts played in every game (started, #231)
@@ -95,9 +97,10 @@ Still to do:
 - **Progress.** `nGamePart` in 05 Streets Three and 06 Refinery records how far the player got: triggers set it and
   the level start reads it back after a load. The 42 globals named `P02_` to `P10_` and `PERSIS_` carry the story
   to later levels. The host's value should win for all of them.
-- **Story items.** Items, weapons and journal entries a one-player script hands out (`D_AddToInventory`,
-  `D_AddPlayerWeaponItem`, `D_JournalAddEntry`) should reach every player, so nobody is locked out of a door that
-  checks the inventory later. Health kits and ammunition stay with the player who took them.
+- **Journal entries.** Items and weapons a script hands out already reach every player: `AddToInventory` and
+  `AddPlayerWeaponItem` are in `mpg_world_commands`, and 01 House's story items are given to everyone through
+  `mpg_story_items`. Journal entries (`D_JournalAddEntry`) aren't shared yet. Health kits and ammunition stay with
+  the player who took them.
 
 ## Characters
 
@@ -109,10 +112,10 @@ level pages, for the cross-level character work and for a host that owns the ene
 
 ## Order of work
 
-1. Done: world state (#230, 0.6.12).
+1. Mostly done: world state, 43 of the 74 commands (#230, 0.6.12).
 2. Done: whole-number globals (#232, 0.6.12).
 3. Started: scripts played in every game, beginning with 01 House (#231, 0.7.1).
-4. Next: float and point globals, progress and story items (#232).
+4. Next: float and point globals, progress and journal entries (#232).
 5. Then: grow the mirrored list and its policies level by level, with two players in story order, starting with
    04 Jail Break, the first level with fights between positions.
 

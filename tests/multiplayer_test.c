@@ -400,6 +400,34 @@ static void test_psynet(void)
     mp_close(&a);
     run_relay(&relay, nets, states, 1, &now, 4);
     CHECK(!host.peers[1].used, "a player who quits through the relay is gone");
+
+    /* routes that are only asked for can't fill a public room: they give way to new ones and go after 5 seconds */
+    {
+        uint8_t q[6 + 9 + MP_LINK_ID];
+        int used = 0, opened_kept;
+        memcpy(q, "PSY2Q", 5);
+        q[5] = 9;
+        memcpy(q + 6, host.cfg.room, 9);
+        for (i = 0; i < MP_LINKS + 4; i++) {
+            memset(q + 15, 0, MP_LINK_ID);
+            q[15] = (uint8_t)(i + 1);
+            mp_psynet_input(&host, q, sizeof q, now + (uint32_t)i);
+        }
+        for (i = 0; i < MP_LINKS; i++)
+            used += host.links[i].used;
+        CHECK(used == MP_LINKS,
+              "routes that are only asked for take the free places");
+        for (i = 0, used = 0; i < MP_LINKS; i++)
+            used += host.links[i].used && host.links[i].id[0] == MP_LINKS + 4;
+        CHECK(used == 1, "and when they are full, a new one takes the oldest unfinished place");
+        host.links[3].opened = 1;
+        host.links[3].heard = now + 100;
+        mp_psynet_update(&host, now + MP_PENDING_MS + 200);
+        for (i = 0, used = 0; i < MP_LINKS; i++)
+            used += host.links[i].used && !host.links[i].opened;
+        opened_kept = host.links[3].used;
+        CHECK(used == 0 && opened_kept, "unfinished routes are gone after 5 seconds, and a player's route stays");
+    }
     mp_close(&host);
     mp_close_socket(relay.fd);
 }

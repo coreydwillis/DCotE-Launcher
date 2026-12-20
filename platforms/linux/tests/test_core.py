@@ -847,7 +847,7 @@ class SessionTests(unittest.TestCase):
 
 class PsyNetTests(unittest.TestCase):
     """Room codes, invites and the public list on the PsyNet server (#244), against a stand-in that answers LIST3 as
-    psycoopdx #99 proposes."""
+    psynet-server 2.0 does (docs/protocol.md)."""
 
     def test_join_targets(self):
         self.assertEqual(tools.parse_join_target("house-571"), ("room", "HOUSE-571", tools.PSYNET_SERVER))

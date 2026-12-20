@@ -570,7 +570,7 @@ def _multiplayer(page: Page):
     page.add(group("", "Up to 8 players across Windows, macOS and Linux. Host chooses the mode, map and whether mod packs are allowed."
                        " After Host, the game waits at its main menu until another player joins, then everyone starts together: don't choose anything in the menu."),
              group("", "", name, address, mode, mp_map, difficulty, allow_mods, friendly_fire, coop_enemies),
-             group("Online", "Host a room on the PsyNet server, psycoopdx's community server, and friends join with its code "
+             group("Online", "Host a room on the PsyNet server, the community server DCotE shares with Psychonauts, and friends join with its code "
                              "from anywhere, with no port forwarding. Join takes a room code, an invite (CODE@server) or an address.",
                    online, listed, room_name, server),
              group("", "", action("Play Together", (f"Your address: {', '.join(mine)}. " if mine else "")

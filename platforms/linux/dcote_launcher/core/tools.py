@@ -96,8 +96,8 @@ def _engine(folder: Path) -> Path:
     return folder / "Engine"
 
 
-# ---- PsyNet: room codes and the public list on psycoopdx's server (#244) ----
-PSYNET_SERVER = "2.31.227.157:27779"   # psycoopdx's deploy/psynet.txt: the community server the Psychonauts mod uses too
+# ---- PsyNet: room codes and the public list on psynet-server (#244) ----
+PSYNET_SERVER = "2.31.227.157:27779"   # the community PsyNet server (coreydwillis/psynet-server), shared with Psychonauts
 PSYNET_GAME = "dcote"                  # this game's ID on psynet-server
 PSYNET_PORT = 27779
 ROOM_WORDS = ("HOUSE", "DAGON", "REEF", "MARSH", "CRYPT", "ELDER", "YITH", "HYDRA", "DEVIL", "SHOAL", "ABYSS", "DEPTHS")

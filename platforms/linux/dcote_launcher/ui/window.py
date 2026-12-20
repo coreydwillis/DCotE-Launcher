@@ -578,9 +578,13 @@ class LauncherWindow(Adw.ApplicationWindow):
             line = f"Room {status['room']}: friends join with {tools.invite(status['room'], server)}."
             directory = status.get("directory", "")
             if directory == "no answer":
-                line += " The PsyNet server hasn't answered: it may not take DCotE rooms yet."
+                line += " The PsyNet server hasn't answered: it may be an older server, before psynet-server 2.0."
+            elif directory == "unsupported":
+                line = f"The PsyNet server {server} doesn't take DCotE games. Its operator can add \"dcote\" to its games."
             elif directory == "refused":
                 line += " The PsyNet server refused the room; the details are in multiplayer.log."
+            elif directory == "other game":
+                line = f"Room {status['room']} is another game's room on the PsyNet server. Check the code with the host."
             elif directory == "no room":
                 line = f"The PsyNet server has no room {status['room']} yet. Check the code with the host."
             return line

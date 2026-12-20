@@ -901,6 +901,49 @@ class PsyNetTests(unittest.TestCase):
         self.assertEqual(rooms, [])
         self.assertIn("No answer from the PsyNet server", problem)
 
+    def test_public_list_lost_room_and_extra_fields(self):
+        import socket
+        import threading
+        lobby = (f"PSYRELAY1|LOBBY|{{}}|0.0.0.0|27777|1|8|coop|01_HOUSE|Ann|0|Ann's game|"
+                 f"{tools.MULTIPLAYER_PROTOCOL}|later-field")
+        asks = []
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as server:
+            server.bind(("127.0.0.1", 0))
+            port = server.getsockname()[1]
+
+            def answer():
+                for attempt in range(2):
+                    d, frm = server.recvfrom(256)
+                    asks.append(d)
+                    # the first answer loses REEF-100; LIST_END still counts it, so the launcher asks again
+                    for code in (["HOUSE-571"] if attempt == 0 else ["HOUSE-571", "REEF-100"]):
+                        server.sendto(lobby.format(code).encode(), frm)
+                    server.sendto(b"PSYRELAY1|LIST_END|2", frm)
+
+            threading.Thread(target=answer, daemon=True).start()
+            rooms, problem = tools.query_public_rooms(f"127.0.0.1:{port}", seconds=2)
+        self.assertIsNone(problem)
+        self.assertEqual(len(asks), 2)
+        self.assertEqual(sorted(r.code for r in rooms), ["HOUSE-571", "REEF-100"])
+        self.assertEqual(rooms[0].name, "Ann's game")
+        self.assertTrue(all(r.joinable() for r in rooms))
+
+    def test_public_list_unsupported(self):
+        import socket
+        import threading
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as server:
+            server.bind(("127.0.0.1", 0))
+            port = server.getsockname()[1]
+
+            def answer():
+                d, frm = server.recvfrom(256)
+                server.sendto(b"PSYRELAY1|UNSUPPORTED_GAME|dcote", frm)
+
+            threading.Thread(target=answer, daemon=True).start()
+            rooms, problem = tools.query_public_rooms(f"127.0.0.1:{port}", seconds=2)
+        self.assertEqual(rooms, [])
+        self.assertIn("doesn't take DCotE games", problem)
+
 
 class CatchUpTests(unittest.TestCase):
     """Teleport to Player writes the request the game reads; the host can use it as well as a guest."""

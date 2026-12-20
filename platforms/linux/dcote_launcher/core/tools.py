@@ -164,13 +164,14 @@ def invite(room: str, server: str) -> str:
 
 
 def parse_lobby(line: str):
-    """One "PSYRELAY1|LOBBY|code|ip|port|players|max|mode|level|host|password|name|version" line of LIST3, or None."""
+    """One "PSYRELAY1|LOBBY|code|ip|port|players|max|mode|level|host|password|name|version" line of LIST3, or None.
+    The server keeps "|" out of every field, so fields go by position; later servers may add fields after version."""
     parts = line.split("|")
     if parts[:2] != ["PSYRELAY1", "LOBBY"] or len(parts) < 13:
         return None
     try:
         return PublicRoom(parts[2], int(parts[5]), int(parts[6]), parts[7], parts[8], parts[9], parts[10] == "1",
-                          "|".join(parts[11:-1]), int(parts[-1]))
+                          parts[11], int(parts[12]))
     except ValueError:
         return None
 
@@ -186,38 +187,49 @@ def query_public_rooms(server: str = PSYNET_SERVER, seconds: float = 2.0):
         to = (socket.gethostbyname(parsed[0]), parsed[1])
     except (OSError, UnicodeError):
         return [], f"The PsyNet server {parsed[0]} can't be found."
-    rooms, answered = [], False
+    rooms, answered, unsupported, count = {}, False, False, -1
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-        try:
-            s.sendto(f"PSYRELAY1|LIST3|{PSYNET_GAME}".encode("ascii"), to)
-        except OSError as e:
-            return [], f"Can't reach the PsyNet server {server}: {e.strerror}."
-        until = time.monotonic() + seconds
-        while time.monotonic() < until:
-            if not select.select([s], [], [], 0.05)[0]:
-                continue
+        # Datagrams can be lost: when LIST_END counts more rooms than arrived, ask once more and keep both answers
+        for attempt in range(2):
             try:
-                d, frm = s.recvfrom(2048)
-            except OSError:
-                continue
-            if frm != to:
-                continue
-            text = d.decode("utf-8", "replace")
-            parts = text.split("|")
-            if parts[:2] == ["PSYRELAY1", "LIST_CHALLENGE"] and len(parts) == 3:
-                answered = True
-                s.sendto(f"PSYRELAY1|LIST3|{PSYNET_GAME}|{parts[2]}".encode("ascii"), to)
-            elif parts[:2] == ["PSYRELAY1", "LOBBY"]:
-                answered = True
-                room = parse_lobby(text)
-                if room:
-                    rooms.append(room)
-            elif parts[:2] == ["PSYRELAY1", "LIST_END"]:
-                return rooms, None
+                s.sendto(f"PSYRELAY1|LIST3|{PSYNET_GAME}".encode("ascii"), to)
+            except OSError as e:
+                return [], f"Can't reach the PsyNet server {server}: {e.strerror}."
+            count, until = -1, time.monotonic() + seconds
+            while time.monotonic() < until and count < 0:
+                if not select.select([s], [], [], 0.05)[0]:
+                    continue
+                try:
+                    d, frm = s.recvfrom(2048)
+                except OSError:
+                    continue
+                if frm != to:
+                    continue
+                text = d.decode("utf-8", "replace")
+                parts = text.split("|")
+                if parts[:2] == ["PSYRELAY1", "LIST_CHALLENGE"] and len(parts) == 3:
+                    answered = True
+                    s.sendto(f"PSYRELAY1|LIST3|{PSYNET_GAME}|{parts[2]}".encode("ascii"), to)
+                elif parts[:2] == ["PSYRELAY1", "LOBBY"]:
+                    answered = True
+                    room = parse_lobby(text)
+                    if room:
+                        rooms[room.code] = room
+                elif parts[:2] == ["PSYRELAY1", "LIST_END"]:
+                    answered = True
+                    count = int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else len(rooms)
+                elif parts[:2] == ["PSYRELAY1", "UNSUPPORTED_GAME"]:
+                    unsupported = True
+                    break
+            if unsupported or count < 0 or len(rooms) >= count:
+                break
+    if unsupported:
+        return [], (f"The PsyNet server {server} doesn't take DCotE games. Its operator can add \"{PSYNET_GAME}\" "
+                    f"to the server's games.")
     if answered:
-        return rooms, None
-    return [], (f"No answer from the PsyNet server {server}. It may not list DCotE games yet, or UDP to it is "
-                f"blocked on this network.")
+        return list(rooms.values()), None
+    return [], (f"No answer from the PsyNet server {server}. It may be an older PsyNet server (before psynet-server "
+                f"2.0), or UDP to it is blocked on this network.")
 
 
 def multiplayer_session(role: str, name: str, address: str = "", difficulty: int = 2, friendly_fire: bool = False,

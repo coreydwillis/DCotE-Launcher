@@ -25,6 +25,7 @@ These guides are for Windows. On a Mac or a Linux PC, see [macOS and Linux Launc
 
 - [Roadmap](roadmap.md): what works today and what's planned.
 - [Multiplayer Design](multiplayer.md) and [Multiplayer Modes](multiplayer-modes.md): the plan for playing together.
+- [Multiplayer Ideas from psycoopdx](multiplayer-ideas.md): what to take from the Psychonauts multiplayer mod, with the issues for each idea.
 - [Development](development.md): build from source, run the tests, and the repository layout.
 - [Contributing](../CONTRIBUTING.md): report a bug, suggest a feature, or submit a change.
 - [Credits](../CREDITS.md): attribution and license notices.

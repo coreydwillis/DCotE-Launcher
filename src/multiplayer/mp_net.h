@@ -63,7 +63,7 @@ typedef int mp_socket;
 #define MP_STILL_SPEED 5.0f  /* slower than this, in units a second: standing, and not moved on past its newest state */
 #define MP_LAG_MS 2000u      /* the other computer's clock is measured again from the datagrams of this long */
 #define MP_ROOM 32            /* PsyNet: the longest room code */
-#define MP_GAME "dcote"       /* PsyNet: this game's name on the directory (psycoopdx #99) */
+#define MP_GAME "dcote"       /* PsyNet: this game's ID on psynet-server */
 #define MP_RELAY_PORT 27779
 #define MP_LINKS 16           /* PsyNet: routes a host keeps (more players than places, for rejoins) */
 #define MP_LINK_ID 16
@@ -273,6 +273,7 @@ typedef struct {
     uint8_t answer[hydro_kx_N_PACKET1BYTES];  /* the joining player's half of the exchange, sent until the host answers */
     uint64_t sent, highest, window;           /* the last number sealed; the highest opened and the 64 before it */
     uint32_t heard, last_sent;
+    int unopened;                             /* a joining player: sealed datagrams that didn't open before any did */
 } MpLink;
 
 typedef struct {
@@ -307,6 +308,7 @@ typedef struct {
     uint32_t last_register, registers_sent, last_ask;
     int registered;           /* PsyNet, the host: 1 once the directory took the room */
     int room_missing;         /* PsyNet, a joining player: the directory doesn't have the room */
+    int room_other_game;      /* PsyNet, a joining player: the room answers, but it is another game's */
     int room_tries;           /* PsyNet, the host: room codes tried after the directory said one was taken */
     char room_base[MP_ROOM + 1];   /* PsyNet, the host: the room code the launcher chose */
 } MpNet;
@@ -515,9 +517,10 @@ static void mp_send_raw(MpNet *n, const uint8_t *data, size_t k, const struct so
 }
 
 /* ---- PsyNet: room codes through the directory and its encrypted relay (#244) ------------------------------------
- * The same server as psycoopdx's PsyNet 2: the host's game registers its room with the directory every 5 seconds
- * ("PSYRELAY1|REGISTER3|...|dcote|<protocol>", psycoopdx #99), and a joining game reaches it by room code through the
- * relay, which passes "PSY2" datagrams by room and route number and never looks inside them:
+ * psynet-server (github.com/coreydwillis/psynet-server, docs/protocol.md), the server psycoopdx uses too, which keeps
+ * each game's rooms apart: the host's game registers its room with the directory every 5 seconds
+ * ("PSYRELAY1|REGISTER3|...|dcote|<protocol>"), and a joining game reaches it by room code through the relay, which
+ * passes "PSY2" datagrams by room and route number and never looks inside them:
  *   "PSY2", a kind, the code's length, the code, a 16-byte route number, then the rest.
  * Kinds: Q a joining player asks (nothing more), K the host answers with its key for this route, R the joining
  * player's half of the key exchange (libhydrogen's N pattern), D sealed data either way. Sealed: an 8-byte number,
@@ -684,6 +687,10 @@ static void mp_directory_said(MpNet *n, const char *text, uint32_t now)
         if (!n->room_missing)
             mp_say(n, "the PsyNet directory has no room %s (yet): still asking", n->cfg.room);
         n->room_missing = 1;
+    } else if (!strcmp(cmd, "UNSUPPORTED_GAME")) {
+        if (strcmp(n->error, "PsyNet: UNSUPPORTED_GAME"))
+            mp_say(n, "the PsyNet server doesn't take DCotE games: its operator adds \"%s\" to PSYNET_GAMES", MP_GAME);
+        snprintf(n->error, sizeof n->error, "PsyNet: UNSUPPORTED_GAME");
     } else if (!strcmp(cmd, "FULL") || !strcmp(cmd, "RATE_LIMIT") || !strcmp(cmd, "INVALID_NAME") ||
                !strcmp(cmd, "INVALID_ROOM") || !strcmp(cmd, "BLOCKED_NAME") || !strcmp(cmd, "ERROR")) {
         if (!n->error[0] || strncmp(n->error, "PsyNet", 6))
@@ -757,6 +764,12 @@ static void mp_psynet_input(MpNet *n, const uint8_t *p, size_t k, uint32_t now)
         l->heard = now;
         if (plain[0] == 'G')
             mp_receive(n, plain + 1, (int)len - 1, &from, now);
+    } else if (kind == 'D' && n->cfg.role == MP_JOIN && !l->heard && ++l->unopened == 3) {
+        /* the key exchange went through, but the host's datagrams don't open: another game's room with this code
+         * (each game seals with its own context, psynet-server's protocol.md) */
+        mp_say(n, "room %s answered, but not as a DCotE game: it is probably another game's room. Check the code",
+               n->cfg.room);
+        n->room_other_game = 1;
     }
 }
 
@@ -772,8 +785,8 @@ static void mp_psynet_update(MpNet *n, uint32_t now)
             if (!n->registered && n->registers_sent == 3) {
                 char where[32];
                 mp_addr_text(&n->relay, where, sizeof where);
-                mp_say(n, "no answer from the PsyNet directory at %s: it may not take DCotE rooms yet (psycoopdx #99), or "
-                          "UDP to it is blocked", where);
+                mp_say(n, "no answer from the PsyNet directory at %s: it may be an older PsyNet server (before "
+                          "psynet-server 2.0), or UDP to it is blocked", where);
             }
         }
         for (i = 0; i < MP_LINKS; i++)
@@ -921,6 +934,11 @@ static void mp_close(MpNet *n)
     int i;
     if (n->fd == MP_NO_SOCKET)
         return;
+    if (n->psynet && n->cfg.role == MP_HOST) {
+        char text[64];
+        snprintf(text, sizeof text, "PSYRELAY1|UNREGISTER|%s", n->cfg.room);
+        mp_send_raw(n, (const uint8_t *)text, strlen(text), &n->relay);
+    }
     if (n->cfg.role == MP_JOIN && n->slot >= 0) {
         mp_send_kind(n, MSG_LEAVE, n->slot, &n->host);
     } else if (n->cfg.role == MP_HOST) {

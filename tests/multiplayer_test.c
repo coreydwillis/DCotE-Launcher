@@ -154,7 +154,7 @@ static int try_recv(mp_socket s, uint8_t *d, int n)
     return (int)recv(s, (char *)d, n, 0);
 }
 
-/* PsyNet (#244): a stand-in for psycoopdx's directory and relay with #99's REGISTER3 and LIST3, on this computer */
+/* PsyNet (#244): a stand-in for psynet-server's directory and relay (REGISTER3 and PSY2), on this computer */
 typedef struct {
     mp_socket fd;
     struct { int used, listed; char code[MP_ROOM + 1], game[17]; struct sockaddr_in host;

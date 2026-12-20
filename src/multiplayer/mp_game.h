@@ -1751,8 +1751,13 @@ static void mpg_write_status(uint32_t now, int in_level)
         /* the room code can change when the directory had it already; the launcher shows this one */
         fprintf(f, "room=%s\n", mpg.net.cfg.room);
         if (mpg.net.cfg.role == MP_HOST)
-            fprintf(f, "directory=%s\n", mpg.net.registered ? "registered" : mpg.net.error[0] ? "refused" :
+            fprintf(f, "directory=%s\n", mpg.net.registered ? "registered" :
+                    !strcmp(mpg.net.error, "PsyNet: UNSUPPORTED_GAME") ? "unsupported" : mpg.net.error[0] ? "refused" :
                     mpg.net.registers_sent >= 3 ? "no answer" : "registering");
+        else if (!strcmp(mpg.net.error, "PsyNet: UNSUPPORTED_GAME"))
+            fprintf(f, "directory=unsupported\n");
+        else if (mpg.net.room_other_game)
+            fprintf(f, "directory=other game\n");
         else if (mpg.net.room_missing)
             fprintf(f, "directory=no room\n");
     }
@@ -3694,6 +3699,8 @@ static void mpg_frame(uint32_t now)
                 mpg_notice(why);
             } else if (mpg.net.psynet) {
                 snprintf(why, sizeof why, "no answer from room %s in %u seconds: %s", mpg.net.cfg.room, MPG_GIVE_UP_MS / 1000u,
+                         !strcmp(mpg.net.error, "PsyNet: UNSUPPORTED_GAME") ? "the PsyNet server doesn't take DCotE games" :
+                         mpg.net.room_other_game ? "that code is another game's room. Check the code with the host" :
                          mpg.net.room_missing ? "the PsyNet server has no room with that code. Check the code, and that the "
                          "host's game is running" : "the host's game doesn't answer through the PsyNet server");
                 mpg_give_up(why);

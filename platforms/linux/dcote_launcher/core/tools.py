@@ -98,7 +98,7 @@ def _engine(folder: Path) -> Path:
 
 # ---- PsyNet: room codes and the public list on psycoopdx's server (#244) ----
 PSYNET_SERVER = "2.31.227.157:27779"   # psycoopdx's deploy/psynet.txt: the community server the Psychonauts mod uses too
-PSYNET_GAME = "dcote"                  # this game's name on the server (psycoopdx #99)
+PSYNET_GAME = "dcote"                  # this game's ID on psynet-server
 PSYNET_PORT = 27779
 ROOM_WORDS = ("HOUSE", "DAGON", "REEF", "MARSH", "CRYPT", "ELDER", "YITH", "HYDRA", "DEVIL", "SHOAL", "ABYSS", "DEPTHS")
 ROOM_CODE = re.compile(r"[A-Z]+-[0-9]{3}(-[0-9]{3})?")
@@ -176,7 +176,7 @@ def parse_lobby(line: str):
 
 
 def query_public_rooms(server: str = PSYNET_SERVER, seconds: float = 2.0):
-    """The DCotE rooms in the server's public list (LIST3, psycoopdx #99): (rooms, None), or ([], why not)."""
+    """The DCotE rooms in the server's public list (LIST3, psynet-server's docs/protocol.md): (rooms, None), or ([], why not)."""
     import select
     import socket
     parsed = parse_server(server)

@@ -845,6 +845,63 @@ class SessionTests(unittest.TestCase):
             shutil.rmtree(tmp)
 
 
+class PsyNetTests(unittest.TestCase):
+    """Room codes, invites and the public list on the PsyNet server (#244), against a stand-in that answers LIST3 as
+    psycoopdx #99 proposes."""
+
+    def test_join_targets(self):
+        self.assertEqual(tools.parse_join_target("house-571"), ("room", "HOUSE-571", tools.PSYNET_SERVER))
+        self.assertEqual(tools.parse_join_target("REEF-123-456@play.example.org:27779"),
+                         ("room", "REEF-123-456", "play.example.org:27779"))
+        self.assertEqual(tools.parse_join_target("192.168.1.20"), ("address", "192.168.1.20"))
+        self.assertEqual(tools.parse_join_target("my-pc"), ("address", "my-pc"))
+        self.assertEqual(tools.parse_join_target("HOUSE-571@bad host"), ("address", "HOUSE-571@bad host"))
+        self.assertRegex(tools.generate_room_code(), r"^[A-Z]+-[0-9]{3}$")
+        self.assertEqual(tools.parse_server("1.2.3.4"), ("1.2.3.4", 27779))
+        self.assertIsNone(tools.parse_server("1.2.3.4:99999"))
+
+    def test_session(self):
+        host = tools.multiplayer_session("host", "Ann", room="HOUSE-571", server="1.2.3.4:27779", listed=True,
+                                         room_name="Ann's | house").splitlines()
+        for line in ("relay=1.2.3.4:27779", "room=HOUSE-571", "listed=1", "server_name=Ann's  house"):
+            self.assertIn(line, host)
+        guest = tools.multiplayer_session("join", "Bo", "", room="HOUSE-571", server="1.2.3.4:27779").splitlines()
+        self.assertIn("room=HOUSE-571", guest)
+        self.assertFalse(any(line.startswith(("address=", "listed=")) for line in guest))
+
+    def test_public_list(self):
+        import socket
+        import threading
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as server:
+            server.bind(("127.0.0.1", 0))
+            port = server.getsockname()[1]
+
+            def answer():
+                d, frm = server.recvfrom(256)
+                if d != b"PSYRELAY1|LIST3|dcote":
+                    return
+                server.sendto(b"PSYRELAY1|LIST_CHALLENGE|42-7", frm)
+                d, frm = server.recvfrom(256)
+                if d != b"PSYRELAY1|LIST3|dcote|42-7":
+                    return
+                server.sendto(f"PSYRELAY1|LOBBY|HOUSE-571|0.0.0.0|27777|1|8|coop|01_HOUSE|Ann|0|Ann's game|"
+                              f"{tools.MULTIPLAYER_PROTOCOL}".encode(), frm)
+                server.sendto(b"PSYRELAY1|LOBBY|REEF-100|0.0.0.0|27777|2|8|deathmatch|02_STREETS_ONE|Bo|0|Old|9", frm)
+                server.sendto(b"PSYRELAY1|LIST_END|2", frm)
+
+            threading.Thread(target=answer, daemon=True).start()
+            rooms, problem = tools.query_public_rooms(f"127.0.0.1:{port}", seconds=2)
+        self.assertIsNone(problem)
+        self.assertEqual([r.code for r in rooms], ["HOUSE-571", "REEF-100"])
+        self.assertTrue(rooms[0].joinable())
+        self.assertEqual(rooms[0].summary(), "Ann: 1/8 in 01_HOUSE (Co-op)")
+        self.assertFalse(rooms[1].joinable())
+        self.assertIn("another version", rooms[1].summary())
+        rooms, problem = tools.query_public_rooms(f"127.0.0.1:{port}", seconds=0.3)
+        self.assertEqual(rooms, [])
+        self.assertIn("No answer from the PsyNet server", problem)
+
+
 class CatchUpTests(unittest.TestCase):
     """Teleport to Player writes the request the game reads; the host can use it as well as a guest."""
 

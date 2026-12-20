@@ -1,5 +1,6 @@
 """The launcher's pages: the same ones, in the same order and with the same texts, as on Windows and macOS. Settings that the
 game's program for Linux doesn't have yet (the effects that use Metal on macOS) aren't here."""
+import threading
 from pathlib import Path
 
 import gi
@@ -478,7 +479,7 @@ def _multiplayer(page: Page):
     mine = tools.local_addresses()
     name = Adw.EntryRow(title="Player Name")
     name.set_text(prefs.get("name") or GLib.get_user_name())
-    address = Adw.EntryRow(title="Host Address")
+    address = Adw.EntryRow(title="Host Address or Room Code")
     address.set_text(prefs.get("address", ""))
     mode_ids = [m[0] for m in tools.MULTIPLAYER_MODES]
     mode = Adw.ComboRow(title="Mode",
@@ -502,15 +503,62 @@ def _multiplayer(page: Page):
     friendly_fire.set_active(prefs.get("friendly_fire") == "1")
     coop_enemies = Adw.SwitchRow(title="Twice the Enemies", subtitle="When you host: each enemy a level adds comes twice, in every player's game.")
     coop_enemies.set_active(prefs.get("coop_enemies") == "1")
+    online = Adw.SwitchRow(title="Online Room (PsyNet)",
+                           subtitle="When you host: players join with a room code through the PsyNet server, with no port forwarding. "
+                                    "Off: they type your address, on your network or a VPN.")
+    online.set_active(prefs.get("online") == "1")
+    listed = Adw.SwitchRow(title="List Publicly", subtitle="When you host online: your room shows in Public Games for anyone to join.")
+    listed.set_active(prefs.get("listed", "1") == "1")
+    room_name = Adw.EntryRow(title="Room Name")
+    room_name.set_text(prefs.get("room_name", ""))
+    server = Adw.EntryRow(title="PsyNet Server")
+    server.set_text(prefs.get("server") or tools.PSYNET_SERVER)
+
+    def sync_online(*_args):
+        listed.set_sensitive(online.get_active())
+        room_name.set_sensitive(online.get_active())
+
+    online.connect("notify::active", sync_online)
+    sync_online()
     host = button("Host", lambda: win.start_multiplayer("host", name.get_text(), address.get_text(), difficulty.get_selected() + 1,
                                                         friendly_fire.get_active(), coop_enemies.get_active(),
                                                         mode_ids[mode.get_selected()], map_ids[mp_map.get_selected()],
-                                                        allow_mods.get_active()),
+                                                        allow_mods.get_active(), online.get_active(), listed.get_active(),
+                                                        room_name.get_text(), server.get_text()),
                   style="suggested-action")
     join = button("Join", lambda: win.start_multiplayer("join", name.get_text(), address.get_text(), difficulty.get_selected() + 1,
                                                         friendly_fire.get_active(), coop_enemies.get_active(),
                                                         mode_ids[mode.get_selected()], map_ids[mp_map.get_selected()],
-                                                        allow_mods.get_active()))
+                                                        allow_mods.get_active(), server=server.get_text()))
+    # PsyNet's public list (#244): the DCotE rooms on the server, each with its own Join
+    public_note = Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"], label="Click Refresh to see the public rooms.")
+    public_group = group("Public Games", "Rooms that hosts listed on the PsyNet server. Joining one needs no address.")
+    public_rows = []
+
+    def show_rooms(rooms, problem) -> bool:
+        for row in public_rows:
+            public_group.remove(row)
+        public_rows.clear()
+        public_note.set_label(problem or ("" if rooms else "No public rooms right now. Host one with Online Room on."))
+        for room in rooms:
+            join_room = button("Join", lambda r=room: win.start_multiplayer(
+                "join", name.get_text(), tools.invite(r.code, server.get_text().strip() or tools.PSYNET_SERVER),
+                difficulty.get_selected() + 1, friendly_fire.get_active(), coop_enemies.get_active(),
+                mode_ids[mode.get_selected()], map_ids[mp_map.get_selected()], allow_mods.get_active()))
+            join_room.set_sensitive(room.joinable() and win.can_play)
+            row = action(room.name or room.code, f"{room.summary()}. Room {room.code}.", join_room)
+            public_group.add(row)
+            public_rows.append(row)
+        return False
+
+    def refresh_rooms():
+        public_note.set_label("Asking the PsyNet server...")
+        where = server.get_text().strip() or tools.PSYNET_SERVER
+        threading.Thread(target=lambda: GLib.idle_add(show_rooms, *tools.query_public_rooms(where)), daemon=True).start()
+
+    public_group.set_header_suffix(button("Refresh", refresh_rooms, icon="view-refresh-symbolic"))
+    public_group.add(action("", "", public_note))
+
     def catch_up():
         try:
             tools.request_catchup(win.game_dir)
@@ -522,10 +570,14 @@ def _multiplayer(page: Page):
     page.add(group("", "Up to 8 players across Windows, macOS and Linux. Host chooses the mode, map and whether mod packs are allowed."
                        " After Host, the game waits at its main menu until another player joins, then everyone starts together: don't choose anything in the menu."),
              group("", "", name, address, mode, mp_map, difficulty, allow_mods, friendly_fire, coop_enemies),
+             group("Online", "Host a room on the PsyNet server, psycoopdx's community server, and friends join with its code "
+                             "from anywhere, with no port forwarding. Join takes a room code, an invite (CODE@server) or an address.",
+                   online, listed, room_name, server),
              group("", "", action("Play Together", (f"Your address: {', '.join(mine)}. " if mine else "")
-                                  + f"Hosting uses UDP port {tools.MULTIPLAYER_PORT}: a firewall must let it in.", join, host),
+                                  + f"Hosting by address uses UDP port {tools.MULTIPLAYER_PORT}: a firewall must let it in.", join, host),
                    action("Catch Up", "Go to where another player is, such as past a door that closed behind you. Or press F10 "
                                       "in the game. With more players, each use goes on to the next one.", catchup)))
+    page.add(public_group)
     last_group = group("", "", note)
     page.add(last_group)
 

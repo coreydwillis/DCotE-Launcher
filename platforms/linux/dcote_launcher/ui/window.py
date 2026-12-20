@@ -490,22 +490,42 @@ class LauncherWindow(Adw.ApplicationWindow):
 
     def start_multiplayer(self, role: str, name: str, address: str, difficulty: int = 2, friendly_fire: bool = False,
                           coop_enemies: bool = False, mode: str = "coop", level: str = "01_HOUSE",
-                          allow_mods: bool = False) -> None:
-        """Host or Join from the Multiplayer page: start the game as Play does, with a session file."""
+                          allow_mods: bool = False, online: bool = False, listed: bool = True, room_name: str = "",
+                          server: str = "") -> None:
+        """Host or Join from the Multiplayer page: start the game as Play does, with a session file. online: host a
+        room on the PsyNet server (#244); Join takes a room code or an invite there as well as an address."""
         if not self.can_play:
             return
         address = address.strip()
-        self._save_multiplayer_prefs(name.strip(), address, difficulty, friendly_fire, coop_enemies, mode, level, allow_mods)
+        server = server.strip() or tools.PSYNET_SERVER
+        self._save_multiplayer_prefs(name.strip(), address, difficulty, friendly_fire, coop_enemies, mode, level, allow_mods,
+                                     online, listed, room_name.strip(), server)
+        if (role == "host" and online) or (role == "join" and tools.parse_join_target(address, server)[0] == "room"):
+            if not tools.parse_server(server):
+                self._multiplayer_problem(f"The PsyNet server {server} isn't an address. Use host:port, such as "
+                                          f"{tools.PSYNET_SERVER}.")
+                return
+        if role == "join":
+            target = tools.parse_join_target(address, server)
+            if target[0] == "room":
+                # no PING through the relay: the game takes the host's map and mode from its welcome, and mods stay off
+                session = tools.multiplayer_session("join", name, "", difficulty, friendly_fire, coop_enemies,
+                                                    room=target[1], server=target[2])
+                self._multiplayer_note(f"Joining room {target[1]} through the PsyNet server {target[2]}...")
+                self.play(session, allow_mods=False)
+                return
         if role == "join" and (not address or any(c.isspace() or c == "=" for c in address)):
-            alert = Adw.MessageDialog(transient_for=self, modal=True, heading=t("nav_multiplayer"),
-                                      body="Type the host's address to join.")
-            alert.add_response("close", t("btn_close"))
-            alert.present()
+            self._multiplayer_problem("Type the host's address or room code to join.")
             return
         if role == "host":
             mods_active = allow_mods and any(p.enabled for p in self.packs)
+            room = tools.generate_room_code() if online else ""
             session = tools.multiplayer_session("host", name, "", difficulty, friendly_fire, coop_enemies,
-                                                level=level, mode=mode, allow_mods=allow_mods, mods_active=mods_active)
+                                                level=level, mode=mode, allow_mods=allow_mods, mods_active=mods_active,
+                                                room=room, server=server if online else "", listed=listed,
+                                                room_name=room_name)
+            if online:
+                self._multiplayer_note(f"Your room: {room}. Friends join with {tools.invite(room, server)}.")
             self._multiplayer_checked(session, tools.check_host_port(), None, allow_mods)
             return
         self._multiplayer_note(f"Checking the host at {address}...")
@@ -535,6 +555,11 @@ class LauncherWindow(Adw.ApplicationWindow):
             self.play(session, allow_mods=allow_mods)
         return False
 
+    def _multiplayer_problem(self, text: str) -> None:
+        alert = Adw.MessageDialog(transient_for=self, modal=True, heading=t("nav_multiplayer"), body=text)
+        alert.add_response("close", t("btn_close"))
+        alert.present()
+
     def _multiplayer_note(self, text: str) -> None:
         show = getattr(self, "multiplayer_note", None)
         if show:
@@ -547,6 +572,18 @@ class LauncherWindow(Adw.ApplicationWindow):
         if (tools._engine(self.game_dir) / "multiplayer-session.txt").exists():
             return "Last start: the game did not pick up the session. Try again; if it happens again, report it with the game's log."
         status = tools.multiplayer_status(self.game_dir)
+        if status.get("room") and status.get("state") not in ("failed", "ended"):
+            # PsyNet (#244): the room the game registered; its code changes when another game had it
+            server = self.multiplayer_prefs().get("server") or tools.PSYNET_SERVER
+            line = f"Room {status['room']}: friends join with {tools.invite(status['room'], server)}."
+            directory = status.get("directory", "")
+            if directory == "no answer":
+                line += " The PsyNet server hasn't answered: it may not take DCotE rooms yet."
+            elif directory == "refused":
+                line += " The PsyNet server refused the room; the details are in multiplayer.log."
+            elif directory == "no room":
+                line = f"The PsyNet server has no room {status['room']} yet. Check the code with the host."
+            return line
         if status.get("state") == "failed":
             return (f"Last start failed: {status.get('reason', 'no reason given')}. The details are in "
                     f"{tools._engine(self.game_dir) / 'multiplayer.log'}.")
@@ -564,13 +601,16 @@ class LauncherWindow(Adw.ApplicationWindow):
 
     def _save_multiplayer_prefs(self, name: str, address: str, difficulty: int = 2, friendly_fire: bool = False,
                                 coop_enemies: bool = False, mode: str = "coop", level: str = "01_HOUSE",
-                                allow_mods: bool = False) -> None:
+                                allow_mods: bool = False, online: bool = False, listed: bool = True, room_name: str = "",
+                                server: str = "") -> None:
         try:
             tools.data_folder().mkdir(parents=True, exist_ok=True)
             (tools.data_folder() / "multiplayer.txt").write_text(f"name={name}\naddress={address}\nmode={mode}\nlevel={level}\n"
                                                                   f"difficulty={difficulty}\nallow_mods={1 if allow_mods else 0}\n"
                                                                   f"friendly_fire={1 if friendly_fire else 0}\n"
-                                                                  f"coop_enemies={1 if coop_enemies else 0}\n")
+                                                                  f"coop_enemies={1 if coop_enemies else 0}\n"
+                                                                  f"online={1 if online else 0}\nlisted={1 if listed else 0}\n"
+                                                                  f"room_name={room_name}\nserver={server}\n")
         except OSError:
             pass
 

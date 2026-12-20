@@ -154,6 +154,256 @@ static int try_recv(mp_socket s, uint8_t *d, int n)
     return (int)recv(s, (char *)d, n, 0);
 }
 
+/* PsyNet (#244): a stand-in for psycoopdx's directory and relay with #99's REGISTER3 and LIST3, on this computer */
+typedef struct {
+    mp_socket fd;
+    struct { int used, listed; char code[MP_ROOM + 1], game[17]; struct sockaddr_in host;
+             struct { int used; uint8_t id[MP_LINK_ID]; struct sockaddr_in from; } routes[16]; } rooms[8];
+    int relayed, tamper;   /* tamper: flip a byte of the next sealed datagram to the host */
+    uint8_t last_to_host[1400];
+    int last_to_host_len;
+} TestRelay;
+
+static int relay_open(TestRelay *r, int port)
+{
+    struct sockaddr_in at;
+#ifdef _WIN32
+    u_long nonblocking = 1;
+#endif
+    memset(r, 0, sizeof *r);
+    r->fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    memset(&at, 0, sizeof at);
+    at.sin_family = AF_INET;
+    at.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    at.sin_port = htons((uint16_t)port);
+    if (r->fd == MP_NO_SOCKET || bind(r->fd, (struct sockaddr *)&at, sizeof at) != 0)
+        return 0;
+#ifdef _WIN32
+    ioctlsocket(r->fd, FIONBIO, &nonblocking);
+#else
+    fcntl(r->fd, F_SETFL, fcntl(r->fd, F_GETFL, 0) | O_NONBLOCK);
+#endif
+    return 1;
+}
+
+static void relay_text(TestRelay *r, const struct sockaddr_in *to, const char *text)
+{
+    sendto(r->fd, text, (int)strlen(text), 0, (const struct sockaddr *)to, sizeof *to);
+}
+
+static void relay_pump(TestRelay *r)
+{
+    uint8_t d[1500];
+    int k;
+    for (k = 0; k < 256; k++) {
+        struct sockaddr_in from;
+#ifdef _WIN32
+        int size = sizeof from;
+#else
+        socklen_t size = sizeof from;
+#endif
+        int got = (int)recvfrom(r->fd, (char *)d, sizeof d - 1, 0, (struct sockaddr *)&from, &size), i, j;
+        if (got < 0)
+            break;
+        d[got] = 0;
+        if (got >= 6 && !memcmp(d, "PSY2", 4) && got >= 6 + d[5] + MP_LINK_ID) {
+            char code[MP_ROOM + 1];
+            const uint8_t *id = d + 6 + d[5];
+            snprintf(code, sizeof code, "%.*s", d[5], (const char *)d + 6);
+            for (i = 0; i < 8 && !(r->rooms[i].used && !strcmp(r->rooms[i].code, code)); i++)
+                ;
+            if (i == 8) {
+                if (d[4] == 'Q') {
+                    char t[80];
+                    snprintf(t, sizeof t, "PSYRELAY1|NOTFOUND|%s", code);
+                    relay_text(r, &from, t);
+                }
+                continue;
+            }
+            if (mp_same_addr(&from, &r->rooms[i].host)) {
+                for (j = 0; j < 16 && !(r->rooms[i].routes[j].used && !memcmp(r->rooms[i].routes[j].id, id, MP_LINK_ID)); j++)
+                    ;
+                if (j < 16 && (d[4] == 'K' || d[4] == 'D'))
+                    sendto(r->fd, (const char *)d, got, 0, (struct sockaddr *)&r->rooms[i].routes[j].from, sizeof from);
+            } else {
+                for (j = 0; j < 16 && !(r->rooms[i].routes[j].used && !memcmp(r->rooms[i].routes[j].id, id, MP_LINK_ID)); j++)
+                    ;
+                if (j == 16 && d[4] == 'Q')
+                    for (j = 0; j < 16 && r->rooms[i].routes[j].used; j++)
+                        ;
+                if (j == 16)
+                    continue;
+                if (!r->rooms[i].routes[j].used) {
+                    r->rooms[i].routes[j].used = 1;
+                    memcpy(r->rooms[i].routes[j].id, id, MP_LINK_ID);
+                    r->rooms[i].routes[j].from = from;
+                }
+                if (!mp_same_addr(&from, &r->rooms[i].routes[j].from))
+                    continue;
+                if (d[4] == 'D') {
+                    memcpy(r->last_to_host, d, (size_t)got);
+                    r->last_to_host_len = got;
+                    if (r->tamper) {
+                        d[got - 1] ^= 1;
+                        r->tamper = 0;
+                    }
+                }
+                sendto(r->fd, (const char *)d, got, 0, (struct sockaddr *)&r->rooms[i].host, sizeof from);
+            }
+            r->relayed++;
+        } else if (!strncmp((const char *)d, "PSYRELAY1|REGISTER3|", 20)) {
+            char *f[16], *s = (char *)d;
+            int n = 0;
+            while (n < 16 && (f[n] = s) != NULL) {
+                n++;
+                s = strchr(s, '|');
+                if (!s)
+                    break;
+                *s++ = 0;
+            }
+            if (n != 13) {
+                relay_text(r, &from, "PSYRELAY1|INVALID_ROOM|?");
+                continue;
+            }
+            for (i = 0; i < 8 && !(r->rooms[i].used && !strcmp(r->rooms[i].code, f[2])); i++)
+                ;
+            if (i < 8 && !mp_same_addr(&from, &r->rooms[i].host)) {
+                char t[80];
+                snprintf(t, sizeof t, "PSYRELAY1|TAKEN|%s", f[2]);
+                relay_text(r, &from, t);
+                continue;
+            }
+            if (i == 8)
+                for (i = 0; i < 8 && r->rooms[i].used; i++)
+                    ;
+            if (i == 8)
+                continue;
+            if (!r->rooms[i].used) {
+                memset(&r->rooms[i], 0, sizeof r->rooms[i]);
+                r->rooms[i].used = 1;
+                snprintf(r->rooms[i].code, sizeof r->rooms[i].code, "%s", f[2]);
+                r->rooms[i].host = from;
+            }
+            r->rooms[i].listed = !strcmp(f[8], "1");
+            snprintf(r->rooms[i].game, sizeof r->rooms[i].game, "%s", f[11]);
+            {
+                char t[80];
+                snprintf(t, sizeof t, "PSYRELAY1|REGISTERED|%s|127.0.0.1|%u", f[2], ntohs(from.sin_port));
+                relay_text(r, &from, t);
+            }
+        }
+    }
+}
+
+static void run_relay(TestRelay *r, MpNet **nets, MpState *states, int count, uint32_t *now, int steps)
+{
+    int k;
+    for (k = 0; k < steps; k++) {
+        relay_pump(r);
+        run(nets, states, count, now, 1);
+        relay_pump(r);
+    }
+}
+
+static MpConfig psynet_config(int role, int port, const char *name, const char *room)
+{
+    MpConfig c = config(role, port, name);
+    c.address[0] = 0;
+    snprintf(c.relay, sizeof c.relay, "127.0.0.1:39870");
+    snprintf(c.room, sizeof c.room, "%s", room);
+    c.listed = 1;
+    return c;
+}
+
+static void test_psynet(void)
+{
+    static TestRelay relay;
+    static MpNet host, a, b, other;
+    MpNet *nets[4] = { &host, &a, &b, &other };
+    MpState states[4], r;
+    MpConfig c;
+    uint32_t now = 500000;
+    int i, before;
+
+    /* sealing on its own: a key exchange between two routes, then genuine, repeated and changed datagrams */
+    {
+        static MpLink h, j;
+        uint8_t sealed[200], plain[200];
+        size_t len;
+        CHECK(hydro_init() == 0, "libhydrogen starts");
+        hydro_kx_keygen(&h.host_key);
+        CHECK(hydro_kx_n_1(&j.keys, j.answer, NULL, h.host_key.pk) == 0 &&
+              hydro_kx_n_2(&h.keys, j.answer, NULL, &h.host_key) == 0, "the joining player and the host agree on keys");
+        h.ready = j.ready = 1;
+        len = mp_seal(&j, 'G', (const uint8_t *)"hello", 5, sealed, sizeof sealed);
+        CHECK(len == 6 + MP_SEAL_EXTRA && mp_unseal(&h, sealed, len, plain, sizeof plain) == 6 && plain[0] == 'G' &&
+              !memcmp(plain + 1, "hello", 5), "a sealed datagram opens on the other side");
+        CHECK(mp_unseal(&h, sealed, len, plain, sizeof plain) == 0, "the same datagram again is dropped");
+        len = mp_seal(&j, 'G', (const uint8_t *)"again", 5, sealed, sizeof sealed);
+        sealed[len - 1] ^= 1;
+        CHECK(mp_unseal(&h, sealed, len, plain, sizeof plain) == 0, "a changed datagram is dropped");
+        len = mp_seal(&h, 'G', (const uint8_t *)"back", 4, sealed, sizeof sealed);
+        CHECK(mp_unseal(&j, sealed, len, plain, sizeof plain) == 5, "and the host's way back opens too");
+    }
+
+    CHECK(relay_open(&relay, 39870), "the stand-in PsyNet server opens");
+    c = psynet_config(MP_HOST, 39871, "Host", "HOUSE-571");
+    snprintf(c.server_name, sizeof c.server_name, "Corey's | house");
+    CHECK(mp_open(&host, &c, say) && host.psynet, "the host opens with a room code");
+    c = psynet_config(MP_JOIN, 39871, "Ann", "HOUSE-571");
+    CHECK(mp_open(&a, &c, say) && a.psynet && mp_link_of(&a.host) == 0, "a player opens with the room code and no address");
+    for (i = 0; i < 4; i++)
+        states[i] = at((float)(i * 100 + 50), 0, now);
+    run_relay(&relay, nets, states, 2, &now, 20);
+    CHECK(host.registered && relay.rooms[0].used && !strcmp(relay.rooms[0].game, MP_GAME) && relay.rooms[0].listed,
+          "the host's room is on the directory, as DCotE's and in the public list");
+    CHECK(a.slot == 1 && mp_players(&host) == 2, "the player joins through the relay");
+    states[0] = at(700, 70, now);
+    states[1] = at(-300, 30, now);
+    run_relay(&relay, nets, states, 2, &now, 8);
+    CHECK(mp_remote(&a, 0, now + 1000, &r) && fabsf(r.pos.x - 700) < 1, "the player sees the host move through the relay");
+    CHECK(mp_remote(&host, 1, now + 1000, &r) && fabsf(r.pos.x + 300) < 1, "and the host sees the player");
+    CHECK(relay.relayed > 20, "the relay carried the game");
+
+    /* the world table goes through too */
+    mp_world_set(&host, MP_W_DEAD, "01_HOUSE/Cultist1", 1);
+    run_relay(&relay, nets, states, 2, &now, 8);
+    CHECK(mp_world_value(&a, MP_W_DEAD, "01_HOUSE/Cultist1", &before) && before == 1, "world facts reach the player");
+
+    /* a changed datagram, and an old one sent again, change nothing */
+    relay.tamper = 1;
+    states[1] = at(-900, 30, now);
+    run_relay(&relay, nets, states, 2, &now, 1);
+    sendto(relay.fd, (const char *)relay.last_to_host, relay.last_to_host_len, 0, (struct sockaddr *)&relay.rooms[0].host,
+           sizeof relay.rooms[0].host);
+    run_relay(&relay, nets, states, 2, &now, 4);
+    CHECK(host.peers[1].used && a.slot == 1, "a changed or repeated datagram doesn't break the game");
+
+    /* a room the directory doesn't have */
+    c = psynet_config(MP_JOIN, 39871, "Bob", "NOPE-1");
+    mp_open(&b, &c, say);
+    run_relay(&relay, nets, states, 3, &now, 6);
+    CHECK(b.room_missing && b.slot < 0, "a player asking for a room that isn't there is told so, and waits");
+    mp_close(&b);
+
+    /* another host asks for the same code: it gets one with a number after it */
+    c = psynet_config(MP_HOST, 39872, "Other", "HOUSE-571");
+    mp_open(&other, &c, say);
+    nets[2] = &other;
+    run_relay(&relay, nets, states, 3, &now, 8);
+    CHECK(other.registered && strncmp(other.cfg.room, "HOUSE-571-", 10) == 0 && strlen(other.cfg.room) == 13,
+          "a code another game has is taken with a number after it");
+    CHECK(a.slot == 1, "and the first room's player stays");
+    mp_close(&other);
+
+    /* the player leaves through the relay */
+    mp_close(&a);
+    run_relay(&relay, nets, states, 1, &now, 4);
+    CHECK(!host.peers[1].used, "a player who quits through the relay is gone");
+    mp_close(&host);
+    mp_close_socket(relay.fd);
+}
+
 static void test_bad_datagrams(void)
 {
     static MpNet host;
@@ -2479,6 +2729,7 @@ int main(void)
     test_session_file();
     test_smoothing();
     test_network();
+    test_psynet();
     test_mods_policy();
     test_world();
     test_world_rejoin();

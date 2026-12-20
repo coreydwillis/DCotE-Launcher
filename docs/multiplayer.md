@@ -183,6 +183,7 @@ These open-source projects add multiplayer to single-player games. The preview f
 | [FO4_Wrld](https://github.com/ThePie88/FO4_Wrld) (Fallout 4) | Its own UDP protocol. Positions are smoothed between updates and snap when far off |
 | [CoopAndreas](https://github.com/Tornamic/CoopAndreas) (GTA San Andreas) | ENet, with the host passing everything on |
 | [sm64coopdx](https://github.com/coop-deluxe/sm64coopdx) (Super Mario 64) | Built from a recompiled game on Windows, macOS and Linux, as DCotE Recomp is |
+| [psycoopdx](https://github.com/coreydwillis/psycoopdx) (Psychonauts) | Room codes, NAT traversal and an encrypted relay on one small server, an in-game overlay with chat and commands, co-op saves and revive. See [Multiplayer Ideas from psycoopdx](multiplayer-ideas.md) |
 | [Skyrim Together](https://github.com/tiltedphoques/TiltedEvolution), [Nitrox](https://deepwiki.com/SubnauticaNitrox/Nitrox), [Multi Theft Auto](https://en.wikipedia.org/wiki/Multi_Theft_Auto) | Server-led games that send what changed, and keep each player's own saves out of the session |
 
 ## Platform baseline

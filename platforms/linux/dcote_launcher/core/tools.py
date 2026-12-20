@@ -49,7 +49,7 @@ def dcotemod() -> Path:
 
 
 MULTIPLAYER_PORT = 39741
-MULTIPLAYER_PROTOCOL = 11   # MP_VERSION in DCoTE Recomp's mp_net.h
+MULTIPLAYER_PROTOCOL = 12   # MP_VERSION in DCoTE Recomp's mp_net.h
 MULTIPLAYER_MODES = [
     ("coop", "Co-op"),
     ("deathmatch", "Deathmatch"),

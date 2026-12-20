@@ -1,6 +1,8 @@
 /* Multiplayer preview, for the Windows game: connects src/multiplayer to the game's own functions. See
  * docs/multiplayer.md. Off unless the launcher wrote a session file (Engine\multiplayer-session.txt) for this start. */
 #include "../multiplayer/mp_game.h"
+#include <intrin.h>
+#pragma intrinsic(_ReturnAddress)
 
 #define MP_REGISTRY 0x008AAE10u
 #define MP_VIDEO_JUMP 0x004B2364u       /* jne: past the intro videos when SkipVideos is on */
@@ -57,10 +59,43 @@ static uint32_t mp_vm_arg(uint32_t ctx, int n, int i, int type)
     return value && !IsBadReadPtr((void *)value, 5) && *(BYTE *)value == type ? value : 0;
 }
 
-/* a level script calls one of the game's script functions: the ones that set an object's state are shared (#230) */
+/* a player-only call of a mirrored script (#231): its arguments come off the stack and are freed, as the function would
+   have, and the result is a new value of 0 (1.0 for a float) */
+static uint32_t mp_vm_mute(uint32_t ctx, int row)
+{
+    typedef void *(__fastcall *MpNewValue_t)(void *pool, void *edx);
+    typedef void (__fastcall *MpFreeValue_t)(void *pool, void *edx, void *value);
+    uint32_t *count = (uint32_t *)(ctx + 0x8C), k;
+    BYTE *result;
+    float one = 1.0f;
+    for (k = 0; k < mpg_muted[row].args && *count > 0 && *count <= 32; k++) {
+        uint32_t value = *(uint32_t *)(ctx + 0xC + 4 * (*count - 1));
+        *count -= 1;
+        if (value)
+            ((MpFreeValue_t)0x005AE0F0)((void *)MP_VM_VALUES, NULL, (void *)value);
+    }
+    result = (BYTE *)((MpNewValue_t)0x005AE060)((void *)MP_VM_VALUES, NULL);
+    if (result) {
+        result[0] = mpg_muted[row].real ? 1 : 2;
+        if (mpg_muted[row].real)
+            memcpy(result + 1, &one, 4);
+        else
+            memset(result + 1, 0, 4);
+    }
+    return (uint32_t)result;
+}
+
+/* a level script calls one of the game's script functions: the ones that set an object's state are shared (#230), and
+   a mirrored script's player-only ones do nothing (#231) */
 static uint32_t __cdecl mp_vm_dispatch(int id, void *ctx)
 {
     int shape = mpg.on && !mpg.wc_applying ? mpg_world_command_shape((uint32_t)id) : 0;
+    if (mpg.on && ctx && !IsBadReadPtr(ctx, 0xC0)) {
+        const char *script = *(const char **)((uint32_t)ctx + 0xBC);
+        int row = mpg_vm_muted((uint32_t)id, script && !IsBadStringPtrA(script, 256) ? script : NULL);
+        if (row >= 0)
+            return mp_vm_mute((uint32_t)ctx, row);
+    }
     if (shape) {
         int n = shape == MPG_WC_NAME_TWO ? 3 : 2;
         uint32_t c = (uint32_t)ctx, name = mp_vm_arg(c, n, 0, 3), a = mp_vm_arg(c, n, 1, 2),
@@ -249,6 +284,17 @@ static int mp_hide_pickup(const char *name)
         return 0;
     ((MpToggle_t)0x0051A890)((void *)pickup, NULL, 0);
     return 1;
+}
+
+/* the game starts a level script (0x4895A0, thiscall (path)): one a level object starts (a trigger walked into) may be
+   played in every game (#231) */
+#define MP_GAME_SCRIPT 0x004895A0u
+static MpRunScript_t mp_real_game_script;
+static int __fastcall mp_game_script(void *scripts, void *edx, const char *path)
+{
+    if (mpg.on && (uint32_t)_ReturnAddress() == MPG_HOOK_RETURN && path && !IsBadStringPtrA(path, MAX_PATH))
+        mpg_hook_script(path, GetTickCount());
+    return mp_real_game_script(scripts, edx, path);
 }
 
 static int mp_run_script(const char *path)
@@ -464,6 +510,12 @@ static void mp_start(void)
             mpg.ops.vm_call = NULL;
             mpg_say("what level scripts set to objects isn't shared: the game's script functions aren't as expected");
         }
+    }
+    {
+        static const BYTE game_script[] = { 0x8B, 0x44, 0x24, 0x04, 0x85, 0xC0 };
+        mp_real_game_script = (MpRunScript_t)install_detour(MP_GAME_SCRIPT, game_script, sizeof game_script, mp_game_script);
+        if (!mp_real_game_script)
+            mpg_say("level scripts that triggers start aren't played in every game: the game's code isn't as expected");
     }
     {
         static const BYTE add_character[] = { 0x53, 0x8B, 0xD9, 0x56, 0x33, 0xF6 };

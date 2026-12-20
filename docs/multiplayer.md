@@ -69,7 +69,7 @@ Every start with Host or Join writes `multiplayer.log` next to the game's `CoCMa
 
 ### The Shared World
 
-Players should be in the same world: an enemy killed in one game is dead in every game, and a door opened in one is open in every one. Each game still runs the level's scripts itself, and a script that a level object starts runs only in the game of the player who set it off; [Co-op and the Level Scripts](co-op-level-scripts.md) explains why and the plan for every level. What must match is kept as a table of facts, each a type, a key and a value:
+Players should be in the same world: an enemy killed in one game is dead in every game, and a door opened in one is open in every one. Each game still runs the level's scripts itself, and a script that a level object starts runs only in the game of the player who set it off, unless the launcher plays it in every game (`mpg_mirrored`, below); [Co-op and the Level Scripts](co-op-level-scripts.md) explains why and the plan for every level. What must match is kept as a table of facts, each a type, a key and a value:
 
 | Type | Key | Value | Seen here | Made to happen here |
 |---|---|---|---|---|

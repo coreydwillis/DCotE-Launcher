@@ -142,6 +142,13 @@ Notes
 
 Versions
 --------
+  0.7.1  Multiplayer: some level scripts that one player sets off now play in
+         every player's game (#231). In 01 House the steps that collapse and
+         the beam that falls under the house, the cultist shot at the bedroom
+         window and the policeman who follows you happen for everyone. In the
+         other players' games these scripts leave their own player alone: no
+         camera moves, screen effects, locked controls or damage. Protocol 12:
+         every player needs 0.7.1.
   0.7.0  Multiplayer: added a host Allow Mods toggle on Windows, macOS and
          Linux. When off, applied mod packs are temporarily turned off for the
          host and every joining player while in multiplayer (preserving each

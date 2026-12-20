@@ -1521,6 +1521,102 @@ static void test_world_commands(void)
     mpg_end();
 }
 
+/* level scripts that a trigger starts in one game, played in every game (#231) */
+static char mirror_ran[8][96];
+static int mirror_ran_count;
+static int g_mirror_script(const char *script)
+{
+    if (mirror_ran_count < 8)
+        snprintf(mirror_ran[mirror_ran_count++], sizeof mirror_ran[0], "%s", script);
+    return 1;
+}
+
+static void test_mirror_scripts(void)
+{
+    static MpNet other;
+    MpGameOps ops = { g_rd32, g_rdf, g_wrf, MEM_BASE + MEM_SIZE, g_model, g_add, g_activate, g_deactivate, g_move,
+                      g_teleport, g_start, say, g_wake, g_fail, g_view, g_kill, g_door,
+                      g_lock, NULL, g_hide, g_mirror_script, NULL, g_lift, NULL, g_find, NULL, NULL, NULL, NULL, NULL };
+    MpConfig hc = config(MP_HOST, 39857, "Host"), jc = config(MP_JOIN, 39857, "Guest");
+    uint32_t now = 145000;
+    const char *stairs = "gamescripts\\01_house\\under\\collapse_stairs.hfs",
+               *window = "GAMESCRIPTS\\01_HOUSE\\Internal\\Speed_Timer.hfs";
+    int32_t v;
+    int row, sorted = 1, calls;
+    size_t i;
+
+    for (i = 1; i < MPG_MUTED_COUNT; i++)
+        sorted &= mpg_muted[i - 1].id < mpg_muted[i].id;
+    CHECK(sorted, "the player-only functions are sorted by number, for the search");
+    ops.vm_call = g_vm_call;
+    memset(mem, 0, sizeof mem);
+    memset(deaths, 0, sizeof deaths);
+    g_doors();
+    mirror_ran_count = 0;
+    vm_calls = 0;
+    menu_shown = 0;
+    input_paused = 0;
+    mpg_begin(&ops, &hc);
+    mp_open(&other, &jc, say);
+    g_wr32(MPG_PLAYER_SLOT, 0);
+    g_make(0, 1);
+    g_wr32(mpg_char(0) + MPG_CHAR_DEATH, 0);
+    g_name(0, "Player");
+    g_set_pos(0, 2658, -3275);
+    frames(&other, &now, 20);
+    mpg_hook_script(stairs, now);
+    frames(&other, &now, 10);
+    CHECK(!mp_world_value(&other, MP_W_RAN, "01_HOUSE/01_HOUSE/Under/Collapse_Stairs.hfs", &v),
+          "a trigger's script during the level's start isn't counted");
+    frames(&other, &now, 170);
+    /* the player walks into the trigger under the stairs here */
+    mpg_hook_script(stairs, now);
+    mpg_hook_script("gamescripts\\01_house\\shatter_window.hfs", now);
+    frames(&other, &now, 10);
+    CHECK(mp_world_value(&other, MP_W_RAN, "01_HOUSE/01_HOUSE/Under/Collapse_Stairs.hfs", &v) && v == 1,
+          "a mirrored script that a trigger started here goes to the others");
+    CHECK(!mp_world_value(&other, MP_W_RAN, "01_HOUSE/01_HOUSE/Shatter_Window.hfs", &v) && mirror_ran_count == 0,
+          "one that isn't mirrored doesn't, and nothing is run here again");
+    CHECK(mpg_vm_muted(434, stairs) < 0, "a script set off here keeps its player-only steps");
+    /* the other player walks to the bedroom window, and its game sets the guard global as it goes */
+    mp_world_set(&other, MP_W_RAN, "01_HOUSE/01_HOUSE/Internal/Speed_Timer.hfs", 1);
+    mp_world_set(&other, MP_W_CMD, "01_HOUSE/210/Cultist2_Dead", 1);
+    frames(&other, &now, 10);
+    CHECK(mirror_ran_count == 1 && !strcmp(mirror_ran[0], "01_HOUSE/Internal/Speed_Timer.hfs"),
+          "a mirrored script set off in another game is played here");
+    CHECK(vm_calls == 0, "the world's globals wait while it starts: it reads them as the other game's did");
+    row = mpg_vm_muted(434, window);
+    CHECK(row >= 0 && mpg_muted[row].args == 3 && mpg_muted[row].real, "its walk to the window does nothing here, "
+          "and gives a float to wait on");
+    row = mpg_vm_muted(219, window);
+    CHECK(row >= 0 && mpg_muted[row].args == 0, "nor does locking the player's moves");
+    CHECK(mpg_vm_muted(210, window) < 0 && mpg_vm_muted(434, "gamescripts\\01_house\\house1.hfs") < 0,
+          "what it sets in the level, and other scripts' player steps, are left");
+    frames(&other, &now, 40);
+    CHECK(vm_calls == 1 && vm_id == 210 && !strcmp(vm_name, "Cultist2_Dead"), "then the globals are set here");
+    CHECK(mirror_ran_count == 1, "and the script is played once");
+    /* both games set off the falling beam at once */
+    mpg_hook_script("gamescripts\\01_house\\under\\collapse_beam.hfs", now);
+    mp_world_set(&other, MP_W_RAN, "01_HOUSE/01_HOUSE/Under/Collapse_Beam.hfs", 1);
+    frames(&other, &now, 20);
+    CHECK(mirror_ran_count == 1 && mp_world_value(&other, MP_W_RAN, "01_HOUSE/01_HOUSE/Under/Collapse_Beam.hfs", &v) &&
+          v == 1, "set off in two games at once, it plays once in each");
+    /* the window again in the other game, then here */
+    mp_world_set(&other, MP_W_RAN, "01_HOUSE/01_HOUSE/Internal/Speed_Timer.hfs", 2);
+    frames(&other, &now, 20);
+    CHECK(mirror_ran_count == 2, "each time another game sets it off, it is played here");
+    mpg_hook_script(window, now);
+    frames(&other, &now, 10);
+    calls = mirror_ran_count;
+    CHECK(mp_world_value(&other, MP_W_RAN, "01_HOUSE/01_HOUSE/Internal/Speed_Timer.hfs", &v) && v == 3 && calls == 2,
+          "and set off here again it is counted and shared");
+    CHECK(mpg_vm_muted(434, window) < 0, "with its player-only steps");
+    mpg_new_level();
+    CHECK(mpg_vm_muted(434, window) < 0, "a new level forgets what was played");
+    mp_close(&other);
+    mpg_end();
+}
+
 static void test_world_globals(void)
 {
     static MpNet other;
@@ -2395,6 +2491,7 @@ int main(void)
     test_world_events();
     test_world_commands();
     test_world_globals();
+    test_mirror_scripts();
     test_friendly_fire();
     test_coop_enemies();
     test_modes();

@@ -21,7 +21,7 @@ namespace CoCHD
     partial class LauncherForm
     {
         const int MultiplayerPort = 39741;
-        const byte MultiplayerProtocol = 11;   // MP_VERSION in src/multiplayer/mp_net.h
+        const byte MultiplayerProtocol = 12;   // MP_VERSION in src/multiplayer/mp_net.h
         static readonly string[] MpModeIds = {
             "coop", "deathmatch", "tdm", "elimination", "relic_hunt", "relic_keeper", "zones",
             "contagion", "hunted", "tribute", "bloodthirst", "raid", "last_stand", "escape"

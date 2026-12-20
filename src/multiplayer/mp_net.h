@@ -38,7 +38,7 @@ typedef int mp_socket;
 #define MP_NO_SOCKET (-1)
 #endif
 
-#define MP_VERSION 11
+#define MP_VERSION 12
 #define MP_PORT 39741
 #define MP_MAX_PLAYERS 8
 #define MP_NAME 24
@@ -113,6 +113,44 @@ static int mp_mode_is_team(int mode)
     return mode == MP_MODE_TDM || mode == MP_MODE_RELIC_HUNT || mode == MP_MODE_ZONES || mode == MP_MODE_RAID;
 }
 
+enum {
+    MP_WEAPONS_DEFAULT = 0,
+    MP_WEAPONS_PISTOLS = 1,
+    MP_WEAPONS_SHOTGUNS = 2,
+    MP_WEAPONS_RIFLES = 3,
+    MP_WEAPONS_THOMPSONS = 4,
+    MP_WEAPONS_MELEE = 5,
+    MP_WEAPONS_ALL = 6,
+    MP_WEAPONS_COUNT = 7
+};
+
+static const char *mp_weapons_id(int set)
+{
+    static const char *const ids[MP_WEAPONS_COUNT] = {
+        "default", "pistols", "shotguns", "rifles", "thompsons", "melee", "all"
+    };
+    return set >= 0 && set < MP_WEAPONS_COUNT ? ids[set] : ids[0];
+}
+
+static const char *mp_weapons_name(int set)
+{
+    static const char *const names[MP_WEAPONS_COUNT] = {
+        "Level Default", "Pistols", "Shotguns", "Rifles", "Tommy Guns", "Melee Only", "All Weapons"
+    };
+    return set >= 0 && set < MP_WEAPONS_COUNT ? names[set] : names[0];
+}
+
+static int mp_weapons_from_id(const char *id)
+{
+    int i;
+    if (!id || !id[0])
+        return MP_WEAPONS_DEFAULT;
+    for (i = 0; i < MP_WEAPONS_COUNT; i++)
+        if (!strcmp(id, mp_weapons_id(i)))
+            return i;
+    return MP_WEAPONS_DEFAULT;
+}
+
 typedef struct { float x, y, z; } MpVec;
 
 /* ---- the shared world -------------------------------------------------------------------------
@@ -136,8 +174,10 @@ enum { MP_W_DEAD = 1, MP_W_DOOR = 2, MP_W_INT = 3, MP_W_FLOAT = 4,
        MP_W_CMD = 12 /* "<level>/<function>/<object>": what a level script last set an object to with one of the game's
                         script functions (#230), such as a barrier, a trigger or a ladder; its value the function's
                         number arguments (protocol 10) */,
-       MP_W_MATCH = 13 /* match rules, scores, lives, waves, relics, zones, tributes and extraction state (protocol 11) */ };
-#define MP_W_LAST MP_W_MATCH
+       MP_W_MATCH = 13 /* match rules, scores, lives, waves, relics, zones, tributes and extraction state (protocol 11) */,
+       MP_W_RAN = 14 /* "<level>/<script>": how many times a level script that every game plays was set off, counted in
+                        each game (#231, protocol 12) */ };
+#define MP_W_LAST MP_W_RAN
 
 typedef struct {
     uint8_t type;
@@ -198,6 +238,7 @@ typedef struct {
     int score_limit;          /* the host's: 0 for the mode's default */
     int time_limit;           /* the host's: seconds, 0 for the mode's default */
     int lives;                /* the host's: for Elimination, 0 for default (3) */
+    int weapon_set;           /* the host's: MP_WEAPONS_* */
 } MpConfig;
 
 typedef struct {

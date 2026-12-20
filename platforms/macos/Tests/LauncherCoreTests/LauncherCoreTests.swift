@@ -368,6 +368,63 @@ final class LauncherCoreTests: XCTestCase {
         XCTAssertNotNil(HostCheck.check(address: "no-such-host.invalid", seconds: 0.5).problem)
     }
 
+    /// PsyNet (#244): room codes, invites and the public list, against a stand-in that answers LIST3 as psynet-server 2.0 does.
+    func testPsyNet() throws {
+        XCTAssertTrue(PsyNet.isRoomCode(PsyNet.newRoomCode()))
+        XCTAssertTrue(PsyNet.isRoomCode("HOUSE-571-002"))
+        XCTAssertFalse(PsyNet.isRoomCode("192.168.1.4"))
+        XCTAssertEqual(PsyNet.parseRoom("house-571")?.room, "HOUSE-571")
+        XCTAssertEqual(PsyNet.parseRoom("house-571")?.server, PsyNet.defaultServer)
+        XCTAssertEqual(PsyNet.parseRoom("REEF-100@1.2.3.4:27779")?.server, "1.2.3.4:27779")
+        XCTAssertNil(PsyNet.parseRoom("192.168.1.4"))
+        XCTAssertEqual(PsyNet.parseServer("1.2.3.4")?.port, 27779)
+        XCTAssertNil(PsyNet.parseServer("1.2.3.4:99999"))
+        let room = PsyNet.parseLobby("PSYRELAY1|LOBBY|HOUSE-571|0.0.0.0|27777|1|8|coop|01_HOUSE|Ann|0|Ann's game|\(HostCheck.protocolVersion)|later")
+        XCTAssertEqual(room?.name, "Ann's game")
+        XCTAssertEqual(room?.joinable, true)
+        XCTAssertEqual(room?.summary, "Ann's game, Ann: 1/8 in 01_HOUSE (Co-op)")
+
+        let port: UInt16 = 39762
+        let fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
+        defer { close(fd) }
+        var at = sockaddr_in()
+        at.sin_family = sa_family_t(AF_INET)
+        at.sin_port = port.bigEndian
+        at.sin_addr.s_addr = inet_addr("127.0.0.1")
+        let bound = withUnsafePointer(to: &at) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
+        }
+        XCTAssertEqual(bound, 0)
+        let version = HostCheck.protocolVersion
+        let server = Thread {
+            // the first answer loses REEF-100; LIST_END still counts it, so the launcher asks again
+            for attempt in 0..<2 {
+                var d = [UInt8](repeating: 0, count: 256)
+                var from = sockaddr_in()
+                var size = socklen_t(MemoryLayout<sockaddr_in>.size)
+                let got = withUnsafeMutablePointer(to: &from) {
+                    $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { recvfrom(fd, &d, d.count, 0, $0, &size) }
+                }
+                guard got > 0 else { return }
+                var answers = attempt == 0 ? ["HOUSE-571"] : ["HOUSE-571", "REEF-100"]
+                answers = answers.map { "PSYRELAY1|LOBBY|\($0)|0.0.0.0|27777|1|8|coop|01_HOUSE|Ann|0|Ann's game|\(version)" }
+                answers.append("PSYRELAY1|LIST_END|2")
+                for text in answers {
+                    let bytes = Array(text.utf8)
+                    _ = withUnsafePointer(to: &from) {
+                        $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sendto(fd, bytes, bytes.count, 0, $0, size) }
+                    }
+                }
+            }
+        }
+        server.start()
+        let result = PsyNet.publicRooms(server: "127.0.0.1:\(port)", seconds: 2)
+        XCTAssertNil(result.problem)
+        XCTAssertEqual(result.rooms.map(\.code), ["HOUSE-571", "REEF-100"])
+        let none = PsyNet.publicRooms(server: "127.0.0.1:\(port + 1)", seconds: 0.3)
+        XCTAssertTrue(none.problem?.hasPrefix("No answer from the PsyNet server") ?? false)
+    }
+
     func testModPackSuspendAndRestore() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("dcote-mods-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: dir) }

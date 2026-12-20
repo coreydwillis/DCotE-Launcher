@@ -18,14 +18,24 @@ enum Recomp {
     static func multiplayerSession(role: String, name: String, address: String, difficulty: Int = 2,
                                    friendlyFire: Bool = false, coopEnemies: Bool = false,
                                    level: String = "01_HOUSE", mode: String = "coop",
-                                   allowMods: Bool = false, modsActive: Bool = false) -> String {
+                                   allowMods: Bool = false, modsActive: Bool = false, room: String = "",
+                                   server: String = "", listed: Bool = false, roomName: String = "") -> String {
         var clean = String(name.trimmingCharacters(in: .whitespaces).unicodeScalars
             .filter { (32...126).contains($0.value) && $0 != "=" }.map(Character.init).prefix(23))
         if clean.isEmpty { clean = "Player" }
         let safeLevel = level.range(of: #"^[A-Z0-9_]{1,23}$"#, options: .regularExpression) != nil ? level : "01_HOUSE"
         let safeMode = HostCheck.modes.contains { $0.id == mode } ? mode : "coop"
         var lines = ["role=\(role)"]
-        if role == "join" { lines.append("address=\(address)") }
+        if !room.isEmpty, !server.isEmpty {
+            // PsyNet (#244): the room code on the server, in place of an address
+            lines += ["relay=\(server)", "room=\(room)"]
+            if role == "host" {
+                lines.append("listed=\(listed ? 1 : 0)")
+                let cleanName = String(roomName.trimmingCharacters(in: .whitespaces).unicodeScalars
+                    .filter { (32...126).contains($0.value) && $0 != "=" && $0 != "|" }.map(Character.init).prefix(48))
+                if !cleanName.isEmpty { lines.append("server_name=\(cleanName)") }
+            }
+        } else if role == "join" { lines.append("address=\(address)") }
         lines += ["port=\(multiplayerPort)", "name=\(clean)", "level=\(safeLevel)", "mode=\(safeMode)",
                   "mods_active=\(modsActive ? 1 : 0)"]
         if role == "host" {

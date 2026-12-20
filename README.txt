@@ -142,6 +142,13 @@ Notes
 
 Versions
 --------
+  0.7.2  Multiplayer: play online without opening a port (#244). Turn on
+         Online Room (PsyNet) and Host: the launcher shows a room code, such
+         as HOUSE-571, and friends type it in Join, or pick the room under
+         Public Games. The game's traffic goes through the PsyNet server
+         (psynet-server 2.0, shared with Psychonauts), encrypted. Join by
+         address works as before. Protocol 12: 0.7.1 players can still join
+         by address; room codes need 0.7.2 on every computer.
   0.7.1  Multiplayer: some level scripts that one player sets off now play in
          every player's game (#231). In 01 House the steps that collapse and
          the beam that falls under the house, the cultist shot at the bedroom

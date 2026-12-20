@@ -67,6 +67,11 @@
   </requires>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.7.2" date="2026-12-21">
+      <description>
+        <p>Multiplayer: play online with a room code through the PsyNet server, with no port to open, and find rooms under Public Games.</p>
+      </description>
+    </release>
     <release version="0.7.1" date="2026-12-20">
       <description>
         <p>Co-op: the collapsing steps, the falling beam and the shot at the bedroom window in 01 House now happen in every player's game.</p>

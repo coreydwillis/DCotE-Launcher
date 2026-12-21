@@ -442,6 +442,8 @@ namespace CoCHD
             grids.Add(new KeyValuePair<DataGridView, bool>(lobbyGrid, true));
             StyleGrid(lobbyGrid, true);
             lobbyGrid.HandleCreated += (o, e) => StyleGrid(lobbyGrid, true);
+            foreach (Control c in lobbyGrid.Controls)       // the scroll bar gets its window once there are enough rooms
+                c.HandleCreated += (o, e) => Theme.StyleScrollBars((Control)o);
 
             // every 5 seconds while the page shows, or 15 while another window is in front; never while the game runs
             lobbyTimer.Tick += (o, e) =>

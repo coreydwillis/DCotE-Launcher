@@ -1,7 +1,7 @@
 {
-  "version": "1.6.0-36",
-  "file": "DCoTE_Recomp_1.6.0-36_macOS.zip",
-  "sha256": "4edffe7441846bc5529b0b39e37b29eb33092a42b9cda8abf8babb412f167da7",
-  "commit": "e4e92ef5738c8ac4a47fd56e2f29a87cb9764994",
-  "run": "50606004948"
+  "version": "1.6.0-37",
+  "file": "DCoTE_Recomp_1.6.0-37_macOS.zip",
+  "sha256": "4b3306bd1dac60e2697ecc1f5210aecf5ef8f7916762d7b2205c9f1638fb8044",
+  "commit": "c9c5e18f0cd1d5521353ff9af9a70f990b3bba7a",
+  "run": "50730286708"
 }

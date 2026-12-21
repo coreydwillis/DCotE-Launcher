@@ -45,10 +45,16 @@ namespace CoCHD
         static readonly string[] RoomWords = { "HOUSE", "DAGON", "REEF", "MARSH", "CRYPT", "ELDER", "YITH", "HYDRA", "DEVIL", "SHOAL", "ABYSS", "DEPTHS" };
         static readonly System.Text.RegularExpressions.Regex RoomCode = new System.Text.RegularExpressions.Regex(@"^[A-Z]+-[0-9]{3}(-[0-9]{3})?$");
         TextField tbMpName, tbMpAddress, tbMpRoomName, tbMpServer;
-        FluentCombo cbMpMode, cbMpMap, cbMpDifficulty, cbMpPublic;
+        FluentCombo cbMpMode, cbMpMap, cbMpDifficulty;
         CheckBox chkMpAllowMods, chkMpOnline, chkMpListed;
         CheckBox chkMpFriendlyFire;
         CheckBox chkMpCoopEnemies;
+        DataGridView lobbyGrid;
+        readonly Timer lobbyTimer = new Timer { Interval = 500 };
+        readonly Stopwatch lobbyAsked = new Stopwatch();        // since the last question to the server
+        bool lobbyAsking;
+        int lobbyMisses;                                        // questions in a row with no answer
+        string lobbyServer = PsyNetServer, lobbyShown = "", lobbyText = "Looking for public games...";
 
         sealed class HostPingInfo
         {
@@ -66,6 +72,14 @@ namespace CoCHD
             public bool Password;
 
             public bool Joinable { get { return Version == MultiplayerProtocol && !Password && Players < MaxPlayers; } }
+
+            public string Action
+            {
+                get
+                {
+                    return Version != MultiplayerProtocol ? "Other version" : Password ? "Password" : Players >= MaxPlayers ? "Full" : "Join";
+                }
+            }
 
             public override string ToString()
             {
@@ -187,7 +201,6 @@ namespace CoCHD
                     var until = DateTime.UtcNow.AddSeconds(2);
                     while (DateTime.UtcNow < until && count < 0 && !unsupported)
                     {
-                        Application.DoEvents();
                         if (!udp.Client.Poll(50000, SelectMode.SelectRead))
                             continue;
                         var from = new IPEndPoint(IPAddress.Any, 0);
@@ -287,8 +300,9 @@ namespace CoCHD
                 Note(p, ref y, last);
             tbMpName = new TextField { Width = 220 };
             tbMpName.Box.MaxLength = 23;
-            tbMpName.Box.Text = prefs.TryGetValue("name", out value) && value.Length > 0 ? value : Environment.UserName;
+            tbMpName.Box.Text = prefs.TryGetValue("name", out value) && value.Length > 0 ? value : "Player";   // not the Windows user name: a listed room shows it to everyone
             Card(p, ref y, Theme.GlyphPerson, "Player Name", "How the other players see you.", tbMpName);
+            BuildPublicGames(p, ref y);
             tbMpAddress = new TextField { Width = 220 };
             tbMpAddress.Box.MaxLength = 63;
             tbMpAddress.Box.Text = prefs.TryGetValue("address", out value) ? value : "";
@@ -317,8 +331,8 @@ namespace CoCHD
             chkMpCoopEnemies.Checked = prefs.TryGetValue("coop_enemies", out value) && value == "1";
             // PsyNet (#244): host a room on the PsyNet server, and friends join with its code from anywhere
             chkMpOnline = Toggle(p, ref y, Theme.GlyphGame, "Online Room (PsyNet)", "When you host: players join with a room code through the PsyNet server, the community server DCotE shares with Psychonauts, with no port forwarding. The game's traffic through it is encrypted.");
-            chkMpOnline.Checked = prefs.TryGetValue("online", out value) && value == "1";
-            chkMpListed = Toggle(p, ref y, Theme.GlyphGame, "List Publicly", "When you host online: your room shows in Public Games for anyone to join.");
+            chkMpOnline.Checked = !prefs.TryGetValue("online", out value) || value != "0";
+            chkMpListed = Toggle(p, ref y, Theme.GlyphGame, "List Publicly", "When you host online: your room and player name show in Public Games, and anyone can join. Off: only players with the room code.");
             chkMpListed.Checked = !prefs.TryGetValue("listed", out value) || value != "0";
             tbMpRoomName = new TextField { Width = 220 };
             tbMpRoomName.Box.MaxLength = 48;
@@ -328,34 +342,6 @@ namespace CoCHD
             tbMpServer.Box.MaxLength = 63;
             tbMpServer.Box.Text = prefs.TryGetValue("server", out value) && value.Length > 0 ? value : PsyNetServer;
             Card(p, ref y, Theme.GlyphGame, "PsyNet Server", "The server for online rooms and Public Games, as host:port.", tbMpServer);
-            cbMpPublic = new FluentCombo { Width = 260 };
-            var refresh = Theme.Button("Refresh", false, null).Fit(90);
-            var joinPublic = Theme.Button("Join", false, null).Fit(80);
-            var publicRow = new Panel { BackColor = Color.Transparent, Size = new Size(cbMpPublic.Width + 8 + refresh.Width + 8 + joinPublic.Width, Math.Max(cbMpPublic.Height, refresh.Height)) };
-            cbMpPublic.Location = new Point(0, (publicRow.Height - cbMpPublic.Height) / 2);
-            refresh.Location = new Point(cbMpPublic.Width + 8, (publicRow.Height - refresh.Height) / 2);
-            joinPublic.Location = new Point(refresh.Right + 8, (publicRow.Height - joinPublic.Height) / 2);
-            publicRow.Controls.Add(cbMpPublic);
-            publicRow.Controls.Add(refresh);
-            publicRow.Controls.Add(joinPublic);
-            refresh.Click += (o, e) => RefreshPublicRooms();
-            joinPublic.Click += (o, e) =>
-            {
-                var room = cbMpPublic.SelectedItem as PublicRoom;
-                if (room == null)
-                {
-                    SetStatus("Click Refresh, then pick a room to join.", Ink.Warn);
-                    return;
-                }
-                if (!room.Joinable)
-                {
-                    MessageDialog.Show(this, Text, "That room can't be joined: " + room + ".", Severity.Warning);
-                    return;
-                }
-                tbMpAddress.Box.Text = room.Code;
-                PlayMultiplayer(false);
-            };
-            Card(p, ref y, Theme.GlyphGamepad, "Public Games", "Rooms that hosts listed on the PsyNet server. Joining one needs no address.", publicRow);
             var host = Theme.Button("Host", true, null).Fit(96);
             var join = Theme.Button("Join", false, null).Fit(96);
             var pair = new Panel { BackColor = Color.Transparent, Size = new Size(host.Width + 8 + join.Width, Math.Max(host.Height, join.Height)) };
@@ -392,30 +378,157 @@ namespace CoCHD
             return p;
         }
 
-        void RefreshPublicRooms()
+        /// <summary>The Public Games list: the rooms on the PsyNet server, each with its own Join. It updates while the page shows.</summary>
+        void BuildPublicGames(Panel p, ref int y)
         {
-            string problem, server = tbMpServer.Box.Text.Trim();
+            var refresh = Theme.Button("Refresh", false, null).Fit(90);
+            refresh.Click += (o, e) => RefreshPublicRooms(true);
+            Card(p, ref y, Theme.GlyphGamepad, "Public Games", "Rooms that hosts listed on the PsyNet server. Joining one needs no address. The list updates by itself.", refresh);
+            lobbyGrid = new DataGridView
+            {
+                AllowUserToAddRows = false,
+                AllowUserToDeleteRows = false,
+                AllowUserToResizeRows = false,
+                AllowUserToResizeColumns = false,
+                ReadOnly = true,
+                MultiSelect = false,
+                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+                RowHeadersVisible = false,
+                ColumnHeadersVisible = false,
+                BorderStyle = BorderStyle.None,
+                CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal,
+                ScrollBars = ScrollBars.Vertical,
+                AccessibleName = "Public Games",
+            };
+            lobbyGrid.DefaultCellStyle.Font = Theme.Body;
+            lobbyGrid.DefaultCellStyle.Padding = new Padding(Theme.S(8), 0, Theme.S(4), 0);
+            lobbyGrid.RowTemplate.Height = Math.Max(TextRenderer.MeasureText("Ag", Theme.Body).Height + Theme.S(14), Theme.S(36));
+            int[] weights = { 34, 22, 36 };
+            for (int c = 0; c < weights.Length; c++)
+                lobbyGrid.Columns.Add(new DataGridViewTextBoxColumn { AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, FillWeight = weights[c], SortMode = DataGridViewColumnSortMode.NotSortable, Tag = c == 0 ? "value" : null });
+            lobbyGrid.Columns.Add(new DataGridViewTextBoxColumn { Width = Theme.S(56), AutoSizeMode = DataGridViewAutoSizeColumnMode.None, SortMode = DataGridViewColumnSortMode.NotSortable });
+            lobbyGrid.Columns.Add(new DataGridViewTextBoxColumn { Width = Theme.S(120), AutoSizeMode = DataGridViewAutoSizeColumnMode.None, SortMode = DataGridViewColumnSortMode.NotSortable });
+            // the last column is a Join button, or why the room can't be joined
+            lobbyGrid.CellPainting += (o, e) =>
+            {
+                if (e.ColumnIndex != 4 || e.RowIndex < 0)
+                    return;
+                var room = lobbyGrid.Rows[e.RowIndex].Tag as PublicRoom;
+                if (room == null || !room.Joinable)
+                    return;
+                e.PaintBackground(e.CellBounds, (e.State & DataGridViewElementStates.Selected) != 0);
+                var box = Rectangle.Inflate(e.CellBounds, -Theme.S(8), -Theme.S(4));
+                using (var fill = new SolidBrush(Theme.Accent))
+                    e.Graphics.FillRectangle(fill, box);
+                TextRenderer.DrawText(e.Graphics, "Join", Theme.Body, box, Theme.OnAccent, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                e.Handled = true;
+            };
+            lobbyGrid.Paint += (o, e) =>
+            {
+                if (lobbyGrid.RowCount == 0)
+                    TextRenderer.DrawText(e.Graphics, lobbyText, Theme.Body, Rectangle.Inflate(lobbyGrid.ClientRectangle, -Theme.S(16), -Theme.S(8)), Theme.TextSecondary,
+                                          TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+            };
+            lobbyGrid.CellClick += (o, e) => { if (e.ColumnIndex == 4 && e.RowIndex >= 0) JoinPublicRoom(e.RowIndex); };
+            lobbyGrid.CellDoubleClick += (o, e) => { if (e.ColumnIndex != 4 && e.RowIndex >= 0) JoinPublicRoom(e.RowIndex); };
+            lobbyGrid.KeyDown += (o, e) =>
+            {
+                if ((e.KeyCode != Keys.Enter && e.KeyCode != Keys.Space) || lobbyGrid.CurrentRow == null)
+                    return;
+                e.Handled = true;
+                JoinPublicRoom(lobbyGrid.CurrentRow.Index);
+            };
+            GridCard(p, ref y, lobbyGrid, 160);
+            grids.Add(new KeyValuePair<DataGridView, bool>(lobbyGrid, true));
+            StyleGrid(lobbyGrid, true);
+            lobbyGrid.HandleCreated += (o, e) => StyleGrid(lobbyGrid, true);
+
+            // every 5 seconds while the page shows, or 15 while another window is in front; never while the game runs
+            lobbyTimer.Tick += (o, e) =>
+            {
+                int wait = Form.ActiveForm != null ? 5000 : 15000;
+                if (!snapshot && playing == null && WindowState != FormWindowState.Minimized && !tbMpServer.ContainsFocus &&
+                    (!lobbyAsked.IsRunning || lobbyAsked.ElapsedMilliseconds >= wait))
+                    RefreshPublicRooms(false);
+            };
+            p.VisibleChanged += (o, e) => lobbyTimer.Enabled = p.Visible;
+            p.Disposed += (o, e) => lobbyTimer.Dispose();
+        }
+
+        void JoinPublicRoom(int row)
+        {
+            var room = lobbyGrid.Rows[row].Tag as PublicRoom;
+            if (room == null)
+                return;
+            if (!room.Joinable)
+            {
+                MessageDialog.Show(this, Text, "That room can't be joined: " + room + ".", Severity.Warning);
+                return;
+            }
+            // with the server the list came from: the PsyNet Server field may have changed since
+            tbMpAddress.Box.Text = room.Code + "@" + lobbyServer;
+            PlayMultiplayer(false);
+        }
+
+        /// <summary>Asks the PsyNet server for its rooms in the background, one question at a time. asked: with the Refresh button.</summary>
+        void RefreshPublicRooms(bool asked)
+        {
+            if (lobbyAsking)
+                return;
+            string server = tbMpServer.Box.Text.Trim();
             if (server.Length == 0)
                 server = PsyNetServer;
-            SetStatus("Asking the PsyNet server...", Ink.Secondary);
-            Cursor = Cursors.WaitCursor;
-            List<PublicRoom> rooms;
-            try { rooms = QueryPublicRooms(server, out problem); }
-            finally { Cursor = Cursors.Default; }
-            cbMpPublic.Items.Clear();
-            foreach (var room in rooms.OrderByDescending(r => r.Joinable).ThenBy(r => r.Code, StringComparer.Ordinal))
-                cbMpPublic.Items.Add(room);
-            if (cbMpPublic.Items.Count > 0)
-                cbMpPublic.SelectedIndex = 0;
-            cbMpPublic.Invalidate();
-            if (problem != null)
+            lobbyAsking = true;
+            lobbyAsked.Restart();
+            System.Threading.ThreadPool.QueueUserWorkItem(ignored =>
             {
-                SetStatus("Can't list public games.", Ink.Warn);
-                MessageDialog.Show(this, Text, problem, Severity.Warning);
+                string problem;
+                List<PublicRoom> rooms;
+                try { rooms = QueryPublicRooms(server, out problem); }
+                catch (Exception ex)
+                {
+                    rooms = new List<PublicRoom>();
+                    problem = "Can't list public games: " + ex.Message;
+                }
+                try { BeginInvoke(new Action(() => ShowPublicRooms(server, rooms, problem, asked))); }
+                catch (InvalidOperationException) { }       // the launcher was closed meanwhile
+            });
+        }
+
+        void ShowPublicRooms(string server, List<PublicRoom> rooms, string problem, bool asked)
+        {
+            lobbyAsking = false;
+            if (IsDisposed || lobbyGrid.IsDisposed)
+                return;
+            lobbyMisses = problem == null ? 0 : lobbyMisses + 1;
+            // one lost answer doesn't empty the list
+            if (problem != null && !asked && lobbyMisses < 2 && lobbyGrid.RowCount > 0 && server == lobbyServer)
+                return;
+            lobbyServer = server;
+            lobbyText = problem ?? "No public games right now. Host one and it shows here.";
+            var sorted = rooms.OrderByDescending(r => r.Joinable).ThenBy(r => r.Code, StringComparer.Ordinal).ToList();
+            string shown = string.Join("\n", sorted.Select(r => r.Code + "|" + r).ToArray());
+            if (shown != lobbyShown)        // leave the selection and the scroll position alone when nothing changed
+            {
+                lobbyShown = shown;
+                var current = lobbyGrid.CurrentRow != null ? lobbyGrid.CurrentRow.Tag as PublicRoom : null;
+                int top = lobbyGrid.FirstDisplayedScrollingRowIndex;
+                lobbyGrid.Rows.Clear();
+                foreach (var room in sorted)
+                {
+                    int mode = Array.IndexOf(MpModeIds, room.Mode), map = Array.IndexOf(MpMapIds, room.Level);
+                    int row = lobbyGrid.Rows.Add(room.Name.Length > 0 ? room.Name : room.Code, room.Host,
+                                                 (map >= 0 ? MpMapNames[map] : room.Level) + ", " + (mode >= 0 ? MpModeNames[mode] : room.Mode),
+                                                 room.Players + "/" + room.MaxPlayers, room.Action);
+                    lobbyGrid.Rows[row].Tag = room;
+                    lobbyGrid.Rows[row].Cells[0].ToolTipText = "Room " + room.Code;
+                    if (current != null && current.Code == room.Code)
+                        lobbyGrid.CurrentCell = lobbyGrid.Rows[row].Cells[0];
+                }
+                if (top > 0 && top < lobbyGrid.RowCount)
+                    lobbyGrid.FirstDisplayedScrollingRowIndex = top;
             }
-            else
-                SetStatus(rooms.Count == 0 ? "No public rooms right now. Host one with Online Room on." :
-                          rooms.Count + (rooms.Count == 1 ? " public room." : " public rooms."), Ink.Secondary);
+            lobbyGrid.Invalidate();
         }
 
         /// <summary>What happened at the last Host or Join, from the files the game left, or null.</summary>

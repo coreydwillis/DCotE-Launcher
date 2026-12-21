@@ -13,7 +13,7 @@ struct MultiplayerPage: View {
     }
 
     @Environment(LauncherModel.self) private var model
-    @AppStorage("multiplayerName") private var playerName = NSFullUserName()
+    @AppStorage("multiplayerName") private var playerName = "Player"   // not the account's name: a listed room shows it to everyone
     @AppStorage("multiplayerAddress") private var hostAddress = ""
     @AppStorage("multiplayerMode") private var mode = "coop"
     @AppStorage("multiplayerMap") private var mapLevel = "01_HOUSE"
@@ -21,13 +21,17 @@ struct MultiplayerPage: View {
     @AppStorage("multiplayerAllowMods") private var allowMods = false
     @AppStorage("multiplayerFriendlyFire") private var friendlyFire = false
     @AppStorage("multiplayerCoopEnemies") private var coopEnemies = false
-    @AppStorage("multiplayerOnline") private var online = false
+    @AppStorage("multiplayerOnline") private var online = true
     @AppStorage("multiplayerListed") private var listed = true
     @AppStorage("multiplayerRoomName") private var roomName = ""
     @AppStorage("multiplayerServer") private var server = PsyNet.defaultServer
     @AppStorage("multiplayerRoomServer") private var roomServer = ""   // the last room's: an invite can name another one
     @State private var publicRooms: [PsyNet.Room] = []
-    @State private var publicNote: String?
+    @State private var publicNote: String? = "Looking for public games..."
+    @State private var publicServer = PsyNet.defaultServer   // the server the list came from
+    @State private var publicMisses = 0                      // questions in a row with no answer
+    @State private var listing = false
+    @FocusState private var editingServer: Bool
     @State private var checking = false
     @State private var note: String?
     @State private var problem: String?
@@ -48,6 +52,30 @@ struct MultiplayerPage: View {
             }
             Section {
                 TextField("Player Name", text: $playerName)
+            }
+            Section {
+                if let publicNote {
+                    Text(publicNote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                ForEach(publicRooms) { room in
+                    LabeledContent {
+                        Button("Join") {
+                            hostAddress = PsyNet.invite(room: room.code, server: publicServer)
+                            join()
+                        }
+                        .disabled(!model.canPlay || checking || !room.joinable)
+                    } label: {
+                        Text(room.summary)
+                    }
+                }
+                Button("Refresh") { Task { await listPublic(asked: true) } }
+                    .disabled(listing)
+            } header: {
+                Text("Public Games")
+            } footer: {
+                Text("Rooms that hosts listed on the PsyNet server. Joining one needs no address. The list updates by itself.")
+            }
+            Section {
                 TextField("Host Address or Room Code", text: $hostAddress,
                           prompt: Text("To join: an address, a room code, or an invite (CODE@server)"))
                 Picker("Mode", selection: $mode) {
@@ -89,35 +117,14 @@ struct MultiplayerPage: View {
                     .foregroundStyle(.secondary)
                 Toggle("List Publicly", isOn: $listed)
                     .disabled(!online)
-                Text("When you host online: your room shows in Public Games for anyone to join.")
+                Text("When you host online: your room and player name show in Public Games, and anyone can join. Off: only players with the room code.")
                     .foregroundStyle(.secondary)
                 TextField("Room Name", text: $roomName, prompt: Text("The name in Public Games"))
                     .disabled(!online || !listed)
                 TextField("PsyNet Server", text: $server, prompt: Text(PsyNet.defaultServer))
+                    .focused($editingServer)
             } header: {
                 Text("Online")
-            }
-            Section {
-                if let publicNote {
-                    Text(publicNote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                }
-                ForEach(publicRooms) { room in
-                    LabeledContent {
-                        Button("Join") {
-                            hostAddress = room.code
-                            join()
-                        }
-                        .disabled(!model.canPlay || checking || !room.joinable)
-                    } label: {
-                        Text(room.summary)
-                    }
-                }
-                Button("Refresh") { refreshPublic() }
-                    .disabled(checking)
-            } header: {
-                Text("Public Games")
-            } footer: {
-                Text("Rooms that hosts listed on the PsyNet server. Joining one needs no address.")
             }
             Section {
                 LabeledContent {
@@ -144,6 +151,7 @@ struct MultiplayerPage: View {
             }
         }
         .formStyle(.grouped)
+        .task { await updatePublic() }
         .alert("Multiplayer", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             Button("OK") { problem = nil }
         } message: {
@@ -175,16 +183,32 @@ struct MultiplayerPage: View {
                    allowMods: allowMods)
     }
 
-    private func refreshPublic() {
-        let from = serverText
-        checking = true
-        publicNote = "Asking the PsyNet server..."
-        Task {
-            let result = await Task.detached { PsyNet.publicRooms(server: from) }.value
-            checking = false
-            publicRooms = result.rooms.sorted { ($0.joinable ? 0 : 1, $0.code) < ($1.joinable ? 0 : 1, $1.code) }
-            publicNote = result.problem ?? (publicRooms.isEmpty ? "No public rooms right now. Host one with Online Room on." : nil)
+    /// Keeps Public Games current while the page shows: every 5 seconds, or 15 while another app is in front, and never
+    /// while the game runs or the server is being typed.
+    private func updatePublic() async {
+        var asked = Date.distantPast
+        while !Task.isCancelled {
+            if !model.playing, !editingServer, Date().timeIntervalSince(asked) >= (NSApp.isActive ? 5 : 15) {
+                asked = Date()
+                await listPublic(asked: false)
+            }
+            try? await Task.sleep(for: .milliseconds(500))
         }
+    }
+
+    /// Asks the PsyNet server for its rooms, one question at a time. asked: with the Refresh button.
+    private func listPublic(asked: Bool) async {
+        guard !listing else { return }
+        listing = true
+        defer { listing = false }
+        let from = serverText
+        let result = await Task.detached { PsyNet.publicRooms(server: from) }.value
+        publicMisses = result.problem == nil ? 0 : publicMisses + 1
+        // one lost answer doesn't empty the list
+        if result.problem != nil, !asked, publicMisses < 2, !publicRooms.isEmpty, from == publicServer { return }
+        publicServer = from
+        publicRooms = result.rooms.sorted { ($0.joinable ? 0 : 1, $0.code) < ($1.joinable ? 0 : 1, $1.code) }
+        publicNote = result.problem ?? (publicRooms.isEmpty ? "No public games right now. Host one and it shows here." : nil)
     }
 
     /// Checks that the host answers, then starts the game; else says why not, without starting it. A room code or an

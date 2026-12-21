@@ -67,6 +67,11 @@
   </requires>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.7.3" date="2026-12-21">
+      <description>
+        <p>Multiplayer: Public Games updates by itself, and hosting online is on by default.</p>
+      </description>
+    </release>
     <release version="0.7.2" date="2026-12-21">
       <description>
         <p>Multiplayer: play online with a room code through the PsyNet server, with no port to open, and find rooms under Public Games.</p>

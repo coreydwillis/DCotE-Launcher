@@ -142,6 +142,12 @@ Notes
 
 Versions
 --------
+  0.7.3  Multiplayer: Public Games is now a list with a Join button for each
+         room, near the top of the page, and it updates by itself. Online Room
+         (PsyNet) is on unless you turned it off or used Host or Join in
+         0.7.2, so a game you host shows in Public Games with your player name.
+         Turn off List Publicly to let in only players with the room code.
+         New players are called Player until they type a name.
   0.7.2  Multiplayer: play online without opening a port (#244). Turn on
          Online Room (PsyNet) and Host: the launcher shows a room code, such
          as HOUSE-571, and friends type it in Join, or pick the room under

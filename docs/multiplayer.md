@@ -8,14 +8,14 @@ A first test of playing together, in every launcher: Windows, macOS and Linux pl
 
 1. Open the launcher and go to the **Multiplayer (Preview)** page in the sidebar. It is the same page on Windows, macOS and Linux.
 2. One player clicks **Host**. The launcher shows that computer's address. With **Online Room (PsyNet)** on, it shows a room code instead, such as `HOUSE-571`, and an invite (`HOUSE-571@2.31.227.157:27779`).
-3. The others type that address, room code or invite and click **Join**, or pick the room under **Public Games**. For an address, the launcher first checks that the host answers, and only then starts the game. If the host doesn't answer, it says so and why that can be, without starting the game.
+3. The others type that address, room code or invite and click **Join**, or pick the room under **Public Games**. On one network, the host also shows under **Games on This Network**, so nobody types an address. For an address, the launcher first checks that the host answers, and only then starts the game. If the host doesn't answer, it says so and why that can be, without starting the game.
 
 Each game starts the way **Play** does, with the player's own settings, fixes, key bindings and mods. It skips the intro videos and goes into 01 House by itself: don't choose anything in the menu. The host's game waits at the main menu until another player joins, and then both start the level, so its cutscenes and scripts begin together. Players who join later go straight in. The host shows as Jack, and the players who join as police officers. They walk and run where those players are, and when they stand they turn to where those players look. Each state is shown at the time it was sent, from the last 16 that came, so a network that delivers them in bursts, such as Wi-Fi, doesn't make the characters jump. A player who stands isn't moved on, and a difference under 60 units or 2 degrees doesn't move or turn the character. Loading screens end as soon as the level is ready, without holding the hints for the Loading Screen Time setting.
 
 | Need | Detail |
 |---|---|
 | Players | Up to 4 |
-| Network | By address: UDP port 39741 open on the host. On the internet, forward that port to the host, or use a VPN such as Tailscale. By room code: nothing to open; the game's traffic goes through the PsyNet server (see Online Rooms) |
+| Network | By address: UDP port 39741 open on the host, and UDP port 39742 open on the others' launchers to see hosts under Games on This Network. On the internet, forward that port to the host, or use a VPN such as Tailscale. By room code: nothing to open; the game's traffic goes through the PsyNet server (see Online Rooms) |
 | Game | GOG 1.0(A), or Steam's copy of it. Every player needs the same build |
 | Saves | The game saves as usual, in the player's own save folder |
 
@@ -45,6 +45,10 @@ Known limits:
 | The code is another game's room | The code belongs to a game such as Psychonauts on the same server. Check the code with the host |
 | The PsyNet server doesn't take DCotE games | The server's operator adds `dcote` to `PSYNET_GAMES`, or everyone uses another server under **PsyNet Server** |
 | No answer from the PsyNet server | The server is a psynet-server 2.0 or later, and UDP to it isn't blocked on this network |
+
+### Games on This Network
+
+Since 0.7.3 (#245) a host on the same network shows on the others' Multiplayer page by itself. The host's game broadcasts a one-line beacon every 1.5 seconds to UDP port 39742 on its network (`mp_beacon` in `mp_net.h`): `DCOTELAN1|version|game port|players|max players|mode|level|host name|password|room name`. Each launcher listens on that port while it runs and lists the hosts it heard in the last 5 seconds, newest first. **Join** on one fills in its address and joins as usual, with the PING check first. A host of another protocol version shows, but can't be joined. Routers don't pass the beacon on, so it stays on the local network; over a VPN, type the address. The first time, Windows asks to let the launcher through its firewall and macOS asks to let it find devices on the local network: allow it, or no hosts show.
 
 ### Online Rooms
 

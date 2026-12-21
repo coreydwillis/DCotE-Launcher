@@ -45,7 +45,103 @@ namespace CoCHD
         static readonly string[] RoomWords = { "HOUSE", "DAGON", "REEF", "MARSH", "CRYPT", "ELDER", "YITH", "HYDRA", "DEVIL", "SHOAL", "ABYSS", "DEPTHS" };
         static readonly System.Text.RegularExpressions.Regex RoomCode = new System.Text.RegularExpressions.Regex(@"^[A-Z]+-[0-9]{3}(-[0-9]{3})?$");
         TextField tbMpName, tbMpAddress, tbMpRoomName, tbMpServer;
-        FluentCombo cbMpMode, cbMpMap, cbMpDifficulty, cbMpPublic;
+        FluentCombo cbMpMode, cbMpMap, cbMpDifficulty, cbMpPublic, cbMpLan;
+        // LAN game finding (#245): hosts broadcast a beacon on this port (MP_LAN_PORT in mp_net.h)
+        const int LanPort = 39742;
+        UdpClient lanListener;
+        string lanProblem;
+        readonly Timer lanTimer = new Timer { Interval = 1000 };
+        readonly Dictionary<string, KeyValuePair<DateTime, LanGame>> lanHeard = new Dictionary<string, KeyValuePair<DateTime, LanGame>>();
+        string lanShown = "";
+
+        sealed class LanGame
+        {
+            public string Address, Mode, Level, Host, Name;
+            public int Port, Version, Players, MaxPlayers;
+            public bool Password;
+
+            public bool Joinable { get { return Version == MultiplayerProtocol && !Password && Players < MaxPlayers; } }
+
+            public override string ToString()
+            {
+                int mode = Array.IndexOf(MpModeIds, Mode);
+                string text = (Name.Length > 0 ? Name : Host + "'s game") + ": " + Players + "/" + MaxPlayers + " in " + Level +
+                              " (" + (mode >= 0 ? MpModeNames[mode] : Mode) + "), at " + Address;
+                if (Version != MultiplayerProtocol)
+                    text += ", another version of the launcher";
+                else if (Password)
+                    text += ", password";
+                else if (Players >= MaxPlayers)
+                    text += ", full";
+                return text;
+            }
+        }
+
+        /// <summary>One "DCOTELAN1|version|port|players|max|mode|level|host|password|name" beacon (mp_beacon_text), or null.</summary>
+        static LanGame ParseBeacon(string text, string address)
+        {
+            var parts = text.Split('|');
+            if (parts.Length < 9 || parts[0] != "DCOTELAN1")
+                return null;
+            var numbers = new int[4];
+            for (int i = 0; i < 4; i++)
+                if (parts[i + 1].Length == 0 || parts[i + 1].Length > 5 || !parts[i + 1].All(ch => ch >= '0' && ch <= '9') ||
+                    !int.TryParse(parts[i + 1], NumberStyles.None, CultureInfo.InvariantCulture, out numbers[i]))
+                    return null;
+            string name = parts.Length > 9 ? parts[9] : "";
+            if (numbers[1] < 1 || numbers[1] > 65535 || numbers[3] < 1 || numbers[2] > numbers[3] || parts[7].Length == 0 ||
+                (parts[8] != "0" && parts[8] != "1") || parts[5].Length > 23 || parts[6].Length > 23 || parts[7].Length > 23 ||
+                (parts[5] + parts[6] + parts[7] + name).Any(ch => ch < ' '))
+                return null;
+            return new LanGame { Address = address, Version = numbers[0], Port = numbers[1], Players = numbers[2], MaxPlayers = numbers[3],
+                                 Mode = parts[5], Level = parts[6], Host = parts[7], Password = parts[8] == "1",
+                                 Name = name.Length > 48 ? name.Substring(0, 48) : name };
+        }
+
+        /// <summary>Each second while the Multiplayer page shows: reads the beacons heard and lists the hosts of the last 5 seconds.</summary>
+        void PollLan()
+        {
+            if (!cbMpLan.Visible)
+                return;
+            if (lanListener == null && lanProblem == null)
+            {
+                try
+                {
+                    var udp = new UdpClient(AddressFamily.InterNetwork);
+                    udp.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+                    udp.Client.Bind(new IPEndPoint(IPAddress.Any, LanPort));
+                    lanListener = udp;
+                }
+                catch (SocketException ex) { lanProblem = "Can't listen for games on this network (UDP port " + LanPort + "): " + ex.Message; }
+            }
+            var now = DateTime.UtcNow;
+            for (int i = 0; lanListener != null && i < 64 && lanListener.Available > 0; i++)
+            {
+                var from = new IPEndPoint(IPAddress.Any, 0);
+                byte[] d;
+                try { d = lanListener.Receive(ref from); }
+                catch (SocketException) { break; }
+                var game = ParseBeacon(Encoding.UTF8.GetString(d), from.Address.ToString());
+                if (game != null)
+                    lanHeard[game.Address + ":" + game.Port] = new KeyValuePair<DateTime, LanGame>(now, game);
+            }
+            foreach (var key in lanHeard.Where(kv => (now - kv.Value.Key).TotalSeconds > 5).Select(kv => kv.Key).ToList())
+                lanHeard.Remove(key);
+            var games = lanHeard.Values.OrderByDescending(v => v.Key).Select(v => v.Value).ToList();
+            string shown = string.Join("\n", games.Select(g => g.ToString()).ToArray()) + lanProblem;
+            if (shown == lanShown)
+                return;
+            lanShown = shown;
+            var selected = cbMpLan.SelectedItem as LanGame;
+            cbMpLan.Items.Clear();
+            foreach (var game in games)
+                cbMpLan.Items.Add(game);
+            if (cbMpLan.Items.Count == 0)
+                cbMpLan.Items.Add(lanProblem ?? "No hosts heard on this network yet");
+            int keep = selected == null ? -1 : games.FindIndex(g => g.Address == selected.Address && g.Port == selected.Port);
+            cbMpLan.SelectedIndex = keep >= 0 ? keep : 0;
+            cbMpLan.Invalidate();
+        }
         CheckBox chkMpAllowMods, chkMpOnline, chkMpListed;
         CheckBox chkMpFriendlyFire;
         CheckBox chkMpCoopEnemies;
@@ -356,6 +452,35 @@ namespace CoCHD
                 PlayMultiplayer(false);
             };
             Card(p, ref y, Theme.GlyphGamepad, "Public Games", "Rooms that hosts listed on the PsyNet server. Joining one needs no address.", publicRow);
+            // LAN game finding (#245): the hosts this computer hears on its network
+            cbMpLan = new FluentCombo { Width = 340 };
+            cbMpLan.Items.Add("Listening for hosts on this network...");
+            cbMpLan.SelectedIndex = 0;
+            var joinLan = Theme.Button("Join", false, null).Fit(80);
+            var lanRow = new Panel { BackColor = Color.Transparent, Size = new Size(cbMpLan.Width + 8 + joinLan.Width, Math.Max(cbMpLan.Height, joinLan.Height)) };
+            cbMpLan.Location = new Point(0, (lanRow.Height - cbMpLan.Height) / 2);
+            joinLan.Location = new Point(cbMpLan.Width + 8, (lanRow.Height - joinLan.Height) / 2);
+            lanRow.Controls.Add(cbMpLan);
+            lanRow.Controls.Add(joinLan);
+            joinLan.Click += (o, e) =>
+            {
+                var game = cbMpLan.SelectedItem as LanGame;
+                if (game == null)
+                {
+                    SetStatus("No host on this network yet. Ask the host to click Host.", Ink.Warn);
+                    return;
+                }
+                if (!game.Joinable)
+                {
+                    MessageDialog.Show(this, Text, "That game can't be joined: " + game + ".", Severity.Warning);
+                    return;
+                }
+                tbMpAddress.Box.Text = game.Address;
+                PlayMultiplayer(false);
+            };
+            lanTimer.Tick += (o, e) => PollLan();
+            lanTimer.Start();
+            Card(p, ref y, Theme.GlyphGamepad, "Games on This Network", "Hosts on this network show here by themselves, heard on UDP port " + LanPort + ". Join one with no address to type.", lanRow);
             var host = Theme.Button("Host", true, null).Fit(96);
             var join = Theme.Button("Join", false, null).Fit(96);
             var pair = new Panel { BackColor = Color.Transparent, Size = new Size(host.Width + 8 + join.Width, Math.Max(host.Height, join.Height)) };

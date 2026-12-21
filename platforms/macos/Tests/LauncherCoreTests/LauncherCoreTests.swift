@@ -425,6 +425,38 @@ final class LauncherCoreTests: XCTestCase {
         XCTAssertTrue(none.problem?.hasPrefix("No answer from the PsyNet server") ?? false)
     }
 
+    /// LAN game finding (#245): beacons like mp_net.h's, read and dropped as the game's own test does.
+    func testLanGames() throws {
+        let game = LanGame.parse("DCOTELAN1|\(HostCheck.protocolVersion)|39741|1|8|coop|01_HOUSE|Ann|0|Ann's house|later",
+                                 address: "192.168.1.4")
+        XCTAssertEqual(game?.name, "Ann's house")
+        XCTAssertEqual(game?.joinable, true)
+        XCTAssertNil(LanGame.parse("PSYCOOP1|39741|1|8|coop|L|Raz|0|x", address: "1.2.3.4"))
+        XCTAssertNil(LanGame.parse("DCOTELAN1|12|39741|9|8|coop|01_HOUSE|Ann|0|x", address: "1.2.3.4"))
+        XCTAssertNil(LanGame.parse("DCOTELAN1|12|39741|1|8|coop|01_HOUSE||0|x", address: "1.2.3.4"))
+        XCTAssertNil(LanGame.parse("DCOTELAN1|12|39741|1|8", address: "1.2.3.4"))
+
+        let listener = LanListener(port: 0)
+        XCTAssertNil(listener.problem)
+        let port = listener.boundPort
+        let fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
+        defer { close(fd) }
+        var to = sockaddr_in()
+        to.sin_family = sa_family_t(AF_INET)
+        to.sin_port = port.bigEndian
+        to.sin_addr.s_addr = inet_addr("127.0.0.1")
+        for text in ["DCOTELAN1|\(HostCheck.protocolVersion)|39741|2|8|tdm|02_STREETS_ONE|Bo|0|", "not a beacon"] {
+            let bytes = Array(text.utf8)
+            _ = withUnsafePointer(to: &to) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sendto(fd, bytes, bytes.count, 0, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
+            }
+        }
+        Thread.sleep(forTimeInterval: 0.2)
+        let now = Date()
+        XCTAssertEqual(listener.games(now: now).map(\.host), ["Bo"])
+        XCTAssertEqual(listener.games(now: now.addingTimeInterval(LanGame.forget + 1)), [])
+    }
+
     func testModPackSuspendAndRestore() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("dcote-mods-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: dir) }

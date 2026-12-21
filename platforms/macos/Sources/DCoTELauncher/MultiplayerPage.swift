@@ -27,6 +27,8 @@ struct MultiplayerPage: View {
     @AppStorage("multiplayerServer") private var server = PsyNet.defaultServer
     @AppStorage("multiplayerRoomServer") private var roomServer = ""   // the last room's: an invite can name another one
     @State private var publicRooms: [PsyNet.Room] = []
+    @State private var lan: LanListener?
+    @State private var lanGames: [LanGame] = []
     @State private var publicNote: String?
     @State private var checking = false
     @State private var note: String?
@@ -96,6 +98,37 @@ struct MultiplayerPage: View {
                 TextField("PsyNet Server", text: $server, prompt: Text(PsyNet.defaultServer))
             } header: {
                 Text("Online")
+            }
+            Section {
+                if let why = lan?.problem {
+                    Text(why).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                } else if lanGames.isEmpty {
+                    Text("No hosts heard on this network yet.").foregroundStyle(.secondary)
+                }
+                ForEach(lanGames) { game in
+                    LabeledContent {
+                        Button("Join") {
+                            hostAddress = game.address
+                            join()
+                        }
+                        .disabled(!model.canPlay || checking || !game.joinable)
+                    } label: {
+                        Text(game.title)
+                        Text(game.summary)
+                    }
+                }
+            } header: {
+                Text("Games on This Network")
+            } footer: {
+                Text("Hosts on this network show here by themselves, heard on UDP port \(LanGame.port). Join one with no address to type.")
+            }
+            .task {
+                // LAN game finding (#245): listen while the page shows
+                if lan == nil { lan = LanListener() }
+                while !Task.isCancelled {
+                    if let found = lan?.games(), found != lanGames { lanGames = found }
+                    try? await Task.sleep(for: .seconds(1))
+                }
             }
             Section {
                 if let publicNote {

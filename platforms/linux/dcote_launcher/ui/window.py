@@ -498,15 +498,19 @@ class LauncherWindow(Adw.ApplicationWindow):
             return
         address = address.strip()
         server = server.strip() or tools.PSYNET_SERVER
+        # the room's own server: an invite can name another one than the PsyNet Server field
+        room_server = server if role == "host" and online else ""
+        if role == "join":
+            target = tools.parse_join_target(address, server)
+            room_server = target[2] if target[0] == "room" else ""
         self._save_multiplayer_prefs(name.strip(), address, difficulty, friendly_fire, coop_enemies, mode, level, allow_mods,
-                                     online, listed, room_name.strip(), server)
-        if (role == "host" and online) or (role == "join" and tools.parse_join_target(address, server)[0] == "room"):
-            if not tools.parse_server(server):
-                self._multiplayer_problem(f"The PsyNet server {server} isn't an address. Use host:port, such as "
+                                     online, listed, room_name.strip(), server, room_server)
+        if room_server:
+            if not tools.parse_server(room_server):
+                self._multiplayer_problem(f"The PsyNet server {room_server} isn't an address. Use host:port, such as "
                                           f"{tools.PSYNET_SERVER}.")
                 return
         if role == "join":
-            target = tools.parse_join_target(address, server)
             if target[0] == "room":
                 # no PING through the relay: the game takes the host's map and mode from its welcome, and mods stay off
                 session = tools.multiplayer_session("join", name, "", difficulty, friendly_fire, coop_enemies,
@@ -574,7 +578,8 @@ class LauncherWindow(Adw.ApplicationWindow):
         status = tools.multiplayer_status(self.game_dir)
         if status.get("room") and status.get("state") not in ("failed", "ended"):
             # PsyNet (#244): the room the game registered; its code changes when another game had it
-            server = self.multiplayer_prefs().get("server") or tools.PSYNET_SERVER
+            prefs = self.multiplayer_prefs()
+            server = prefs.get("room_server") or prefs.get("server") or tools.PSYNET_SERVER
             line = f"Room {status['room']}: friends join with {tools.invite(status['room'], server)}."
             directory = status.get("directory", "")
             if directory == "no answer":
@@ -606,7 +611,7 @@ class LauncherWindow(Adw.ApplicationWindow):
     def _save_multiplayer_prefs(self, name: str, address: str, difficulty: int = 2, friendly_fire: bool = False,
                                 coop_enemies: bool = False, mode: str = "coop", level: str = "01_HOUSE",
                                 allow_mods: bool = False, online: bool = False, listed: bool = True, room_name: str = "",
-                                server: str = "") -> None:
+                                server: str = "", room_server: str = "") -> None:
         try:
             tools.data_folder().mkdir(parents=True, exist_ok=True)
             (tools.data_folder() / "multiplayer.txt").write_text(f"name={name}\naddress={address}\nmode={mode}\nlevel={level}\n"
@@ -614,7 +619,8 @@ class LauncherWindow(Adw.ApplicationWindow):
                                                                   f"friendly_fire={1 if friendly_fire else 0}\n"
                                                                   f"coop_enemies={1 if coop_enemies else 0}\n"
                                                                   f"online={1 if online else 0}\nlisted={1 if listed else 0}\n"
-                                                                  f"room_name={room_name}\nserver={server}\n")
+                                                                  f"room_name={room_name}\nserver={server}\n"
+                                                                  f"room_server={room_server}\n")
         except OSError:
             pass
 

@@ -25,6 +25,7 @@ struct MultiplayerPage: View {
     @AppStorage("multiplayerListed") private var listed = true
     @AppStorage("multiplayerRoomName") private var roomName = ""
     @AppStorage("multiplayerServer") private var server = PsyNet.defaultServer
+    @AppStorage("multiplayerRoomServer") private var roomServer = ""   // the last room's: an invite can name another one
     @State private var publicRooms: [PsyNet.Room] = []
     @State private var publicNote: String?
     @State private var checking = false
@@ -163,6 +164,7 @@ struct MultiplayerPage: View {
             problem = "The PsyNet server \(serverText) isn't an address. Use host:port, such as \(PsyNet.defaultServer)."
             return
         }
+        roomServer = online ? serverText : ""
         if online { note = "Your room: \(room). Friends join with \(PsyNet.invite(room: room, server: serverText))." }
         let modsActive = allowMods && model.packs.contains(where: \.enabled)
         model.play(session: Recomp.multiplayerSession(role: "host", name: playerName, address: "", difficulty: difficulty,
@@ -194,6 +196,7 @@ struct MultiplayerPage: View {
                 problem = "The PsyNet server \(target.server) isn't an address. Use host:port, such as \(PsyNet.defaultServer)."
                 return
             }
+            roomServer = target.server
             note = "Joining room \(target.room) through the PsyNet server \(target.server)..."
             model.play(session: Recomp.multiplayerSession(role: "join", name: playerName, address: "",
                                                           room: target.room, server: target.server),
@@ -256,20 +259,21 @@ struct MultiplayerPage: View {
         let values = status(in: engine)
         if let room = values["room"], !room.isEmpty, values["state"] != "failed", values["state"] != "ended" {
             // PsyNet (#244): the room the game registered; its code changes when another game had it
+            let from = roomServer.isEmpty ? serverText : roomServer
             switch values["directory"] ?? "" {
             case "unsupported":
-                return "The PsyNet server \(serverText) doesn't take DCotE games. Its operator can add \"\(PsyNet.game)\" to its games."
+                return "The PsyNet server \(from) doesn't take DCotE games. Its operator can add \"\(PsyNet.game)\" to its games."
             case "other game":
                 return "Room \(room) is another game's room on the PsyNet server. Check the code with the host."
             case "no room":
                 return "The PsyNet server has no room \(room) yet. Check the code with the host."
             case "no answer":
-                return "Room \(room): friends join with \(PsyNet.invite(room: room, server: serverText)). The PsyNet server hasn't " +
+                return "Room \(room): friends join with \(PsyNet.invite(room: room, server: from)). The PsyNet server hasn't " +
                     "answered: it may be an older server, before psynet-server 2.0."
             case "refused":
                 return "Room \(room): the PsyNet server refused it; the details are in " + engine.appending(path: "multiplayer.log").path + "."
             default:
-                return "Room \(room): friends join with \(PsyNet.invite(room: room, server: serverText))."
+                return "Room \(room): friends join with \(PsyNet.invite(room: room, server: from))."
             }
         }
         guard values["state"] == "failed" else { return nil }

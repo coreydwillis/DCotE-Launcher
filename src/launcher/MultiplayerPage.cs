@@ -433,7 +433,9 @@ namespace CoCHD
                 // PsyNet (#244): the room the game registered; its code changes when another game had it
                 string server, directory;
                 var prefs = ReadKeyValues(MultiplayerPrefs);
-                if (!prefs.TryGetValue("server", out server) || server.Length == 0)
+                // the room's own server: an invite can name another one than the PsyNet Server field
+                if ((!prefs.TryGetValue("room_server", out server) || server.Length == 0) &&
+                    (!prefs.TryGetValue("server", out server) || server.Length == 0))
                     server = PsyNetServer;
                 status.TryGetValue("directory", out directory);
                 if (directory == "unsupported")
@@ -576,7 +578,7 @@ namespace CoCHD
             string mapId = Value(cbMpMap);
             try
             {
-                File.WriteAllText(MultiplayerPrefs, "name=" + name + "\r\naddress=" + address + "\r\nmode=" + modeId + "\r\nlevel=" + mapId + "\r\ndifficulty=" + Value(cbMpDifficulty) + "\r\nallow_mods=" + (chkMpAllowMods.Checked ? "1" : "0") + "\r\nfriendly_fire=" + (chkMpFriendlyFire.Checked ? "1" : "0") + "\r\ncoop_enemies=" + (chkMpCoopEnemies.Checked ? "1" : "0") + "\r\nonline=" + (chkMpOnline.Checked ? "1" : "0") + "\r\nlisted=" + (chkMpListed.Checked ? "1" : "0") + "\r\nroom_name=" + roomName + "\r\nserver=" + tbMpServer.Box.Text.Trim() + "\r\n", new UTF8Encoding(false));
+                File.WriteAllText(MultiplayerPrefs, "name=" + name + "\r\naddress=" + address + "\r\nmode=" + modeId + "\r\nlevel=" + mapId + "\r\ndifficulty=" + Value(cbMpDifficulty) + "\r\nallow_mods=" + (chkMpAllowMods.Checked ? "1" : "0") + "\r\nfriendly_fire=" + (chkMpFriendlyFire.Checked ? "1" : "0") + "\r\ncoop_enemies=" + (chkMpCoopEnemies.Checked ? "1" : "0") + "\r\nonline=" + (chkMpOnline.Checked ? "1" : "0") + "\r\nlisted=" + (chkMpListed.Checked ? "1" : "0") + "\r\nroom_name=" + roomName + "\r\nserver=" + tbMpServer.Box.Text.Trim() + "\r\nroom_server=" + (room != null ? server : "") + "\r\n", new UTF8Encoding(false));
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }

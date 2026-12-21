@@ -133,7 +133,9 @@ public enum PsyNet {
                 switch parts[1] {
                 case "LIST_CHALLENGE" where parts.count == 3:
                     answered = true
-                    _ = send("PSYRELAY1|LIST3|\(game)|\(parts[2])")
+                    if send("PSYRELAY1|LIST3|\(game)|\(parts[2])") < 0 {
+                        return ([], "Can't reach the PsyNet server \(server): \(String(cString: strerror(errno))).")
+                    }
                 case "LOBBY":
                     answered = true
                     if let room = parseLobby(text) {

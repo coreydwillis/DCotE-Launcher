@@ -205,7 +205,11 @@ namespace CoCHD
                             answered = true;
                             var answer = Encoding.ASCII.GetBytes("PSYRELAY1|LIST3|" + PsyNetGame + "|" + parts[2]);
                             try { udp.Send(answer, answer.Length, to); }
-                            catch (SocketException) { }
+                            catch (SocketException ex)
+                            {
+                                problem = "Can't reach the PsyNet server " + server + ": " + ex.Message;
+                                return new List<PublicRoom>();
+                            }
                         }
                         else if (parts[1] == "LOBBY")
                         {

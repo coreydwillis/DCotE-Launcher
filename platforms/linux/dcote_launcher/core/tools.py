@@ -209,7 +209,10 @@ def query_public_rooms(server: str = PSYNET_SERVER, seconds: float = 2.0):
                 parts = text.split("|")
                 if parts[:2] == ["PSYRELAY1", "LIST_CHALLENGE"] and len(parts) == 3:
                     answered = True
-                    s.sendto(f"PSYRELAY1|LIST3|{PSYNET_GAME}|{parts[2]}".encode("ascii"), to)
+                    try:
+                        s.sendto(f"PSYRELAY1|LIST3|{PSYNET_GAME}|{parts[2]}".encode("ascii", "replace"), to)
+                    except OSError as e:
+                        return [], f"Can't reach the PsyNet server {server}: {e.strerror}."
                 elif parts[:2] == ["PSYRELAY1", "LOBBY"]:
                     answered = True
                     room = parse_lobby(text)

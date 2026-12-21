@@ -928,6 +928,34 @@ class PsyNetTests(unittest.TestCase):
         self.assertEqual(rooms[0].name, "Ann's game")
         self.assertTrue(all(r.joinable() for r in rooms))
 
+    def test_public_list_challenge_answer_fails(self):
+        import errno
+        import socket
+        import threading
+        from unittest import mock
+        real = socket.socket
+
+        class Unreachable(real):
+            """The network goes away after the first request."""
+            def sendto(self, data, to):
+                if data.count(b"|") == 3:
+                    raise OSError(errno.ENETUNREACH, "Network is unreachable")
+                return super().sendto(data, to)
+
+        with real(socket.AF_INET, socket.SOCK_DGRAM) as server:
+            server.bind(("127.0.0.1", 0))
+            port = server.getsockname()[1]
+
+            def answer():
+                d, frm = server.recvfrom(256)
+                server.sendto(b"PSYRELAY1|LIST_CHALLENGE|abc", frm)
+
+            threading.Thread(target=answer, daemon=True).start()
+            with mock.patch("socket.socket", Unreachable):
+                rooms, problem = tools.query_public_rooms(f"127.0.0.1:{port}", seconds=2)
+        self.assertEqual(rooms, [])
+        self.assertIn("Can't reach the PsyNet server", problem)
+
     def test_public_list_unsupported(self):
         import socket
         import threading

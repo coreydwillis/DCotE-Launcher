@@ -559,6 +559,40 @@ def _multiplayer(page: Page):
     public_group.set_header_suffix(button("Refresh", refresh_rooms, icon="view-refresh-symbolic"))
     public_group.add(action("", "", public_note))
 
+    # LAN game finding (#245): the hosts this computer hears on its network, each with its own Join
+    lan_group = group("Games on This Network", "Hosts on this network show here by themselves. Join one with no address to type.")
+    lan_note = Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"], label="Listening for hosts on this network...")
+    lan_group.add(action("", "", lan_note))
+    lan_rows = []
+    lan_shown = []
+    listener = tools.LanListener()
+
+    def show_lan() -> bool:
+        if not lan_group.get_root():
+            return True
+        games = listener.games()
+        if games == lan_shown:
+            return True
+        lan_shown[:] = games
+        for row in lan_rows:
+            lan_group.remove(row)
+        lan_rows.clear()
+        lan_note.set_label(listener.problem or ("" if games else "No hosts heard on this network yet."))
+        for game in games:
+            def join_lan(g=game):
+                address.set_text(g.address)
+                win.start_multiplayer("join", name.get_text(), g.address, difficulty.get_selected() + 1,
+                                      friendly_fire.get_active(), coop_enemies.get_active(), mode_ids[mode.get_selected()],
+                                      map_ids[mp_map.get_selected()], allow_mods.get_active(), server=server.get_text())
+            join_game = button("Join", join_lan)
+            join_game.set_sensitive(game.joinable() and win.can_play)
+            row = action(game.name or f"{game.host}'s game", game.summary(), join_game)
+            lan_group.add(row)
+            lan_rows.append(row)
+        return True
+
+    GLib.timeout_add(1000, show_lan)
+
     def catch_up():
         try:
             tools.request_catchup(win.game_dir)
@@ -577,6 +611,7 @@ def _multiplayer(page: Page):
                                   + f"Hosting by address uses UDP port {tools.MULTIPLAYER_PORT}: a firewall must let it in.", join, host),
                    action("Catch Up", "Go to where another player is, such as past a door that closed behind you. Or press F10 "
                                       "in the game. With more players, each use goes on to the next one.", catchup)))
+    page.add(lan_group)
     page.add(public_group)
     last_group = group("", "", note)
     page.add(last_group)

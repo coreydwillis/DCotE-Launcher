@@ -7,6 +7,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -971,6 +972,36 @@ class PsyNetTests(unittest.TestCase):
             rooms, problem = tools.query_public_rooms(f"127.0.0.1:{port}", seconds=2)
         self.assertEqual(rooms, [])
         self.assertIn("doesn't take DCotE games", problem)
+
+
+class LanTests(unittest.TestCase):
+    """LAN game finding (#245): beacons like mp_net.h's, read and dropped as the game's own test does."""
+
+    def test_parse(self):
+        game = tools.parse_beacon(f"DCOTELAN1|{tools.MULTIPLAYER_PROTOCOL}|39741|1|8|coop|01_HOUSE|Ann|0|Ann's house|later",
+                                  "192.168.1.4")
+        self.assertEqual((game.address, game.port, game.host, game.name), ("192.168.1.4", 39741, "Ann", "Ann's house"))
+        self.assertTrue(game.joinable())
+        self.assertIn("at 192.168.1.4", game.summary())
+        self.assertFalse(tools.parse_beacon("DCOTELAN1|9|39741|1|8|coop|01_HOUSE|Ann|0|x", "1.2.3.4").joinable())
+        for bad in ("PSYCOOP1|39741|1|8|coop|L|Raz|0|x", "DCOTELAN1|12|0|1|8|coop|01_HOUSE|Ann|0|x",
+                    "DCOTELAN1|12|39741|9|8|coop|01_HOUSE|Ann|0|x", "DCOTELAN1|12|39741|1|8|coop|01_HOUSE||0|x",
+                    "DCOTELAN1|12|39741|1|8", "DCOTELAN1|12|39741|-1|8|coop|01_HOUSE|Ann|0|x"):
+            self.assertIsNone(tools.parse_beacon(bad, "1.2.3.4"), bad)
+
+    def test_listener(self):
+        import socket
+        listener = tools.LanListener(port=0)
+        port = listener._sock.getsockname()[1]
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as host:
+            host.sendto(f"DCOTELAN1|{tools.MULTIPLAYER_PROTOCOL}|39741|2|8|tdm|02_STREETS_ONE|Bo|0|".encode(),
+                        ("127.0.0.1", port))
+            host.sendto(b"not a beacon", ("127.0.0.1", port))
+        time.sleep(0.2)
+        games = listener.games(now=100.0)
+        self.assertEqual([(g.host, g.players) for g in games], [("Bo", 2)])
+        self.assertEqual(listener.games(now=100.0 + tools.LAN_FORGET + 1), [])
+        listener.close()
 
 
 class CatchUpTests(unittest.TestCase):

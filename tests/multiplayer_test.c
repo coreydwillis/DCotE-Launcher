@@ -438,6 +438,35 @@ static void test_psynet(void)
 #endif
 }
 
+/* LAN game finding (#245): the host's beacon, and malformed ones dropped */
+static void test_beacon(void)
+{
+    static MpNet host;
+    MpConfig c = config(MP_HOST, 39880, "Ann|bel");
+    MpBeacon b;
+    char text[200];
+    snprintf(c.server_name, sizeof c.server_name, "Ann's house");
+    c.mode = MP_MODE_DEATHMATCH;
+    CHECK(mp_open(&host, &c, say), "a host opens for the beacon test");
+    CHECK(mp_beacon_text(&host, text, sizeof text) > 0 && mp_beacon_parse(text, &b), "the host's beacon reads back");
+    CHECK(b.version == MP_VERSION && b.port == 39880 && b.players == 1 && b.max_players == MP_MAX_PLAYERS &&
+          !strcmp(b.mode, "deathmatch") && !strcmp(b.level, "01_HOUSE") && !b.password && !strcmp(b.name, "Ann's house"),
+          "with its version, port, players, mode, level and room name");
+    CHECK(!strchr(b.host, '|') && b.host[0], "a name with a bar can't break the beacon");
+    CHECK(mp_beacon_parse("DCOTELAN1|12|39741|1|8|coop|01_HOUSE|Bo|0|Bo's game|later", &b) && b.players == 1,
+          "a beacon with a later field still reads");
+    CHECK(mp_beacon_parse("DCOTELAN1|12|39741|1|8|coop|01_HOUSE|Bo|0", &b), "a beacon with no room name reads");
+    CHECK(!mp_beacon_parse("PSYCOOP1|39741|1|8|coop|LEVEL|Raz|0|x", &b), "another game's beacon is dropped");
+    CHECK(!mp_beacon_parse("DCOTELAN1|12|0|1|8|coop|01_HOUSE|Bo|0|x", &b), "a beacon with port 0 is dropped");
+    CHECK(!mp_beacon_parse("DCOTELAN1|12|39741|9|8|coop|01_HOUSE|Bo|0|x", &b), "more players than places is dropped");
+    CHECK(!mp_beacon_parse("DCOTELAN1|12|39741|-1|8|coop|01_HOUSE|Bo|0|x", &b), "a negative count is dropped");
+    CHECK(!mp_beacon_parse("DCOTELAN1|12|39741|1|8|coop|01_HOUSE||0|x", &b), "a beacon with no host name is dropped");
+    CHECK(!mp_beacon_parse("DCOTELAN1|12|39741|1|8", &b), "a short beacon is dropped");
+    CHECK(!mp_beacon_parse("DCOTELAN1|12|39741|1|8|coop|01_HOUSE_AND_A_VERY_LONG_NAME_INDEED|Bo|0|x", &b),
+          "an overlong level is dropped");
+    mp_close(&host);
+}
+
 static void test_bad_datagrams(void)
 {
     static MpNet host;
@@ -2764,6 +2793,7 @@ int main(void)
     test_smoothing();
     test_network();
     test_psynet();
+    test_beacon();
     test_mods_policy();
     test_world();
     test_world_rejoin();

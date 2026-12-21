@@ -235,6 +235,89 @@ def query_public_rooms(server: str = PSYNET_SERVER, seconds: float = 2.0):
                 f"2.0), or UDP to it is blocked on this network.")
 
 
+# ---- LAN game finding (#245): hosts' beacons on this network ----
+LAN_PORT = 39742          # MP_LAN_PORT in mp_net.h
+LAN_FORGET = 5.0          # a host not heard for this long is gone
+
+
+class LanGame(NamedTuple):
+    address: str
+    port: int
+    version: int
+    players: int
+    max_players: int
+    mode: str
+    level: str
+    host: str
+    password: bool
+    name: str
+
+    def joinable(self) -> bool:
+        return self.version == MULTIPLAYER_PROTOCOL and not self.password and self.players < self.max_players
+
+    def summary(self) -> str:
+        labels = dict(MULTIPLAYER_MODES)
+        text = f"{self.host}: {self.players}/{self.max_players} in {self.level} ({labels.get(self.mode, self.mode)}), at {self.address}"
+        if self.version != MULTIPLAYER_PROTOCOL:
+            text += ", another version of the launcher"
+        elif self.password:
+            text += ", password"
+        elif self.players >= self.max_players:
+            text += ", full"
+        return text
+
+
+def parse_beacon(text: str, address: str):
+    """One "DCOTELAN1|version|port|players|max|mode|level|host|password|name" beacon (mp_beacon_text), or None."""
+    parts = text.split("|")
+    if len(parts) < 9 or parts[0] != "DCOTELAN1" or not all(p.isdigit() and len(p) <= 5 for p in parts[1:5]):
+        return None
+    version, port, players, max_players = (int(p) for p in parts[1:5])
+    if not 0 < port < 65536 or max_players < 1 or players > max_players or not parts[7] or parts[8] not in ("0", "1"):
+        return None
+    if len(parts[5]) > 23 or len(parts[6]) > 23 or len(parts[7]) > 23 or any(ord(c) < 32 for c in "".join(parts[5:10])):
+        return None
+    return LanGame(address, port, version, players, max_players, parts[5], parts[6], parts[7], parts[8] == "1",
+                   parts[9][:48] if len(parts) > 9 else "")
+
+
+class LanListener:
+    """Listens for hosts' beacons while the Multiplayer page is open; games() lists those heard lately, newest first."""
+
+    def __init__(self, port: int = LAN_PORT):
+        import socket
+        self._heard = {}
+        self.problem = None
+        self._sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        if hasattr(socket, "SO_REUSEPORT"):
+            try:
+                self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+            except OSError:
+                pass
+        try:
+            self._sock.bind(("", port))
+        except OSError as e:
+            self.problem = f"Can't listen for games on this network (UDP port {port}): {e.strerror}."
+        self._sock.setblocking(False)
+
+    def games(self, now: float = None):
+        now = time.monotonic() if now is None else now
+        for _ in range(64):
+            try:
+                d, (ip, _port) = self._sock.recvfrom(512)
+            except (BlockingIOError, OSError):
+                break
+            game = parse_beacon(d.decode("utf-8", "replace"), ip)
+            if game:
+                self._heard[(ip, game.port)] = (now, game)
+        self._heard = {k: v for k, v in self._heard.items() if now - v[0] <= LAN_FORGET}
+        return [g for _, g in sorted(self._heard.values(), key=lambda v: -v[0])]
+
+    def close(self):
+        self._sock.close()
+
+
 def multiplayer_session(role: str, name: str, address: str = "", difficulty: int = 2, friendly_fire: bool = False,
                         coop_enemies: bool = False, level: str = "01_HOUSE", mode: str = "coop",
                         allow_mods: bool = False, mods_active: bool = False, room: str = "", server: str = "",

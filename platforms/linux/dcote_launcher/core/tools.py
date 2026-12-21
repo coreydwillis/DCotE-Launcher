@@ -275,7 +275,7 @@ def parse_beacon(text: str, address: str):
     version, port, players, max_players = (int(p) for p in parts[1:5])
     if not 0 < port < 65536 or max_players < 1 or players > max_players or not parts[7] or parts[8] not in ("0", "1"):
         return None
-    if len(parts[5]) > 23 or len(parts[6]) > 23 or len(parts[7]) > 23 or any(ord(c) < 32 for c in "".join(parts[5:10])):
+    if len(parts[5]) > 23 or len(parts[6]) > 23 or len(parts[7]) > 23 or any(ord(c) < 32 or ord(c) == 127 for c in "".join(parts[5:10])):
         return None
     return LanGame(address, port, version, players, max_players, parts[5], parts[6], parts[7], parts[8] == "1",
                    parts[9][:48] if len(parts) > 9 else "")

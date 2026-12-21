@@ -91,7 +91,7 @@ namespace CoCHD
             string name = parts.Length > 9 ? parts[9] : "";
             if (numbers[1] < 1 || numbers[1] > 65535 || numbers[3] < 1 || numbers[2] > numbers[3] || parts[7].Length == 0 ||
                 (parts[8] != "0" && parts[8] != "1") || parts[5].Length > 23 || parts[6].Length > 23 || parts[7].Length > 23 ||
-                (parts[5] + parts[6] + parts[7] + name).Any(ch => ch < ' '))
+                (parts[5] + parts[6] + parts[7] + name).Any(ch => ch < ' ' || ch == '\x7f'))
                 return null;
             return new LanGame { Address = address, Version = numbers[0], Port = numbers[1], Players = numbers[2], MaxPlayers = numbers[3],
                                  Mode = parts[5], Level = parts[6], Host = parts[7], Password = parts[8] == "1",

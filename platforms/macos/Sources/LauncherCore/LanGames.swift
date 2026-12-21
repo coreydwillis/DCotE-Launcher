@@ -45,7 +45,7 @@ public struct LanGame: Sendable, Equatable, Identifiable {
         let name = parts.count > 9 ? String(parts[9].prefix(48)) : ""
         guard (1...65535).contains(numbers[1]), numbers[3] >= 1, numbers[2] <= numbers[3], !parts[7].isEmpty,
               parts[8] == "0" || parts[8] == "1", parts[5].count <= 23, parts[6].count <= 23, parts[7].count <= 23,
-              !(parts[5] + parts[6] + parts[7] + name).unicodeScalars.contains(where: { $0.value < 32 }) else { return nil }
+              !(parts[5] + parts[6] + parts[7] + name).unicodeScalars.contains(where: { $0.value < 32 || $0.value == 127 }) else { return nil }
         return LanGame(address: address, port: numbers[1], version: numbers[0], players: numbers[2], maxPlayers: numbers[3],
                        mode: parts[5], level: parts[6], host: parts[7], password: parts[8] == "1", name: name)
     }

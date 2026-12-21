@@ -169,12 +169,14 @@ static int relay_open(TestRelay *r, int port)
     struct sockaddr_in at;
 #ifdef _WIN32
     u_long nonblocking = 1;
+    WSADATA wsa;
+    WSAStartup(MAKEWORD(2, 2), &wsa);   /* its own, before any game opens; WSACleanup when the test ends */
 #endif
     memset(r, 0, sizeof *r);
     r->fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     memset(&at, 0, sizeof at);
     at.sin_family = AF_INET;
-    at.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    at.sin_addr.s_addr = htonl(0x7F000001u);   /* 127.0.0.1; macOS leaves INADDR_LOOPBACK out under _POSIX_C_SOURCE */
     at.sin_port = htons((uint16_t)port);
     if (r->fd == MP_NO_SOCKET || bind(r->fd, (struct sockaddr *)&at, sizeof at) != 0)
         return 0;
@@ -431,6 +433,9 @@ static void test_psynet(void)
     }
     mp_close(&host);
     mp_close_socket(relay.fd);
+#ifdef _WIN32
+    WSACleanup();
+#endif
 }
 
 static void test_bad_datagrams(void)

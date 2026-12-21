@@ -21,6 +21,13 @@ struct MultiplayerPage: View {
     @AppStorage("multiplayerAllowMods") private var allowMods = false
     @AppStorage("multiplayerFriendlyFire") private var friendlyFire = false
     @AppStorage("multiplayerCoopEnemies") private var coopEnemies = false
+    @AppStorage("multiplayerOnline") private var online = false
+    @AppStorage("multiplayerListed") private var listed = true
+    @AppStorage("multiplayerRoomName") private var roomName = ""
+    @AppStorage("multiplayerServer") private var server = PsyNet.defaultServer
+    @AppStorage("multiplayerRoomServer") private var roomServer = ""   // the last room's: an invite can name another one
+    @State private var publicRooms: [PsyNet.Room] = []
+    @State private var publicNote: String?
     @State private var checking = false
     @State private var note: String?
     @State private var problem: String?
@@ -41,7 +48,8 @@ struct MultiplayerPage: View {
             }
             Section {
                 TextField("Player Name", text: $playerName)
-                TextField("Host Address", text: $hostAddress, prompt: Text("To join: the address the host's launcher shows"))
+                TextField("Host Address or Room Code", text: $hostAddress,
+                          prompt: Text("To join: an address, a room code, or an invite (CODE@server)"))
                 Picker("Mode", selection: $mode) {
                     ForEach(HostCheck.modes, id: \.id) { entry in
                         Text(entry.name).tag(entry.id)
@@ -75,19 +83,48 @@ struct MultiplayerPage: View {
                     .foregroundStyle(.secondary)
             }
             Section {
+                Toggle("Online Room (PsyNet)", isOn: $online)
+                Text("When you host: players join with a room code through the PsyNet server, the community server DCotE shares " +
+                     "with Psychonauts, with no port forwarding. The game's traffic through it is encrypted.")
+                    .foregroundStyle(.secondary)
+                Toggle("List Publicly", isOn: $listed)
+                    .disabled(!online)
+                Text("When you host online: your room shows in Public Games for anyone to join.")
+                    .foregroundStyle(.secondary)
+                TextField("Room Name", text: $roomName, prompt: Text("The name in Public Games"))
+                    .disabled(!online || !listed)
+                TextField("PsyNet Server", text: $server, prompt: Text(PsyNet.defaultServer))
+            } header: {
+                Text("Online")
+            }
+            Section {
+                if let publicNote {
+                    Text(publicNote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                ForEach(publicRooms) { room in
+                    LabeledContent {
+                        Button("Join") {
+                            hostAddress = room.code
+                            join()
+                        }
+                        .disabled(!model.canPlay || checking || !room.joinable)
+                    } label: {
+                        Text(room.summary)
+                    }
+                }
+                Button("Refresh") { refreshPublic() }
+                    .disabled(checking)
+            } header: {
+                Text("Public Games")
+            } footer: {
+                Text("Rooms that hosts listed on the PsyNet server. Joining one needs no address.")
+            }
+            Section {
                 LabeledContent {
                     HStack {
                         Button("Join") { join() }
                             .disabled(!model.canPlay || checking || !Self.usable(hostAddress))
-                        Button("Host") {
-                            if let why = HostCheck.checkPort() { problem = why; return }
-                            let modsActive = allowMods && model.packs.contains(where: \.enabled)
-                            model.play(session: Recomp.multiplayerSession(role: "host", name: playerName, address: "", difficulty: difficulty,
-                                                                          friendlyFire: friendlyFire, coopEnemies: coopEnemies,
-                                                                          level: mapLevel, mode: mode, allowMods: allowMods,
-                                                                          modsActive: modsActive),
-                                       allowMods: allowMods)
-                        }
+                        Button("Host") { host() }
                         .buttonStyle(.borderedProminent)
                         .disabled(!model.canPlay || checking)
                     }
@@ -114,9 +151,58 @@ struct MultiplayerPage: View {
         }
     }
 
-    /// Checks that the host answers, then starts the game; else says why not, without starting it.
+    private var serverText: String {
+        let text = server.trimmingCharacters(in: .whitespaces)
+        return text.isEmpty ? PsyNet.defaultServer : text
+    }
+
+    private func host() {
+        if let why = HostCheck.checkPort() { problem = why; return }
+        // PsyNet (#244): an online host gets a new room code each time; the game says when it had to change it
+        let room = online ? PsyNet.newRoomCode() : ""
+        if online, PsyNet.parseServer(serverText) == nil {
+            problem = "The PsyNet server \(serverText) isn't an address. Use host:port, such as \(PsyNet.defaultServer)."
+            return
+        }
+        roomServer = online ? serverText : ""
+        if online { note = "Your room: \(room). Friends join with \(PsyNet.invite(room: room, server: serverText))." }
+        let modsActive = allowMods && model.packs.contains(where: \.enabled)
+        model.play(session: Recomp.multiplayerSession(role: "host", name: playerName, address: "", difficulty: difficulty,
+                                                      friendlyFire: friendlyFire, coopEnemies: coopEnemies,
+                                                      level: mapLevel, mode: mode, allowMods: allowMods,
+                                                      modsActive: modsActive, room: room, server: online ? serverText : "",
+                                                      listed: listed, roomName: roomName),
+                   allowMods: allowMods)
+    }
+
+    private func refreshPublic() {
+        let from = serverText
+        checking = true
+        publicNote = "Asking the PsyNet server..."
+        Task {
+            let result = await Task.detached { PsyNet.publicRooms(server: from) }.value
+            checking = false
+            publicRooms = result.rooms.sorted { ($0.joinable ? 0 : 1, $0.code) < ($1.joinable ? 0 : 1, $1.code) }
+            publicNote = result.problem ?? (publicRooms.isEmpty ? "No public rooms right now. Host one with Online Room on." : nil)
+        }
+    }
+
+    /// Checks that the host answers, then starts the game; else says why not, without starting it. A room code or an
+    /// invite goes through the PsyNet server instead: the game takes the host's level and mode from its welcome.
     private func join() {
         let address = hostAddress.trimmingCharacters(in: .whitespaces)
+        if let target = PsyNet.parseRoom(address, server: serverText) {
+            guard PsyNet.parseServer(target.server) != nil else {
+                problem = "The PsyNet server \(target.server) isn't an address. Use host:port, such as \(PsyNet.defaultServer)."
+                return
+            }
+            roomServer = target.server
+            note = "Joining room \(target.room) through the PsyNet server \(target.server)..."
+            model.play(session: Recomp.multiplayerSession(role: "join", name: playerName, address: "",
+                                                          room: target.room, server: target.server),
+                       allowMods: false)
+            return
+        }
         checking = true
         note = "Checking the host at \(address)..."
         Task {
@@ -171,6 +257,25 @@ struct MultiplayerPage: View {
             return "Last start: the game did not pick up the session. Try again; if it happens again, report it with the game's log."
         }
         let values = status(in: engine)
+        if let room = values["room"], !room.isEmpty, values["state"] != "failed", values["state"] != "ended" {
+            // PsyNet (#244): the room the game registered; its code changes when another game had it
+            let from = roomServer.isEmpty ? serverText : roomServer
+            switch values["directory"] ?? "" {
+            case "unsupported":
+                return "The PsyNet server \(from) doesn't take DCotE games. Its operator can add \"\(PsyNet.game)\" to its games."
+            case "other game":
+                return "Room \(room) is another game's room on the PsyNet server. Check the code with the host."
+            case "no room":
+                return "The PsyNet server has no room \(room) yet. Check the code with the host."
+            case "no answer":
+                return "Room \(room): friends join with \(PsyNet.invite(room: room, server: from)). The PsyNet server hasn't " +
+                    "answered: it may be an older server, before psynet-server 2.0."
+            case "refused":
+                return "Room \(room): the PsyNet server refused it; the details are in " + engine.appending(path: "multiplayer.log").path + "."
+            default:
+                return "Room \(room): friends join with \(PsyNet.invite(room: room, server: from))."
+            }
+        }
         guard values["state"] == "failed" else { return nil }
         return "Last start failed: \(values["reason"] ?? "no reason given"). The details are in " +
             engine.appending(path: "multiplayer.log").path + "."

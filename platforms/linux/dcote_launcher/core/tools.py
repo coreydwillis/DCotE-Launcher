@@ -96,9 +96,149 @@ def _engine(folder: Path) -> Path:
     return folder / "Engine"
 
 
+# ---- PsyNet: room codes and the public list on psynet-server (#244) ----
+PSYNET_SERVER = "2.31.227.157:27779"   # the community PsyNet server (coreydwillis/psynet-server), shared with Psychonauts
+PSYNET_GAME = "dcote"                  # this game's ID on psynet-server
+PSYNET_PORT = 27779
+ROOM_WORDS = ("HOUSE", "DAGON", "REEF", "MARSH", "CRYPT", "ELDER", "YITH", "HYDRA", "DEVIL", "SHOAL", "ABYSS", "DEPTHS")
+ROOM_CODE = re.compile(r"[A-Z]+-[0-9]{3}(-[0-9]{3})?")
+
+
+class PublicRoom(NamedTuple):
+    code: str
+    players: int
+    max_players: int
+    mode: str
+    level: str
+    host: str
+    password: bool
+    name: str
+    version: int
+
+    def joinable(self) -> bool:
+        return self.version == MULTIPLAYER_PROTOCOL and not self.password and self.players < self.max_players
+
+    def summary(self) -> str:
+        labels = dict(MULTIPLAYER_MODES)
+        text = f"{self.host}: {self.players}/{self.max_players} in {self.level} ({labels.get(self.mode, self.mode)})"
+        if self.version != MULTIPLAYER_PROTOCOL:
+            text += ", another version of the launcher"
+        elif self.password:
+            text += ", password"
+        elif self.players >= self.max_players:
+            text += ", full"
+        return text
+
+
+def generate_room_code() -> str:
+    import secrets
+    return f"{secrets.choice(ROOM_WORDS)}-{secrets.randbelow(900) + 100}"
+
+
+def parse_server(text: str):
+    """"host:port" or "host" to (host, port), or None."""
+    text = (text or "").strip()
+    host, colon, port = text.rpartition(":")
+    if not colon:
+        host, port = text, str(PSYNET_PORT)
+    if not host or not re.fullmatch(r"[A-Za-z0-9.\-]{1,63}", host) or not port.isdigit() or not 0 < int(port) < 65536:
+        return None
+    return host, int(port)
+
+
+def parse_join_target(text: str, server: str = PSYNET_SERVER):
+    """What the player typed in Join: ("room", code, server) for a room code or an invite "CODE@server",
+    ("address", address) otherwise."""
+    text = (text or "").strip()
+    code, at, where = text.partition("@")
+    if at and ROOM_CODE.fullmatch(code.upper()) and parse_server(where):
+        return "room", code.upper(), where.strip()
+    if ROOM_CODE.fullmatch(text.upper()):
+        return "room", text.upper(), server
+    return "address", text
+
+
+def invite(room: str, server: str) -> str:
+    """One string to paste in Join: the room and its server."""
+    return f"{room}@{server}"
+
+
+def parse_lobby(line: str):
+    """One "PSYRELAY1|LOBBY|code|ip|port|players|max|mode|level|host|password|name|version" line of LIST3, or None.
+    The server keeps "|" out of every field, so fields go by position; later servers may add fields after version."""
+    parts = line.split("|")
+    if parts[:2] != ["PSYRELAY1", "LOBBY"] or len(parts) < 13:
+        return None
+    try:
+        return PublicRoom(parts[2], int(parts[5]), int(parts[6]), parts[7], parts[8], parts[9], parts[10] == "1",
+                          parts[11], int(parts[12]))
+    except ValueError:
+        return None
+
+
+def query_public_rooms(server: str = PSYNET_SERVER, seconds: float = 2.0):
+    """The DCotE rooms in the server's public list (LIST3, psynet-server's docs/protocol.md): (rooms, None), or ([], why not)."""
+    import select
+    import socket
+    parsed = parse_server(server)
+    if not parsed:
+        return [], f"The PsyNet server {server} isn't an address. Use host:port, such as {PSYNET_SERVER}."
+    try:
+        to = (socket.gethostbyname(parsed[0]), parsed[1])
+    except (OSError, UnicodeError):
+        return [], f"The PsyNet server {parsed[0]} can't be found."
+    rooms, answered, unsupported, count = {}, False, False, -1
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        # Datagrams can be lost: when LIST_END counts more rooms than arrived, ask once more and keep both answers
+        for attempt in range(2):
+            try:
+                s.sendto(f"PSYRELAY1|LIST3|{PSYNET_GAME}".encode("ascii"), to)
+            except OSError as e:
+                return [], f"Can't reach the PsyNet server {server}: {e.strerror}."
+            count, until = -1, time.monotonic() + seconds
+            while time.monotonic() < until and count < 0:
+                if not select.select([s], [], [], 0.05)[0]:
+                    continue
+                try:
+                    d, frm = s.recvfrom(2048)
+                except OSError:
+                    continue
+                if frm != to:
+                    continue
+                text = d.decode("utf-8", "replace")
+                parts = text.split("|")
+                if parts[:2] == ["PSYRELAY1", "LIST_CHALLENGE"] and len(parts) == 3:
+                    answered = True
+                    try:
+                        s.sendto(f"PSYRELAY1|LIST3|{PSYNET_GAME}|{parts[2]}".encode("ascii", "replace"), to)
+                    except OSError as e:
+                        return [], f"Can't reach the PsyNet server {server}: {e.strerror}."
+                elif parts[:2] == ["PSYRELAY1", "LOBBY"]:
+                    answered = True
+                    room = parse_lobby(text)
+                    if room:
+                        rooms[room.code] = room
+                elif parts[:2] == ["PSYRELAY1", "LIST_END"]:
+                    answered = True
+                    count = int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else len(rooms)
+                elif parts[:2] == ["PSYRELAY1", "UNSUPPORTED_GAME"]:
+                    unsupported = True
+                    break
+            if unsupported or count < 0 or len(rooms) >= count:
+                break
+    if unsupported:
+        return [], (f"The PsyNet server {server} doesn't take DCotE games. Its operator can add \"{PSYNET_GAME}\" "
+                    f"to the server's games.")
+    if answered:
+        return list(rooms.values()), None
+    return [], (f"No answer from the PsyNet server {server}. It may be an older PsyNet server (before psynet-server "
+                f"2.0), or UDP to it is blocked on this network.")
+
+
 def multiplayer_session(role: str, name: str, address: str = "", difficulty: int = 2, friendly_fire: bool = False,
                         coop_enemies: bool = False, level: str = "01_HOUSE", mode: str = "coop",
-                        allow_mods: bool = False, mods_active: bool = False) -> str:
+                        allow_mods: bool = False, mods_active: bool = False, room: str = "", server: str = "",
+                        listed: bool = False, room_name: str = "") -> str:
     """The session file the game reads at its start (mp_game.h in DCoTE Recomp): it goes straight into the level.
     difficulty: the host's, 1 easy to 4 mythos; players who join get it from the host. allow_mods: when off,
     everyone's mods are turned off while in multiplayer."""
@@ -107,7 +247,15 @@ def multiplayer_session(role: str, name: str, address: str = "", difficulty: int
     mode = mode if mode in valid_modes else "coop"
     level = level if re.fullmatch(r"[A-Z0-9_]{1,23}", level or "") else "01_HOUSE"
     lines = [f"role={role}"]
-    if role == "join":
+    if room and server:
+        # PsyNet (#244): the room code on the server, in place of an address
+        lines += [f"relay={server}", f"room={room}"]
+        if role == "host":
+            room_name = "".join(c for c in room_name.strip() if " " <= c <= "~" and c not in "=|")[:48]
+            lines.append(f"listed={1 if listed else 0}")
+            if room_name:
+                lines.append(f"server_name={room_name}")
+    elif role == "join":
         lines.append(f"address={address}")
     lines += [f"port={MULTIPLAYER_PORT}", f"name={name}", f"level={level}", f"mode={mode}",
               f"mods_active={1 if mods_active else 0}"]

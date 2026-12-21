@@ -38,9 +38,15 @@ namespace CoCHD
             "01 House", "02 Innsmouth Streets", "04 Jail Break", "05 Streets Three",
             "06 Refinery", "07 Esoteric Order", "08 Urania Boat", "10 Air-Filled Tunnels"
         };
-        TextField tbMpName, tbMpAddress;
-        FluentCombo cbMpMode, cbMpMap, cbMpDifficulty;
-        CheckBox chkMpAllowMods;
+        // PsyNet (#244): room codes and the public list on psynet-server (github.com/coreydwillis/psynet-server)
+        const string PsyNetServer = "2.31.227.157:27779";   // the community PsyNet server, shared with Psychonauts
+        const string PsyNetGame = "dcote";                  // this game's ID on psynet-server (MP_GAME in mp_net.h)
+        const int PsyNetPort = 27779;
+        static readonly string[] RoomWords = { "HOUSE", "DAGON", "REEF", "MARSH", "CRYPT", "ELDER", "YITH", "HYDRA", "DEVIL", "SHOAL", "ABYSS", "DEPTHS" };
+        static readonly System.Text.RegularExpressions.Regex RoomCode = new System.Text.RegularExpressions.Regex(@"^[A-Z]+-[0-9]{3}(-[0-9]{3})?$");
+        TextField tbMpName, tbMpAddress, tbMpRoomName, tbMpServer;
+        FluentCombo cbMpMode, cbMpMap, cbMpDifficulty, cbMpPublic;
+        CheckBox chkMpAllowMods, chkMpOnline, chkMpListed;
         CheckBox chkMpFriendlyFire;
         CheckBox chkMpCoopEnemies;
 
@@ -53,7 +59,184 @@ namespace CoCHD
             public int MaxPlayers = 8;
         }
 
+        sealed class PublicRoom
+        {
+            public string Code, Mode, Level, Host, Name;
+            public int Players, MaxPlayers, Version;
+            public bool Password;
+
+            public bool Joinable { get { return Version == MultiplayerProtocol && !Password && Players < MaxPlayers; } }
+
+            public override string ToString()
+            {
+                int mode = Array.IndexOf(MpModeIds, Mode);
+                string text = Host + ": " + Players + "/" + MaxPlayers + " in " + Level + " (" + (mode >= 0 ? MpModeNames[mode] : Mode) + ")";
+                if (Name.Length > 0)
+                    text = Name + ", " + text;
+                if (Version != MultiplayerProtocol)
+                    text += ", another version of the launcher";
+                else if (Password)
+                    text += ", password";
+                else if (Players >= MaxPlayers)
+                    text += ", full";
+                return text;
+            }
+        }
+
         string MultiplayerPrefs { get { return Path.Combine(dir, Game.PatchDir, "multiplayer.txt"); } }
+
+        static string NewRoomCode()
+        {
+            var bytes = new byte[4];
+            using (var rng = System.Security.Cryptography.RandomNumberGenerator.Create())
+                rng.GetBytes(bytes);
+            uint n = BitConverter.ToUInt32(bytes, 0);
+            return RoomWords[n % (uint)RoomWords.Length] + "-" + (100 + (n / (uint)RoomWords.Length) % 900);
+        }
+
+        /// <summary>"host:port" or "host" to its parts, or false.</summary>
+        static bool ParseServer(string text, out string host, out int port)
+        {
+            text = (text ?? "").Trim();
+            int colon = text.LastIndexOf(':');
+            host = colon >= 0 ? text.Substring(0, colon) : text;
+            port = PsyNetPort;
+            if (colon >= 0 && (!int.TryParse(text.Substring(colon + 1), NumberStyles.None, CultureInfo.InvariantCulture, out port) || port <= 0 || port > 65535))
+                return false;
+            return host.Length > 0 && host.Length <= 63 && host.All(ch => (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '.' || ch == '-');
+        }
+
+        /// <summary>A room code, or an invite "CODE@server", from what the player typed in Join; else null (an address).</summary>
+        static string ParseRoom(string text, string server, out string roomServer)
+        {
+            roomServer = server;
+            text = (text ?? "").Trim();
+            int at = text.IndexOf('@');
+            string h; int port;
+            if (at > 0 && RoomCode.IsMatch(text.Substring(0, at).ToUpperInvariant()) && ParseServer(text.Substring(at + 1), out h, out port))
+            {
+                roomServer = text.Substring(at + 1).Trim();
+                return text.Substring(0, at).ToUpperInvariant();
+            }
+            return RoomCode.IsMatch(text.ToUpperInvariant()) ? text.ToUpperInvariant() : null;
+        }
+
+        static IPEndPoint ResolveServer(string server, out string problem)
+        {
+            string host; int port;
+            problem = null;
+            if (!ParseServer(server, out host, out port))
+            {
+                problem = "The PsyNet server " + server + " isn't an address. Use host:port, such as " + PsyNetServer + ".";
+                return null;
+            }
+            IPAddress ip;
+            if (!IPAddress.TryParse(host, out ip))
+            {
+                try { ip = Dns.GetHostAddresses(host).FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork); }
+                catch (SocketException) { ip = null; }
+                catch (ArgumentException) { ip = null; }
+            }
+            if (ip == null)
+            {
+                problem = "The PsyNet server " + host + " can't be found.";
+                return null;
+            }
+            return new IPEndPoint(ip, port);
+        }
+
+        /// <summary>One "PSYRELAY1|LOBBY|code|ip|port|players|max|mode|level|host|password|name|version" line, or null.
+        /// The server keeps "|" out of every field, so fields go by position; later servers may add fields after version.</summary>
+        static PublicRoom ParseLobby(string line)
+        {
+            var parts = line.Split('|');
+            int players, max, version;
+            if (parts.Length < 13 || parts[0] != "PSYRELAY1" || parts[1] != "LOBBY" ||
+                !int.TryParse(parts[5], NumberStyles.None, CultureInfo.InvariantCulture, out players) ||
+                !int.TryParse(parts[6], NumberStyles.None, CultureInfo.InvariantCulture, out max) ||
+                !int.TryParse(parts[12], NumberStyles.None, CultureInfo.InvariantCulture, out version))
+                return null;
+            return new PublicRoom { Code = parts[2], Players = players, MaxPlayers = max, Mode = parts[7], Level = parts[8], Host = parts[9],
+                                    Password = parts[10] == "1", Name = parts[11], Version = version };
+        }
+
+        /// <summary>
+        /// The DCotE rooms in the PsyNet server's public list (LIST3 in psynet-server's docs/protocol.md), or why not.
+        /// Datagrams can be lost: when LIST_END counts more rooms than arrived, it asks once more and keeps both answers.
+        /// </summary>
+        static List<PublicRoom> QueryPublicRooms(string server, out string problem)
+        {
+            var rooms = new Dictionary<string, PublicRoom>();
+            var to = ResolveServer(server, out problem);
+            if (to == null)
+                return new List<PublicRoom>();
+            bool answered = false, unsupported = false;
+            using (var udp = new UdpClient(AddressFamily.InterNetwork))
+            {
+                udp.Client.IOControl(-1744830452, new byte[] { 0 }, null);
+                for (int attempt = 0; attempt < 2; attempt++)
+                {
+                    var ask = Encoding.ASCII.GetBytes("PSYRELAY1|LIST3|" + PsyNetGame);
+                    try { udp.Send(ask, ask.Length, to); }
+                    catch (SocketException ex)
+                    {
+                        problem = "Can't reach the PsyNet server " + server + ": " + ex.Message;
+                        return new List<PublicRoom>();
+                    }
+                    int count = -1;
+                    var until = DateTime.UtcNow.AddSeconds(2);
+                    while (DateTime.UtcNow < until && count < 0 && !unsupported)
+                    {
+                        Application.DoEvents();
+                        if (!udp.Client.Poll(50000, SelectMode.SelectRead))
+                            continue;
+                        var from = new IPEndPoint(IPAddress.Any, 0);
+                        byte[] d;
+                        try { d = udp.Receive(ref from); }
+                        catch (SocketException) { continue; }
+                        if (!from.Equals(to))
+                            continue;
+                        string text = Encoding.UTF8.GetString(d);
+                        var parts = text.Split('|');
+                        if (parts.Length < 2 || parts[0] != "PSYRELAY1")
+                            continue;
+                        if (parts[1] == "LIST_CHALLENGE" && parts.Length == 3)
+                        {
+                            answered = true;
+                            var answer = Encoding.ASCII.GetBytes("PSYRELAY1|LIST3|" + PsyNetGame + "|" + parts[2]);
+                            try { udp.Send(answer, answer.Length, to); }
+                            catch (SocketException ex)
+                            {
+                                problem = "Can't reach the PsyNet server " + server + ": " + ex.Message;
+                                return new List<PublicRoom>();
+                            }
+                        }
+                        else if (parts[1] == "LOBBY")
+                        {
+                            answered = true;
+                            var room = ParseLobby(text);
+                            if (room != null)
+                                rooms[room.Code] = room;
+                        }
+                        else if (parts[1] == "LIST_END")
+                        {
+                            answered = true;
+                            if (parts.Length < 3 || !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out count))
+                                count = rooms.Count;
+                        }
+                        else if (parts[1] == "UNSUPPORTED_GAME")
+                            unsupported = true;
+                    }
+                    if (unsupported || count < 0 || rooms.Count >= count)
+                        break;
+                }
+            }
+            if (unsupported)
+                problem = "The PsyNet server " + server + " doesn't take DCotE games. Its operator can add \"" + PsyNetGame + "\" to the server's games.";
+            else if (!answered)
+                problem = "No answer from the PsyNet server " + server + ". It may be an older PsyNet server (before psynet-server 2.0), or UDP to it is blocked on this network.";
+            return rooms.Values.ToList();
+        }
 
         static Dictionary<string, string> ReadKeyValues(string path)
         {
@@ -109,7 +292,7 @@ namespace CoCHD
             tbMpAddress = new TextField { Width = 220 };
             tbMpAddress.Box.MaxLength = 63;
             tbMpAddress.Box.Text = prefs.TryGetValue("address", out value) ? value : "";
-            Card(p, ref y, Theme.GlyphGame, "Host Address", "To join: the address the host's launcher shows.", tbMpAddress);
+            Card(p, ref y, Theme.GlyphGame, "Host Address or Room Code", "To join: the address the host's launcher shows, a room code, or an invite (CODE@server).", tbMpAddress);
             var modePairs = new string[MpModeIds.Length * 2];
             for (int i = 0; i < MpModeIds.Length; i++) { modePairs[i * 2] = MpModeIds[i]; modePairs[i * 2 + 1] = MpModeNames[i]; }
             cbMpMode = Options(modePairs);
@@ -132,6 +315,47 @@ namespace CoCHD
             chkMpFriendlyFire.Checked = prefs.TryGetValue("friendly_fire", out value) && value == "1";
             chkMpCoopEnemies = Toggle(p, ref y, Theme.GlyphGame, "Twice the Enemies", "When you host: each enemy a level adds comes twice, in every player's game.");
             chkMpCoopEnemies.Checked = prefs.TryGetValue("coop_enemies", out value) && value == "1";
+            // PsyNet (#244): host a room on the PsyNet server, and friends join with its code from anywhere
+            chkMpOnline = Toggle(p, ref y, Theme.GlyphGame, "Online Room (PsyNet)", "When you host: players join with a room code through the PsyNet server, the community server DCotE shares with Psychonauts, with no port forwarding. The game's traffic through it is encrypted.");
+            chkMpOnline.Checked = prefs.TryGetValue("online", out value) && value == "1";
+            chkMpListed = Toggle(p, ref y, Theme.GlyphGame, "List Publicly", "When you host online: your room shows in Public Games for anyone to join.");
+            chkMpListed.Checked = !prefs.TryGetValue("listed", out value) || value != "0";
+            tbMpRoomName = new TextField { Width = 220 };
+            tbMpRoomName.Box.MaxLength = 48;
+            tbMpRoomName.Box.Text = prefs.TryGetValue("room_name", out value) ? value : "";
+            Card(p, ref y, Theme.GlyphGame, "Room Name", "When you host a listed room: the name in Public Games.", tbMpRoomName);
+            tbMpServer = new TextField { Width = 220 };
+            tbMpServer.Box.MaxLength = 63;
+            tbMpServer.Box.Text = prefs.TryGetValue("server", out value) && value.Length > 0 ? value : PsyNetServer;
+            Card(p, ref y, Theme.GlyphGame, "PsyNet Server", "The server for online rooms and Public Games, as host:port.", tbMpServer);
+            cbMpPublic = new FluentCombo { Width = 260 };
+            var refresh = Theme.Button("Refresh", false, null).Fit(90);
+            var joinPublic = Theme.Button("Join", false, null).Fit(80);
+            var publicRow = new Panel { BackColor = Color.Transparent, Size = new Size(cbMpPublic.Width + 8 + refresh.Width + 8 + joinPublic.Width, Math.Max(cbMpPublic.Height, refresh.Height)) };
+            cbMpPublic.Location = new Point(0, (publicRow.Height - cbMpPublic.Height) / 2);
+            refresh.Location = new Point(cbMpPublic.Width + 8, (publicRow.Height - refresh.Height) / 2);
+            joinPublic.Location = new Point(refresh.Right + 8, (publicRow.Height - joinPublic.Height) / 2);
+            publicRow.Controls.Add(cbMpPublic);
+            publicRow.Controls.Add(refresh);
+            publicRow.Controls.Add(joinPublic);
+            refresh.Click += (o, e) => RefreshPublicRooms();
+            joinPublic.Click += (o, e) =>
+            {
+                var room = cbMpPublic.SelectedItem as PublicRoom;
+                if (room == null)
+                {
+                    SetStatus("Click Refresh, then pick a room to join.", Ink.Warn);
+                    return;
+                }
+                if (!room.Joinable)
+                {
+                    MessageDialog.Show(this, Text, "That room can't be joined: " + room + ".", Severity.Warning);
+                    return;
+                }
+                tbMpAddress.Box.Text = room.Code;
+                PlayMultiplayer(false);
+            };
+            Card(p, ref y, Theme.GlyphGamepad, "Public Games", "Rooms that hosts listed on the PsyNet server. Joining one needs no address.", publicRow);
             var host = Theme.Button("Host", true, null).Fit(96);
             var join = Theme.Button("Join", false, null).Fit(96);
             var pair = new Panel { BackColor = Color.Transparent, Size = new Size(host.Width + 8 + join.Width, Math.Max(host.Height, join.Height)) };
@@ -168,6 +392,32 @@ namespace CoCHD
             return p;
         }
 
+        void RefreshPublicRooms()
+        {
+            string problem, server = tbMpServer.Box.Text.Trim();
+            if (server.Length == 0)
+                server = PsyNetServer;
+            SetStatus("Asking the PsyNet server...", Ink.Secondary);
+            Cursor = Cursors.WaitCursor;
+            List<PublicRoom> rooms;
+            try { rooms = QueryPublicRooms(server, out problem); }
+            finally { Cursor = Cursors.Default; }
+            cbMpPublic.Items.Clear();
+            foreach (var room in rooms.OrderByDescending(r => r.Joinable).ThenBy(r => r.Code, StringComparer.Ordinal))
+                cbMpPublic.Items.Add(room);
+            if (cbMpPublic.Items.Count > 0)
+                cbMpPublic.SelectedIndex = 0;
+            cbMpPublic.Invalidate();
+            if (problem != null)
+            {
+                SetStatus("Can't list public games.", Ink.Warn);
+                MessageDialog.Show(this, Text, problem, Severity.Warning);
+            }
+            else
+                SetStatus(rooms.Count == 0 ? "No public rooms right now. Host one with Online Room on." :
+                          rooms.Count + (rooms.Count == 1 ? " public room." : " public rooms."), Ink.Secondary);
+        }
+
         /// <summary>What happened at the last Host or Join, from the files the game left, or null.</summary>
         string LastMultiplayerStart()
         {
@@ -175,9 +425,32 @@ namespace CoCHD
             if (File.Exists(Path.Combine(engine, "multiplayer-session.txt")))
                 return "Last start: the game did not pick up the session. Check that the patch is installed (Settings page), then try again.";
             var status = ReadKeyValues(Path.Combine(engine, "multiplayer-status.txt"));
-            string state, reason;
+            string state, reason, room;
             if (!status.TryGetValue("state", out state))
                 return null;
+            if (status.TryGetValue("room", out room) && room.Length > 0 && state != "failed" && state != "ended")
+            {
+                // PsyNet (#244): the room the game registered; its code changes when another game had it
+                string server, directory;
+                var prefs = ReadKeyValues(MultiplayerPrefs);
+                // the room's own server: an invite can name another one than the PsyNet Server field
+                if ((!prefs.TryGetValue("room_server", out server) || server.Length == 0) &&
+                    (!prefs.TryGetValue("server", out server) || server.Length == 0))
+                    server = PsyNetServer;
+                status.TryGetValue("directory", out directory);
+                if (directory == "unsupported")
+                    return "The PsyNet server " + server + " doesn't take DCotE games. Its operator can add \"" + PsyNetGame + "\" to its games.";
+                if (directory == "other game")
+                    return "Room " + room + " is another game's room on the PsyNet server. Check the code with the host.";
+                if (directory == "no room")
+                    return "The PsyNet server has no room " + room + " yet. Check the code with the host.";
+                string line = "Room " + room + ": friends join with " + room + "@" + server + ".";
+                if (directory == "no answer")
+                    line += " The PsyNet server hasn't answered: it may be an older server, before psynet-server 2.0.";
+                else if (directory == "refused")
+                    line += " The PsyNet server refused the room; the details are in " + Path.Combine(Game.EngineDir, "multiplayer.log") + ".";
+                return line;
+            }
             if (state == "failed")
                 return "Last start failed: " + (status.TryGetValue("reason", out reason) ? reason : "no reason given") + ". The details are in " + Path.Combine(Game.EngineDir, "multiplayer.log") + " in the game's folder.";
             return null;
@@ -272,19 +545,40 @@ namespace CoCHD
         {
             string name = new string(tbMpName.Box.Text.Trim().Where(ch => ch >= ' ' && ch <= '~' && ch != '=').ToArray());
             string address = tbMpAddress.Box.Text.Trim();
+            string server = tbMpServer.Box.Text.Trim();
+            string roomName = new string(tbMpRoomName.Box.Text.Trim().Where(ch => ch >= ' ' && ch <= '~' && ch != '=' && ch != '|').ToArray());
+            if (roomName.Length > 48)
+                roomName = roomName.Substring(0, 48);
+            if (server.Length == 0)
+                server = PsyNetServer;
             if (name.Length == 0)
                 name = "Player";
             if (!hosting && (address.Length == 0 || address.Any(ch => char.IsWhiteSpace(ch) || ch == '=')))
             {
                 tbMpAddress.Box.Focus();
-                SetStatus("Type the host's address to join.", Ink.Warn);
+                SetStatus("Type the host's address or room code to join.", Ink.Warn);
                 return;
+            }
+            // PsyNet (#244): an online host gets a new room code; a room code or invite in Join goes through the server
+            string roomServer = server;
+            string room = hosting ? (chkMpOnline.Checked ? NewRoomCode() : null) : ParseRoom(address, server, out roomServer);
+            if (!hosting && room != null)
+                server = roomServer;
+            if (room != null)
+            {
+                string h; int port;
+                if (!ParseServer(server, out h, out port))
+                {
+                    SetStatus(hosting ? "Can't host." : "Can't join.", Ink.Warn);
+                    MessageDialog.Show(this, Text, "The PsyNet server " + server + " isn't an address. Use host:port, such as " + PsyNetServer + ".", Severity.Warning);
+                    return;
+                }
             }
             string modeId = Value(cbMpMode);
             string mapId = Value(cbMpMap);
             try
             {
-                File.WriteAllText(MultiplayerPrefs, "name=" + name + "\r\naddress=" + address + "\r\nmode=" + modeId + "\r\nlevel=" + mapId + "\r\ndifficulty=" + Value(cbMpDifficulty) + "\r\nallow_mods=" + (chkMpAllowMods.Checked ? "1" : "0") + "\r\nfriendly_fire=" + (chkMpFriendlyFire.Checked ? "1" : "0") + "\r\ncoop_enemies=" + (chkMpCoopEnemies.Checked ? "1" : "0") + "\r\n", new UTF8Encoding(false));
+                File.WriteAllText(MultiplayerPrefs, "name=" + name + "\r\naddress=" + address + "\r\nmode=" + modeId + "\r\nlevel=" + mapId + "\r\ndifficulty=" + Value(cbMpDifficulty) + "\r\nallow_mods=" + (chkMpAllowMods.Checked ? "1" : "0") + "\r\nfriendly_fire=" + (chkMpFriendlyFire.Checked ? "1" : "0") + "\r\ncoop_enemies=" + (chkMpCoopEnemies.Checked ? "1" : "0") + "\r\nonline=" + (chkMpOnline.Checked ? "1" : "0") + "\r\nlisted=" + (chkMpListed.Checked ? "1" : "0") + "\r\nroom_name=" + roomName + "\r\nserver=" + tbMpServer.Box.Text.Trim() + "\r\nroom_server=" + (room != null ? server : "") + "\r\n", new UTF8Encoding(false));
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
@@ -292,6 +586,8 @@ namespace CoCHD
             HostPingInfo info = null;
             if (hosting)
                 problem = CheckHostPort();
+            else if (room != null)
+                problem = null;   // the game takes the host's level and mode from its welcome; no PING through the relay
             else
             {
                 SetStatus("Checking the host at " + address + "...", Ink.Secondary);
@@ -308,6 +604,10 @@ namespace CoCHD
             bool allowMods = hosting ? chkMpAllowMods.Checked : (info != null && info.AllowMods);
             if (!hosting && info != null)
                 SetStatus("The host answered: " + info.Answer + ". Starting the game...", Ink.Good);
+            else if (!hosting)
+                SetStatus("Joining room " + room + " through the PsyNet server " + server + "...", Ink.Secondary);
+            else if (room != null)
+                SetStatus("Your room: " + room + ". Friends join with " + room + "@" + server + ".", Ink.Good);
             bool modsActive = false;
             if (allowMods)
             {
@@ -316,7 +616,18 @@ namespace CoCHD
             }
             var session = new StringBuilder();
             session.Append("role=").Append(hosting ? "host" : "join").Append('\n');
-            if (!hosting)
+            if (room != null)
+            {
+                session.Append("relay=").Append(server).Append('\n');
+                session.Append("room=").Append(room).Append('\n');
+                if (hosting)
+                {
+                    session.Append("listed=").Append(chkMpListed.Checked ? '1' : '0').Append('\n');
+                    if (roomName.Length > 0)
+                        session.Append("server_name=").Append(roomName).Append('\n');
+                }
+            }
+            else if (!hosting)
                 session.Append("address=").Append(address).Append('\n');
             session.Append("port=").Append(MultiplayerPort).Append('\n');
             session.Append("name=").Append(name).Append('\n');

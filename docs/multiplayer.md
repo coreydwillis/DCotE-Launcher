@@ -7,15 +7,15 @@ This is the design for private cross-platform multiplayer in Call of Cthulhu: Da
 A first test of playing together, in every launcher: Windows, macOS and Linux players can join each other.
 
 1. Open the launcher and go to the **Multiplayer (Preview)** page in the sidebar. It is the same page on Windows, macOS and Linux.
-2. One player clicks **Host**. The launcher shows that computer's address.
-3. The others type that address and click **Join**. The launcher first checks that the host answers, and only then starts the game. If the host doesn't answer, it says so and why that can be, without starting the game.
+2. One player clicks **Host**. The launcher shows that computer's address. With **Online Room (PsyNet)** on, it shows a room code instead, such as `HOUSE-571`, and an invite (`HOUSE-571@2.31.227.157:27779`).
+3. The others type that address, room code or invite and click **Join**, or pick the room under **Public Games**. For an address, the launcher first checks that the host answers, and only then starts the game. If the host doesn't answer, it says so and why that can be, without starting the game.
 
 Each game starts the way **Play** does, with the player's own settings, fixes, key bindings and mods. It skips the intro videos and goes into 01 House by itself: don't choose anything in the menu. The host's game waits at the main menu until another player joins, and then both start the level, so its cutscenes and scripts begin together. Players who join later go straight in. The host shows as Jack, and the players who join as police officers. They walk and run where those players are, and when they stand they turn to where those players look. Each state is shown at the time it was sent, from the last 16 that came, so a network that delivers them in bursts, such as Wi-Fi, doesn't make the characters jump. A player who stands isn't moved on, and a difference under 60 units or 2 degrees doesn't move or turn the character. Loading screens end as soon as the level is ready, without holding the hints for the Loading Screen Time setting.
 
 | Need | Detail |
 |---|---|
 | Players | Up to 4 |
-| Network | UDP port 39741 open on the host. On the internet, forward that port to the host, or use a VPN such as Tailscale |
+| Network | By address: UDP port 39741 open on the host. On the internet, forward that port to the host, or use a VPN such as Tailscale. By room code: nothing to open; the game's traffic goes through the PsyNet server (see Online Rooms) |
 | Game | GOG 1.0(A), or Steam's copy of it. Every player needs the same build |
 | Saves | The game saves as usual, in the player's own save folder |
 
@@ -41,6 +41,22 @@ Known limits:
 | macOS doesn't let the launcher reach the host | System Settings > Privacy & Security > Local Network: turn on Dark Corners of the Earth Launcher |
 | Another version of the launcher | Every player updates to the same version |
 | The game closes with a multiplayer message | The host stopped answering before the game was in 01 House. Start again from the Multiplayer page |
+| The PsyNet server has no room with that code | The code is right and the host's game is still running. A host's code changes when another game had it: the host's launcher shows the new one |
+| The code is another game's room | The code belongs to a game such as Psychonauts on the same server. Check the code with the host |
+| The PsyNet server doesn't take DCotE games | The server's operator adds `dcote` to `PSYNET_GAMES`, or everyone uses another server under **PsyNet Server** |
+| No answer from the PsyNet server | The server is a psynet-server 2.0 or later, and UDP to it isn't blocked on this network |
+
+### Online Rooms
+
+Since 0.7.2 (#244) a host can play over the internet without opening a port. The game registers a room on the PsyNet server, [psynet-server](https://github.com/coreydwillis/psynet-server) 2.0, which DCoTE shares with Psychonauts, and every datagram goes through the server's relay. Join by address stays for local networks and VPNs. The default server is `2.31.227.157:27779`; **PsyNet Server** on the Multiplayer page changes it.
+
+1. With **Online Room (PsyNet)** on, the launcher makes a room code (a word and three digits) and writes `relay=`, `room=`, `listed=` and `server_name=` (the **Room Name**) into the session, in place of an address. A room code or an invite in **Join** writes `relay=` and `room=`; the player's game takes the host's level and mode from its welcome, so there is no PING, and mod packs stay off.
+2. The host's game sends `REGISTER3` from its game socket every 5 seconds (the server learns the route from that socket and forgets a room after 30), with the game `dcote` and the protocol version, and `UNREGISTER` when it closes. If another game has the code (`TAKEN`), it tries the code with three more digits added, up to 8 times (then it stops registering and says so), and writes the code it got to `multiplayer-status.txt` (`room=`), which the launchers show. `directory=` there says registered, refused, unsupported or no answer.
+3. A joining game opens a route with `Q` frames until the host's key comes back (`K`), sends its half of a libhydrogen `kx_n` key exchange (`R`) until data arrives, then a keepalive every 5 seconds. The host keeps up to 16 routes and forgets one that has been silent for 30 seconds. A route that no player has joined through is forgotten after 5 seconds, and gives way first when all 16 are taken, so routes that are only asked for can't fill a public room. A player whose route goes quiet asks for a new one. `NOTFOUND` means no room has the code. Three datagrams on a new route that don't open as DCoTE's mean another game's room.
+4. Every DCMP datagram goes inside a `secretbox` with the context `DCoTEnet`: an 8-byte counter, then the sealed kind and data. A changed or repeated datagram is dropped (a window of 64). To the rest of `mp_net.h` a route looks like an address (`0.0.0.<route+1>`, port 0), so the protocol and the world table don't change.
+5. **Public Games** sends `LIST3|dcote`, answers the server's `LIST_CHALLENGE`, and reads each `LOBBY` line by position. When `LIST_END` counts more rooms than arrived, it asks once more. Rooms with another protocol version, a password or no free place can't be joined.
+
+The encryption keeps the game's data from anyone on the network between a player and the server. It doesn't protect against the PsyNet server itself: the host's key reaches the player through the server, and a room code is too short to carry it, so a server that changed datagrams in a key exchange could read and change that game. The server's operator also sees room codes, room names, the host's name in the list and addresses. Play through a server you trust, such as the default community server. libhydrogen is in `src/multiplayer/hydrogen` here and `CoC-Recomp/hydrogen` in DCotE Recomp (ISC license).
 
 Every start with Host or Join writes `multiplayer.log` next to the game's `CoCMainWin32.exe` (on macOS and Linux, in the game's `Engine` folder): what was sent, what came back, and why a start failed. Please attach it to a report.
 
@@ -205,7 +221,7 @@ Sources for platform status are the [Launcher README](https://github.com/coreydw
 
 ## Transport and hosting
 
-Use [GameNetworkingSockets](https://github.com/ValveSoftware/GameNetworkingSockets), the open-source part of Steam's networking. It's the only option here that is free, works for GOG and Steam copies alike, and builds for all three systems, including the 32-bit Windows game. Steam's own service isn't an option for a mod without its own place on Steam.
+Online play uses [psynet-server](https://github.com/coreydwillis/psynet-server): room codes, a public list and an encrypted relay, as described in Online Rooms. It already runs for Psychonauts, takes more than one game, and needs only libhydrogen in the game, which builds for the 32-bit Windows game too. The comparison below was made before that server could take DCoTE, when GameNetworkingSockets was the plan; it stays as the record of the options.
 
 | Option | Cost and license | 32-bit Windows, Apple silicon, Linux | Connects players without port forwarding | Fit |
 |---|---|---|---|---|

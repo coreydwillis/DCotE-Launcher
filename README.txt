@@ -142,6 +142,12 @@ Notes
 
 Versions
 --------
+  0.7.3  Multiplayer: hosts on the same network show by themselves under
+         Games on This Network on the Multiplayer page, so nobody types an
+         address (#245). The launcher listens on UDP port 39742: allow it
+         when Windows or macOS asks. In co-op, journal entries that a level
+         script adds for one player now reach every player's journal
+         (#232). Protocol 12: 0.7.2 players can still play together.
   0.7.2  Multiplayer: play online without opening a port (#244). Turn on
          Online Room (PsyNet) and Host: the launcher shows a room code, such
          as HOUSE-571, and friends type it in Join, or pick the room under

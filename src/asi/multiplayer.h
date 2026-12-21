@@ -96,7 +96,14 @@ static uint32_t __cdecl mp_vm_dispatch(int id, void *ctx)
         if (row >= 0)
             return mp_vm_mute((uint32_t)ctx, row);
     }
-    if (shape) {
+    if (shape == MPG_WC_NUMBERS) {
+        /* (number, number) and no name: a journal entry (#232) */
+        uint32_t c = (uint32_t)ctx, a = mp_vm_arg(c, 2, 0, 2), b = mp_vm_arg(c, 2, 1, 2);
+        const char *script = *(const char **)(c + 0xBC);
+        if (a && b)
+            mpg_world_command((uint32_t)id, script && !IsBadStringPtrA(script, 256) ? script : NULL, "#",
+                              *(int32_t *)(a + 1), *(int32_t *)(b + 1), GetTickCount());
+    } else if (shape) {
         int n = shape == MPG_WC_NAME_TWO ? 3 : 2;
         uint32_t c = (uint32_t)ctx, name = mp_vm_arg(c, n, 0, 3), a = mp_vm_arg(c, n, 1, 2),
                  b = n == 3 ? mp_vm_arg(c, n, 2, 2) : a;
@@ -114,13 +121,13 @@ static int mp_vm_call(uint32_t id, const char *name, int count, const int32_t *n
 {
     static uint32_t ctx[0x100 / 4];
     BYTE from[8];
-    int k;
+    int k, first = name ? 0 : 1;   /* no name: the numbers only */
     void *value;
     uint32_t result;
     if (!mp_real_vm_dispatch || count < 0 || count > 4)
         return 0;
     memset(ctx, 0, sizeof ctx);
-    for (k = 0; k <= count; k++) {
+    for (k = first; k <= count; k++) {
         value = ((void *(__fastcall *)(void *, void *))0x005AE060)((void *)MP_VM_VALUES, NULL);
         if (!value)
             return 0;   /* the values made so far stay with the scripts: they'd assert sooner than leak */
@@ -130,9 +137,9 @@ static int mp_vm_call(uint32_t id, const char *name, int count, const int32_t *n
         else
             memcpy(from + 1, &name, 4);
         ((void (__fastcall *)(void *, void *, const void *))0x005B16E0)(value, NULL, from);
-        ctx[(0xC >> 2) + k] = (uint32_t)value;
+        ctx[(0xC >> 2) + k - first] = (uint32_t)value;
     }
-    ctx[0x8C >> 2] = (uint32_t)count + 1;
+    ctx[0x8C >> 2] = (uint32_t)(count + 1 - first);
     result = mp_real_vm_dispatch((int)id, ctx);
     if (result)
         ((void (__fastcall *)(void *, void *, uint32_t))0x005AE0F0)((void *)MP_VM_VALUES, NULL, result);

@@ -1743,12 +1743,12 @@ static int g_vm_call(uint32_t id, const char *name, int count, const int32_t *nu
     int k;
     vm_calls++;
     vm_id = id;
-    snprintf(vm_name, sizeof vm_name, "%s", name);
+    snprintf(vm_name, sizeof vm_name, "%s", name ? name : "");
     vm_count = count;
     for (k = 0; k < count && k < 4; k++)
         vm_numbers[k] = numbers[k];
     /* the game's handler runs the call: the dispatcher's hook sees it, as it does a level script's */
-    mpg_world_command(id, NULL, name, numbers[0], count > 1 ? numbers[1] : 0, 0);
+    mpg_world_command(id, NULL, name ? name : "#", numbers[0], count > 1 ? numbers[1] : 0, 0);
     return 1;
 }
 
@@ -1985,6 +1985,16 @@ static void test_world_globals(void)
     frames(&other, &now, 10);
     CHECK(vm_calls == 3 && vm_id == 660 && !strcmp(vm_name, "P04_OathsOfDagonTaken") && vm_numbers[0] == 2,
           "another game's persistent global is set here");
+    /* journal entries (#232): what one game's script writes, every game's journal gets */
+    mpg_world_command(625, "gamescripts\\08_boat\\scene4\\pickupsailordiary.hfs", "#", 1, 17, now);
+    frames(&other, &now, 10);
+    CHECK(mp_world_value(&other, MP_W_CMD, "*/625/1.17", &v) && v == 1, "a journal entry one game adds goes to the others");
+    mp_world_set(&other, MP_W_CMD, "*/625/0.8", 1);
+    frames(&other, &now, 10);
+    CHECK(vm_calls == 4 && vm_id == 625 && !vm_name[0] && vm_count == 2 && vm_numbers[0] == 0 && vm_numbers[1] == 8,
+          "and another game's journal entry is added here, with its two numbers and no name");
+    frames(&other, &now, 10);
+    CHECK(vm_calls == 4, "once");
     mp_close(&other);
     mpg_end();
 }

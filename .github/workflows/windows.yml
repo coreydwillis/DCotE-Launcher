@@ -53,7 +53,8 @@ jobs:
         run: .\build.ps1 -DCoTEMod "$env:RUNNER_TEMP\mods\dist"
       - name: Verify clean-room build artifacts
         run: |
-          foreach ($f in 'out\obj\CoCHD.asi', 'out\obj\DCotELauncher.exe', 'out\release\DCoTE_Launcher_0.7.3_Windows_Setup.exe') {
+          $ver = (Get-Content platforms\shared\product.json -Raw | ConvertFrom-Json).version
+          foreach ($f in 'out\obj\CoCHD.asi', 'out\obj\DCotELauncher.exe', "out\release\DCoTE_Launcher_${ver}_Windows_Setup.exe") {
             if (-not (Test-Path $f)) { throw "Missing build output: $f" }
             Get-FileHash $f -Algorithm SHA256
           }

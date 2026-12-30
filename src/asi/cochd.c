@@ -264,6 +264,15 @@ static void write_marker(void)
 #include "multiplayer.h"
 #include "loading_screens.h"
 #include "script_fixes.h"
+/* D3D9 UI state mirror globals referenced by lamp_glow.h. */
+static UINT ui_backbuffer_w;
+static UINT ui_backbuffer_h;
+static DWORD ui_fvf;
+static IDirect3DVertexShader9 *ui_vertex_shader;
+static IDirect3DVertexBuffer9 *ui_stream0;
+static DWORD ui_stream0_offset;
+static DWORD ui_stream0_stride;
+static IDirect3DBaseTexture9 *ui_texture0;
 #include "lamp_glow.h"
 
 static void patch_skip_videos(void)

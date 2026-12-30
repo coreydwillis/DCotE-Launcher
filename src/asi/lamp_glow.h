@@ -88,12 +88,22 @@ static CoronaGroup *find_corona_group(const BYTE *group, const BYTE *corona)
 
 static BOOL corona_main_target(IDirect3DDevice9 *dev)
 {
-    IDirect3DSurface9 *target = NULL, *depth = NULL;
-    D3DSURFACE_DESC desc;
+    IDirect3DSurface9 *target = NULL, *depth = NULL, *bb = NULL;
+    D3DSURFACE_DESC desc, bb_desc;
+    UINT want_w = ui_backbuffer_w, want_h = ui_backbuffer_h;
     BOOL match = FALSE;
-    if (SUCCEEDED(IDirect3DDevice9_GetRenderTarget(dev, 0, &target)) &&
+    if ((!want_w || !want_h) &&
+        SUCCEEDED(IDirect3DDevice9_GetBackBuffer(dev, 0, 0, D3DBACKBUFFER_TYPE_MONO, &bb)) &&
+        SUCCEEDED(IDirect3DSurface9_GetDesc(bb, &bb_desc))) {
+        want_w = bb_desc.Width;
+        want_h = bb_desc.Height;
+    }
+    if (bb)
+        IDirect3DSurface9_Release(bb);
+    if (want_w && want_h &&
+        SUCCEEDED(IDirect3DDevice9_GetRenderTarget(dev, 0, &target)) &&
         SUCCEEDED(IDirect3DSurface9_GetDesc(target, &desc)) &&
-        desc.Width == ui_backbuffer_w && desc.Height == ui_backbuffer_h &&
+        desc.Width == want_w && desc.Height == want_h &&
         SUCCEEDED(IDirect3DDevice9_GetDepthStencilSurface(dev, &depth)))
         match = depth != NULL;
     if (depth)

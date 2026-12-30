@@ -63,6 +63,9 @@ namespace CoCHD
             Theme.ScaleToDpi();
             Theme.SetDark(!string.Equals(theme, "light", StringComparison.OrdinalIgnoreCase));
 
+            if (string.IsNullOrEmpty(dir))
+                dir = Game.FindDefaultDir();
+
             using (var form = new SetupForm(dir, uninstall, snapshot))
                 Application.Run(form);
 

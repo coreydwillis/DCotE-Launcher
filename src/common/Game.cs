@@ -52,17 +52,84 @@ namespace CoCHD
             }
         }
 
+        public static string FindDefaultDir()
+        {
+            foreach (var c in CandidateDirs())
+            {
+                if (IsGameDir(c))
+                    return Path.GetFullPath(c).TrimEnd('\\');
+            }
+            return null;
+        }
+
+        static System.Collections.Generic.IEnumerable<string> CandidateDirs()
+        {
+            yield return TryRegPath(Registry.LocalMachine, @"SOFTWARE\WOW6432Node\GOG.com\Games\1189711155", "path");
+            yield return TryRegPath(Registry.LocalMachine, @"SOFTWARE\GOG.com\Games\1189711155", "path");
+            yield return TryRegPath(Registry.LocalMachine, @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Steam App 22340", "InstallLocation");
+            yield return TryRegPath(Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Steam App 22340", "InstallLocation");
+            yield return TryRegPath(Registry.LocalMachine, @"SOFTWARE\WOW6432Node\Bethesda Softworks\Call Of Cthulhu DCoTE", "InstallPath");
+            yield return TryRegPath(Registry.LocalMachine, @"SOFTWARE\Bethesda Softworks\Call Of Cthulhu DCoTE", "InstallPath");
+            yield return TryRegPath(Registry.CurrentUser, @"Software\Bethesda Softworks\Call Of Cthulhu DCoTE\Settings", "Path");
+
+            string steamPath = TryRegPath(Registry.CurrentUser, @"Software\Valve\Steam", "SteamPath");
+            if (string.IsNullOrEmpty(steamPath))
+                steamPath = TryRegPath(Registry.LocalMachine, @"SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath");
+            if (!string.IsNullOrEmpty(steamPath))
+            {
+                steamPath = steamPath.Replace('/', '\\').TrimEnd('\\');
+                yield return Path.Combine(steamPath, @"steamapps\common\Call of Cthulhu");
+                yield return Path.Combine(steamPath, @"steamapps\common\Call of Cthulhu Dark Corners of the Earth");
+                string vdf = Path.Combine(steamPath, @"steamapps\libraryfolders.vdf");
+                if (File.Exists(vdf))
+                {
+                    foreach (var line in SafeReadLines(vdf))
+                    {
+                        var m = System.Text.RegularExpressions.Regex.Match(line, "\"path\"\\s+\"([^\"]+)\"");
+                        if (m.Success)
+                        {
+                            string lib = m.Groups[1].Value.Replace("\\\\", "\\").TrimEnd('\\');
+                            yield return Path.Combine(lib, @"steamapps\common\Call of Cthulhu");
+                            yield return Path.Combine(lib, @"steamapps\common\Call of Cthulhu Dark Corners of the Earth");
+                        }
+                    }
+                }
+            }
+
+            foreach (var d in SafeFixedDrives())
+            {
+                yield return Path.Combine(d, @"GOG Games\Call of Cthulhu - DCotE");
+                yield return Path.Combine(d, @"GOG Games\Call of Cthulhu - Dark Corners of the Earth");
+                yield return Path.Combine(d, @"Games\Call of Cthulhu - DCotE");
+                yield return Path.Combine(d, @"SteamLibrary\steamapps\common\Call of Cthulhu");
+            }
+            yield return @"C:\Program Files (x86)\GOG Galaxy\Games\Call of Cthulhu - DCotE";
+            yield return @"C:\Program Files (x86)\GOG Galaxy\Games\Call of Cthulhu - Dark Corners of the Earth";
+            yield return @"C:\Program Files (x86)\Steam\steamapps\common\Call of Cthulhu";
+        }
+
+        static string[] SafeReadLines(string path)
+        {
+            try { return File.ReadAllLines(path); }
+            catch (Exception) { return new string[0]; }
+        }
+
+        static string[] SafeFixedDrives()
+        {
+            var list = new System.Collections.Generic.List<string>();
+            try
+            {
+                foreach (var di in DriveInfo.GetDrives())
+                    if (di.DriveType == DriveType.Fixed && di.IsReady) list.Add(di.RootDirectory.FullName);
+            }
+            catch (Exception) { }
+            return list.ToArray();
+        }
+
         public static GameCopy OtherCopy(string currentDir)
         {
             string norm = string.IsNullOrEmpty(currentDir) ? "" : Path.GetFullPath(currentDir).TrimEnd('\\');
-            string[] candidates = {
-                TryRegPath(Registry.LocalMachine, @"SOFTWARE\WOW6432Node\GOG.com\Games\1189711155", "path"),
-                TryRegPath(Registry.LocalMachine, @"SOFTWARE\GOG.com\Games\1189711155", "path"),
-                TryRegPath(Registry.LocalMachine, @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Steam App 22340", "InstallLocation"),
-                @"C:\GOG Games\Call of Cthulhu - Dark Corners of the Earth",
-                @"C:\Program Files (x86)\Steam\steamapps\common\Call of Cthulhu",
-            };
-            foreach (var c in candidates)
+            foreach (var c in CandidateDirs())
             {
                 if (!IsGameDir(c)) continue;
                 string full = Path.GetFullPath(c).TrimEnd('\\');

@@ -697,7 +697,7 @@ namespace CoCHD
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
         }
 
-        protected void ShowFocus() { Theme.FocusVisible = true; Invalidate(); }
+        protected bool ShowFocus { get { return Focused && Theme.FocusVisible; } }
         protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
         protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
     }

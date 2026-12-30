@@ -46,14 +46,15 @@ namespace CoCHD
                 BackColor = Theme.Window,
                 Padding = new Padding(pad, Theme.S(12), pad, Theme.S(12)),
             };
-            var hero = new HeroBanner
+            this.hero = new HeroBanner
             {
                 Dock = DockStyle.Fill,
                 Kicker = "CALL OF CTHULHU",
                 Heading = "Dark Corners of the Earth",
                 Meta = "Launcher  \u00B7  Version " + Version.Text,
             };
-            topBar.Controls.Add(hero);
+            check.Steam = Game.IsSteamDir(_gameDir);
+            topBar.Controls.Add(this.hero);
 
             var bottom = new Panel
             {
@@ -167,6 +168,7 @@ namespace CoCHD
             for (int i = _navItems.Count - 1; i >= 0; i--)
                 navList.Controls.Add(_navItems[i]);
 
+            LoadAccessibility();
             ShowPage(0);
 
             Shown += (s, e) =>
@@ -194,6 +196,7 @@ namespace CoCHD
         {
             try
             {
+                TakeAccessibility();
                 _settings.Save(_gameDir);
                 _dirty = false;
                 _lblStatus.Text = "Settings saved to " + PatchSettings.CocHdIni;

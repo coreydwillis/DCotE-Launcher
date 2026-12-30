@@ -119,10 +119,26 @@ namespace CoCHD
             {
                 int w = Math.Max(Theme.S(480), p.ClientSize.Width - Theme.S(18));
                 p.SuspendLayout();
+                int shift = 0;
                 foreach (Control c in p.Controls)
                 {
+                    if (shift != 0) c.Top += shift;
                     if (c is Surface || c is SubtitlePreview || c is Label)
+                    {
+                        int oldH = c.Height;
                         c.Width = w;
+                        if (c is Label && c.Font == Theme.Caption && !string.IsNullOrEmpty(c.Text))
+                        {
+                            c.Height = Math.Max(Theme.S(22),
+                                TextRenderer.MeasureText(c.Text, Theme.Caption, new Size(w, 0),
+                                    TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl).Height + Theme.S(8));
+                        }
+                        else if (c is Surface && c.Tag is Action<int>)
+                        {
+                            ((Action<int>)c.Tag)(w);
+                        }
+                        shift += c.Height - oldH;
+                    }
                 }
                 p.ResumeLayout();
             };
@@ -253,6 +269,30 @@ namespace CoCHD
                 right.Anchor = AnchorStyles.Top | AnchorStyles.Right;
                 card.Controls.Add(right);
             }
+            var capturedTitle = lbl;
+            var capturedDesc = descLabel;
+            var capturedRight = right;
+            card.Tag = (Action<int>)(newW =>
+            {
+                int rw = capturedRight != null ? capturedRight.Width : 0;
+                int rp = capturedRight != null ? rw + Theme.S(34) : Theme.S(20);
+                int tw = Math.Max(Theme.S(160), newW - textX - rp);
+                string descText = capturedDesc.Text ?? "";
+                int dh = 0;
+                if (!string.IsNullOrEmpty(descText))
+                {
+                    dh = Math.Max(Theme.S(20),
+                        TextRenderer.MeasureText(descText, Theme.Caption, new Size(tw, 0),
+                            TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl).Height + Theme.S(4));
+                    capturedDesc.Height = dh;
+                }
+                int ch = string.IsNullOrEmpty(descText) ? Theme.S(44) : Theme.S(14) + Theme.S(22) + Theme.S(2) + dh + Theme.S(14);
+                int rh = capturedRight != null ? capturedRight.Height + Theme.S(24) : 0;
+                card.Height = Math.Max(Theme.S(68), Math.Max(ch, rh));
+                capturedTitle.Top = string.IsNullOrEmpty(descText) ? (card.Height - Theme.S(22)) / 2 : Theme.S(13);
+                if (capturedRight != null)
+                    capturedRight.Top = (card.Height - capturedRight.Height) / 2;
+            });
             p.Controls.Add(card);
             y = card.Bottom + Theme.S(CardGap);
             return card;

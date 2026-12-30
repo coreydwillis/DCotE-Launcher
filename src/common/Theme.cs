@@ -606,10 +606,31 @@ namespace CoCHD
         public FluentCombo()
         {
             DropDownStyle = ComboBoxStyle.DropDownList;
+            DrawMode = DrawMode.OwnerDrawFixed;
+            ItemHeight = Theme.S(24);
             BackColor = Theme.Control;
             ForeColor = Theme.Text;
             FlatStyle = FlatStyle.Flat;
             Font = Theme.Body;
+        }
+
+        protected override void OnDrawItem(DrawItemEventArgs e)
+        {
+            var g = e.Graphics;
+            bool selected = (e.State & DrawItemState.Selected) != 0;
+            bool editBox = (e.State & DrawItemState.ComboBoxEdit) != 0;
+            Color bg = selected && !editBox ? Theme.Blend(Theme.Control, Theme.Accent, 0.30) : Theme.Control;
+            using (var b = new SolidBrush(bg))
+                g.FillRectangle(b, e.Bounds);
+            if (e.Index >= 0 && e.Index < Items.Count)
+            {
+                string txt = GetItemText(Items[e.Index]);
+                var r = new Rectangle(e.Bounds.X + Theme.S(6), e.Bounds.Y, Math.Max(1, e.Bounds.Width - Theme.S(10)), e.Bounds.Height);
+                TextRenderer.DrawText(g, txt, Font, r, Enabled ? Theme.Text : Theme.TextDisabled,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            }
+            if ((e.State & DrawItemState.Focus) != 0 && !editBox)
+                Theme.FocusRing(g, e.Bounds);
         }
     }
 

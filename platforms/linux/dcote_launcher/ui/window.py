@@ -13,6 +13,7 @@ gi.require_version("Adw", "1")
 gi.require_version("Graphene", "1.0")
 from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk  # noqa: E402
 
+from .. import controller  # noqa: E402
 from ..core import config, data, dub, game, i18n, modpacks, options as game_options, selfupdate, settings, tools  # noqa: E402
 from ..core.i18n import t  # noqa: E402
 from .pages import PAGES, Page, game_folder_row  # noqa: E402
@@ -55,12 +56,18 @@ class LauncherWindow(Adw.ApplicationWindow):
         self._add_actions(app)
         self.build()
 
+        self.controller = controller.ControllerMonitor()
+        self._ctrl_last_name = ""
+        self._ctrl_timer = None
+        self.connect("close-request", lambda *_: self.controller.close() or False)
+
         # the game's menus write the same files
         self.connect("notify::is-active", lambda *_: self.reload() if self.is_active() else None)
         if args.snapshot:
             shots = self._snapshots(args.snapshot)
             GLib.timeout_add(1200, lambda: next(shots, False))
         else:
+            self._ctrl_timer = GLib.timeout_add(33, self._poll_controller)
             if not self.ready:
                 self.search()
             self.play_only = args.play and self.can_play
@@ -73,6 +80,43 @@ class LauncherWindow(Adw.ApplicationWindow):
                     GLib.idle_add(lambda: self.report(t("mac_upd_failed"), t("mac_upd_rolled_back", failed, have)) or False)
                 else:
                     self.check_updates(asked=False)
+
+    def _poll_controller(self) -> bool:
+        pressed = self.controller.poll()
+        name = self.controller.device_name if self.controller.connected else ""
+        if name != self._ctrl_last_name:
+            prev = self._ctrl_last_name
+            self._ctrl_last_name = name
+            if hasattr(self, "toast_overlay"):
+                if name:
+                    self.toast_overlay.add_toast(Adw.Toast(title=f"Controller detected: {name}"))
+                elif prev:
+                    self.toast_overlay.add_toast(Adw.Toast(title=f"Controller disconnected: {prev}"))
+        if not self.controller.connected or not self.is_active():
+            return True
+        if not pressed:
+            return True
+        names = [p[0] for p in PAGES]
+        cur_name = self.stack.get_visible_child_name() if hasattr(self, "stack") else names[0]
+        cur_idx = names.index(cur_name) if cur_name in names else 0
+        for btn in pressed:
+            if btn == "LB":
+                self.show_page(names[(cur_idx - 1) % len(names)])
+            elif btn == "RB":
+                self.show_page(names[(cur_idx + 1) % len(names)])
+            elif btn == "Start" and self.can_play:
+                self.play()
+            elif btn == "Down":
+                self.child_focus(Gtk.DirectionType.TAB_FORWARD)
+            elif btn == "Up":
+                self.child_focus(Gtk.DirectionType.TAB_BACKWARD)
+            elif btn == "A":
+                focus = self.get_focus()
+                if focus is not None:
+                    focus.activate()
+            elif btn == "B" and hasattr(self, "nav"):
+                self.nav.grab_focus()
+        return True
 
     # ---- the window ----
 
@@ -91,7 +135,9 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.root = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
         self.root.add_named(self._build_welcome(), "welcome")
         self.root.add_named(self._build_main(), "main")
-        self.set_content(self.root)
+        self.toast_overlay = Adw.ToastOverlay()
+        self.toast_overlay.set_child(self.root)
+        self.set_content(self.toast_overlay)
         self.refresh()
         self.show_page(page)
         self.root.set_visible_child_name("main" if self.ready else "welcome")

@@ -1,14 +1,70 @@
 // MIT License - Copyright (c) 2026 Corey Willis
 using System;
 using System.Runtime.InteropServices;
+using System.Threading;
+using Microsoft.Win32.SafeHandles;
 
 namespace CoCHD
 {
-    /// <summary>Minimal XInput and Sony HID (USB + Bluetooth) controller presence detection.</summary>
+    [Flags]
+    public enum PadButtons
+    {
+        None  = 0,
+        Up    = 1 << 0,
+        Down  = 1 << 1,
+        Left  = 1 << 2,
+        Right = 1 << 3,
+        A     = 1 << 4,
+        B     = 1 << 5,
+        LB    = 1 << 6,
+        RB    = 1 << 7,
+        Start = 1 << 8,
+    }
+
+    public struct PadState
+    {
+        public bool Connected;
+        public string DeviceName;
+        public PadButtons Buttons;
+        public float LX;
+        public float LY;
+    }
+
+    /// <summary>XInput and Sony HID (DS4/DualSense over USB and Bluetooth) detection and polling.</summary>
     public static class Pad
     {
         [StructLayout(LayoutKind.Sequential)]
-        struct XINPUT_STATE { public uint dwPacketNumber; public ushort wButtons; public byte bLeftTrigger, bRightTrigger; public short sThumbLX, sThumbLY, sThumbRX, sThumbRY; }
+        struct XINPUT_STATE
+        {
+            public uint dwPacketNumber;
+            public ushort wButtons;
+            public byte bLeftTrigger, bRightTrigger;
+            public short sThumbLX, sThumbLY, sThumbRX, sThumbRY;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct SP_DEVICE_INTERFACE_DATA
+        {
+            public int cbSize;
+            public Guid InterfaceClassGuid;
+            public int Flags;
+            public IntPtr Reserved;
+        }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)]
+        struct SP_DEVICE_INTERFACE_DETAIL_DATA_A
+        {
+            public int cbSize;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 1024)]
+            public string DevicePath;
+        }
+
+        const int DIGCF_PRESENT = 0x02;
+        const int DIGCF_DEVICEINTERFACE = 0x10;
+        const uint GENERIC_READ = 0x80000000;
+        const uint FILE_SHARE_READ = 1;
+        const uint FILE_SHARE_WRITE = 2;
+        const uint OPEN_EXISTING = 3;
 
         [DllImport("xinput1_4.dll", EntryPoint = "XInputGetState")]
         static extern uint XInputGetState14(uint index, out XINPUT_STATE state);
@@ -16,27 +72,129 @@ namespace CoCHD
         [DllImport("xinput9_1_0.dll", EntryPoint = "XInputGetState")]
         static extern uint XInputGetState91(uint index, out XINPUT_STATE state);
 
+        [DllImport("hid.dll")]
+        static extern void HidD_GetHidGuid(out Guid hidGuid);
+
+        [DllImport("setupapi.dll", CharSet = CharSet.Ansi, SetLastError = true)]
+        static extern IntPtr SetupDiGetClassDevsA(ref Guid classGuid, IntPtr enumerator, IntPtr hwndParent, int flags);
+
+        [DllImport("setupapi.dll", SetLastError = true)]
+        static extern bool SetupDiEnumDeviceInterfaces(IntPtr deviceInfoSet, IntPtr deviceInfoData, ref Guid interfaceClassGuid, uint memberIndex, ref SP_DEVICE_INTERFACE_DATA deviceInterfaceData);
+
+        [DllImport("setupapi.dll", CharSet = CharSet.Ansi, SetLastError = true)]
+        static extern bool SetupDiGetDeviceInterfaceDetailA(IntPtr deviceInfoSet, ref SP_DEVICE_INTERFACE_DATA deviceInterfaceData, ref SP_DEVICE_INTERFACE_DETAIL_DATA_A deviceInterfaceDetailData, int deviceInterfaceDetailDataSize, out int requiredSize, IntPtr deviceInfoData);
+
+        [DllImport("setupapi.dll", SetLastError = true)]
+        static extern bool SetupDiDestroyDeviceInfoList(IntPtr deviceInfoSet);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Ansi, SetLastError = true)]
+        static extern SafeFileHandle CreateFileA(string fileName, uint desiredAccess, uint shareMode, IntPtr securityAttributes, uint creationDisposition, uint flagsAndAttributes, IntPtr templateFile);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool ReadFile(SafeFileHandle handle, byte[] buffer, uint bytesToRead, out uint bytesRead, IntPtr overlapped);
+
+        static readonly object _lock = new object();
+        static Thread _sonyThread;
+        static volatile bool _stop;
+        static volatile bool _started;
+        static bool _sonyConnected;
+        static string _sonyName = "";
+        static PadButtons _sonyButtons;
+        static float _sonyLX, _sonyLY;
+
+        public static void Start()
+        {
+            if (_started) return;
+            _started = true;
+            _stop = false;
+            _sonyThread = new Thread(SonyReaderLoop) { IsBackground = true, Name = "SonyHidReader" };
+            _sonyThread.Start();
+        }
+
+        public static void Stop()
+        {
+            _stop = true;
+            _started = false;
+        }
+
         public static bool AnyXInputConnected()
+        {
+            XINPUT_STATE st;
+            uint slot;
+            return TryPollXInput(out st, out slot);
+        }
+
+        static bool TryPollXInput(out XINPUT_STATE state, out uint slot)
         {
             for (uint i = 0; i < 4; i++)
             {
                 try
                 {
-                    XINPUT_STATE st;
-                    if (XInputGetState14(i, out st) == 0) return true;
+                    if (XInputGetState14(i, out state) == 0) { slot = i; return true; }
                 }
                 catch (DllNotFoundException)
                 {
                     try
                     {
-                        XINPUT_STATE st;
-                        if (XInputGetState91(i, out st) == 0) return true;
+                        if (XInputGetState91(i, out state) == 0) { slot = i; return true; }
                     }
-                    catch (Exception) { return false; }
+                    catch (Exception)
+                    {
+                        state = default(XINPUT_STATE);
+                        slot = 0;
+                        return false;
+                    }
                 }
                 catch (Exception) { }
             }
+            state = default(XINPUT_STATE);
+            slot = 0;
             return false;
+        }
+
+        public static PadState Poll()
+        {
+            if (!_started) Start();
+
+            XINPUT_STATE xi;
+            uint slot;
+            if (TryPollXInput(out xi, out slot))
+            {
+                PadButtons b = PadButtons.None;
+                if ((xi.wButtons & 0x0001) != 0) b |= PadButtons.Up;
+                if ((xi.wButtons & 0x0002) != 0) b |= PadButtons.Down;
+                if ((xi.wButtons & 0x0004) != 0) b |= PadButtons.Left;
+                if ((xi.wButtons & 0x0008) != 0) b |= PadButtons.Right;
+                if ((xi.wButtons & 0x0010) != 0) b |= PadButtons.Start;
+                if ((xi.wButtons & 0x0100) != 0) b |= PadButtons.LB;
+                if ((xi.wButtons & 0x0200) != 0) b |= PadButtons.RB;
+                if ((xi.wButtons & 0x1000) != 0) b |= PadButtons.A;
+                if ((xi.wButtons & 0x2000) != 0) b |= PadButtons.B;
+                return new PadState
+                {
+                    Connected = true,
+                    DeviceName = "Xbox / XInput Controller (Slot " + (slot + 1) + ")",
+                    Buttons = b,
+                    LX = xi.sThumbLX / 32768f,
+                    LY = -xi.sThumbLY / 32768f,
+                };
+            }
+
+            lock (_lock)
+            {
+                if (_sonyConnected)
+                {
+                    return new PadState
+                    {
+                        Connected = true,
+                        DeviceName = _sonyName,
+                        Buttons = _sonyButtons,
+                        LX = _sonyLX,
+                        LY = _sonyLY,
+                    };
+                }
+            }
+            return default(PadState);
         }
 
         // Sony DualShock 4 / DualSense match helper (handles both USB vid_054c and Bluetooth vid&0002054c)
@@ -47,6 +205,163 @@ namespace CoCHD
             if (!low.Contains("054c")) return false;
             return low.Contains("05c4") || low.Contains("09cc") || low.Contains("0ba0") ||
                    low.Contains("0ce6") || low.Contains("0df2");
+        }
+
+        public static bool IsBluetoothPath(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return false;
+            string low = path.ToLowerInvariant();
+            return low.Contains("vid&0002054c") || low.Contains("bth") ||
+                   low.Contains("{00001124-0000-1000-8000-00805f9b34fb}");
+        }
+
+        public static string SonyDeviceName(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return "PlayStation Controller";
+            string low = path.ToLowerInvariant();
+            string conn = IsBluetoothPath(low) ? " (Bluetooth)" : " (USB)";
+            if (low.Contains("0df2")) return "DualSense Edge" + conn;
+            if (low.Contains("0ce6")) return "DualSense" + conn;
+            if (low.Contains("09cc")) return "DualShock 4 v2" + conn;
+            if (low.Contains("05c4")) return "DualShock 4 v1" + conn;
+            if (low.Contains("0ba0")) return "DualShock 4 (Wireless Adapter)";
+            return "PlayStation Controller" + conn;
+        }
+
+        static bool IsDualSensePath(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return false;
+            string low = path.ToLowerInvariant();
+            return low.Contains("0ce6") || low.Contains("0df2");
+        }
+
+        static string FindSonyDevicePath()
+        {
+            IntPtr devs = IntPtr.Zero;
+            try
+            {
+                Guid hidGuid;
+                HidD_GetHidGuid(out hidGuid);
+                devs = SetupDiGetClassDevsA(ref hidGuid, IntPtr.Zero, IntPtr.Zero, DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
+                if (devs == IntPtr.Zero || devs == new IntPtr(-1)) return null;
+
+                var ifdata = new SP_DEVICE_INTERFACE_DATA();
+                ifdata.cbSize = Marshal.SizeOf(typeof(SP_DEVICE_INTERFACE_DATA));
+                for (uint i = 0; SetupDiEnumDeviceInterfaces(devs, IntPtr.Zero, ref hidGuid, i, ref ifdata); i++)
+                {
+                    var detail = new SP_DEVICE_INTERFACE_DETAIL_DATA_A();
+                    detail.cbSize = IntPtr.Size == 8 ? 8 : 5;
+                    int required;
+                    if (!SetupDiGetDeviceInterfaceDetailA(devs, ref ifdata, ref detail, Marshal.SizeOf(typeof(SP_DEVICE_INTERFACE_DETAIL_DATA_A)), out required, IntPtr.Zero))
+                        continue;
+                    if (IsSonyDevicePath(detail.DevicePath))
+                        return detail.DevicePath;
+                }
+            }
+            catch (Exception) { }
+            finally
+            {
+                if (devs != IntPtr.Zero && devs != new IntPtr(-1))
+                    SetupDiDestroyDeviceInfoList(devs);
+            }
+            return null;
+        }
+
+        static void SonyReaderLoop()
+        {
+            var buf = new byte[128];
+            while (!_stop)
+            {
+                string path = FindSonyDevicePath();
+                if (string.IsNullOrEmpty(path))
+                {
+                    lock (_lock) { _sonyConnected = false; _sonyName = ""; _sonyButtons = PadButtons.None; }
+                    Thread.Sleep(1000);
+                    continue;
+                }
+
+                SafeFileHandle handle = null;
+                try
+                {
+                    handle = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero);
+                    if (handle == null || handle.IsInvalid)
+                    {
+                        lock (_lock) { _sonyConnected = false; _sonyName = ""; }
+                        Thread.Sleep(1000);
+                        continue;
+                    }
+
+                    bool isDs = IsDualSensePath(path);
+                    string name = SonyDeviceName(path);
+                    lock (_lock) { _sonyConnected = true; _sonyName = name; }
+
+                    while (!_stop)
+                    {
+                        uint read;
+                        if (!ReadFile(handle, buf, (uint)buf.Length, out read, IntPtr.Zero) || read == 0)
+                            break;
+                        PadButtons buttons;
+                        float lx, ly;
+                        if (ParseSonyReport(buf, (int)read, isDs, out buttons, out lx, out ly))
+                        {
+                            lock (_lock)
+                            {
+                                _sonyButtons = buttons;
+                                _sonyLX = lx;
+                                _sonyLY = ly;
+                            }
+                        }
+                    }
+                }
+                catch (Exception) { }
+                finally
+                {
+                    if (handle != null) handle.Dispose();
+                    lock (_lock) { _sonyConnected = false; _sonyName = ""; _sonyButtons = PadButtons.None; }
+                }
+                Thread.Sleep(500);
+            }
+        }
+
+        static bool ParseSonyReport(byte[] buf, int len, bool isDualSense, out PadButtons buttons, out float lx, out float ly)
+        {
+            buttons = PadButtons.None;
+            lx = 0f;
+            ly = 0f;
+            int off;
+            if (isDualSense)
+            {
+                if (buf[0] == 0x01 && len >= 11) off = 1;
+                else if (buf[0] == 0x31 && len >= 12) off = 2;
+                else return false;
+                lx = (buf[off + 0] - 128) / 128f;
+                ly = (buf[off + 1] - 128) / 128f;
+                buttons = DecodeFaceDpad(buf[off + 7], buf[off + 8]);
+                return true;
+            }
+            if (buf[0] == 0x01 && len >= 10) off = 1;
+            else if (buf[0] == 0x11 && len >= 12) off = 3;
+            else return false;
+            lx = (buf[off + 0] - 128) / 128f;
+            ly = (buf[off + 1] - 128) / 128f;
+            buttons = DecodeFaceDpad(buf[off + 4], buf[off + 5]);
+            return true;
+        }
+
+        static PadButtons DecodeFaceDpad(byte b0, byte b1)
+        {
+            PadButtons b = PadButtons.None;
+            int hat = b0 & 0x0F;
+            if (hat == 0 || hat == 1 || hat == 7) b |= PadButtons.Up;
+            if (hat == 3 || hat == 4 || hat == 5) b |= PadButtons.Down;
+            if (hat == 5 || hat == 6 || hat == 7) b |= PadButtons.Left;
+            if (hat == 1 || hat == 2 || hat == 3) b |= PadButtons.Right;
+            if ((b0 & 0x20) != 0) b |= PadButtons.A;      // Cross
+            if ((b0 & 0x40) != 0) b |= PadButtons.B;      // Circle
+            if ((b1 & 0x01) != 0) b |= PadButtons.LB;     // L1
+            if ((b1 & 0x02) != 0) b |= PadButtons.RB;     // R1
+            if ((b1 & 0x20) != 0) b |= PadButtons.Start;  // Options
+            return b;
         }
     }
 }

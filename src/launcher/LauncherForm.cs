@@ -21,6 +21,14 @@ namespace CoCHD
         readonly List<NavItem> _navItems = new List<NavItem>();
         readonly Panel _host;
         readonly Label _lblStatus;
+        readonly Panel _padBanner;
+        readonly Label _padLabel;
+        readonly System.Windows.Forms.Timer _padTimer;
+        PadButtons _prevPadButtons;
+        PadButtons _repeatDir;
+        long _repeatAtMs;
+        bool _padWasConnected;
+        string _padLastName = "";
         bool _dirty;
 
         public LauncherForm(string gameDir, string snapshotDir)
@@ -151,7 +159,39 @@ namespace CoCHD
             body.Controls.Add(_host);
             body.Controls.Add(nav);
 
+            _padBanner = new Panel
+            {
+                Dock = DockStyle.Bottom,
+                Height = Theme.S(34),
+                BackColor = Theme.CardLit,
+                Padding = new Padding(pad, 0, pad, 0),
+                Visible = false,
+            };
+            var padIcon = new Label
+            {
+                Text = Theme.GlyphGamepad,
+                Font = Theme.Icon16,
+                ForeColor = Theme.Accent,
+                BackColor = Color.Transparent,
+                Dock = DockStyle.Left,
+                Width = Theme.S(28),
+                TextAlign = ContentAlignment.MiddleCenter,
+            };
+            _padLabel = new Label
+            {
+                Text = "",
+                Font = Theme.Caption,
+                ForeColor = Theme.Text,
+                BackColor = Color.Transparent,
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleLeft,
+                UseMnemonic = false,
+            };
+            _padBanner.Controls.Add(_padLabel);
+            _padBanner.Controls.Add(padIcon);
+
             Controls.Add(body);
+            Controls.Add(_padBanner);
             Controls.Add(bottom);
             Controls.Add(topBar);
 
@@ -176,14 +216,124 @@ namespace CoCHD
             BuildSimpleSwitch();
             ShowPage(0);
 
+            _padTimer = new System.Windows.Forms.Timer { Interval = 33 };
+            _padTimer.Tick += OnPadTick;
+
             Shown += (s, e) =>
             {
                 if (!string.IsNullOrEmpty(_snapshotDir))
                 {
                     CaptureAllSnapshots(_snapshotDir);
                     Close();
+                    return;
                 }
+                Pad.Start();
+                _padTimer.Start();
             };
+            FormClosing += (s, e) =>
+            {
+                _padTimer.Stop();
+                Pad.Stop();
+            };
+        }
+
+        void OnPadTick(object sender, EventArgs e)
+        {
+            PadState st = Pad.Poll();
+            if (st.Connected != _padWasConnected || (st.Connected && st.DeviceName != _padLastName))
+            {
+                _padWasConnected = st.Connected;
+                _padLastName = st.DeviceName ?? "";
+                if (st.Connected)
+                {
+                    _padLabel.Text = "Controller detected: " + _padLastName + "  (LB/RB tabs, D-pad/Stick move, A select, B back, Start play)";
+                    _padBanner.Visible = true;
+                }
+                else
+                {
+                    _padBanner.Visible = false;
+                }
+            }
+            if (!st.Connected || !ContainsFocus)
+            {
+                _prevPadButtons = st.Buttons;
+                _repeatDir = PadButtons.None;
+                return;
+            }
+
+            PadButtons cur = st.Buttons;
+            if (st.LY < -0.45f) cur |= PadButtons.Up;
+            else if (st.LY > 0.45f) cur |= PadButtons.Down;
+            if (st.LX < -0.45f) cur |= PadButtons.Left;
+            else if (st.LX > 0.45f) cur |= PadButtons.Right;
+
+            PadButtons pressed = cur & ~_prevPadButtons;
+            _prevPadButtons = cur;
+
+            long now = Environment.TickCount;
+            PadButtons dir = cur & (PadButtons.Up | PadButtons.Down | PadButtons.Left | PadButtons.Right);
+            PadButtons navPress = pressed & (PadButtons.Up | PadButtons.Down | PadButtons.Left | PadButtons.Right);
+            if (navPress != PadButtons.None)
+            {
+                _repeatDir = navPress;
+                _repeatAtMs = now + 380;
+            }
+            else if (dir != PadButtons.None && (dir & _repeatDir) != PadButtons.None && now >= _repeatAtMs)
+            {
+                navPress = _repeatDir;
+                _repeatAtMs = now + 140;
+            }
+            else if (dir == PadButtons.None)
+            {
+                _repeatDir = PadButtons.None;
+            }
+
+            if ((pressed & PadButtons.LB) != 0)
+            {
+                ShowPage((page - 1 + _pages.Count) % _pages.Count);
+                return;
+            }
+            if ((pressed & PadButtons.RB) != 0)
+            {
+                ShowPage((page + 1) % _pages.Count);
+                return;
+            }
+            if ((pressed & PadButtons.Start) != 0)
+            {
+                LaunchGame();
+                return;
+            }
+            if ((navPress & (PadButtons.Down | PadButtons.Right)) != 0)
+            {
+                SelectNextControl(ActiveControl, true, true, true, true);
+                return;
+            }
+            if ((navPress & (PadButtons.Up | PadButtons.Left)) != 0)
+            {
+                SelectNextControl(ActiveControl, false, true, true, true);
+                return;
+            }
+            if ((pressed & PadButtons.A) != 0)
+            {
+                Control ac = ActiveControl;
+                if (ac is Button) ((Button)ac).PerformClick();
+                else if (ac is ToggleSwitch) ((ToggleSwitch)ac).Checked = !((ToggleSwitch)ac).Checked;
+                else if (ac is ComboBox) ((ComboBox)ac).DroppedDown = !((ComboBox)ac).DroppedDown;
+                else if (ac is NavItem)
+                {
+                    int idx = _navItems.IndexOf((NavItem)ac);
+                    if (idx >= 0) ShowPage(idx);
+                }
+                return;
+            }
+            if ((pressed & PadButtons.B) != 0)
+            {
+                Control ac = ActiveControl;
+                if (ac is ComboBox && ((ComboBox)ac).DroppedDown)
+                    ((ComboBox)ac).DroppedDown = false;
+                else if (page >= 0 && page < _navItems.Count)
+                    _navItems[page].Focus();
+            }
         }
 
         void MarkDirty()

@@ -23,23 +23,61 @@ static HMODULE self_module;
 static struct {
     int fps;
     int pad;
+    int pad_rumble;
+    int pad_invert_y;
+    int pad_analog_lean;
+    double pad_look_speed;
+    double rumble_strength;
+    double deadzone;
+    double curve;
     int loading_time;
     int lamp_glow;
     int skip_videos;
-} cfg = { 60, 1, 0, 1, 3 };
+    int allow_legal_skip;
+    int save_time_24h;
+    int save_notice_placement;
+    int xbox_lighting;
+    int character_lighting;
+    unsigned int character_specular;
+    int xbox_brightness;
+    int film_grain;
+    int pillarbox_videos;
+    int resolution;
+    int mode;
+    int vsync;
+    int anisotropy;
+    double fov_scale;
+    double cursor_scale;
+    int mouse_mode;
+    int frame_independent;
+    double mouse_sens;
+    int headphones;
+    int surround;
+    int czech_dub;
+} cfg = { 60, 1, 1, 0, 0, 2.0, 1.0, 0.15, 1.0, 0, 1, 3, 1, 1, 1, 0, 0, 100, 0, 1, 1, 0, 0, 1, 16, 1.0, 0.0, 1, 1, 2.0, 0, 0, 0 };
 
 static int pad_index = -1;
+static HMODULE xinput_module;
 typedef DWORD (WINAPI *XInputGetState_t)(DWORD, XINPUT_STATE *);
 static XInputGetState_t dyn_xinput_get;
 
 static DWORD sony_pad_poll(XINPUT_STATE *state);
 
+static HMODULE load_xinput_module(void)
+{
+    if (!xinput_module) {
+        xinput_module = GetModuleHandleA("xinput1_4.dll");
+        if (!xinput_module) xinput_module = GetModuleHandleA("xinput1_3.dll");
+        if (!xinput_module) xinput_module = LoadLibraryA("xinput1_3.dll");
+        if (!xinput_module) xinput_module = LoadLibraryA("xinput9_1_0.dll");
+    }
+    return xinput_module;
+}
+
 static DWORD pad_get(DWORD idx, XINPUT_STATE *state)
 {
     if (!dyn_xinput_get) {
-        HMODULE xi = GetModuleHandleA("xinput1_4.dll");
-        if (!xi) xi = GetModuleHandleA("xinput1_3.dll");
-        if (!xi) xi = LoadLibraryA("xinput1_3.dll");
+        HMODULE xi = load_xinput_module();
         if (xi) dyn_xinput_get = (XInputGetState_t)GetProcAddress(xi, "XInputGetState");
     }
     DWORD res = dyn_xinput_get ? dyn_xinput_get(idx, state) : ERROR_DEVICE_NOT_CONNECTED;
@@ -82,6 +120,16 @@ static BOOL xml_root_is(const char *data, DWORD size, const char *root)
     return FALSE;
 }
 
+static double ini_double(const char *section, const char *key, double def)
+{
+    char buf[64];
+    if (!GetPrivateProfileStringA(section, key, "", buf, (DWORD)sizeof(buf), ini_path) || !buf[0])
+        return def;
+    char *end = NULL;
+    double v = strtod(buf, &end);
+    return (end && end != buf) ? v : def;
+}
+
 static void init_paths(HMODULE mod)
 {
     char dir[MAX_PATH];
@@ -104,11 +152,49 @@ static void init_paths(HMODULE mod)
     snprintf(mods_dir, sizeof(mods_dir), "%s\\mods", root);
 
     log_enabled = GetPrivateProfileIntA("Debug", "Log", 0, ini_path) != 0;
+    cfg.resolution = GetPrivateProfileIntA("Display", "Resolution", 0, ini_path);
+    cfg.mode = GetPrivateProfileIntA("Display", "Mode", 0, ini_path);
+    cfg.vsync = GetPrivateProfileIntA("Display", "VSync", 1, ini_path) != 0;
     cfg.fps = GetPrivateProfileIntA("Display", "FPSLimit", 60, ini_path);
-    cfg.pad = GetPrivateProfileIntA("Pad", "Enabled", 1, ini_path);
-    cfg.loading_time = GetPrivateProfileIntA("Game", "LoadingScreenTime", 0, ini_path);
+    cfg.anisotropy = GetPrivateProfileIntA("Display", "Anisotropy", 16, ini_path);
+    cfg.film_grain = GetPrivateProfileIntA("Display", "FilmGrain", 1, ini_path) != 0;
+    cfg.pillarbox_videos = GetPrivateProfileIntA("Display", "PillarboxVideos", 1, ini_path) != 0;
+
     cfg.lamp_glow = GetPrivateProfileIntA("Enhancements", "LampGlow", 1, ini_path) != 0;
+    cfg.xbox_lighting = GetPrivateProfileIntA("Enhancements", "Lighting", 0, ini_path) != 0;
+    cfg.character_lighting = GetPrivateProfileIntA("Enhancements", "CharacterLighting", 0, ini_path);
+    {
+        int spec = GetPrivateProfileIntA("Enhancements", "CharacterSpecular", 100, ini_path);
+        cfg.character_specular = (unsigned int)(spec < 0 ? 0 : (spec > 100 ? 100 : spec));
+    }
+    cfg.xbox_brightness = GetPrivateProfileIntA("Enhancements", "Brightness", 0, ini_path) != 0;
+    cfg.fov_scale = ini_double("Enhancements", "FovScale", 1.0);
+    cfg.cursor_scale = ini_double("Enhancements", "CursorScale", 0.0);
+
+    cfg.mouse_mode = GetPrivateProfileIntA("Mouse", "Mode", 1, ini_path);
+    cfg.frame_independent = GetPrivateProfileIntA("Mouse", "FrameIndependent", 1, ini_path) != 0;
+    cfg.mouse_sens = ini_double("Mouse", "Sens", 2.0);
+
+    cfg.pad = GetPrivateProfileIntA("Pad", "Enabled", 1, ini_path) != 0;
+    cfg.pad_rumble = GetPrivateProfileIntA("Pad", "Rumble", 1, ini_path) != 0;
+    cfg.pad_invert_y = GetPrivateProfileIntA("Pad", "InvertY", 0, ini_path) != 0;
+    cfg.pad_analog_lean = GetPrivateProfileIntA("Pad", "AnalogLean", 0, ini_path) != 0;
+    cfg.pad_look_speed = ini_double("Pad", "LookSpeed", 200.0);
+    cfg.rumble_strength = ini_double("Pad", "RumbleStrength", 1.0);
+    if (cfg.rumble_strength < 0.0) cfg.rumble_strength = 0.0;
+    if (cfg.rumble_strength > 2.0) cfg.rumble_strength = 2.0;
+    cfg.deadzone = ini_double("Pad", "Deadzone", 0.15);
+    cfg.curve = ini_double("Pad", "Curve", 1.0);
+
+    cfg.save_time_24h = GetPrivateProfileIntA("Game", "SaveTime24h", 1, ini_path) != 0;
+    cfg.allow_legal_skip = GetPrivateProfileIntA("Game", "AllowLegalSkip", 1, ini_path) != 0;
     cfg.skip_videos = GetPrivateProfileIntA("Game", "SkipVideos", 3, ini_path);
+    cfg.loading_time = GetPrivateProfileIntA("Game", "LoadingScreenTime", 0, ini_path);
+    cfg.save_notice_placement = GetPrivateProfileIntA("Game", "SaveNoticePlacement", 1, ini_path);
+
+    cfg.headphones = GetPrivateProfileIntA("Audio", "Headphones", 0, ini_path) != 0;
+    cfg.surround = GetPrivateProfileIntA("Audio", "Surround", 0, ini_path) != 0;
+    cfg.czech_dub = GetPrivateProfileIntA("Audio", "CzechDub", 0, ini_path) != 0;
 }
 
 static void logm(const char *fmt, ...)
@@ -280,6 +366,80 @@ static DWORD ui_stream0_stride;
 static IDirect3DBaseTexture9 *ui_texture0;
 #include "lamp_glow.h"
 #include "sony_pad.h"
+#include "pad_rumble.h"
+#include "xbox_lighting.h"
+
+typedef int (WINAPI *GetTimeFormatA_t)(LCID, DWORD, const SYSTEMTIME *, LPCSTR, LPSTR, int);
+static GetTimeFormatA_t real_get_time_format_a;
+
+static int WINAPI Hook_GetTimeFormatA(LCID locale, DWORD flags, const SYSTEMTIME *st,
+                                      LPCSTR fmt, LPSTR out, int cch)
+{
+    if (!real_get_time_format_a)
+        return 0;
+    if (cfg.save_time_24h && !fmt && flags == 0)
+        return real_get_time_format_a(locale, 0, st, "HH:mm:ss", out, cch);
+    return real_get_time_format_a(locale, flags, st, fmt, out, cch);
+}
+
+static void patch_save_time_24h(void)
+{
+    if (!cfg.save_time_24h)
+        return;
+    real_get_time_format_a = (GetTimeFormatA_t)patch_iat("kernel32.dll", "GetTimeFormatA", Hook_GetTimeFormatA);
+    if (real_get_time_format_a)
+        logm("save_time_24h: hooked GetTimeFormatA");
+}
+
+typedef IDirect3D9 *(WINAPI *Direct3DCreate9_t)(UINT);
+typedef HRESULT (STDMETHODCALLTYPE *CreateDevice_t)(
+    IDirect3D9 *, UINT, D3DDEVTYPE, HWND, DWORD, D3DPRESENT_PARAMETERS *, IDirect3DDevice9 **);
+static Direct3DCreate9_t real_d3d_create9;
+static CreateDevice_t real_create_device;
+
+static HRESULT STDMETHODCALLTYPE Hook_CreateDevice(
+    IDirect3D9 *d3d, UINT adapter, D3DDEVTYPE devtype, HWND hwnd,
+    DWORD flags, D3DPRESENT_PARAMETERS *pp, IDirect3DDevice9 **out_dev)
+{
+    if (pp) {
+        if (!cfg.vsync)
+            pp->PresentationInterval = D3DPRESENT_INTERVAL_IMMEDIATE;
+        if (cfg.mode == 2)
+            pp->Windowed = TRUE;
+    }
+    HRESULT hr = real_create_device(d3d, adapter, devtype, hwnd, flags, pp, out_dev);
+    if (SUCCEEDED(hr) && out_dev && *out_dev) {
+        if (cfg.xbox_lighting || cfg.character_lighting > 0)
+            lighting_install(*out_dev);
+        logm("d3d9: CreateDevice hooked (vsync=%d, mode=%d, xbox_lighting=%d, char_lighting=%d, spec=%u)",
+             cfg.vsync, cfg.mode, cfg.xbox_lighting, cfg.character_lighting, cfg.character_specular);
+    }
+    return hr;
+}
+
+static IDirect3D9 *WINAPI Hook_Direct3DCreate9(UINT sdk_version)
+{
+    IDirect3D9 *d3d = real_d3d_create9 ? real_d3d_create9(sdk_version) : NULL;
+    if (d3d && !real_create_device)
+        real_create_device = (CreateDevice_t)patch_vtable(d3d, 16, Hook_CreateDevice);
+    return d3d;
+}
+
+static void patch_d3d9_hooks(void)
+{
+    real_d3d_create9 = (Direct3DCreate9_t)patch_iat("d3d9.dll", "Direct3DCreate9", Hook_Direct3DCreate9);
+    if (real_d3d_create9)
+        logm("d3d9: hooked Direct3DCreate9");
+}
+
+static void signal_loaded_event(const char *what)
+{
+    char name[96];
+    snprintf(name, sizeof(name), "Local\\CoCHD.%s.%lu", what, (unsigned long)GetCurrentProcessId());
+    HANDLE ev = CreateEventA(NULL, TRUE, TRUE, name);
+    if (ev)
+        SetEvent(ev);
+}
 
 static void patch_skip_videos(void)
 {
@@ -307,14 +467,22 @@ static void install_all_hooks(void)
     init_cheats();
     patch_loading_screens();
     init_script_fixes();
+    patch_save_time_24h();
+    patch_d3d9_hooks();
     if (cfg.lamp_glow)
         patch_lamp_glow();
     if (cfg.pad) {
         pad_index = 0;
         sony_pad_init();
+        if (cfg.pad_rumble) {
+            HMODULE xi = load_xinput_module();
+            if (xi)
+                rumble_install(xi);
+        }
     }
     mp_start();
     patch_skip_videos();
+    signal_loaded_event("loaded");
     logm("CoCHD clean-room ASI initialization complete");
 }
 

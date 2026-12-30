@@ -13,11 +13,23 @@ namespace CoCHD
     {
         const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\DCotELauncher";
         const string ManifestName = "installed-files.txt";
+        const string ShortcutName = "Dark Corners of the Earth Launcher.lnk";
+        const string StartMenuFolder = "DCoTE Launcher";
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         static extern bool DeleteFileW(string path);
 
-        public static void Install(string gameDir, Action<string> progress = null)
+        public static bool IsInstalled(string gameDir)
+        {
+            if (string.IsNullOrEmpty(gameDir)) return false;
+            try
+            {
+                return File.Exists(Path.Combine(gameDir, Game.PatchDir, ManifestName));
+            }
+            catch (Exception) { return false; }
+        }
+
+        public static void Install(string gameDir, Action<string> progress = null, bool desktopShortcut = false, bool startMenu = false)
         {
             if (string.IsNullOrEmpty(gameDir) || !Game.IsGameDir(gameDir))
                 throw new InvalidOperationException("Select a valid Call of Cthulhu: Dark Corners of the Earth folder.");
@@ -33,14 +45,15 @@ namespace CoCHD
                 string rel = resName.Substring("payload/".Length).Replace('/', Path.DirectorySeparatorChar);
                 if (string.IsNullOrEmpty(rel)) continue;
 
-                // Keep user's existing CoCHD.ini if already present
                 string dest = Path.GetFullPath(Path.Combine(root, rel));
                 if (!dest.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException("Refusing to write outside the game directory: " + rel);
 
+                // Keep user's existing CoCHD.ini if already present
                 if (rel.Equals(PatchSettings.CocHdIni, StringComparison.OrdinalIgnoreCase) && File.Exists(dest))
                 {
                     installed.Add(rel);
+                    if (progress != null) progress("Kept existing " + rel);
                     continue;
                 }
 
@@ -57,7 +70,7 @@ namespace CoCHD
                 // Clear Zone.Identifier on files extracted from our own embedded resources
                 try { DeleteFileW(dest + ":Zone.Identifier"); } catch (Exception) { }
                 installed.Add(rel);
-                if (progress != null) progress(rel);
+                if (progress != null) progress("Installed " + rel);
             }
 
             string patchDir = Path.Combine(root, Game.PatchDir);
@@ -73,6 +86,24 @@ namespace CoCHD
                     File.Copy(current, selfCopy, true);
             }
             catch (Exception) { }
+
+            string launcherExe = Path.Combine(root, "Engine", "DCotELauncher.exe");
+            if (desktopShortcut && File.Exists(launcherExe))
+            {
+                string lnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), ShortcutName);
+                CreateShortcut(lnk, launcherExe, Path.GetDirectoryName(launcherExe), "Dark Corners of the Earth Launcher");
+                if (progress != null) progress("Created Desktop shortcut");
+            }
+            if (startMenu && File.Exists(launcherExe))
+            {
+                string smDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), StartMenuFolder);
+                Directory.CreateDirectory(smDir);
+                CreateShortcut(Path.Combine(smDir, ShortcutName), launcherExe, Path.GetDirectoryName(launcherExe), "Dark Corners of the Earth Launcher");
+                string uninst = Path.Combine(patchDir, Game.SetupFileName);
+                if (File.Exists(uninst))
+                    CreateShortcut(Path.Combine(smDir, "Uninstall DCoTE Launcher.lnk"), uninst, patchDir, "Uninstall DCoTE Launcher", "/uninstall /dir=\"" + root + "\"");
+                if (progress != null) progress("Created Start menu entries");
+            }
 
             WriteUninstallEntry(root);
         }
@@ -93,7 +124,7 @@ namespace CoCHD
                     try
                     {
                         if (File.Exists(target)) File.Delete(target);
-                        if (progress != null) progress(rel.Trim());
+                        if (progress != null) progress("Removed " + rel.Trim());
                     }
                     catch (Exception) { }
                 }
@@ -101,7 +132,32 @@ namespace CoCHD
             }
             try
             {
+                string desktopLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), ShortcutName);
+                if (File.Exists(desktopLnk)) File.Delete(desktopLnk);
+                string smDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), StartMenuFolder);
+                if (Directory.Exists(smDir)) Directory.Delete(smDir, true);
+            }
+            catch (Exception) { }
+            try
+            {
                 Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, false);
+            }
+            catch (Exception) { }
+        }
+
+        static void CreateShortcut(string lnkPath, string targetPath, string workDir, string description, string arguments = "")
+        {
+            try
+            {
+                Type shellType = Type.GetTypeFromProgID("WScript.Shell");
+                if (shellType == null) return;
+                dynamic shell = Activator.CreateInstance(shellType);
+                dynamic shortcut = shell.CreateShortcut(lnkPath);
+                shortcut.TargetPath = targetPath;
+                shortcut.WorkingDirectory = workDir;
+                shortcut.Description = description;
+                shortcut.Arguments = arguments ?? "";
+                shortcut.Save();
             }
             catch (Exception) { }
         }

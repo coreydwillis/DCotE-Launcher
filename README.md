@@ -44,8 +44,8 @@ Cross-platform launcher, mod pack manager, and **PsyNet online multiplayer** for
 
 Grab the latest build from **[Releases](https://github.com/coreydwillis/DCotE-Launcher/releases/latest)** and supply your own legal copy of *Call of Cthulhu: Dark Corners of the Earth* (no game files are included):
 
-- **macOS (Apple silicon):** `DCoTE_Launcher_<version>_macOS.dmg` — uses [DCotE-Recomp](https://github.com/coreydwillis/DCotE-Recomp)
-- **Linux:** `DCoTE_Launcher_<version>_Linux.tar.xz` — uses [DCotE-Recomp](https://github.com/coreydwillis/DCotE-Recomp) with SDL 3 + DXVK
+- **macOS (Apple silicon):** `DCoTE_Launcher_<version>_macOS.dmg` (uses [DCotE-Recomp](https://github.com/coreydwillis/DCotE-Recomp))
+- **Linux:** `DCoTE_Launcher_<version>_Linux.tar.xz` (uses [DCotE-Recomp](https://github.com/coreydwillis/DCotE-Recomp) with SDL 3 + DXVK)
 - **SteamOS / Bazzite:** `DCoTE_Launcher_<version>_SteamOS_Bazzite.flatpak`
 - **Windows:** Clean-room MIT rewrite of the remaining Windows game hook/setup/shell files is tracked in **[`#1`](https://github.com/coreydwillis/DCotE-Launcher/issues/1)**.
 
@@ -59,9 +59,9 @@ Grab the latest build from **[Releases](https://github.com/coreydwillis/DCotE-La
 
 ## Related Projects
 
-- **[DCotE-Recomp](https://github.com/coreydwillis/DCotE-Recomp)** — native macOS (Metal) & Linux (SDL 3 / DXVK) game runtime bundled by this launcher
-- **[DCoTE-mods](https://github.com/coreydwillis/DCoTE-mods)** — DCoTE Mod Studio editor and `dcotemod` CLI
-- **[psynet-server](https://github.com/coreydwillis/psynet-server)** — shared lobby directory and UDP relay server for online multiplayer
+- **[DCotE-Recomp](https://github.com/coreydwillis/DCotE-Recomp)**: native macOS (Metal) & Linux (SDL 3 / DXVK) game runtime bundled by this launcher
+- **[DCoTE-mods](https://github.com/coreydwillis/DCoTE-mods)**: DCoTE Mod Studio editor and `dcotemod` CLI
+- **[psynet-server](https://github.com/coreydwillis/psynet-server)**: shared lobby directory and UDP relay server for online multiplayer
 
 ---
 

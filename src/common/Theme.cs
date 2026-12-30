@@ -2,6 +2,7 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Text;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
@@ -9,6 +10,7 @@ namespace CoCHD
 {
     public static class Theme
     {
+        public static bool Dark { get; private set; }
         public static bool HighContrast { get; set; }
         public static bool FocusVisible { get; set; }
         public static event Action Changed;
@@ -16,29 +18,45 @@ namespace CoCHD
         public static float Scale = 1f;
         public static int OverlayRadius { get { return S(8); } }
 
-        // Dark palette defaults
-        public static Color Window = Hex(0x141518);
-        public static Color CardLit = Hex(0x1F2127);
-        public static Color Control = Hex(0x282B33);
-        public static Color ControlStroke = Hex(0x3B404C);
-        public static Color StrongStroke = Hex(0x555C6C);
-        public static Color SwitchOff = Hex(0x343844);
-        public static Color Accent = Hex(0x4C8DFF);
-        public static Color OnAccent = Color.White;
-        public static Color Text = Hex(0xF0F2F5);
-        public static Color TextSecondary = Hex(0xA6AEBD);
-        public static Color TextDisabled = Hex(0x6C7380);
-        public static Color Good = Hex(0x3FB950);
-        public static Color Warn = Hex(0xD29922);
-        public static Color Bad = Hex(0xF85149);
+        // Active palette (defaults to Dark matching the polished launcher theme)
+        public static Color Window = Hex(0x1B1B1E);
+        public static Color CardLit = Hex(0x252529);
+        public static Color Control = Hex(0x2E2E34);
+        public static Color ControlStroke = Hex(0x3F3F47);
+        public static Color StrongStroke = Hex(0x63636E);
+        public static Color SwitchOff = Hex(0x383840);
+        public static Color Accent = Hex(0xDF52E8);
+        public static Color AccentHover = Hex(0xEA72F2);
+        public static Color OnAccent = Hex(0x140A16);
+        public static Color Text = Hex(0xF5F5F7);
+        public static Color TextSecondary = Hex(0xB4B4BC);
+        public static Color TextDisabled = Hex(0x6E6E78);
+        public static Color Good = Hex(0x4ADE80);
+        public static Color GoodBg = Hex(0x3B3E1D);
+        public static Color GoodBorder = Hex(0x5B602C);
+        public static Color Warn = Hex(0xFBBF24);
+        public static Color WarnBg = Hex(0x3A2F14);
+        public static Color WarnBorder = Hex(0x6B541F);
+        public static Color Bad = Hex(0xF87171);
+        public static Color BadBg = Hex(0x3D1D20);
+        public static Color BadBorder = Hex(0x6E3238);
+        public static Color HeroStart = Hex(0x2C1333);
+        public static Color HeroEnd = Hex(0x0B0B0D);
+        public static Color HeroBorder = Hex(0x3A2342);
+        public static Color HeroKicker = Hex(0xDFC4E8);
+        public static Color HeroMeta = Hex(0xC9B8CF);
 
-        public static Font Title = new Font("Segoe UI", 18f, FontStyle.Bold);
-        public static Font Subtitle = new Font("Segoe UI", 12f, FontStyle.Bold);
-        public static Font BodyStrong = new Font("Segoe UI", 9.5f, FontStyle.Bold);
-        public static Font Body = new Font("Segoe UI", 9.5f, FontStyle.Regular);
-        public static Font Caption = new Font("Segoe UI", 8.25f, FontStyle.Regular);
-        public static Font Icons = new Font("Segoe MDL2 Assets", 11f, FontStyle.Regular);
-        public static Font Icon16 = new Font("Segoe MDL2 Assets", 12f, FontStyle.Regular);
+        public static Font HeroKickerFont = new Font("Segoe UI", 10f, FontStyle.Bold, GraphicsUnit.Pixel);
+        public static Font HeroTitleFont = new Font("Segoe UI", 28f, FontStyle.Bold, GraphicsUnit.Pixel);
+        public static Font HeroSubFont = new Font("Segoe UI", 13f, FontStyle.Regular, GraphicsUnit.Pixel);
+        public static Font Title = new Font("Segoe UI", 22f, FontStyle.Bold, GraphicsUnit.Pixel);
+        public static Font Subtitle = new Font("Segoe UI", 15f, FontStyle.Bold, GraphicsUnit.Pixel);
+        public static Font BodyStrong = new Font("Segoe UI", 13f, FontStyle.Bold, GraphicsUnit.Pixel);
+        public static Font Body = new Font("Segoe UI", 13f, FontStyle.Regular, GraphicsUnit.Pixel);
+        public static Font Caption = new Font("Segoe UI", 11.5f, FontStyle.Regular, GraphicsUnit.Pixel);
+        public static Font Mono = new Font("Consolas", 11.5f, FontStyle.Regular, GraphicsUnit.Pixel);
+        public static Font Icons = new Font("Segoe MDL2 Assets", 14f, FontStyle.Regular, GraphicsUnit.Pixel);
+        public static Font Icon16 = new Font("Segoe MDL2 Assets", 16f, FontStyle.Regular, GraphicsUnit.Pixel);
 
         // Segoe MDL2 Assets glyph strings
         public const string GlyphBright = "\uE706";
@@ -68,6 +86,116 @@ namespace CoCHD
         public const string GlyphSwap = "\uE8AB";
         public const string GlyphUp = "\uE74A";
         public const string GlyphWarning = "\uE7BA";
+
+        static Theme()
+        {
+            Dark = true;
+            RebuildFonts();
+        }
+
+        public static void SetDark(bool dark)
+        {
+            Dark = dark;
+            if (dark)
+            {
+                Window = Hex(0x1B1B1E);
+                CardLit = Hex(0x252529);
+                Control = Hex(0x2E2E34);
+                ControlStroke = Hex(0x3F3F47);
+                StrongStroke = Hex(0x63636E);
+                SwitchOff = Hex(0x383840);
+                Accent = Hex(0xDF52E8);
+                AccentHover = Hex(0xEA72F2);
+                OnAccent = Hex(0x140A16);
+                Text = Hex(0xF5F5F7);
+                TextSecondary = Hex(0xB4B4BC);
+                TextDisabled = Hex(0x6E6E78);
+                Good = Hex(0x4ADE80);
+                GoodBg = Hex(0x3B3E1D);
+                GoodBorder = Hex(0x5B602C);
+                Warn = Hex(0xFBBF24);
+                WarnBg = Hex(0x3A2F14);
+                WarnBorder = Hex(0x6B541F);
+                Bad = Hex(0xF87171);
+                BadBg = Hex(0x3D1D20);
+                BadBorder = Hex(0x6E3238);
+                HeroStart = Hex(0x2C1333);
+                HeroEnd = Hex(0x0B0B0D);
+                HeroBorder = Hex(0x3A2342);
+                HeroKicker = Hex(0xDFC4E8);
+                HeroMeta = Hex(0xC9B8CF);
+            }
+            else
+            {
+                Window = Hex(0xF3F3F5);
+                CardLit = Hex(0xFFFFFF);
+                Control = Hex(0xFFFFFF);
+                ControlStroke = Hex(0xD4D4DC);
+                StrongStroke = Hex(0xA6A6B2);
+                SwitchOff = Hex(0xD4D4DC);
+                Accent = Hex(0xA62BB0);
+                AccentHover = Hex(0xBA3CC4);
+                OnAccent = Color.White;
+                Text = Hex(0x1C1C20);
+                TextSecondary = Hex(0x595966);
+                TextDisabled = Hex(0x9898A4);
+                Good = Hex(0x15803D);
+                GoodBg = Hex(0xE8F5E9);
+                GoodBorder = Hex(0xA5D6A7);
+                Warn = Hex(0xB45309);
+                WarnBg = Hex(0xFEF3C7);
+                WarnBorder = Hex(0xFCD34D);
+                Bad = Hex(0xB91C1C);
+                BadBg = Hex(0xFEE2E2);
+                BadBorder = Hex(0xFCA5A5);
+                HeroStart = Hex(0x4A1E56);
+                HeroEnd = Hex(0x1A1021);
+                HeroBorder = Hex(0x5C2C6B);
+                HeroKicker = Hex(0xEEDBF4);
+                HeroMeta = Hex(0xDCC7E3);
+            }
+            RaiseChanged();
+        }
+
+        public static void ScaleToDpi(Control root = null)
+        {
+            float dpi = 96f;
+            try
+            {
+                if (root != null)
+                {
+                    using (var g = root.CreateGraphics()) dpi = g.DpiX;
+                }
+                else
+                {
+                    using (var g = Graphics.FromHwnd(IntPtr.Zero)) dpi = g.DpiX;
+                }
+            }
+            catch (Exception) { }
+            Scale = Math.Max(1f, Math.Min(2.5f, dpi / 96f));
+            RebuildFonts();
+        }
+
+        static void RebuildFonts()
+        {
+            HeroKickerFont = MakeFont("Segoe UI", 11.5f, FontStyle.Regular);
+            HeroTitleFont = MakeFont("Segoe UI", 28f, FontStyle.Bold);
+            HeroSubFont = MakeFont("Segoe UI", 13.5f, FontStyle.Regular);
+            Title = MakeFont("Segoe UI", 22f, FontStyle.Bold);
+            Subtitle = MakeFont("Segoe UI", 14.5f, FontStyle.Bold);
+            BodyStrong = MakeFont("Segoe UI", 13.5f, FontStyle.Bold);
+            Body = MakeFont("Segoe UI", 13.5f, FontStyle.Regular);
+            Caption = MakeFont("Segoe UI", 12f, FontStyle.Regular);
+            Mono = MakeFont("Consolas", 12f, FontStyle.Regular);
+            Icons = MakeFont("Segoe MDL2 Assets", 14f, FontStyle.Regular);
+            Icon16 = MakeFont("Segoe MDL2 Assets", 16f, FontStyle.Regular);
+        }
+
+        static Font MakeFont(string family, float px, FontStyle style)
+        {
+            // Pixel units prevent Windows from double-scaling fonts on top of Theme.Scale
+            return new Font(family, px * Scale, style, GraphicsUnit.Pixel);
+        }
 
         public static void RaiseChanged()
         {
@@ -143,7 +271,7 @@ namespace CoCHD
             {
                 Text = glyph ?? "",
                 AutoSize = true,
-                Font = new Font("Segoe MDL2 Assets", size, FontStyle.Regular),
+                Font = new Font("Segoe MDL2 Assets", size * Scale, FontStyle.Regular, GraphicsUnit.Pixel),
                 ForeColor = color ?? Text,
                 BackColor = Color.Transparent,
             };
@@ -156,22 +284,7 @@ namespace CoCHD
 
         public static CheckBox CheckBox(string text, bool isChecked = false)
         {
-            return new CheckBox
-            {
-                Text = text ?? "",
-                Checked = isChecked,
-                AutoSize = true,
-                Font = Body,
-                ForeColor = Text,
-                BackColor = Color.Transparent,
-            };
-        }
-
-        public static void ScaleToDpi(Control root)
-        {
-            if (root == null) return;
-            using (var g = root.CreateGraphics())
-                Scale = Math.Max(1f, g.DpiX / 96f);
+            return new FluentCheckBox { Text = text ?? "", Checked = isChecked };
         }
 
         [DllImport("dwmapi.dll")]
@@ -184,7 +297,7 @@ namespace CoCHD
             form.ForeColor = Text;
             try
             {
-                int dark = 1;
+                int dark = Dark ? 1 : 0;
                 DwmSetWindowAttribute(form.Handle, 20, ref dark, sizeof(int));
             }
             catch (Exception) { }
@@ -192,13 +305,203 @@ namespace CoCHD
 
         public static void StyleScrollBars(Control control)
         {
-            // Uses default Windows dark theme when available via manifest.
+        }
+    }
+
+    public sealed class HeroBanner : Panel
+    {
+        public string Kicker = "CALL OF CTHULHU";
+        public string Heading = "Dark Corners of the Earth";
+        public string Meta = "";
+
+        public HeroBanner()
+        {
+            DoubleBuffered = true;
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            Height = Theme.S(116);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+            g.Clear(Parent != null ? Parent.BackColor : Theme.Window);
+
+            var r = new RectangleF(0.5f, 0.5f, Math.Max(1, Width - 1.5f), Math.Max(1, Height - 1.5f));
+            using (var path = Theme.Round(r, Theme.S(10)))
+            {
+                using (var br = new LinearGradientBrush(r, Theme.HeroStart, Theme.HeroEnd, LinearGradientMode.Horizontal))
+                    g.FillPath(br, path);
+                using (var pen = new Pen(Theme.HeroBorder, 1f))
+                    g.DrawPath(pen, path);
+            }
+
+            int x = Theme.S(26);
+            int y = Theme.S(20);
+            TextRenderer.DrawText(g, Kicker, Theme.HeroKickerFont, new Rectangle(x, y, Width - x * 2, Theme.S(18)), Theme.HeroKicker, TextFormatFlags.Left | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+            TextRenderer.DrawText(g, Heading, Theme.HeroTitleFont, new Rectangle(x, y + Theme.S(19), Width - x * 2, Theme.S(38)), Color.White, TextFormatFlags.Left | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+            TextRenderer.DrawText(g, Meta, Theme.HeroSubFont, new Rectangle(x, y + Theme.S(60), Width - x * 2, Theme.S(22)), Theme.HeroMeta, TextFormatFlags.Left | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+        }
+    }
+
+    public class CardPanel : Panel
+    {
+        public Color FillColor = Color.Empty;
+        public Color BorderColor = Color.Empty;
+        public int CornerRadius = 8;
+
+        public CardPanel()
+        {
+            DoubleBuffered = true;
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.Clear(Parent != null ? Parent.BackColor : Theme.Window);
+            var fill = FillColor.IsEmpty ? Theme.CardLit : FillColor;
+            var border = BorderColor.IsEmpty ? Theme.ControlStroke : BorderColor;
+            var r = new RectangleF(0.5f, 0.5f, Math.Max(1, Width - 1.5f), Math.Max(1, Height - 1.5f));
+            Theme.Surface(g, r, Theme.S(CornerRadius), fill, border);
+        }
+    }
+
+    public enum StatusKind { Info, Good, Warn, Bad }
+
+    public sealed class StatusBanner : CardPanel
+    {
+        public StatusKind Kind = StatusKind.Info;
+        public string Message = "";
+
+        public StatusBanner()
+        {
+            CornerRadius = 8;
+        }
+
+        public void SetStatus(StatusKind kind, string message)
+        {
+            Kind = kind;
+            Message = message ?? "";
+            Invalidate();
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Color bg = Theme.CardLit, border = Theme.ControlStroke, ink = Theme.TextSecondary;
+            string glyph = Theme.GlyphInfo;
+            if (Kind == StatusKind.Good) { bg = Theme.GoodBg; border = Theme.GoodBorder; ink = Theme.Good; glyph = Theme.GlyphCompleted; }
+            else if (Kind == StatusKind.Warn) { bg = Theme.WarnBg; border = Theme.WarnBorder; ink = Theme.Warn; glyph = Theme.GlyphWarning; }
+            else if (Kind == StatusKind.Bad) { bg = Theme.BadBg; border = Theme.BadBorder; ink = Theme.Bad; glyph = Theme.GlyphError; }
+
+            FillColor = bg;
+            BorderColor = border;
+            base.OnPaint(e);
+
+            var g = e.Graphics;
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+            int padX = Theme.S(18);
+            int iconW = Theme.S(26);
+            var iconRect = new Rectangle(padX, Theme.S(14), iconW, Height - Theme.S(28));
+            TextRenderer.DrawText(g, glyph, Theme.Icon16, iconRect, ink, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+
+            var textRect = new Rectangle(padX + iconW + Theme.S(6), Theme.S(10), Math.Max(10, Width - padX * 2 - iconW - Theme.S(6)), Math.Max(10, Height - Theme.S(20)));
+            TextRenderer.DrawText(g, Message, Theme.Body, textRect, Theme.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+        }
+    }
+
+    public sealed class FluentCheckBox : CheckBox
+    {
+        bool _hover;
+
+        public FluentCheckBox()
+        {
+            AutoSize = false;
+            Height = Theme.S(28);
+            Width = Theme.S(320);
+            Cursor = Cursors.Hand;
+            Font = Theme.Body;
+            ForeColor = Theme.Text;
+            BackColor = Color.Transparent;
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.SupportsTransparentBackColor, true);
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { _hover = false; Invalidate(); base.OnMouseLeave(e); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+            g.Clear(Parent != null ? (Parent is CardPanel && !((CardPanel)Parent).FillColor.IsEmpty ? ((CardPanel)Parent).FillColor : Theme.CardLit) : Theme.Window);
+
+            int box = Theme.S(18);
+            int by = (Height - box) / 2;
+            var br = new RectangleF(1f, by, box, box);
+            Color fill = Checked ? (_hover ? Theme.AccentHover : Theme.Accent) : (_hover ? Theme.Blend(Theme.Control, Color.White, 0.08) : Theme.Control);
+            Color border = Checked ? fill : Theme.StrongStroke;
+            Theme.Surface(g, br, Theme.S(4), fill, border);
+
+            if (Checked)
+            {
+                using (var pen = new Pen(Theme.OnAccent, Theme.S(2f)))
+                {
+                    pen.StartCap = LineCap.Round;
+                    pen.EndCap = LineCap.Round;
+                    pen.LineJoin = LineJoin.Round;
+                    g.DrawLines(pen, new[]
+                    {
+                        new PointF(br.X + box * 0.22f, br.Y + box * 0.52f),
+                        new PointF(br.X + box * 0.43f, br.Y + box * 0.74f),
+                        new PointF(br.X + box * 0.78f, br.Y + box * 0.28f),
+                    });
+                }
+            }
+
+            var tr = new Rectangle(box + Theme.S(12), 0, Math.Max(10, Width - box - Theme.S(14)), Height);
+            TextRenderer.DrawText(g, Text ?? "", Font, tr, Enabled ? Theme.Text : Theme.TextDisabled, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+        }
+    }
+
+    public sealed class FluentProgressBar : Control
+    {
+        public int Maximum = 100;
+        int _value;
+        public int Value
+        {
+            get { return _value; }
+            set { _value = Math.Max(0, Math.Min(Maximum, value)); Invalidate(); }
+        }
+
+        public FluentProgressBar()
+        {
+            Height = Theme.S(6);
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.Clear(Parent != null ? Parent.BackColor : Theme.Window);
+            var track = new RectangleF(0, 0, Math.Max(1, Width - 1), Math.Max(1, Height - 1));
+            Theme.Surface(g, track, track.Height / 2f, Theme.SwitchOff, null);
+            if (_value > 0 && Maximum > 0)
+            {
+                float w = Math.Max(track.Height, track.Width * (_value / (float)Maximum));
+                var fill = new RectangleF(0, 0, Math.Min(track.Width, w), track.Height);
+                Theme.Surface(g, fill, fill.Height / 2f, Theme.Accent, null);
+            }
         }
     }
 
     public class FluentButton : Button
     {
         public bool Primary { get; set; }
+        public string Glyph { get; set; }
         public Func<Graphics, bool> Backdrop { get; set; }
         bool _hover;
 
@@ -208,15 +511,16 @@ namespace CoCHD
             FlatAppearance.BorderSize = 0;
             Cursor = Cursors.Hand;
             Font = Theme.BodyStrong;
-            Height = Theme.S(32);
-            Padding = new Padding(Theme.S(12), 0, Theme.S(12), 0);
+            Height = Theme.S(36);
+            Padding = new Padding(Theme.S(14), 0, Theme.S(14), 0);
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
         }
 
-        public FluentButton Fit()
+        public FluentButton Fit(int minWidth = 104)
         {
-            int w = TextRenderer.MeasureText(Text ?? "", Font).Width + Theme.S(28);
-            Width = Math.Max(Theme.S(80), w);
+            int gw = string.IsNullOrEmpty(Glyph) ? 0 : Theme.S(24);
+            int w = TextRenderer.MeasureText(Text ?? "", Font).Width + gw + Theme.S(34);
+            Width = Math.Max(Theme.S(minWidth), w);
             return this;
         }
 
@@ -227,17 +531,30 @@ namespace CoCHD
         {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
             g.Clear(Parent != null ? Parent.BackColor : Theme.Window);
             if (Backdrop != null) Backdrop(g);
             Color fill = !Enabled ? Theme.SwitchOff
-                : Primary ? (_hover ? Theme.Blend(Theme.Accent, Color.White, 0.12) : Theme.Accent)
+                : Primary ? (_hover ? Theme.AccentHover : Theme.Accent)
                 : (_hover ? Theme.Blend(Theme.Control, Color.White, 0.08) : Theme.Control);
             Color border = Primary ? fill : Theme.ControlStroke;
             Color ink = !Enabled ? Theme.TextDisabled : Primary ? Theme.OnAccent : Theme.Text;
             var r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-            Theme.Surface(g, r, Theme.S(5), fill, border);
-            TextRenderer.DrawText(g, Text ?? "", Font, ClientRectangle, ink,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            Theme.Surface(g, r, Theme.S(6), fill, border);
+
+            if (!string.IsNullOrEmpty(Glyph))
+            {
+                int textW = TextRenderer.MeasureText(g, Text ?? "", Font, Size.Empty, TextFormatFlags.NoPadding).Width;
+                int gw = Theme.S(20);
+                int total = gw + Theme.S(6) + textW;
+                int x = Math.Max(Theme.S(8), (Width - total) / 2);
+                TextRenderer.DrawText(g, Glyph, Theme.Icons, new Rectangle(x, 0, gw, Height), ink, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                TextRenderer.DrawText(g, Text ?? "", Font, new Rectangle(x + gw + Theme.S(4), 0, Width - x - gw, Height), ink, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            }
+            else
+            {
+                TextRenderer.DrawText(g, Text ?? "", Font, ClientRectangle, ink, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            }
             if (Focused) Theme.FocusRing(g, ClientRectangle);
         }
     }
@@ -260,8 +577,8 @@ namespace CoCHD
         {
             Appearance = Appearance.Normal;
             AutoSize = false;
-            Width = Theme.S(42);
-            Height = Theme.S(22);
+            Width = Theme.S(44);
+            Height = Theme.S(24);
             Cursor = Cursors.Hand;
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
         }

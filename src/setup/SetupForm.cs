@@ -11,16 +11,26 @@ namespace CoCHD
     public sealed class SetupForm : Form
     {
         readonly TextBox _tbDir;
-        readonly Label _lblStatus;
-        readonly FluentButton _btnInstall, _btnUninstall, _btnBrowse;
+        readonly TextBox _tbLog;
+        readonly StatusBanner _status;
+        readonly FluentCheckBox _cbDesktop;
+        readonly FluentCheckBox _cbStartMenu;
+        readonly FluentProgressBar _progress;
+        readonly FluentButton _btnInstall;
+        readonly FluentButton _btnUninstall;
+        readonly FluentButton _btnBrowse;
+        readonly FluentButton _btnClose;
         readonly string _snapshotDir;
+        readonly bool _uninstallMode;
 
         public SetupForm(string initialDir, bool uninstallMode, string snapshotDir)
         {
             _snapshotDir = snapshotDir;
-            Text = "DCoTE Launcher Setup";
-            Width = Theme.S(620);
-            Height = Theme.S(340);
+            _uninstallMode = uninstallMode;
+
+            AutoScaleMode = AutoScaleMode.None;
+            Text = "Dark Corners of the Earth Launcher Setup";
+            ClientSize = new Size(Theme.S(760), Theme.S(690));
             MinimumSize = Size;
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -28,59 +38,233 @@ namespace CoCHD
             Font = Theme.Body;
             Theme.StyleFrame(this);
 
-            var lblTitle = new Label
+            int pad = Theme.S(20);
+            int innerW = ClientSize.Width - pad * 2;
+            int y = Theme.S(16);
+
+            var hero = new HeroBanner
             {
-                Text = "Dark Corners of the Earth Launcher " + Version.Text,
-                Font = Theme.Title,
-                ForeColor = Theme.Text,
-                AutoSize = true,
-                Left = Theme.S(24),
-                Top = Theme.S(20),
+                Left = pad,
+                Top = y,
+                Width = innerW,
+                Height = Theme.S(116),
+                Kicker = "CALL OF CTHULHU",
+                Heading = "Dark Corners of the Earth",
+                Meta = "Setup  \u00B7  Version " + Version.Text,
             };
-            var lblSub = Theme.Label("Install or remove the launcher and game hook for Windows (MIT License).", true);
-            lblSub.Left = Theme.S(24);
-            lblSub.Top = Theme.S(58);
+            Controls.Add(hero);
+            y = hero.Bottom + Theme.S(20);
 
-            var lblDir = Theme.Label("Game folder:");
-            lblDir.Left = Theme.S(24);
-            lblDir.Top = Theme.S(104);
+            var lblDir = new Label
+            {
+                Text = "Game folder (GOG release)",
+                Font = Theme.BodyStrong,
+                ForeColor = Theme.Text,
+                BackColor = Color.Transparent,
+                Left = pad,
+                Top = y,
+                Width = innerW,
+                Height = Theme.S(22),
+            };
+            Controls.Add(lblDir);
+            y = lblDir.Bottom + Theme.S(6);
 
+            int browseW = Theme.S(118);
+            int inputW = innerW - browseW - Theme.S(12);
+            var inputCard = new CardPanel
+            {
+                Left = pad,
+                Top = y,
+                Width = inputW,
+                Height = Theme.S(38),
+                FillColor = Theme.Control,
+                BorderColor = Theme.ControlStroke,
+                CornerRadius = 6,
+            };
             _tbDir = new TextBox
             {
-                Left = Theme.S(24),
-                Top = Theme.S(128),
-                Width = Theme.S(460),
+                BorderStyle = BorderStyle.None,
                 BackColor = Theme.Control,
                 ForeColor = Theme.Text,
-                BorderStyle = BorderStyle.FixedSingle,
+                Font = Theme.Body,
+                Left = Theme.S(12),
+                Top = Theme.S(10),
+                Width = inputW - Theme.S(24),
                 Text = initialDir ?? "",
             };
+            _tbDir.TextChanged += (s, e) => RefreshGameStatus();
+            var underline = new Panel
+            {
+                Dock = DockStyle.Bottom,
+                Height = 1,
+                BackColor = Theme.StrongStroke,
+            };
+            inputCard.Controls.Add(_tbDir);
+            inputCard.Controls.Add(underline);
+            Controls.Add(inputCard);
 
-            _btnBrowse = Theme.Button("Browse...", false).Fit();
-            _btnBrowse.Left = Theme.S(494);
-            _btnBrowse.Top = Theme.S(124);
+            _btnBrowse = new FluentButton
+            {
+                Text = "Browse",
+                Glyph = Theme.GlyphFolder,
+                Left = inputCard.Right + Theme.S(12),
+                Top = y,
+                Width = browseW,
+                Height = Theme.S(38),
+            };
             _btnBrowse.Click += (s, e) =>
             {
                 string picked = FolderPicker.Select(this, "Choose Dark Corners of the Earth Folder", _tbDir.Text.Trim());
                 if (!string.IsNullOrEmpty(picked)) _tbDir.Text = picked;
             };
+            Controls.Add(_btnBrowse);
+            y = inputCard.Bottom + Theme.S(14);
 
-            _lblStatus = Theme.Label(uninstallMode ? "Ready to uninstall." : "Ready to install.", true);
-            _lblStatus.Left = Theme.S(24);
-            _lblStatus.Top = Theme.S(172);
-            _lblStatus.MaximumSize = new Size(Theme.S(560), Theme.S(48));
+            _status = new StatusBanner
+            {
+                Left = pad,
+                Top = y,
+                Width = innerW,
+                Height = Theme.S(68),
+            };
+            Controls.Add(_status);
+            y = _status.Bottom + Theme.S(20);
 
-            _btnInstall = Theme.Button("Install", true).Fit();
-            _btnInstall.Left = Theme.S(24);
-            _btnInstall.Top = Theme.S(240);
+            var lblOpts = new Label
+            {
+                Text = "Options",
+                Font = Theme.BodyStrong,
+                ForeColor = Theme.Text,
+                BackColor = Color.Transparent,
+                Left = pad,
+                Top = y,
+                Width = innerW,
+                Height = Theme.S(22),
+            };
+            Controls.Add(lblOpts);
+            y = lblOpts.Bottom + Theme.S(8);
+
+            var optsCard = new CardPanel
+            {
+                Left = pad,
+                Top = y,
+                Width = innerW,
+                Height = Theme.S(86),
+                FillColor = Theme.CardLit,
+                BorderColor = Theme.ControlStroke,
+                CornerRadius = 8,
+            };
+            _cbDesktop = new FluentCheckBox
+            {
+                Text = "Desktop shortcut",
+                Checked = true,
+                Left = Theme.S(18),
+                Top = Theme.S(14),
+                Width = innerW - Theme.S(36),
+                Height = Theme.S(28),
+            };
+            _cbStartMenu = new FluentCheckBox
+            {
+                Text = "Start menu entries",
+                Checked = true,
+                Left = Theme.S(18),
+                Top = Theme.S(46),
+                Width = innerW - Theme.S(36),
+                Height = Theme.S(28),
+            };
+            optsCard.Controls.Add(_cbDesktop);
+            optsCard.Controls.Add(_cbStartMenu);
+            Controls.Add(optsCard);
+            y = optsCard.Bottom + Theme.S(16);
+
+            var lblNote = new Label
+            {
+                Text = "After \"Verify / Repair\" in GOG Galaxy, run the setup again.",
+                Font = Theme.Body,
+                ForeColor = Theme.TextSecondary,
+                BackColor = Color.Transparent,
+                Left = pad,
+                Top = y,
+                Width = innerW,
+                Height = Theme.S(22),
+            };
+            Controls.Add(lblNote);
+            y = lblNote.Bottom + Theme.S(10);
+
+            var logCard = new CardPanel
+            {
+                Left = pad,
+                Top = y,
+                Width = innerW,
+                Height = Theme.S(146),
+                FillColor = Theme.Dark ? Theme.Hex(0x1E1E22) : Theme.CardLit,
+                BorderColor = Theme.ControlStroke,
+                CornerRadius = 8,
+            };
+            _tbLog = new TextBox
+            {
+                Multiline = true,
+                ReadOnly = true,
+                ScrollBars = ScrollBars.Vertical,
+                BorderStyle = BorderStyle.None,
+                BackColor = logCard.FillColor,
+                ForeColor = Theme.TextSecondary,
+                Font = Theme.Mono,
+                Left = Theme.S(12),
+                Top = Theme.S(10),
+                Width = innerW - Theme.S(24),
+                Height = Theme.S(126),
+            };
+            logCard.Controls.Add(_tbLog);
+            Controls.Add(logCard);
+            y = logCard.Bottom + Theme.S(10);
+
+            _progress = new FluentProgressBar
+            {
+                Left = pad,
+                Top = y,
+                Width = innerW,
+                Height = Theme.S(6),
+                Visible = false,
+            };
+            Controls.Add(_progress);
+
+            int btnY = ClientSize.Height - Theme.S(54);
+            _btnClose = new FluentButton
+            {
+                Text = "Close",
+                Width = Theme.S(120),
+                Height = Theme.S(36),
+                Left = ClientSize.Width - pad - Theme.S(120),
+                Top = btnY,
+            };
+            _btnClose.Click += (s, e) => Close();
+
+            _btnInstall = new FluentButton
+            {
+                Text = "Install",
+                Primary = true,
+                Width = Theme.S(160),
+                Height = Theme.S(36),
+                Left = _btnClose.Left - Theme.S(12) - Theme.S(160),
+                Top = btnY,
+            };
             _btnInstall.Click += (s, e) => RunInstall();
 
-            _btnUninstall = Theme.Button("Uninstall", false).Fit();
-            _btnUninstall.Left = Theme.S(140);
-            _btnUninstall.Top = Theme.S(240);
+            _btnUninstall = new FluentButton
+            {
+                Text = "Uninstall",
+                Width = Theme.S(124),
+                Height = Theme.S(36),
+                Left = pad,
+                Top = btnY,
+            };
             _btnUninstall.Click += (s, e) => RunUninstall();
 
-            Controls.AddRange(new Control[] { lblTitle, lblSub, lblDir, _tbDir, _btnBrowse, _lblStatus, _btnInstall, _btnUninstall });
+            Controls.AddRange(new Control[] { _btnUninstall, _btnInstall, _btnClose });
+
+            RefreshGameStatus();
+
             Shown += (s, e) =>
             {
                 if (!string.IsNullOrEmpty(_snapshotDir))
@@ -91,26 +275,90 @@ namespace CoCHD
             };
         }
 
-        void SetBusy(bool busy, string text)
+        void RefreshGameStatus()
         {
-            _btnInstall.Enabled = !busy;
+            string dir = _tbDir.Text.Trim();
+            if (string.IsNullOrEmpty(dir))
+            {
+                _status.SetStatus(StatusKind.Info, "Choose the folder containing Engine\\CoCMainWin32.exe.");
+                _btnInstall.Enabled = false;
+                _btnUninstall.Visible = _uninstallMode;
+                return;
+            }
+            if (Game.IsGameDir(dir))
+            {
+                bool installed = Installer.IsInstalled(dir);
+                string exe = Game.GameExe;
+                if (installed)
+                    _status.SetStatus(StatusKind.Good, "Game found and launcher is already installed.\r\n" + exe + " (ready to update or uninstall)");
+                else
+                    _status.SetStatus(StatusKind.Good, "Game found: ready to install DCoTE Launcher.\r\n" + exe);
+                _btnInstall.Text = installed ? "Update" : "Install";
+                _btnInstall.Enabled = true;
+                _btnUninstall.Visible = installed || _uninstallMode;
+            }
+            else
+            {
+                _status.SetStatus(StatusKind.Warn, "Game executable not found in this folder.\r\nExpected: " + Game.GameExe);
+                _btnInstall.Enabled = false;
+                _btnUninstall.Visible = _uninstallMode;
+            }
+        }
+
+        void Log(string line)
+        {
+            if (string.IsNullOrEmpty(line)) return;
+            if (InvokeRequired) { BeginInvoke((Action<string>)Log, line); return; }
+            _tbLog.AppendText(line + "\r\n");
+        }
+
+        void SetBusy(bool busy)
+        {
+            _btnInstall.Enabled = !busy && Game.IsGameDir(_tbDir.Text.Trim());
             _btnUninstall.Enabled = !busy;
             _btnBrowse.Enabled = !busy;
-            _lblStatus.Text = text;
+            _btnClose.Enabled = !busy;
+            _cbDesktop.Enabled = !busy;
+            _cbStartMenu.Enabled = !busy;
+            _progress.Visible = busy || _progress.Value > 0;
         }
 
         void RunInstall()
         {
             string dir = _tbDir.Text.Trim();
-            SetBusy(true, "Installing...");
+            bool desktop = _cbDesktop.Checked;
+            bool startMenu = _cbStartMenu.Checked;
+            _tbLog.Clear();
+            _progress.Value = 15;
+            SetBusy(true);
+            Log("Installing DCoTE Launcher " + Version.Text + " to " + dir);
             Task.Factory.StartNew(() =>
             {
                 string err = null;
-                try { Installer.Install(dir); }
+                int count = 0;
+                try
+                {
+                    Installer.Install(dir, msg =>
+                    {
+                        count++;
+                        Log("  " + msg);
+                    }, desktop, startMenu);
+                }
                 catch (Exception ex) { err = ex.Message; }
                 BeginInvoke((Action)(() =>
                 {
-                    SetBusy(false, err == null ? "Installed successfully." : "Error: " + err);
+                    _progress.Value = err == null ? 100 : 0;
+                    SetBusy(false);
+                    if (err == null)
+                    {
+                        _status.SetStatus(StatusKind.Good, "Installed successfully (" + count + " items).\r\nYou can now launch from your shortcut or Engine\\DCotELauncher.exe.");
+                        Log("Done.");
+                    }
+                    else
+                    {
+                        _status.SetStatus(StatusKind.Bad, "Installation failed.\r\n" + err);
+                        Log("Error: " + err);
+                    }
                 }));
             });
         }
@@ -118,15 +366,29 @@ namespace CoCHD
         void RunUninstall()
         {
             string dir = _tbDir.Text.Trim();
-            SetBusy(true, "Uninstalling...");
+            _tbLog.Clear();
+            _progress.Value = 25;
+            SetBusy(true);
+            Log("Removing DCoTE Launcher from " + dir);
             Task.Factory.StartNew(() =>
             {
                 string err = null;
-                try { Installer.Uninstall(dir); }
+                try { Installer.Uninstall(dir, msg => Log("  " + msg)); }
                 catch (Exception ex) { err = ex.Message; }
                 BeginInvoke((Action)(() =>
                 {
-                    SetBusy(false, err == null ? "Uninstalled." : "Error: " + err);
+                    _progress.Value = err == null ? 100 : 0;
+                    SetBusy(false);
+                    if (err == null)
+                    {
+                        RefreshGameStatus();
+                        Log("Uninstalled.");
+                    }
+                    else
+                    {
+                        _status.SetStatus(StatusKind.Bad, "Uninstall failed.\r\n" + err);
+                        Log("Error: " + err);
+                    }
                 }));
             });
         }
@@ -134,10 +396,11 @@ namespace CoCHD
         void CaptureSnapshot(string outDir)
         {
             Directory.CreateDirectory(outDir);
+            string name = Theme.Dark ? "setup-dark.png" : "setup-light.png";
             using (var bmp = new Bitmap(Width, Height))
             {
                 DrawToBitmap(bmp, new Rectangle(0, 0, Width, Height));
-                bmp.Save(Path.Combine(outDir, "setup-dark.png"), ImageFormat.Png);
+                bmp.Save(Path.Combine(outDir, name), ImageFormat.Png);
             }
         }
     }

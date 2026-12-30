@@ -2,6 +2,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
 
@@ -9,10 +10,13 @@ namespace CoCHD
 {
     static class Program
     {
+        [DllImport("user32.dll")]
+        static extern bool SetProcessDPIAware();
+
         [STAThread]
         static void Main(string[] args)
         {
-            string dir = null, snapshot = null;
+            string dir = null, snapshot = null, theme = null;
             bool uninstall = false, fromTemp = false, silent = false;
 
             foreach (var a in args)
@@ -23,6 +27,8 @@ namespace CoCHD
                 else if (a.StartsWith("/dir=", StringComparison.OrdinalIgnoreCase)) dir = a.Substring(5).Trim('"');
                 else if (a.StartsWith("/demo=", StringComparison.OrdinalIgnoreCase)) { Game.DemoDir = a.Substring(6).Trim('"'); dir = Game.DemoDir; }
                 else if (a.StartsWith("/snapshot=", StringComparison.OrdinalIgnoreCase)) snapshot = a.Substring(10).Trim('"');
+                else if (a.StartsWith("/theme=", StringComparison.OrdinalIgnoreCase)) theme = a.Substring(7).Trim('"');
+                else if (a.StartsWith("/lang=", StringComparison.OrdinalIgnoreCase)) T.Lang = a.Substring(6).Trim('"');
             }
 
             if (uninstall && !fromTemp && !silent && string.IsNullOrEmpty(snapshot))
@@ -51,8 +57,12 @@ namespace CoCHD
                 return;
             }
 
+            try { SetProcessDPIAware(); } catch (Exception) { }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            Theme.ScaleToDpi();
+            Theme.SetDark(!string.Equals(theme, "light", StringComparison.OrdinalIgnoreCase));
+
             using (var form = new SetupForm(dir, uninstall, snapshot))
                 Application.Run(form);
 

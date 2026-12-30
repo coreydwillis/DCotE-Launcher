@@ -67,6 +67,11 @@
   </requires>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.7.5" date="2026-12-30">
+      <description>
+        <p>Controller navigation and detection banners across Windows, macOS, and Linux, Sony DualShock 4 and DualSense HID support (USB and Bluetooth), dark FluentCombo dropdowns and FluentSlider cards on Windows, SingleCore CPU affinity on launch, and explicit PsyNet server connection status in Public Games.</p>
+      </description>
+    </release>
     <release version="0.7.4" date="2026-12-30">
       <description>
         <p>Windows parity and polish: full Graphics, Mouse &amp; Keyboard, Controller, and Game settings, working SkipVideos and LampGlow ASI hooks, auto-detection of Steam/GOG/retail installs, post-install Launch button, embedded app icon, dark scrollbars, and responsive page reflow.</p>

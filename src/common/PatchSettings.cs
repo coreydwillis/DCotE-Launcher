@@ -129,6 +129,63 @@ namespace CoCHD
             return s;
         }
 
+        public void Save(string gameDir)
+        {
+            if (string.IsNullOrEmpty(gameDir)) return;
+            string path = Path.Combine(gameDir, CocHdIni);
+            var hd = IniDoc.Load(path);
+            hd.Set("Display", "Resolution", Resolution.ToString(CultureInfo.InvariantCulture));
+            hd.Set("Display", "Mode", Mode.ToString(CultureInfo.InvariantCulture));
+            hd.Set("Display", "VSync", VSync ? "1" : "0");
+            hd.Set("Display", "FPSLimit", FpsLimit.ToString(CultureInfo.InvariantCulture));
+            hd.Set("Display", "Anisotropy", Anisotropy.ToString(CultureInfo.InvariantCulture));
+            hd.Set("Display", "FilmGrain", FilmGrain ? "1" : "0");
+            hd.Set("Display", "PillarboxVideos", PillarboxVideos ? "1" : "0");
+
+            hd.Set("Enhancements", "LampGlow", LampGlow ? "1" : "0");
+            hd.Set("Enhancements", "Lighting", Lighting.ToString(CultureInfo.InvariantCulture));
+            hd.Set("Enhancements", "CharacterLighting", CharacterLighting.ToString(CultureInfo.InvariantCulture));
+            hd.Set("Enhancements", "CharacterSpecular", CharacterSpecular ? "1" : "0");
+            hd.Set("Enhancements", "Brightness", Brightness.ToString(CultureInfo.InvariantCulture));
+            hd.Set("Enhancements", "FovScale", FovScale.ToString("0.00", CultureInfo.InvariantCulture));
+            hd.Set("Enhancements", "CursorScale", CursorScale.ToString("0.00", CultureInfo.InvariantCulture));
+            hd.Set("Enhancements", "SingleCore", SingleCore ? "1" : "0");
+
+            hd.Set("Mouse", "Mode", MouseMode.ToString(CultureInfo.InvariantCulture));
+            hd.Set("Mouse", "FrameIndependent", FrameIndependent ? "1" : "0");
+            hd.Set("Mouse", "Sens", MouseSens.ToString("0.00", CultureInfo.InvariantCulture));
+
+            hd.Set("Pad", "Enabled", PadEnabled ? "1" : "0");
+            hd.Set("Pad", "LookSpeed", PadLookSpeed.ToString("0.00", CultureInfo.InvariantCulture));
+            hd.Set("Pad", "InvertY", PadInvertY ? "1" : "0");
+            hd.Set("Pad", "Rumble", PadRumble ? "1" : "0");
+            hd.Set("Pad", "AnalogLean", PadAnalogLean ? "1" : "0");
+
+            hd.Set("Game", "SaveTime24h", SaveTime24h ? "1" : "0");
+            hd.Set("Game", "AllowLegalSkip", AllowLegalSkip ? "1" : "0");
+            hd.Set("Game", "BodyFadeSeconds", BodyFadeSeconds.ToString(CultureInfo.InvariantCulture));
+            hd.Set("Game", "LoadingScreenTime", LoadingScreenTime.ToString(CultureInfo.InvariantCulture));
+
+            hd.Set("Accessibility", "SubtitleColor", IsColor(SubtitleColor) ? SubtitleColor.Trim().ToUpperInvariant() : "FFFFFF");
+            hd.Set("Accessibility", "SubtitleSize", SubtitleSize.ToString(CultureInfo.InvariantCulture));
+            hd.Set("Accessibility", "SubtitleBackground", SubtitleBackground ? "1" : "0");
+            hd.Set("Accessibility", "ScreenShake", ScreenShake.ToString(CultureInfo.InvariantCulture));
+            hd.Set("Accessibility", "Flashes", Flashes.ToString(CultureInfo.InvariantCulture));
+            hd.Set("Accessibility", "ViewDistortion", ViewDistortion.ToString(CultureInfo.InvariantCulture));
+            hd.Set("Accessibility", "ControlDrift", ControlDrift ? "1" : "0");
+
+            hd.Set("Audio", "Headphones", Headphones ? "1" : "0");
+            hd.Set("Audio", "Surround", Surround ? "1" : "0");
+            hd.Set("Audio", "CzechDub", CzechDub ? "1" : "0");
+
+            hd.Set("Launcher", "CheckUpdates", CheckUpdates ? "1" : "0");
+            hd.Set("Debug", "CrashReport", CrashReport ? "1" : "0");
+            hd.Set("Debug", "CrashDump", CrashDump ? "1" : "0");
+            hd.Set("Debug", "Log", Log ? "1" : "0");
+            hd.Set("Debug", "AudioTrace", AudioTrace ? "1" : "0");
+            hd.Save();
+        }
+
         static bool Bool(IniDoc hd, string section, string key, bool fallback)
         {
             string v = hd.Get(section, key, "");

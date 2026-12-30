@@ -3,7 +3,9 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+using System.Drawing.Text;
 using System.IO;
 using System.Windows.Forms;
 
@@ -16,8 +18,10 @@ namespace CoCHD
         readonly PatchSettings _settings;
         readonly List<Panel> _pages = new List<Panel>();
         readonly List<string> _pageKeys = new List<string>();
+        readonly List<NavItem> _navItems = new List<NavItem>();
         readonly Panel _host;
         readonly Label _lblStatus;
+        bool _dirty;
 
         public LauncherForm(string gameDir, string snapshotDir)
         {
@@ -25,72 +29,144 @@ namespace CoCHD
             _snapshotDir = snapshotDir;
             _settings = PatchSettings.Load(_gameDir);
 
-            Text = "Dark Corners of the Earth Launcher " + Version.Text;
-            Width = Theme.S(980);
-            Height = Theme.S(680);
-            MinimumSize = new Size(Theme.S(820), Theme.S(560));
+            AutoScaleMode = AutoScaleMode.None;
+            Text = "Dark Corners of the Earth Launcher";
+            ClientSize = new Size(Theme.S(980), Theme.S(760));
+            MinimumSize = new Size(Theme.S(860), Theme.S(640));
             StartPosition = FormStartPosition.CenterScreen;
             Font = Theme.Body;
             Theme.StyleFrame(this);
 
-            var nav = new Panel
+            int pad = Theme.S(16);
+
+            var topBar = new Panel
             {
-                Dock = DockStyle.Left,
-                Width = Theme.S(200),
-                BackColor = Theme.CardLit,
-                Padding = new Padding(Theme.S(10)),
+                Dock = DockStyle.Top,
+                Height = Theme.S(142),
+                BackColor = Theme.Window,
+                Padding = new Padding(pad, Theme.S(12), pad, Theme.S(12)),
             };
+            var hero = new HeroBanner
+            {
+                Dock = DockStyle.Fill,
+                Kicker = "CALL OF CTHULHU",
+                Heading = "Dark Corners of the Earth",
+                Meta = "Launcher  \u00B7  Version " + Version.Text,
+            };
+            topBar.Controls.Add(hero);
+
             var bottom = new Panel
             {
                 Dock = DockStyle.Bottom,
-                Height = Theme.S(56),
-                BackColor = Theme.CardLit,
-                Padding = new Padding(Theme.S(16), Theme.S(10), Theme.S(16), Theme.S(10)),
+                Height = Theme.S(64),
+                BackColor = Theme.Window,
+                Padding = new Padding(pad, Theme.S(12), pad, Theme.S(14)),
             };
+            var btnPlay = new FluentButton
+            {
+                Text = "Play",
+                Primary = true,
+                Width = Theme.S(134),
+                Height = Theme.S(38),
+                Dock = DockStyle.Right,
+            };
+            btnPlay.Click += (s, e) => { SaveIfDirty(); LaunchGame(); };
+
+            var gap1 = new Panel { Dock = DockStyle.Right, Width = Theme.S(10), BackColor = Color.Transparent };
+            var btnApply = new FluentButton
+            {
+                Text = "Apply",
+                Width = Theme.S(124),
+                Height = Theme.S(38),
+                Dock = DockStyle.Right,
+            };
+            btnApply.Click += (s, e) => SaveSettings();
+
+            var gap2 = new Panel { Dock = DockStyle.Right, Width = Theme.S(10), BackColor = Color.Transparent };
+            var btnClose = new FluentButton
+            {
+                Text = "Close",
+                Width = Theme.S(120),
+                Height = Theme.S(38),
+                Dock = DockStyle.Right,
+            };
+            btnClose.Click += (s, e) => Close();
+
+            _lblStatus = new Label
+            {
+                Text = string.IsNullOrEmpty(_gameDir) ? "No game folder selected." : _gameDir,
+                Font = Theme.Caption,
+                ForeColor = Theme.TextSecondary,
+                BackColor = Color.Transparent,
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleLeft,
+                AutoEllipsis = true,
+            };
+            bottom.Controls.Add(_lblStatus);
+            bottom.Controls.Add(btnClose);
+            bottom.Controls.Add(gap2);
+            bottom.Controls.Add(btnApply);
+            bottom.Controls.Add(gap1);
+            bottom.Controls.Add(btnPlay);
+
+            var body = new Panel
+            {
+                Dock = DockStyle.Fill,
+                BackColor = Theme.Window,
+                Padding = new Padding(pad, 0, pad, 0),
+            };
+
+            var nav = new Panel
+            {
+                Dock = DockStyle.Left,
+                Width = Theme.S(224),
+                BackColor = Theme.Window,
+                Padding = new Padding(0, 0, Theme.S(14), 0),
+            };
+            var lblQuote = new Label
+            {
+                Text = "\"That is not dead\r\nwhich can eternal lie ...\"",
+                Font = Theme.Caption,
+                ForeColor = Theme.TextDisabled,
+                BackColor = Color.Transparent,
+                Dock = DockStyle.Bottom,
+                Height = Theme.S(44),
+                Padding = new Padding(Theme.S(10), Theme.S(4), 0, 0),
+            };
+            var navList = new Panel
+            {
+                Dock = DockStyle.Fill,
+                BackColor = Theme.Window,
+            };
+            nav.Controls.Add(navList);
+            nav.Controls.Add(lblQuote);
+
             _host = new Panel
             {
                 Dock = DockStyle.Fill,
                 BackColor = Theme.Window,
-                Padding = new Padding(Theme.S(20)),
             };
 
-            _lblStatus = Theme.Label(string.IsNullOrEmpty(_gameDir) ? "No game folder selected." : _gameDir, true);
-            _lblStatus.Dock = DockStyle.Left;
-            _lblStatus.AutoEllipsis = true;
-            _lblStatus.MaximumSize = new Size(Theme.S(620), Theme.S(36));
+            body.Controls.Add(_host);
+            body.Controls.Add(nav);
 
-            var btnPlay = Theme.Button("Play", true).Fit();
-            btnPlay.Dock = DockStyle.Right;
-            btnPlay.Click += (s, e) => LaunchGame();
-            bottom.Controls.Add(_lblStatus);
-            bottom.Controls.Add(btnPlay);
-
-            AddPage("display", "Display", BuildInfoPage("Display", "Resolution, mode, VSync, FPS limit, and film grain."));
-            AddPage("graphics", "Graphics", BuildInfoPage("Graphics", "Lighting, shadows, FOV, and anisotropic filtering."));
-            AddPage("sound", "Sound", BuildInfoPage("Sound", "Headphone mix, surround, and Czech dub options."));
-            AddPage("mouse-keyboard", "Mouse & Keyboard", BuildInfoPage("Mouse & Keyboard", "Raw mouse look, sensitivity, and key bindings."));
-            AddPage("controller", "Controller", BuildInfoPage("Controller", "XInput and PlayStation controller support (USB & Bluetooth)."));
-            AddPage("accessibility", "Accessibility", BuildInfoPage("Accessibility", "Subtitle size/color/background, shake, flashes, and drift."));
-            AddPage("mods", "Mods", BuildInfoPage("Mods", "Install and order DCoTE-mods packs."));
-            AddPage("multiplayer", "Multiplayer", BuildInfoPage("Multiplayer", "PsyNet v2.8.0 online rooms, lobby list, and LAN discovery."));
-            AddPage("about", "About", BuildInfoPage("About", "DCoTE Launcher " + Version.Text + " (MIT License). Standalone clean-room build."));
-
-            for (int i = 0; i < _pageKeys.Count; i++)
-            {
-                int idx = i;
-                string title = _pages[i].Tag as string;
-                var b = Theme.Button(title, false);
-                b.Dock = DockStyle.Top;
-                b.Height = Theme.S(34);
-                b.TextAlign = ContentAlignment.MiddleLeft;
-                b.Click += (s, e) => ShowPage(idx);
-                nav.Controls.Add(b);
-                nav.Controls.SetChildIndex(b, 0);
-            }
-
-            Controls.Add(_host);
+            Controls.Add(body);
             Controls.Add(bottom);
-            Controls.Add(nav);
+            Controls.Add(topBar);
+
+            AddPage("display", "Display", Theme.GlyphBright, BuildDisplayPage());
+            AddPage("graphics", "Graphics", Theme.GlyphFilter, BuildGraphicsPage());
+            AddPage("sound", "Sound", "\uE767", BuildSoundPage());
+            AddPage("mouse-keyboard", "Mouse & Keyboard", "\uE765", BuildMouseKeyboardPage());
+            AddPage("controller", "Controller", Theme.GlyphGamepad, BuildControllerPage());
+            AddPage("accessibility", "Accessibility", "\uE776", BuildAccessibilityPage());
+            AddPage("mods", "Mods", Theme.GlyphPuzzle, BuildModsPage());
+            AddPage("multiplayer", "Multiplayer", "\uE716", BuildMultiplayerPage());
+            AddPage("about", "About", Theme.GlyphInfo, BuildAboutPage());
+
+            for (int i = _navItems.Count - 1; i >= 0; i--)
+                navList.Controls.Add(_navItems[i]);
+
             ShowPage(0);
 
             Shown += (s, e) =>
@@ -103,31 +179,358 @@ namespace CoCHD
             };
         }
 
-        void AddPage(string key, string title, Panel panel)
+        void MarkDirty()
         {
-            panel.Tag = title;
+            _dirty = true;
+            _lblStatus.Text = "Unsaved changes. Click Apply or Play to save.";
+        }
+
+        void SaveIfDirty()
+        {
+            if (_dirty) SaveSettings();
+        }
+
+        void SaveSettings()
+        {
+            try
+            {
+                _settings.Save(_gameDir);
+                _dirty = false;
+                _lblStatus.Text = "Settings saved to " + PatchSettings.CocHdIni;
+            }
+            catch (Exception ex)
+            {
+                _lblStatus.Text = "Failed to save settings: " + ex.Message;
+            }
+        }
+
+        void AddPage(string key, string title, string glyph, Panel panel)
+        {
+            int idx = _pages.Count;
             panel.Dock = DockStyle.Fill;
             panel.Visible = false;
             _pageKeys.Add(key);
             _pages.Add(panel);
             _host.Controls.Add(panel);
+
+            var item = new NavItem(title, glyph);
+            item.Dock = DockStyle.Top;
+            item.Height = Theme.S(40);
+            item.Click += (s, e) => ShowPage(idx);
+            _navItems.Add(item);
         }
 
         void ShowPage(int index)
         {
-            for (int i = 0; i < _pages.Count; i++) _pages[i].Visible = (i == index);
+            for (int i = 0; i < _pages.Count; i++)
+            {
+                _pages[i].Visible = (i == index);
+                _navItems[i].Active = (i == index);
+                _navItems[i].Invalidate();
+            }
         }
 
-        Panel BuildInfoPage(string heading, string description)
+        Panel NewPageShell(string heading, out FlowLayoutPanel stack)
         {
-            var p = new Panel { BackColor = Theme.Window };
-            var h = new Label { Text = heading, Font = Theme.Title, ForeColor = Theme.Text, AutoSize = true, Left = 0, Top = 0 };
-            var d = Theme.Label(description, true);
-            d.Left = 0;
-            d.Top = Theme.S(42);
-            d.MaximumSize = new Size(Theme.S(680), 0);
-            p.Controls.Add(h);
-            p.Controls.Add(d);
+            var page = new Panel { BackColor = Theme.Window };
+            var scroll = new Panel
+            {
+                Dock = DockStyle.Fill,
+                AutoScroll = true,
+                BackColor = Theme.Window,
+            };
+            var lbl = new Label
+            {
+                Text = heading,
+                Font = Theme.Title,
+                ForeColor = Theme.Text,
+                BackColor = Color.Transparent,
+                Dock = DockStyle.Top,
+                Height = Theme.S(44),
+                TextAlign = ContentAlignment.MiddleLeft,
+            };
+            stack = new FlowLayoutPanel
+            {
+                FlowDirection = FlowDirection.TopDown,
+                WrapContents = false,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                Dock = DockStyle.Top,
+                BackColor = Theme.Window,
+                Padding = new Padding(0, Theme.S(6), Theme.S(6), Theme.S(12)),
+            };
+            var hostStack = stack;
+            scroll.Resize += (s, e) =>
+            {
+                int w = Math.Max(Theme.S(460), scroll.ClientSize.Width - Theme.S(12));
+                foreach (Control c in hostStack.Controls) c.Width = w;
+            };
+            scroll.Controls.Add(stack);
+            page.Controls.Add(scroll);
+            page.Controls.Add(lbl);
+            return page;
+        }
+
+        CardPanel MakeToggleCard(string glyph, string title, string desc, bool value, Action<bool> onChanged)
+        {
+            var card = new CardPanel
+            {
+                Width = Theme.S(700),
+                Height = Theme.S(74),
+                Margin = new Padding(0, 0, 0, Theme.S(10)),
+            };
+            var icon = new Label
+            {
+                Text = glyph,
+                Font = Theme.Icon16,
+                ForeColor = Theme.TextSecondary,
+                BackColor = Color.Transparent,
+                Left = Theme.S(18),
+                Top = Theme.S(24),
+                Width = Theme.S(28),
+                Height = Theme.S(26),
+            };
+            var lblTitle = new Label
+            {
+                Text = title,
+                Font = Theme.BodyStrong,
+                ForeColor = Theme.Text,
+                BackColor = Color.Transparent,
+                Left = Theme.S(54),
+                Top = Theme.S(14),
+                AutoSize = true,
+            };
+            var lblDesc = new Label
+            {
+                Text = desc,
+                Font = Theme.Caption,
+                ForeColor = Theme.TextSecondary,
+                BackColor = Color.Transparent,
+                Left = Theme.S(54),
+                Top = Theme.S(36),
+                Width = Theme.S(520),
+                Height = Theme.S(28),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+            };
+            var sw = new ToggleSwitch
+            {
+                Checked = value,
+                Left = card.Width - Theme.S(64),
+                Top = Theme.S(25),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+            };
+            var lblState = new Label
+            {
+                Text = value ? "On" : "Off",
+                Font = Theme.Caption,
+                ForeColor = Theme.TextSecondary,
+                BackColor = Color.Transparent,
+                Left = card.Width - Theme.S(104),
+                Top = Theme.S(27),
+                Width = Theme.S(36),
+                TextAlign = ContentAlignment.MiddleRight,
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+            };
+            sw.CheckedChanged += (s, e) =>
+            {
+                lblState.Text = sw.Checked ? "On" : "Off";
+                onChanged(sw.Checked);
+                MarkDirty();
+            };
+            card.Controls.AddRange(new Control[] { icon, lblTitle, lblDesc, lblState, sw });
+            return card;
+        }
+
+        CardPanel MakeComboCard(string glyph, string title, string desc, string[] items, int selectedIndex, Action<int> onChanged)
+        {
+            var card = new CardPanel
+            {
+                Width = Theme.S(700),
+                Height = Theme.S(74),
+                Margin = new Padding(0, 0, 0, Theme.S(10)),
+            };
+            var icon = new Label
+            {
+                Text = glyph,
+                Font = Theme.Icon16,
+                ForeColor = Theme.TextSecondary,
+                BackColor = Color.Transparent,
+                Left = Theme.S(18),
+                Top = Theme.S(24),
+                Width = Theme.S(28),
+                Height = Theme.S(26),
+            };
+            var lblTitle = new Label
+            {
+                Text = title,
+                Font = Theme.BodyStrong,
+                ForeColor = Theme.Text,
+                BackColor = Color.Transparent,
+                Left = Theme.S(54),
+                Top = Theme.S(14),
+                AutoSize = true,
+            };
+            var lblDesc = new Label
+            {
+                Text = desc,
+                Font = Theme.Caption,
+                ForeColor = Theme.TextSecondary,
+                BackColor = Color.Transparent,
+                Left = Theme.S(54),
+                Top = Theme.S(36),
+                Width = Theme.S(410),
+                Height = Theme.S(28),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+            };
+            var cb = new FluentCombo
+            {
+                Left = card.Width - Theme.S(220),
+                Top = Theme.S(22),
+                Width = Theme.S(200),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+            };
+            cb.Items.AddRange(items);
+            cb.SelectedIndex = Math.Max(0, Math.Min(items.Length - 1, selectedIndex));
+            cb.SelectedIndexChanged += (s, e) => { onChanged(cb.SelectedIndex); MarkDirty(); };
+            card.Controls.AddRange(new Control[] { icon, lblTitle, lblDesc, cb });
+            return card;
+        }
+
+        CardPanel MakeInfoCard(string glyph, string title, string desc)
+        {
+            var card = new CardPanel
+            {
+                Width = Theme.S(700),
+                Height = Theme.S(76),
+                Margin = new Padding(0, 0, 0, Theme.S(10)),
+            };
+            var icon = new Label
+            {
+                Text = glyph,
+                Font = Theme.Icon16,
+                ForeColor = Theme.Accent,
+                BackColor = Color.Transparent,
+                Left = Theme.S(18),
+                Top = Theme.S(24),
+                Width = Theme.S(28),
+                Height = Theme.S(26),
+            };
+            var lblTitle = new Label
+            {
+                Text = title,
+                Font = Theme.BodyStrong,
+                ForeColor = Theme.Text,
+                BackColor = Color.Transparent,
+                Left = Theme.S(54),
+                Top = Theme.S(14),
+                AutoSize = true,
+            };
+            var lblDesc = new Label
+            {
+                Text = desc,
+                Font = Theme.Caption,
+                ForeColor = Theme.TextSecondary,
+                BackColor = Color.Transparent,
+                Left = Theme.S(54),
+                Top = Theme.S(36),
+                Width = Theme.S(620),
+                Height = Theme.S(30),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+            };
+            card.Controls.AddRange(new Control[] { icon, lblTitle, lblDesc });
+            return card;
+        }
+
+        Panel BuildDisplayPage()
+        {
+            FlowLayoutPanel s;
+            var p = NewPageShell("Display", out s);
+            s.Controls.Add(MakeComboCard(Theme.GlyphOpen, "Resolution", "Automatic uses your monitor's native resolution.", new[] { "Automatic", "1280 x 720", "1920 x 1080", "2560 x 1440", "3840 x 2160" }, Math.Max(0, Math.Min(4, _settings.Resolution)), i => _settings.Resolution = i));
+            s.Controls.Add(MakeComboCard(Theme.GlyphBright, "Display mode", "Choose fullscreen, borderless window, or windowed.", new[] { "Fullscreen", "Borderless Window", "Windowed" }, Math.Max(0, Math.Min(2, _settings.Mode)), i => _settings.Mode = i));
+            s.Controls.Add(MakeToggleCard(Theme.GlyphRefresh, "VSync", "Syncs frames to the display. Recommended at 60 FPS.", _settings.VSync, v => _settings.VSync = v));
+            s.Controls.Add(MakeComboCard(Theme.GlyphSwap, "Frame rate limit", "Caps the frame rate. 60 FPS matches the game's original scripts.", new[] { "60 FPS (recommended)", "30 FPS", "120 FPS (experimental)" }, _settings.FpsLimit == 30 ? 1 : _settings.FpsLimit == 120 ? 2 : 0, i => _settings.FpsLimit = i == 1 ? 30 : i == 2 ? 120 : 60));
+            s.Controls.Add(MakeToggleCard(Theme.GlyphEye, "Film grain", "Enables the original atmospheric film grain filter.", _settings.FilmGrain, v => _settings.FilmGrain = v));
+            s.Controls.Add(MakeToggleCard(Theme.GlyphDocument, "Pillarbox videos", "Keeps cutscenes in their original 4:3 aspect ratio.", _settings.PillarboxVideos, v => _settings.PillarboxVideos = v));
+            return p;
+        }
+
+        Panel BuildGraphicsPage()
+        {
+            FlowLayoutPanel s;
+            var p = NewPageShell("Graphics", out s);
+            s.Controls.Add(MakeToggleCard(Theme.GlyphBright, "Lamp glow", "Improves lighting halos around lanterns and lamps.", _settings.LampGlow, v => _settings.LampGlow = v));
+            s.Controls.Add(MakeComboCard(Theme.GlyphFilter, "Anisotropic filtering", "Sharpens floor and wall textures viewed at an angle.", new[] { "Off", "4x", "8x", "16x" }, _settings.Anisotropy == 0 ? 0 : _settings.Anisotropy == 4 ? 1 : _settings.Anisotropy == 8 ? 2 : 3, i => _settings.Anisotropy = i == 0 ? 0 : i == 1 ? 4 : i == 2 ? 8 : 16));
+            s.Controls.Add(MakeToggleCard(Theme.GlyphColor, "Character specular", "Restores subtle highlights on characters and clothing.", _settings.CharacterSpecular, v => _settings.CharacterSpecular = v));
+            s.Controls.Add(MakeToggleCard(Theme.GlyphCode, "Single CPU core affinity", "Prevents timing glitches on older multi-core systems.", _settings.SingleCore, v => _settings.SingleCore = v));
+            return p;
+        }
+
+        Panel BuildSoundPage()
+        {
+            FlowLayoutPanel s;
+            var p = NewPageShell("Sound", out s);
+            s.Controls.Add(MakeToggleCard("\uE767", "Headphone mix", "Optimizes stereo spatial balance for headphones.", _settings.Headphones, v => _settings.Headphones = v));
+            s.Controls.Add(MakeToggleCard("\uE995", "Surround sound", "Enables multi-channel audio output when available.", _settings.Surround, v => _settings.Surround = v));
+            s.Controls.Add(MakeToggleCard(Theme.GlyphCaptions, "Czech dub support", "Uses Czech voice-over packs when installed.", _settings.CzechDub, v => _settings.CzechDub = v));
+            return p;
+        }
+
+        Panel BuildMouseKeyboardPage()
+        {
+            FlowLayoutPanel s;
+            var p = NewPageShell("Mouse & Keyboard", out s);
+            s.Controls.Add(MakeComboCard("\uE962", "Mouse look mode", "Raw input bypasses Windows pointer acceleration.", new[] { "Original", "Raw Input (recommended)" }, Math.Max(0, Math.Min(1, _settings.MouseMode)), i => _settings.MouseMode = i));
+            s.Controls.Add(MakeToggleCard(Theme.GlyphRefresh, "Frame-independent look", "Keeps turning speed consistent regardless of FPS.", _settings.FrameIndependent, v => _settings.FrameIndependent = v));
+            return p;
+        }
+
+        Panel BuildControllerPage()
+        {
+            FlowLayoutPanel s;
+            var p = NewPageShell("Controller", out s);
+            s.Controls.Add(MakeToggleCard(Theme.GlyphGamepad, "Controller support", "Enables XInput and PlayStation controllers (USB and Bluetooth).", _settings.PadEnabled, v => _settings.PadEnabled = v));
+            s.Controls.Add(MakeToggleCard(Theme.GlyphSwap, "Invert Y axis", "Inverts vertical right-stick look on controllers only.", _settings.PadInvertY, v => _settings.PadInvertY = v));
+            s.Controls.Add(MakeToggleCard(Theme.GlyphShake, "Rumble", "Enables vibration feedback on supported controllers.", _settings.PadRumble, v => _settings.PadRumble = v));
+            s.Controls.Add(MakeToggleCard(Theme.GlyphOpen, "Analog lean", "Uses analog triggers for smooth corner leaning.", _settings.PadAnalogLean, v => _settings.PadAnalogLean = v));
+            return p;
+        }
+
+        Panel BuildAccessibilityPage()
+        {
+            FlowLayoutPanel s;
+            var p = NewPageShell("Accessibility", out s);
+            s.Controls.Add(MakeToggleCard(Theme.GlyphCaptions, "Subtitle background", "Adds a dark backing box behind spoken subtitles.", _settings.SubtitleBackground, v => _settings.SubtitleBackground = v));
+            s.Controls.Add(MakeToggleCard(Theme.GlyphShake, "Control drift", "Allows sanity effects to drift camera movement.", _settings.ControlDrift, v => _settings.ControlDrift = v));
+            s.Controls.Add(MakeInfoCard(Theme.GlyphFontSize, "Subtitle size and color", "Current: " + _settings.SubtitleSize + "%  |  Color: #" + _settings.SubtitleColor + "  |  Screen shake: " + _settings.ScreenShake + "%  |  Flashes: " + _settings.Flashes + "%"));
+            return p;
+        }
+
+        Panel BuildModsPage()
+        {
+            FlowLayoutPanel s;
+            var p = NewPageShell("Mods", out s);
+            s.Controls.Add(MakeInfoCard(Theme.GlyphPuzzle, "DCoTE-mods Integration", "Install, enable, and reorder mod packs created with DCoTE Mod Studio."));
+            s.Controls.Add(MakeToggleCard(Theme.GlyphGame, "Skip legal intro screens", "Allows pressing a key to skip startup logo screens.", _settings.AllowLegalSkip, v => _settings.AllowLegalSkip = v));
+            s.Controls.Add(MakeToggleCard(Theme.GlyphDocument, "24-hour save timestamps", "Shows save times in 24-hour format.", _settings.SaveTime24h, v => _settings.SaveTime24h = v));
+            return p;
+        }
+
+        Panel BuildMultiplayerPage()
+        {
+            FlowLayoutPanel s;
+            var p = NewPageShell("Multiplayer", out s);
+            s.Controls.Add(MakeInfoCard("\uE716", "PsyNet v2.8.0 Online Multiplayer", "Up to 8 players across Windows, macOS, and Linux. Host rooms, join public lobbies, or play over LAN."));
+            s.Controls.Add(MakeToggleCard(Theme.GlyphRefresh, "Check for launcher updates", "Checks GitHub releases for newer DCoTE Launcher builds.", _settings.CheckUpdates, v => _settings.CheckUpdates = v));
+            return p;
+        }
+
+        Panel BuildAboutPage()
+        {
+            FlowLayoutPanel s;
+            var p = NewPageShell("About", out s);
+            s.Controls.Add(MakeInfoCard(Theme.GlyphInfo, "Dark Corners of the Earth Launcher " + Version.Text, "Standalone clean-room MIT build. No game files are included. Supply your own legal copy of the game."));
+            s.Controls.Add(MakeToggleCard(Theme.GlyphWarning, "Crash report", "Saves diagnostic info if the game exits unexpectedly.", _settings.CrashReport, v => _settings.CrashReport = v));
+            s.Controls.Add(MakeToggleCard(Theme.GlyphDocument, "Debug log", "Writes detailed hook startup logs to Engine\\scripts.", _settings.Log, v => _settings.Log = v));
             return p;
         }
 
@@ -156,6 +559,7 @@ namespace CoCHD
         void CaptureAllSnapshots(string outDir)
         {
             Directory.CreateDirectory(outDir);
+            string suffix = Theme.Dark ? "-dark.png" : "-light.png";
             for (int i = 0; i < _pages.Count; i++)
             {
                 ShowPage(i);
@@ -163,8 +567,51 @@ namespace CoCHD
                 using (var bmp = new Bitmap(Width, Height))
                 {
                     DrawToBitmap(bmp, new Rectangle(0, 0, Width, Height));
-                    bmp.Save(Path.Combine(outDir, "launcher-" + _pageKeys[i] + "-dark.png"), ImageFormat.Png);
+                    bmp.Save(Path.Combine(outDir, "launcher-" + _pageKeys[i] + suffix), ImageFormat.Png);
                 }
+            }
+        }
+
+        sealed class NavItem : Control
+        {
+            public bool Active;
+            readonly string _text;
+            readonly string _glyph;
+            bool _hover;
+
+            public NavItem(string text, string glyph)
+            {
+                _text = text;
+                _glyph = glyph;
+                Cursor = Cursors.Hand;
+                SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            }
+
+            protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
+            protected override void OnMouseLeave(EventArgs e) { _hover = false; Invalidate(); base.OnMouseLeave(e); }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                var g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+                g.Clear(Parent != null ? Parent.BackColor : Theme.Window);
+
+                if (Active || _hover)
+                {
+                    Color fill = Active ? Theme.CardLit : Theme.Blend(Theme.Window, Theme.CardLit, 0.55);
+                    var r = new RectangleF(0, Theme.S(2), Width - Theme.S(2), Height - Theme.S(4));
+                    Theme.Surface(g, r, Theme.S(6), fill, null);
+                }
+                if (Active)
+                {
+                    var bar = new RectangleF(Theme.S(2), Theme.S(10), Theme.S(3), Height - Theme.S(20));
+                    Theme.Surface(g, bar, Theme.S(2), Theme.Accent, null);
+                }
+
+                Color ink = Active ? Theme.Text : Theme.TextSecondary;
+                TextRenderer.DrawText(g, _glyph, Theme.Icon16, new Rectangle(Theme.S(14), 0, Theme.S(24), Height), ink, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                TextRenderer.DrawText(g, _text, Active ? Theme.BodyStrong : Theme.Body, new Rectangle(Theme.S(44), 0, Width - Theme.S(48), Height), ink, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
             }
         }
     }

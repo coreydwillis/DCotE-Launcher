@@ -134,14 +134,19 @@ static BOOL write_code(DWORD addr, const void *bytes, SIZE_T len)
     return TRUE;
 }
 
-static BOOL put_call(DWORD addr, void *hook)
+static BOOL put_call(BYTE *site, void *hook, SIZE_T nops)
 {
-    if (!addr || !hook)
+    if (!site || !hook)
         return FALSE;
-    BYTE patch[5];
+    SIZE_T total = 5 + nops;
+    BYTE patch[32];
+    if (total > sizeof(patch))
+        return FALSE;
     patch[0] = 0xE8;
-    *(int32_t *)(patch + 1) = (int32_t)((BYTE *)hook - ((BYTE *)(uintptr_t)addr + 5));
-    return write_code(addr, patch, sizeof(patch));
+    *(int32_t *)(patch + 1) = (int32_t)((BYTE *)hook - (site + 5));
+    if (nops > 0)
+        memset(patch + 5, 0x90, nops);
+    return write_code((DWORD)(uintptr_t)site, patch, total);
 }
 
 static void *install_detour(DWORD addr, const BYTE *expected, SIZE_T len, void *hook)

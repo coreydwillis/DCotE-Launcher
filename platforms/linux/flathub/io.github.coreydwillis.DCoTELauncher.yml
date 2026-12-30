@@ -1,0 +1,43 @@
+id: io.github.coreydwillis.DCoTELauncher
+runtime: org.gnome.Platform
+runtime-version: '50'
+sdk: org.gnome.Sdk
+command: dcote-launcher
+
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --socket=pulseaudio
+  - --device=dri
+  - --device=input
+  - --filesystem=~/Games:create
+  - --filesystem=xdg-download:ro
+  - --filesystem=xdg-config/heroic/gog_store:ro
+  - --filesystem=~/.var/app/com.heroicgameslauncher.hgl/config/heroic/gog_store:ro
+  - --filesystem=~/.var/app/com.usebottles.bottles/data/bottles/bottles
+  - --filesystem=~/.wine/drive_c
+
+modules:
+  - name: dcote-launcher
+    buildsystem: simple
+    build-commands:
+      - mkdir -p /app/bin /app/share/dcote-launcher /app/share/applications /app/share/metainfo /app/share/licenses/${FLATPAK_ID} /app/share/icons/hicolor/scalable/apps /app/share/icons/hicolor/128x128/apps /app/share/icons/hicolor/512x512/apps
+      - cp -R dcote_launcher dcote-launcher helpers /app/share/dcote-launcher/
+      - ln -s ../share/dcote-launcher/dcote-launcher /app/bin/dcote-launcher
+      - install -Dm644 LICENSE /app/share/licenses/${FLATPAK_ID}/LICENSE
+      - install -Dm644 data/icon.svg /app/share/icons/hicolor/scalable/apps/${FLATPAK_ID}.svg
+      - rsvg-convert -w 128 -h 128 data/icon.svg -o /app/share/icons/hicolor/128x128/apps/${FLATPAK_ID}.png
+      - rsvg-convert -w 512 -h 512 data/icon.svg -o /app/share/icons/hicolor/512x512/apps/${FLATPAK_ID}.png
+      - install -Dm644 ${FLATPAK_ID}.desktop /app/share/applications/${FLATPAK_ID}.desktop
+      - install -Dm644 ${FLATPAK_ID}.metainfo.xml /app/share/metainfo/${FLATPAK_ID}.metainfo.xml
+    sources:
+      - type: archive
+        url: https://github.com/coreydwillis/DCotE-Launcher/releases/download/v0.7.0/DCoTE_Launcher_0.7.0_Linux.tar.xz
+        sha256: REPLACE_WITH_RELEASE_SHA256
+        strip-components: 1
+      - type: file
+        path: ../data/io.github.coreydwillis.DCoTELauncher.desktop
+      - type: file
+        path: ../data/io.github.coreydwillis.DCoTELauncher.metainfo.xml

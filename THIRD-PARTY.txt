@@ -1,0 +1,36 @@
+Dark Corners of the Earth Launcher: third-party components
+==========================================================
+
+Ultimate ASI Loader 7.7.0  (Engine\dinput8.dll)
+  (c) ThirteenAG (https://github.com/ThirteenAG) - MIT License (UltimateASILoader-License.txt)
+  Unmodified binary (SHA-256: 29fee0aa46414864ad1f65b2689b470bfb2cf2f09a94e2afd271e68f2e16743b)
+  https://github.com/ThirteenAG/Ultimate-ASI-Loader
+
+CoCFix  (MIT reference for UI, camera, shader, brightness, and audio fixes)
+  (c) 2026 Peter Lockett (cerwym) - MIT License (CoCFix-MIT.txt)
+  https://github.com/cerwym/CoCFix
+
+DCoTE-mods mod pack support  (ModPacks.cs and MiniJson.cs)
+  (c) 2026 Corey Willis - MIT License (DCoTE-mods-License.txt)
+  https://github.com/coreydwillis/DCoTE-mods
+
+dcotemod.exe  (DCoTE Mod Studio command line tool)
+  (c) 2026 Corey Willis - MIT License (DCoTE-mods-License.txt)
+  Contains DCoTETools (c) 2017 sucklead - MIT License (DCoTETools-License.txt)
+    https://github.com/sucklead/DCoTETools
+  .NET runtime and Roslyn (c) .NET Foundation and Contributors - MIT License (dotnet-License.txt)
+  NAudio (c) Mark Heath - MIT License (NAudio-License.txt)
+  NVorbis (c) Andrew Ward - MIT License (NVorbis-License.txt)
+  OggVorbisEncoder (c) Steve Lillis - MIT License (OggVorbisEncoder-License.txt)
+  libvorbis C# port (c) Xiph.Org Foundation - BSD 3-Clause License (libvorbis-License.txt)
+
+DCoTEHook  (mods folder layout and XML addresses concept; no code copied)
+  (c) 2021 sucklead - MIT License (DCoTEHook-License.txt)
+  https://github.com/sucklead/DCoTEHook
+
+libhydrogen  (src/multiplayer/hydrogen/)
+  ISC License (src/multiplayer/hydrogen/LICENSE)
+
+Call of Cthulhu: Dark Corners of the Earth (c) 2005 Bethesda Softworks LLC, a ZeniMax Media
+company. Developed by Headfirst Productions. Call of Cthulhu is a registered trademark of
+Chaosium Inc. This launcher is an unofficial fan project and contains no game files.

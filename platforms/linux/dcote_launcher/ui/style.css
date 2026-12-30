@@ -1,0 +1,10 @@
+/* libadwaita does the rest, following light or dark style and the accent color. */
+
+.subtitle-room {
+  border-radius: 12px;
+  background-image: linear-gradient(to bottom right, #2F3A34, #6B7A63, #27302B);
+}
+
+.subtitle-text {
+  padding: 6px;
+}

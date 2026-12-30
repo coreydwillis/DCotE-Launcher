@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=Dark Corners of the Earth Launcher
+GenericName=Game Launcher
+Comment=Play Call of Cthulhu: Dark Corners of the Earth, change its settings, and add mod packs
+Exec=dcote-launcher
+Icon=io.github.coreydwillis.DCoTELauncher
+Terminal=false
+Categories=Game;
+Keywords=Call of Cthulhu;DCotE;mods;launcher;multiplayer;
+StartupNotify=true
+StartupWMClass=io.github.coreydwillis.DCoTELauncher
+Actions=Play;
+
+[Desktop Action Play]
+Name=Play
+Exec=dcote-launcher --play

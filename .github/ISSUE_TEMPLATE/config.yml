@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Troubleshooting
+    url: https://github.com/coreydwillis/DCotE-Launcher/blob/main/docs/troubleshooting.md
+    about: Known issues and fixes. Check here before you report a problem.
+  - name: Making mods
+    url: https://github.com/coreydwillis/DCoTE-mods/issues
+    about: Report problems with DCoTE Mod Studio, dcotemod, or making mod packs.

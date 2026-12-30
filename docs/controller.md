@@ -1,0 +1,57 @@
+# Controllers
+
+> Play with an Xbox or PlayStation controller, with a modern button layout.
+
+The PC version only supports keyboard and mouse. The launcher turns controller input into your key bindings, so a change
+to your bindings applies to the controller too. Mouse and keyboard keep working, and you can connect or disconnect the
+controller at any time.
+
+## Supported Controllers
+
+| Controller | Connection |
+|---|---|
+| Xbox One, Xbox Series, and other XInput controllers | Any that Windows supports |
+| DualShock 4 (PS4) | USB or Bluetooth |
+| DualSense and DualSense Edge (PS5) | USB or Bluetooth |
+
+PlayStation controllers don't need Steam Input or DS4Windows. If an XInput controller is also connected, it's used first.
+
+## Layout
+
+The default layout follows current first-person games.
+
+| Button | Action | Button | Action |
+|---|---|---|---|
+| Left stick | Move (speed follows the tilt) | LB / L1 | Quick heal |
+| Right stick | Look | RB / R1 | Next weapon |
+| RT / R2 | Fire | Right stick click | Sneak |
+| LT / L2 | Aim | View / Share / Create | Inventory |
+| A / Cross | Action | Start / Options | Menu |
+| B / Circle | Crouch | D-pad up | Skip scene |
+| X / Square | Reload | D-pad down | Show or hide weapon |
+| Y / Triangle | Jump | D-pad left and right | Lean left or right |
+
+In menus, the d-pad selects entries, either stick moves the pointer, A or Cross confirms, and Start or Options goes back.
+
+## Analog Walking
+
+Walking speed follows how far you tilt the stick, as on the Xbox. A light tilt creeps, and a full tilt moves at normal
+speed.
+
+You can walk in any direction. Within 15 degrees of straight ahead or sideways, you walk exactly straight, so you don't
+have to hold the stick perfectly.
+
+## Analog Lean
+
+The d-pad leans left and right. To lean with the stick instead, turn on **Analog lean** on the **Controller** page. Click
+the left stick to switch leaning on or off, then tilt it left or right. The tilt sets how far you lean.
+
+## Settings
+
+The launcher's **Controller** page has the camera speed, vertical inversion, vibration, and analog lean settings.
+Vibration works with XInput controllers only. See [Using the Launcher](launcher.md#controller).
+
+## Related
+
+- [Use the Launcher With a Controller](launcher.md#use-the-launcher-with-a-controller)
+- [Technical Notes](technical-notes.md#controller)

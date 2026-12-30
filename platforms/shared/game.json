@@ -1,0 +1,64 @@
+{
+  "_oldPacks": "SHA-256 of modpack.json (LF, no end of line at the end) in earlier versions of the built-in packs. An unedited one is updated.",
+  "oldPacks": ["A6F9D05D115C0ECAAA9729E6A2FC299539DA98EA42753A41AD8F9148F93BA10B", "77748EDB4AC3E69FFB3CE406E09DA516137D035B64746965484D8342E1C789AE"],
+  "_about": "What the macOS and Linux launchers know about the game. Mirrors src/common/Game.cs: the tested builds, the code signatures the fixes need, and where Windows game runners keep their games. Paths start at the home folder (~); * matches any one folder.",
+  "exe": "Engine/CoCMainWin32.exe",
+  "required": ["Engine/fmodex.dll"],
+  "tested": {
+    "84AD74871D8F1BCB3B647271E08963C7B24B48A6": "CoCMainWin32.exe GOG 1.0(A)"
+  },
+  "signatures": {
+    "Widescreen": ["8B 4C 24 18 BF 01 00 00 00 C7"],
+    "Mouse": [
+      "6A 08 E8 ?? ?? ?? ?? 8B C8 E8 ?? ?? ?? ?? D8 0D ?? ?? ?? ?? D9 5C 24 08",
+      "DB 44 24 50 7D 06 D8 05 ?? ?? ?? ?? D8 0D"
+    ]
+  },
+  "modPacks": "mods/ModPacks",
+  "modState": "mods/ModPacks/modpacks.json",
+  "search": {
+    "linux": [
+      { "runner": "heroic", "installed": "~/.config/heroic/gog_store/installed.json" },
+      { "runner": "heroic", "installed": "~/.var/app/com.heroicgameslauncher.hgl/config/heroic/gog_store/installed.json" },
+      { "runner": "heroic", "path": "~/Games/Heroic", "depth": 2 },
+      { "runner": "heroic", "path": "~/Games/Heroic/Prefixes/*/drive_c", "depth": 5 },
+      { "runner": "folder", "path": "~/Games", "depth": 1 },
+      { "runner": "lutris", "path": "~/Games/*", "depth": 2 },
+      { "runner": "lutris", "path": "~/Games/*/drive_c", "depth": 5 },
+      { "runner": "bottles", "path": "~/.local/share/bottles/bottles/*/drive_c", "depth": 5 },
+      { "runner": "bottles", "path": "~/.var/app/com.usebottles.bottles/data/bottles/bottles/*/drive_c", "depth": 5 },
+      { "runner": "steam", "path": "~/.local/share/Steam/steamapps/common", "depth": 2 },
+      { "runner": "steam", "path": "~/.steam/steam/steamapps/common", "depth": 2 },
+      { "runner": "steam", "path": "~/.var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/common", "depth": 2 },
+      { "runner": "wine", "path": "~/.wine/drive_c", "depth": 5 },
+      { "runner": "wine", "path": "~/.local/share/wineprefixes/*/drive_c", "depth": 5 },
+      { "runner": "drive", "path": "/run/media/*/*", "depth": 1 },
+      { "runner": "drive", "path": "/run/media/*/*/Program Files (x86)/GOG Galaxy/Games", "depth": 1 },
+      { "runner": "drive", "path": "/run/media/*/*/GOG Games", "depth": 1 },
+      { "runner": "drive", "path": "/run/media/*/*/Games", "depth": 2 },
+      { "runner": "drive", "path": "/media/*/*", "depth": 1 },
+      { "runner": "drive", "path": "/media/*/*/Program Files (x86)/GOG Galaxy/Games", "depth": 1 },
+      { "runner": "drive", "path": "/media/*/*/GOG Games", "depth": 1 },
+      { "runner": "drive", "path": "/media/*/*/Games", "depth": 2 },
+      { "runner": "drive", "path": "/mnt/*", "depth": 1 },
+      { "runner": "drive", "path": "/mnt/*/Program Files (x86)/GOG Galaxy/Games", "depth": 1 },
+      { "runner": "drive", "path": "/mnt/*/GOG Games", "depth": 1 },
+      { "runner": "drive", "path": "/mnt/*/Games", "depth": 2 },
+      { "runner": "drive", "path": "/var/mnt/*", "depth": 1 },
+      { "runner": "drive", "path": "/var/mnt/*/Program Files (x86)/GOG Galaxy/Games", "depth": 1 },
+      { "runner": "drive", "path": "/var/mnt/*/GOG Games", "depth": 1 },
+      { "runner": "drive", "path": "/var/mnt/*/Games", "depth": 2 }
+    ],
+    "macos": [
+      { "runner": "crossover", "path": "~/Library/Application Support/CrossOver/Bottles/*/drive_c", "depth": 5 },
+      { "runner": "whisky", "path": "~/Library/Containers/com.isaacmarovitz.Whisky/Bottles/*/drive_c", "depth": 5 },
+      { "runner": "heroic", "installed": "~/Library/Application Support/heroic/gog_store/installed.json" },
+      { "runner": "heroic", "path": "~/Games/Heroic", "depth": 2 },
+      { "runner": "heroic", "path": "~/Games/Heroic/Prefixes/*/drive_c", "depth": 5 },
+      { "runner": "steam", "path": "~/Library/Application Support/Steam/steamapps/common", "depth": 2 },
+      { "runner": "wine", "path": "~/.wine/drive_c", "depth": 5 },
+      { "runner": "folder", "path": "~/Games", "depth": 3 }
+    ]
+  },
+  "skip": ["windows", "ProgramData", "Microsoft", "Common Files", "Internet Explorer", "Windows NT", "dosdevices", "users"]
+}

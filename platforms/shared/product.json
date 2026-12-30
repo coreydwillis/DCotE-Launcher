@@ -1,0 +1,14 @@
+{
+  "_about": "Name, version and links shared by the macOS and Linux launchers. Keep the version the same as Version.Text in src/common/Text.cs.",
+  "name": "Dark Corners of the Earth Launcher",
+  "version": "0.7.3",
+  "appId": "io.github.coreydwillis.DCoTELauncher",
+  "repo": "https://github.com/coreydwillis/DCotE-Launcher",
+  "roadmap": "https://github.com/coreydwillis/DCotE-Launcher/blob/main/docs/roadmap.md",
+  "guide": "https://github.com/coreydwillis/DCotE-Launcher/tree/main/platforms",
+  "getGame": "https://github.com/coreydwillis/DCotE-Launcher/blob/main/platforms/README.md#get-the-game-files-on-a-mac-or-linux",
+  "issues": "https://github.com/coreydwillis/DCotE-Launcher/issues",
+  "modStudio": "https://github.com/coreydwillis/DCoTE-mods",
+  "czechDub": "https://www.moddb.com/mods/voln-cthulhu-esk-dabing-czech-dubbing/addons/coc-cz-dabing",
+  "license": "https://opensource.org/licenses/MIT"
+}

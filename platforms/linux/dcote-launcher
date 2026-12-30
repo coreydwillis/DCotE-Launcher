@@ -1,0 +1,4 @@
+#!/bin/sh
+# Starts the launcher from its folder. install.sh adds it to your app menu.
+here=$(dirname "$(readlink -f "$0")")
+PYTHONPATH="$here${PYTHONPATH:+:$PYTHONPATH}" exec python3 -m dcote_launcher "$@"

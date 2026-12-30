@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.coreydwillis.DCoTELauncher</id>
+  <name>Dark Corners of the Earth Launcher</name>
+  <summary>Fixes, mod packs and multiplayer for Dark Corners of the Earth</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.coreydwillis">
+    <name>Corey Willis</name>
+  </developer>
+  <description>
+    <p>Starts the GOG release of Call of Cthulhu: Dark Corners of the Earth natively on Linux without Wine, with fixes for modern displays, controllers and frame rates.</p>
+    <ul>
+      <li>Configure graphics, display, audio, accessibility, mouse, keyboard and controller settings</li>
+      <li>Install, reorder and toggle mod packs with one click</li>
+      <li>Host or join up to 8-player co-op and arcade multiplayer sessions across Linux, macOS and Windows</li>
+      <li>Detect your game automatically from GOG offline installers, Heroic, Lutris, Bottles, Wine or Steam</li>
+    </ul>
+    <p>You need your own copy of Call of Cthulhu: Dark Corners of the Earth. No game files are included.</p>
+  </description>
+  <launchable type="desktop-id">io.github.coreydwillis.DCoTELauncher.desktop</launchable>
+  <branding>
+    <color type="primary" scheme_preference="light">#e8daf5</color>
+    <color type="primary" scheme_preference="dark">#3b2152</color>
+  </branding>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Game page with language, intro video and gameplay options</caption>
+      <image width="1504" height="1187">https://raw.githubusercontent.com/coreydwillis/DCotE-Launcher/main/docs/images/launcher-game-dark.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Display settings for modern resolutions, frame rates and field of view</caption>
+      <image width="1504" height="1187">https://raw.githubusercontent.com/coreydwillis/DCotE-Launcher/main/docs/images/launcher-display-dark.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Mod packs manager with load order and overlap checks</caption>
+      <image width="1504" height="1187">https://raw.githubusercontent.com/coreydwillis/DCotE-Launcher/main/docs/images/launcher-mods-dark.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>General settings and game folder detection</caption>
+      <image width="1504" height="1187">https://raw.githubusercontent.com/coreydwillis/DCotE-Launcher/main/docs/images/launcher-settings-dark.png</image>
+    </screenshot>
+  </screenshots>
+  <url type="homepage">https://github.com/coreydwillis/DCotE-Launcher</url>
+  <url type="bugtracker">https://github.com/coreydwillis/DCotE-Launcher/issues</url>
+  <url type="vcs-browser">https://github.com/coreydwillis/DCotE-Launcher</url>
+  <url type="help">https://github.com/coreydwillis/DCotE-Launcher/tree/main/docs</url>
+  <categories>
+    <category>Game</category>
+  </categories>
+  <keywords>
+    <keyword>Call of Cthulhu</keyword>
+    <keyword>DCotE</keyword>
+    <keyword>Dark Corners of the Earth</keyword>
+    <keyword>launcher</keyword>
+    <keyword>mods</keyword>
+    <keyword>multiplayer</keyword>
+    <keyword>co-op</keyword>
+  </keywords>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>gamepad</control>
+  </supports>
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.7.3" date="2026-12-21">
+      <description>
+        <p>Multiplayer: Public Games updates by itself, and hosting online is on by default.</p>
+      </description>
+    </release>
+    <release version="0.7.2" date="2026-12-21">
+      <description>
+        <p>Multiplayer: play online with a room code through the PsyNet server, with no port to open, and find rooms under Public Games.</p>
+      </description>
+    </release>
+    <release version="0.7.1" date="2026-12-20">
+      <description>
+        <p>Co-op: the collapsing steps, the falling beam and the shot at the bedroom window in 01 House now happen in every player's game.</p>
+      </description>
+    </release>
+    <release version="0.7.0" date="2026-12-17">
+      <description>
+        <p>Multiplayer expansion and co-op fixes:</p>
+        <ul>
+          <li>Added host Allow Mods enforcement across Windows, macOS and Linux</li>
+          <li>Added Deathmatch, Team Deathmatch, Elimination, Relic Hunt, Relic Keeper, Zones, Contagion, Hunted, Tribute, Bloodthirst, Raid, Last Stand (Horde) and Escape from Innsmouth modes plus map selection</li>
+          <li>Fixed 01 House top-steps barrier staying open for joining players, off-navmesh player visibility after the stairs collapse, and the off-mesh crash in MoveAI</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.6.13" date="2026-12-17"/>
+    <release version="0.6.12" date="2026-12-16"/>
+    <release version="0.6.11" date="2026-12-16"/>
+    <release version="0.6.10" date="2026-12-16"/>
+    <release version="0.6.9" date="2026-12-16"/>
+    <release version="0.6.8" date="2026-12-16"/>
+    <release version="0.6.7" date="2026-12-16"/>
+    <release version="0.6.6" date="2026-12-16"/>
+    <release version="0.6.5" date="2026-12-16"/>
+    <release version="0.6.4" date="2026-12-16"/>
+    <release version="0.6.3" date="2026-12-15" type="development"/>
+    <release version="0.6.2" date="2026-12-15"/>
+    <release version="0.6.1" date="2026-12-15"/>
+    <release version="0.6.0" date="2026-12-15"/>
+    <release version="0.5.9" date="2026-12-15"/>
+    <release version="0.5.8" date="2026-12-14"/>
+    <release version="0.5.7" date="2026-12-14"/>
+    <release version="0.5.6" date="2026-12-14"/>
+    <release version="0.5.5" date="2026-12-14"/>
+    <release version="0.5.4" date="2026-12-14"/>
+    <release version="0.5.3" date="2026-12-14"/>
+    <release version="0.5.2" date="2026-12-14"/>
+    <release version="0.5.1" date="2026-12-14"/>
+    <release version="0.3.12" date="2026-12-08"/>
+    <release version="0.3.11" date="2026-12-06"/>
+    <release version="0.3.10" date="2026-12-06"/>
+    <release version="0.3.9" date="2026-12-06"/>
+  </releases>
+</component>

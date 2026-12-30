@@ -259,6 +259,7 @@ namespace CoCHD
             var lbl = new Label
             {
                 Text = heading,
+                UseMnemonic = false,
                 Font = Theme.Title,
                 ForeColor = Theme.Text,
                 BackColor = Color.Transparent,
@@ -526,7 +527,7 @@ namespace CoCHD
         {
             FlowLayoutPanel s;
             var p = NewPageShell("Mouse & Keyboard", out s);
-            s.Controls.Add(MakeComboCard("\uE962", "Mouse look mode", "Raw input bypasses Windows pointer acceleration.", new[] { "Original", "Raw Input (recommended)" }, Math.Max(0, Math.Min(1, _settings.MouseMode)), i => _settings.MouseMode = i));
+            s.Controls.Add(MakeComboCard("\uE962", "Mouse look mode", "Raw input bypasses Windows pointer acceleration.", new[] { "Original", "Raw Input" }, Math.Max(0, Math.Min(1, _settings.MouseMode)), i => _settings.MouseMode = i));
             s.Controls.Add(MakeToggleCard(Theme.GlyphRefresh, "Frame-independent look", "Keeps turning speed consistent regardless of FPS.", _settings.FrameIndependent, v => _settings.FrameIndependent = v));
             double[] sensVals = { 0.5, 0.75, 1.0, 1.25, 1.5, 2.0 };
             s.Controls.Add(MakeComboCard(Theme.GlyphSwap, "Mouse sensitivity", "Scales camera turning speed with the mouse.", new[] { "0.5x", "0.75x", "1.0x (default)", "1.25x", "1.5x", "2.0x" }, ClosestIndex(sensVals, _settings.MouseSens), i => _settings.MouseSens = sensVals[i]));

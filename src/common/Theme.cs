@@ -586,9 +586,9 @@ namespace CoCHD
 
     public class ToggleSwitch : CheckBox
     {
-        public Func<Graphics, bool> Backdrop { get; set; }
+        public Action<Graphics> Backdrop { get; set; }
         public string Word { get; set; }
-        public bool Settled { get { return true; } }
+        public event EventHandler Settled;
 
         public ToggleSwitch()
         {
@@ -598,6 +598,14 @@ namespace CoCHD
             Height = Theme.S(24);
             Cursor = Cursors.Hand;
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
+        }
+
+        protected override void OnCheckedChanged(EventArgs e)
+        {
+            base.OnCheckedChanged(e);
+            Invalidate();
+            var h = Settled;
+            if (h != null) h(this, EventArgs.Empty);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -616,6 +624,15 @@ namespace CoCHD
                 g.FillEllipse(b, x, r.Y + 3f, knob, knob);
             if (Focused) Theme.FocusRing(g, ClientRectangle);
         }
+    }
+
+    public enum Ink
+    {
+        Default,
+        Secondary,
+        Good,
+        Warn,
+        Bad,
     }
 
     public enum Severity
@@ -657,10 +674,19 @@ namespace CoCHD
 
     public class InkLabel : Label
     {
-        public Color Ink
+        Ink _ink = Ink.Default;
+        public Ink Ink
         {
-            get { return ForeColor; }
-            set { ForeColor = value; }
+            get { return _ink; }
+            set
+            {
+                _ink = value;
+                ForeColor = value == Ink.Secondary ? Theme.TextSecondary
+                    : value == Ink.Good ? Theme.Good
+                    : value == Ink.Warn ? Theme.Warn
+                    : value == Ink.Bad ? Theme.Bad
+                    : Theme.Text;
+            }
         }
 
         public InkLabel()

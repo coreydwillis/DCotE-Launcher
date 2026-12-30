@@ -42,12 +42,12 @@ namespace CoCHD
         [DllImport("kernel32.dll", SetLastError = true)]
         static extern bool CloseHandle(IntPtr hObject);
 
-        public static List<string> ModulesOf(Process process)
+        public static string[] ModulesOf(Process process)
         {
             var list = new List<string>();
-            if (process == null) return list;
+            if (process == null) return list.ToArray();
             IntPtr snap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, (uint)process.Id);
-            if (snap == InvalidHandle || snap == IntPtr.Zero) return list;
+            if (snap == InvalidHandle || snap == IntPtr.Zero) return list.ToArray();
             try
             {
                 var entry = new MODULEENTRY32W { dwSize = (uint)Marshal.SizeOf(typeof(MODULEENTRY32W)) };
@@ -63,7 +63,7 @@ namespace CoCHD
             {
                 CloseHandle(snap);
             }
-            return list;
+            return list.ToArray();
         }
     }
 }

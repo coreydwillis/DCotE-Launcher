@@ -3,34 +3,46 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
+using System.Text;
 using System.Windows.Forms;
 
 namespace CoCHD
 {
     public sealed partial class LauncherForm
     {
+        sealed class GameCheckState
+        {
+            public bool Steam;
+        }
+
         // Shared host fields used by partial page files (AccessibilityPage, ModsPage, MultiplayerPage, AddOns, Editions, SimpleView, UpdateCheck)
         const int PageW = 680;
         const int CardGap = 8;
+        static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
         string dir { get { return _gameDir; } }
         PatchSettings s { get { return _settings; } }
-        string snapshot { get { return _snapshotDir; } }
+        bool snapshot { get { return !string.IsNullOrEmpty(_snapshotDir); } }
         HeroBanner hero;
         bool leaving;
-        bool playing;
-        Control check;
-        Control page;
+        Process playing;
+        GameCheckState check = new GameCheckState();
+        int page;
         FluentCheckBox chkSubtitles = new FluentCheckBox { Checked = true };
-        readonly List<DataGridView> grids = new List<DataGridView>();
+        readonly List<KeyValuePair<DataGridView, bool>> grids = new List<KeyValuePair<DataGridView, bool>>();
         readonly List<Control> pages = new List<Control>();
         readonly List<Control> navItems = new List<Control>();
         readonly List<string> pageSnapshotNames = new List<string>();
 
-        static Color Ink(bool secondary = false)
+        static Color InkColor(Ink ink)
         {
-            return secondary ? Theme.TextSecondary : Theme.Text;
+            return ink == Ink.Secondary ? Theme.TextSecondary
+                : ink == Ink.Good ? Theme.Good
+                : ink == Ink.Warn ? Theme.Warn
+                : ink == Ink.Bad ? Theme.Bad
+                : Theme.Text;
         }
 
         void Inv(Action a)
@@ -42,14 +54,35 @@ namespace CoCHD
 
         bool LeaveChanges() { return !_dirty || SaveSettings(); }
         void Play() { if (SaveIfDirty()) LaunchGame(); }
+        void Play(bool force, bool allowMods) { if (SaveIfDirty()) LaunchGame(); }
+
+        void Play(string mpSession, bool force, bool allowMods)
+        {
+            if (!SaveIfDirty()) return;
+            if (!string.IsNullOrEmpty(mpSession) && !string.IsNullOrEmpty(_gameDir))
+            {
+                try
+                {
+                    string sessionPath = Path.Combine(_gameDir, Game.EngineDir, "multiplayer-session.txt");
+                    File.WriteAllText(sessionPath, mpSession, Encoding.UTF8);
+                }
+                catch (Exception ex)
+                {
+                    SetStatus("Failed to write multiplayer session: " + ex.Message, Ink.Bad);
+                    return;
+                }
+            }
+            LaunchGame();
+        }
+
         void ShowFocus() { Theme.FocusVisible = true; Invalidate(true); }
         void LayoutNavigation() { }
 
-        void SetStatus(string text, Color? color = null)
+        void SetStatus(string text, Ink ink = Ink.Secondary)
         {
             if (_lblStatus == null) return;
             _lblStatus.Text = text ?? "";
-            _lblStatus.ForeColor = color ?? Theme.TextSecondary;
+            _lblStatus.ForeColor = InkColor(ink);
         }
 
         static void OpenUrl(string url)
@@ -60,6 +93,12 @@ namespace CoCHD
                 return;
             try { using (Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })) { } }
             catch (Exception) { }
+        }
+
+        void WriteStartLog(StringBuilder log)
+        {
+            if (log == null) return;
+            WriteStartLog(_gameDir, log.ToString());
         }
 
         static void WriteStartLog(string gameDir, string line)
@@ -73,7 +112,7 @@ namespace CoCHD
             catch (Exception) { }
         }
 
-        Panel NewPage(string title = "")
+        Panel NewPage(string title, out int y)
         {
             var p = new Panel
             {
@@ -81,6 +120,7 @@ namespace CoCHD
                 AutoScroll = true,
                 Dock = DockStyle.Fill,
             };
+            y = 0;
             if (!string.IsNullOrEmpty(title))
             {
                 var lbl = new Label
@@ -95,17 +135,18 @@ namespace CoCHD
                     Height = Theme.S(42),
                 };
                 p.Controls.Add(lbl);
+                y = lbl.Bottom + Theme.S(8);
             }
             return p;
         }
 
-        Label Note(Panel p, ref int y, string text, Color? color = null)
+        Label Note(Panel p, ref int y, string text, Ink ink = Ink.Secondary)
         {
             var lbl = new Label
             {
                 Text = text ?? "",
                 Font = Theme.Caption,
-                ForeColor = color ?? Theme.TextSecondary,
+                ForeColor = InkColor(ink),
                 BackColor = Color.Transparent,
                 Left = 0,
                 Top = y,
@@ -118,7 +159,7 @@ namespace CoCHD
             return lbl;
         }
 
-        Label SubHead(Panel p, ref int y, string text)
+        Label SubHead(Panel p, ref int y, string text, string description = null)
         {
             var lbl = new Label
             {
@@ -132,44 +173,57 @@ namespace CoCHD
                 Height = Theme.S(28),
             };
             p.Controls.Add(lbl);
-            y = lbl.Bottom + Theme.S(6);
+            y = lbl.Bottom + Theme.S(4);
+            if (!string.IsNullOrEmpty(description))
+                Note(p, ref y, description, Ink.Secondary);
             return lbl;
         }
 
-        Surface Card(Panel p, ref int y, string glyph, string title, string description = null, int height = 68)
+        Surface Card(Panel p, ref int y, string glyph, string title, string description, Control right)
+        {
+            InkLabel ignored;
+            return Card(p, ref y, glyph, title, description, right, out ignored);
+        }
+
+        Surface Card(Panel p, ref int y, string glyph, string title, string description, Control right, out InkLabel descLabel)
         {
             var card = new Surface
             {
                 Left = 0,
                 Top = y,
                 Width = PageW,
-                Height = Theme.S(height),
+                Height = Theme.S(70),
                 Glyph = glyph,
             };
             var lbl = new InkLabel
             {
                 Text = title ?? "",
                 Font = Theme.BodyStrong,
-                Ink = Theme.Text,
+                Ink = Ink.Default,
                 Left = Theme.S(48),
-                Top = Theme.S(string.IsNullOrEmpty(description) ? 20 : 12),
+                Top = Theme.S(string.IsNullOrEmpty(description) ? 22 : 12),
                 Width = PageW - Theme.S(260),
                 Height = Theme.S(22),
             };
             card.Controls.Add(lbl);
-            if (!string.IsNullOrEmpty(description))
+            descLabel = new InkLabel
             {
-                var desc = new InkLabel
-                {
-                    Text = description,
-                    Font = Theme.Caption,
-                    Ink = Theme.TextSecondary,
-                    Left = Theme.S(48),
-                    Top = Theme.S(34),
-                    Width = PageW - Theme.S(260),
-                    Height = Theme.S(26),
-                };
-                card.Controls.Add(desc);
+                Text = description ?? "",
+                Font = Theme.Caption,
+                Ink = Ink.Secondary,
+                Left = Theme.S(48),
+                Top = Theme.S(34),
+                Width = PageW - Theme.S(260),
+                Height = Theme.S(26),
+            };
+            if (!string.IsNullOrEmpty(description))
+                card.Controls.Add(descLabel);
+            if (right != null)
+            {
+                right.Left = card.Width - Theme.S(18) - right.Width;
+                right.Top = (card.Height - right.Height) / 2;
+                right.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+                card.Controls.Add(right);
             }
             p.Controls.Add(card);
             y = card.Bottom + Theme.S(CardGap);
@@ -193,7 +247,7 @@ namespace CoCHD
             return card;
         }
 
-        static void StyleGrid(DataGridView g)
+        static void StyleGrid(DataGridView g, bool compact = false)
         {
             if (g == null) return;
             g.BackgroundColor = Theme.CardLit;
@@ -209,6 +263,7 @@ namespace CoCHD
             g.RowHeadersVisible = false;
             g.AllowUserToAddRows = false;
             g.AllowUserToDeleteRows = false;
+            if (compact) g.RowTemplate.Height = Theme.S(26);
         }
 
         static T Stretch<T>(T c) where T : Control
@@ -217,10 +272,9 @@ namespace CoCHD
             return c;
         }
 
-        static void ButtonRow(Panel p, ref int y, params Control[] buttons)
+        static void ButtonRow(Panel p, int y, params Control[] buttons)
         {
             int x = 0;
-            int maxH = 0;
             foreach (var b in buttons)
             {
                 if (b == null) continue;
@@ -228,54 +282,50 @@ namespace CoCHD
                 b.Top = y;
                 p.Controls.Add(b);
                 x = b.Right + Theme.S(8);
-                if (b.Height > maxH) maxH = b.Height;
             }
-            y += maxH + Theme.S(CardGap);
         }
 
-        FluentCombo ComboRow(Panel p, ref int y, string glyph, string title, string description = null, int width = 200)
+        static FluentCombo Options(params string[] pairs)
         {
-            var card = Card(p, ref y, glyph, title, description, 68);
-            var cb = new FluentCombo
+            var cb = new FluentCombo();
+            if (pairs != null)
             {
-                AccessibleName = title,
-                Left = card.Width - Theme.S(width + 18),
-                Top = Theme.S(20),
-                Width = Theme.S(width),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
-            };
-            card.Controls.Add(cb);
+                for (int i = 0; i + 1 < pairs.Length; i += 2)
+                    cb.Items.Add(new Choice(pairs[i], pairs[i + 1]));
+            }
+            if (cb.Items.Count > 0) cb.SelectedIndex = 0;
             return cb;
+        }
+
+        FluentCombo ComboRow(Panel p, ref int y, string glyph, string title, ComboBox combo, string description = null)
+        {
+            var fc = combo as FluentCombo ?? new FluentCombo();
+            if (fc.Width < Theme.S(120)) fc.Width = Theme.S(200);
+            fc.AccessibleName = title;
+            Card(p, ref y, glyph, title, description, fc);
+            return fc;
         }
 
         ToggleSwitch Toggle(Panel p, ref int y, string glyph, string title, string description = null)
         {
-            var card = Card(p, ref y, glyph, title, description, 68);
-            var sw = new ToggleSwitch
-            {
-                AccessibleName = title,
-                Left = card.Width - Theme.S(64),
-                Top = Theme.S(22),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
-            };
-            card.Controls.Add(sw);
+            var sw = new ToggleSwitch { AccessibleName = title };
+            Card(p, ref y, glyph, title, description, sw);
             return sw;
         }
 
         FluentSlider Slider(Panel p, ref int y, string glyph, string title, int min, int max, out InkLabel valueLabel, string description = null)
         {
-            var card = Card(p, ref y, glyph, title, description, 72);
+            var wrap = new Panel { Width = Theme.S(250), Height = Theme.S(34), BackColor = Color.Transparent };
             valueLabel = new InkLabel
             {
-                Text = min.ToString(),
+                Text = min.ToString(CultureInfo.InvariantCulture),
                 Font = Theme.BodyStrong,
-                Ink = Theme.TextSecondary,
+                Ink = Ink.Secondary,
                 TextAlign = ContentAlignment.MiddleRight,
-                Left = card.Width - Theme.S(68),
-                Top = Theme.S(22),
-                Width = Theme.S(52),
+                Left = Theme.S(194),
+                Top = Theme.S(4),
+                Width = Theme.S(54),
                 Height = Theme.S(26),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
             };
             var sl = new FluentSlider
             {
@@ -283,32 +333,27 @@ namespace CoCHD
                 Maximum = max,
                 Value = min,
                 AccessibleName = title,
-                Left = card.Width - Theme.S(260),
-                Top = Theme.S(20),
-                Width = Theme.S(184),
+                Left = 0,
+                Top = Theme.S(1),
+                Width = Theme.S(186),
                 Height = Theme.S(32),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
             };
-            card.Controls.Add(sl);
-            card.Controls.Add(valueLabel);
+            wrap.Controls.Add(sl);
+            wrap.Controls.Add(valueLabel);
+            Card(p, ref y, glyph, title, description, wrap);
             return sl;
-        }
-
-        static void Options(ComboBox cb, params Choice[] items)
-        {
-            cb.Items.Clear();
-            foreach (var item in items) cb.Items.Add(item);
-            if (cb.Items.Count > 0) cb.SelectedIndex = 0;
         }
 
         static string Value(ComboBox cb)
         {
+            if (cb == null) return "";
             var c = cb.SelectedItem as Choice;
             return c != null ? c.Value : (cb.SelectedItem != null ? cb.SelectedItem.ToString() : "");
         }
 
         static void Select(ComboBox cb, string value)
         {
+            if (cb == null) return;
             for (int i = 0; i < cb.Items.Count; i++)
             {
                 var c = cb.Items[i] as Choice;
@@ -321,7 +366,7 @@ namespace CoCHD
             if (cb.Items.Count > 0 && cb.SelectedIndex < 0) cb.SelectedIndex = 0;
         }
 
-        FluentCheckBox CheckBox(Panel p, ref int y, string text, bool isChecked, EventHandler changed = null)
+        FluentCheckBox CheckBox(Panel p, ref int y, string text, bool isChecked, string description = null)
         {
             var cb = new FluentCheckBox
             {
@@ -331,9 +376,10 @@ namespace CoCHD
                 Top = y,
                 Width = PageW,
             };
-            if (changed != null) cb.CheckedChanged += changed;
             p.Controls.Add(cb);
-            y = cb.Bottom + Theme.S(6);
+            y = cb.Bottom + Theme.S(4);
+            if (!string.IsNullOrEmpty(description))
+                Note(p, ref y, description, Ink.Secondary);
             return cb;
         }
     }

@@ -16,7 +16,7 @@ namespace CoCHD
         readonly string _gameDir;
         readonly string _snapshotDir;
         readonly PatchSettings _settings;
-        readonly List<Panel> _pages = new List<Panel>();
+        readonly List<Control> _pages = new List<Control>();
         readonly List<string> _pageKeys = new List<string>();
         readonly List<NavItem> _navItems = new List<NavItem>();
         readonly Panel _host;
@@ -206,7 +206,7 @@ namespace CoCHD
             }
         }
 
-        void AddPage(string key, string title, string glyph, Panel panel)
+        void AddPage(string key, string title, string glyph, Control panel)
         {
             int idx = _pages.Count;
             panel.Dock = DockStyle.Fill;

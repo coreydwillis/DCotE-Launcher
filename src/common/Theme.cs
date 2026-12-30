@@ -55,7 +55,8 @@ namespace CoCHD
         public static Font Body = new Font("Segoe UI", 13f, FontStyle.Regular, GraphicsUnit.Pixel);
         public static Font Caption = new Font("Segoe UI", 11.5f, FontStyle.Regular, GraphicsUnit.Pixel);
         public static Font Mono = new Font("Consolas", 11.5f, FontStyle.Regular, GraphicsUnit.Pixel);
-        public static Font Icons = new Font("Segoe MDL2 Assets", 14f, FontStyle.Regular, GraphicsUnit.Pixel);
+        public static Font IconsFont = new Font("Segoe MDL2 Assets", 14f, FontStyle.Regular, GraphicsUnit.Pixel);
+        public static Font Icons(float size) { return MakeFont("Segoe MDL2 Assets", size, FontStyle.Regular); }
         public static Font Icon16 = new Font("Segoe MDL2 Assets", 16f, FontStyle.Regular, GraphicsUnit.Pixel);
 
         // Segoe MDL2 Assets glyph strings
@@ -187,7 +188,7 @@ namespace CoCHD
             Body = MakeFont("Segoe UI", 13.5f, FontStyle.Regular);
             Caption = MakeFont("Segoe UI", 12f, FontStyle.Regular);
             Mono = MakeFont("Consolas", 12f, FontStyle.Regular);
-            Icons = MakeFont("Segoe MDL2 Assets", 14f, FontStyle.Regular);
+            IconsFont = MakeFont("Segoe MDL2 Assets", 14f, FontStyle.Regular);
             Icon16 = MakeFont("Segoe MDL2 Assets", 16f, FontStyle.Regular);
         }
 
@@ -277,9 +278,21 @@ namespace CoCHD
             };
         }
 
-        public static FluentButton Button(string text, bool primary = false)
+        public static Label Label(string text, Font font)
         {
-            return new FluentButton { Text = text ?? "", Primary = primary };
+            return new Label
+            {
+                Text = text ?? "",
+                AutoSize = true,
+                Font = font ?? Body,
+                ForeColor = Text,
+                BackColor = Color.Transparent,
+            };
+        }
+
+        public static FluentButton Button(string text, bool primary = false, string glyph = null)
+        {
+            return new FluentButton { Text = text ?? "", Primary = primary, Glyph = glyph };
         }
 
         public static CheckBox CheckBox(string text, bool isChecked = false)
@@ -548,7 +561,7 @@ namespace CoCHD
                 int gw = Theme.S(20);
                 int total = gw + Theme.S(6) + textW;
                 int x = Math.Max(Theme.S(8), (Width - total) / 2);
-                TextRenderer.DrawText(g, Glyph, Theme.Icons, new Rectangle(x, 0, gw, Height), ink, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                TextRenderer.DrawText(g, Glyph, Theme.IconsFont, new Rectangle(x, 0, gw, Height), ink, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
                 TextRenderer.DrawText(g, Text ?? "", Font, new Rectangle(x + gw + Theme.S(4), 0, Width - x - gw, Height), ink, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
             }
             else
@@ -573,6 +586,10 @@ namespace CoCHD
 
     public class ToggleSwitch : CheckBox
     {
+        public Func<Graphics, bool> Backdrop { get; set; }
+        public string Word { get; set; }
+        public bool Settled { get { return true; } }
+
         public ToggleSwitch()
         {
             Appearance = Appearance.Normal;
@@ -588,6 +605,7 @@ namespace CoCHD
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.Clear(Parent != null ? Parent.BackColor : Theme.Window);
+            if (Backdrop != null) Backdrop(g);
             var r = new RectangleF(1f, 1f, Width - 2f, Height - 2f);
             Color fill = Checked ? Theme.Accent : Theme.SwitchOff;
             Color border = Checked ? Theme.Accent : Theme.StrongStroke;
@@ -608,6 +626,20 @@ namespace CoCHD
         Error,
     }
 
+    public sealed class Choice
+    {
+        public readonly string Value;
+        public readonly string Label;
+
+        public Choice(string value, string label)
+        {
+            Value = value ?? "";
+            Label = label ?? "";
+        }
+
+        public override string ToString() { return Label; }
+    }
+
     public class FluentControl : Control
     {
         public Func<Graphics, bool> Backdrop { get; set; }
@@ -625,6 +657,12 @@ namespace CoCHD
 
     public class InkLabel : Label
     {
+        public Color Ink
+        {
+            get { return ForeColor; }
+            set { ForeColor = value; }
+        }
+
         public InkLabel()
         {
             AutoSize = false;
@@ -636,6 +674,8 @@ namespace CoCHD
 
     public class Surface : CardPanel
     {
+        public string Glyph { get; set; }
+
         public Surface()
         {
             CornerRadius = 8;
@@ -763,6 +803,12 @@ namespace CoCHD
         {
             get { return Box.Text; }
             set { Box.Text = value ?? ""; }
+        }
+
+        public Color TextColor
+        {
+            get { return Box.ForeColor; }
+            set { Box.ForeColor = value; }
         }
 
         public TextField(bool multiline = false)

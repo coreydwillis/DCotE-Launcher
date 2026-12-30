@@ -22,9 +22,14 @@ namespace CoCHD
 
         public static IniDoc Load(string path)
         {
+            return Load(path, Encoding.UTF8);
+        }
+
+        public static IniDoc Load(string path, Encoding encoding)
+        {
             if (string.IsNullOrEmpty(path) || !File.Exists(path))
                 return new IniDoc(path, null, "\r\n");
-            string text = File.ReadAllText(path, Encoding.UTF8);
+            string text = File.ReadAllText(path, encoding ?? Encoding.UTF8);
             string nl = text.Contains("\r\n") ? "\r\n" : "\n";
             var lines = text.Replace("\r\n", "\n").Split('\n');
             return new IniDoc(path, lines, nl);

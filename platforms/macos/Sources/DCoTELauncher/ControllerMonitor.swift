@@ -11,6 +11,7 @@ final class ControllerMonitor {
     private weak var model: LauncherModel?
     private var connectObserver: NSObjectProtocol?
     private var disconnectObserver: NSObjectProtocol?
+    private var stickDir = 0
 
     func attach(model: LauncherModel) {
         self.model = model
@@ -48,54 +49,69 @@ final class ControllerMonitor {
         connectedName = controller.vendorName ?? "Game Controller"
         guard let gp = controller.extendedGamepad else { return }
         gp.leftShoulder.pressedChangedHandler = { [weak self] _, _, pressed in
-            guard pressed, NSApp.isActive else { return }
-            Task { @MainActor in self?.stepPage(delta: -1) }
+            guard pressed else { return }
+            Task { @MainActor in
+                guard NSApp.isActive else { return }
+                self?.stepPage(delta: -1)
+            }
         }
         gp.rightShoulder.pressedChangedHandler = { [weak self] _, _, pressed in
-            guard pressed, NSApp.isActive else { return }
-            Task { @MainActor in self?.stepPage(delta: 1) }
+            guard pressed else { return }
+            Task { @MainActor in
+                guard NSApp.isActive else { return }
+                self?.stepPage(delta: 1)
+            }
         }
         gp.buttonMenu.pressedChangedHandler = { [weak self] _, _, pressed in
-            guard pressed, NSApp.isActive else { return }
+            guard pressed else { return }
             Task { @MainActor in
+                guard NSApp.isActive else { return }
                 if let m = self?.model, m.canPlay { m.play() }
             }
         }
         gp.dpad.up.pressedChangedHandler = { [weak self] _, _, pressed in
-            guard pressed, NSApp.isActive else { return }
-            Task { @MainActor in self?.stepPage(delta: -1) }
+            guard pressed else { return }
+            Task { @MainActor in
+                guard NSApp.isActive else { return }
+                self?.stepPage(delta: -1)
+            }
         }
         gp.dpad.down.pressedChangedHandler = { [weak self] _, _, pressed in
-            guard pressed, NSApp.isActive else { return }
-            Task { @MainActor in self?.stepPage(delta: 1) }
-        }
-        var stickDir = 0
-        gp.leftThumbstick.yAxis.valueChangedHandler = { [weak self] _, value in
-            guard NSApp.isActive else { stickDir = 0; return }
-            let next = value > 0.45 ? -1 : (value < -0.45 ? 1 : 0)
-            if next != stickDir, next != 0 {
-                Task { @MainActor in self?.stepPage(delta: next) }
+            guard pressed else { return }
+            Task { @MainActor in
+                guard NSApp.isActive else { return }
+                self?.stepPage(delta: 1)
             }
-            stickDir = next
+        }
+        gp.leftThumbstick.yAxis.valueChangedHandler = { [weak self] _, value in
+            Task { @MainActor in
+                guard let self, NSApp.isActive else { return }
+                let next = value > 0.45 ? -1 : (value < -0.45 ? 1 : 0)
+                if next != self.stickDir, next != 0 {
+                    self.stepPage(delta: next)
+                }
+                self.stickDir = next
+            }
         }
         gp.buttonA.pressedChangedHandler = { _, _, pressed in
-            guard pressed, NSApp.isActive else { return }
+            guard pressed else { return }
             Task { @MainActor in
-                if let win = NSApp.keyWindow,
-                   let ev = NSEvent.keyEvent(
-                       with: .keyDown, location: .zero, modifierFlags: [],
-                       timestamp: ProcessInfo.processInfo.systemUptime,
-                       windowNumber: win.windowNumber,
-                       context: nil, characters: "\r", charactersIgnoringModifiers: "\r",
-                       isARepeat: false, keyCode: 36) {
-                    win.sendEvent(ev)
-                }
+                guard NSApp.isActive,
+                      let win = NSApp.keyWindow,
+                      let ev = NSEvent.keyEvent(
+                          with: .keyDown, location: .zero, modifierFlags: [],
+                          timestamp: ProcessInfo.processInfo.systemUptime,
+                          windowNumber: win.windowNumber,
+                          context: nil, characters: "\r", charactersIgnoringModifiers: "\r",
+                          isARepeat: false, keyCode: 36) else { return }
+                win.sendEvent(ev)
             }
         }
         gp.buttonB.pressedChangedHandler = { _, _, pressed in
-            guard pressed, NSApp.isActive else { return }
+            guard pressed else { return }
             Task { @MainActor in
-                NSApp.keyWindow?.firstResponder?.cancelOperation(nil)
+                guard NSApp.isActive else { return }
+                NSApp.keyWindow?.firstResponder?.tryToPerform(#selector(NSResponder.cancelOperation(_:)), with: nil)
             }
         }
     }

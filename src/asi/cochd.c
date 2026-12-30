@@ -7,6 +7,7 @@
 #include <ws2tcpip.h>
 #include <d3d9.h>
 #include <xinput.h>
+#include <math.h>
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -15,8 +16,64 @@
 
 static char ini_path[MAX_PATH];
 static char log_path[MAX_PATH];
+static char mods_dir[MAX_PATH];
 static int log_enabled;
 static HMODULE self_module;
+
+static struct {
+    int fps;
+    int pad;
+    int loading_time;
+} cfg = { 60, 1, 0 };
+
+static int pad_index = -1;
+typedef DWORD (WINAPI *XInputGetState_t)(DWORD, XINPUT_STATE *);
+static XInputGetState_t dyn_xinput_get;
+
+static DWORD pad_get(DWORD idx, XINPUT_STATE *state)
+{
+    if (!dyn_xinput_get) {
+        HMODULE xi = GetModuleHandleA("xinput1_4.dll");
+        if (!xi) xi = GetModuleHandleA("xinput1_3.dll");
+        if (!xi) xi = LoadLibraryA("xinput1_3.dll");
+        if (xi) dyn_xinput_get = (XInputGetState_t)GetProcAddress(xi, "XInputGetState");
+    }
+    return dyn_xinput_get ? dyn_xinput_get(idx, state) : ERROR_DEVICE_NOT_CONNECTED;
+}
+
+typedef struct {
+    DWORD start;
+    DWORD range;
+    const char *lead;
+    const char *root;
+} ModXmlEntry;
+
+static const ModXmlEntry mod_xmls[1] = { { 0, 0, "", "" } };
+
+static DWORD xml_length(const BYTE *data, DWORD range, const char *lead)
+{
+    (void)lead;
+    if (!data || range == 0)
+        return 0;
+    for (DWORD i = 0; i < range; i++) {
+        if (data[i] == 0)
+            return i;
+    }
+    return range;
+}
+
+static BOOL xml_root_is(const char *data, DWORD size, const char *root)
+{
+    if (!data || !root || !root[0] || size == 0)
+        return FALSE;
+    size_t rlen = strlen(root);
+    for (DWORD i = 0; i + rlen + 1 < size; i++) {
+        if (data[i] == '<' && data[i + 1] != '?' && data[i + 1] != '!') {
+            return _strnicmp(data + i + 1, root, rlen) == 0;
+        }
+    }
+    return FALSE;
+}
 
 static void init_paths(HMODULE mod)
 {
@@ -30,7 +87,19 @@ static void init_paths(HMODULE mod)
     *slash = '\0';
     snprintf(ini_path, sizeof(ini_path), "%s\\CoCHD.ini", dir);
     snprintf(log_path, sizeof(log_path), "%s\\CoCHD.log", dir);
+
+    char root[MAX_PATH];
+    snprintf(root, sizeof(root), "%s", dir);
+    char *s2 = strrchr(root, '\\');
+    if (s2) *s2 = '\0';
+    char *s3 = strrchr(root, '\\');
+    if (s3) *s3 = '\0';
+    snprintf(mods_dir, sizeof(mods_dir), "%s\\mods", root);
+
     log_enabled = GetPrivateProfileIntA("Debug", "Log", 0, ini_path) != 0;
+    cfg.fps = GetPrivateProfileIntA("Display", "FPSLimit", 60, ini_path);
+    cfg.pad = GetPrivateProfileIntA("Pad", "Enabled", 1, ini_path);
+    cfg.loading_time = GetPrivateProfileIntA("Game", "LoadingScreenTime", 0, ini_path);
 }
 
 static void logm(const char *fmt, ...)
@@ -49,6 +118,30 @@ static void logm(const char *fmt, ...)
         return;
     fprintf(f, "%s\r\n", buf);
     fclose(f);
+}
+
+static BOOL write_code(DWORD addr, const void *bytes, SIZE_T len)
+{
+    if (!addr || !bytes || len == 0)
+        return FALSE;
+    BYTE *target = (BYTE *)(uintptr_t)addr;
+    DWORD old_prot = 0;
+    if (!VirtualProtect(target, len, PAGE_EXECUTE_READWRITE, &old_prot))
+        return FALSE;
+    memcpy(target, bytes, len);
+    VirtualProtect(target, len, old_prot, &old_prot);
+    FlushInstructionCache(GetCurrentProcess(), target, len);
+    return TRUE;
+}
+
+static BOOL put_call(DWORD addr, void *hook)
+{
+    if (!addr || !hook)
+        return FALSE;
+    BYTE patch[5];
+    patch[0] = 0xE8;
+    *(int32_t *)(patch + 1) = (int32_t)((BYTE *)hook - ((BYTE *)(uintptr_t)addr + 5));
+    return write_code(addr, patch, sizeof(patch));
 }
 
 static void *install_detour(DWORD addr, const BYTE *expected, SIZE_T len, void *hook)
@@ -157,11 +250,11 @@ static void write_marker(void)
 #include "game_build.h"
 #include "frame_rate.h"
 #include "accessibility.h"
-#include "body_fade.h"
 #include "cheats.h"
+#include "body_fade.h"
+#include "multiplayer.h"
 #include "loading_screens.h"
 #include "script_fixes.h"
-#include "multiplayer.h"
 
 static void install_all_hooks(void)
 {

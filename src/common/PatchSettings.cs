@@ -40,6 +40,7 @@ namespace CoCHD
 
         public bool SaveTime24h = true;
         public bool AllowLegalSkip = true;
+        public int SkipVideos = 3;
         public int BodyFadeSeconds;
         public int LoadingScreenTime;
 
@@ -107,6 +108,7 @@ namespace CoCHD
 
             s.SaveTime24h = Bool(hd, "Game", "SaveTime24h", s.SaveTime24h);
             s.AllowLegalSkip = Bool(hd, "Game", "AllowLegalSkip", s.AllowLegalSkip);
+            s.SkipVideos = Math.Max(0, Math.Min(31, Int(hd, "Game", "SkipVideos", s.SkipVideos)));
             s.BodyFadeSeconds = Int(hd, "Game", "BodyFadeSeconds", s.BodyFadeSeconds);
             s.LoadingScreenTime = Int(hd, "Game", "LoadingScreenTime", s.LoadingScreenTime);
 
@@ -166,6 +168,7 @@ namespace CoCHD
 
             hd.Set("Game", "SaveTime24h", SaveTime24h ? "1" : "0");
             hd.Set("Game", "AllowLegalSkip", AllowLegalSkip ? "1" : "0");
+            hd.Set("Game", "SkipVideos", Math.Max(0, Math.Min(31, SkipVideos)).ToString(CultureInfo.InvariantCulture));
             hd.Set("Game", "BodyFadeSeconds", BodyFadeSeconds.ToString(CultureInfo.InvariantCulture));
             hd.Set("Game", "LoadingScreenTime", LoadingScreenTime.ToString(CultureInfo.InvariantCulture));
 

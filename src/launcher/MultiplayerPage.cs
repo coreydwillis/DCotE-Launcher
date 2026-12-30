@@ -54,7 +54,7 @@ namespace CoCHD
         readonly Stopwatch lobbyAsked = new Stopwatch();        // since the last question to the server
         bool lobbyAsking;
         int lobbyMisses;                                        // questions in a row with no answer
-        string lobbyServer = PsyNetServer, lobbyShown = "", lobbyText = "Looking for public games...";
+        string lobbyServer = PsyNetServer, lobbyShown = "", lobbyText = "Checking PsyNet server (" + PsyNetServer + ")...";
 
         sealed class HostPingInfo
         {
@@ -507,7 +507,7 @@ namespace CoCHD
             if (problem != null && !asked && lobbyMisses < 2 && lobbyGrid.RowCount > 0 && server == lobbyServer)
                 return;
             lobbyServer = server;
-            lobbyText = problem ?? "No public games right now. Host one and it shows here.";
+            lobbyText = problem ?? ("Connected to PsyNet (" + server + "). No public games right now. Host one and it shows here.");
             var sorted = rooms.OrderByDescending(r => r.Joinable).ThenBy(r => r.Code, StringComparer.Ordinal).ToList();
             string shown = string.Join("\n", sorted.Select(r => r.Code + "|" + r).ToArray());
             if (shown != lobbyShown)        // leave the selection and the scroll position alone when nothing changed

@@ -535,7 +535,7 @@ def _multiplayer(page: Page):
                                                         room_name.get_text(), server.get_text()))
     # PsyNet's public list (#244): the DCotE rooms on the server, each with its own Join. It updates while the page shows:
     # every 5 seconds, or 15 while another window is in front, and never while the game runs
-    public_note = Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"], label="Looking for public games...")
+    public_note = Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"], label="Checking PsyNet server...")
     public_group = group("Public Games", "Rooms that hosts listed on the PsyNet server. Joining one needs no address. The list updates by itself.")
     public_rows = []
     lobby = {"asking": False, "asked": 0.0, "misses": 0, "shown": None, "server": "", "timer": 0}
@@ -546,7 +546,10 @@ def _multiplayer(page: Page):
         if problem and not by_button and lobby["misses"] < 2 and public_rows and where == lobby["server"]:
             return False                      # one lost answer doesn't empty the list
         lobby["server"] = where
-        public_note.set_label(problem or ("" if rooms else "No public games right now. Host one and it shows here."))
+        public_note.set_label(problem or (
+            f"Connected to PsyNet ({where})." if rooms
+            else f"Connected to PsyNet ({where}). No public games right now. Host one and it shows here."
+        ))
         note_row.set_visible(bool(public_note.get_label()))
         rooms = sorted(rooms, key=lambda r: (not r.joinable(), r.code))
         if (where, rooms, win.can_play) == lobby["shown"]:

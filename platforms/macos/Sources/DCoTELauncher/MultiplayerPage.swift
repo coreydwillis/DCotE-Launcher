@@ -27,7 +27,7 @@ struct MultiplayerPage: View {
     @AppStorage("multiplayerServer") private var server = PsyNet.defaultServer
     @AppStorage("multiplayerRoomServer") private var roomServer = ""   // the last room's: an invite can name another one
     @State private var publicRooms: [PsyNet.Room] = []
-    @State private var publicNote: String? = "Looking for public games..."
+    @State private var publicNote: String? = "Checking PsyNet server (\(PsyNet.defaultServer))..."
     @State private var publicServer = PsyNet.defaultServer   // the server the list came from
     @State private var publicMisses = 0                      // questions in a row with no answer
     @State private var listing = false
@@ -208,7 +208,9 @@ struct MultiplayerPage: View {
         if result.problem != nil, !asked, publicMisses < 2, !publicRooms.isEmpty, from == publicServer { return }
         publicServer = from
         publicRooms = result.rooms.sorted { ($0.joinable ? 0 : 1, $0.code) < ($1.joinable ? 0 : 1, $1.code) }
-        publicNote = result.problem ?? (publicRooms.isEmpty ? "No public games right now. Host one and it shows here." : nil)
+        publicNote = result.problem ?? (publicRooms.isEmpty
+            ? "Connected to PsyNet (\(from)). No public games right now. Host one and it shows here."
+            : "Connected to PsyNet (\(from)).")
     }
 
     /// Checks that the host answers, then starts the game; else says why not, without starting it. A room code or an

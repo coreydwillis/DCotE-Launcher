@@ -1,5 +1,6 @@
 // MIT License - Copyright (c) 2026 Corey Willis
 using System;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
@@ -22,6 +23,7 @@ namespace CoCHD
         readonly FluentButton _btnClose;
         readonly string _snapshotDir;
         readonly bool _uninstallMode;
+        bool _launchReady;
 
         public SetupForm(string initialDir, bool uninstallMode, string snapshotDir)
         {
@@ -30,7 +32,7 @@ namespace CoCHD
 
             AutoScaleMode = AutoScaleMode.None;
             Text = "Dark Corners of the Earth Launcher Setup";
-            ClientSize = new Size(Theme.S(760), Theme.S(690));
+            ClientSize = new Size(Theme.S(760), Theme.S(714));
             MinimumSize = Size;
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -57,7 +59,7 @@ namespace CoCHD
 
             var lblDir = new Label
             {
-                Text = "Game folder (GOG release)",
+                Text = "Game folder",
                 Font = Theme.BodyStrong,
                 ForeColor = Theme.Text,
                 BackColor = Color.Transparent,
@@ -69,7 +71,7 @@ namespace CoCHD
             Controls.Add(lblDir);
             y = lblDir.Bottom + Theme.S(6);
 
-            int browseW = Theme.S(118);
+            int browseW = Theme.S(122);
             int inputW = innerW - browseW - Theme.S(12);
             var inputCard = new CardPanel
             {
@@ -88,19 +90,16 @@ namespace CoCHD
                 ForeColor = Theme.Text,
                 Font = Theme.Body,
                 Left = Theme.S(12),
-                Top = Theme.S(10),
+                Top = Theme.S(11),
                 Width = inputW - Theme.S(24),
                 Text = initialDir ?? "",
             };
-            _tbDir.TextChanged += (s, e) => RefreshGameStatus();
-            var underline = new Panel
+            _tbDir.TextChanged += (s, e) =>
             {
-                Dock = DockStyle.Bottom,
-                Height = 1,
-                BackColor = Theme.StrongStroke,
+                _launchReady = false;
+                RefreshGameStatus();
             };
             inputCard.Controls.Add(_tbDir);
-            inputCard.Controls.Add(underline);
             Controls.Add(inputCard);
 
             _btnBrowse = new FluentButton
@@ -179,7 +178,7 @@ namespace CoCHD
 
             var lblNote = new Label
             {
-                Text = "After \"Verify / Repair\" in GOG Galaxy, run the setup again.",
+                Text = "After \"Verify / Repair\" in GOG Galaxy or Steam, run the setup again.",
                 Font = Theme.Body,
                 ForeColor = Theme.TextSecondary,
                 BackColor = Color.Transparent,
@@ -196,7 +195,7 @@ namespace CoCHD
                 Left = pad,
                 Top = y,
                 Width = innerW,
-                Height = Theme.S(146),
+                Height = Theme.S(142),
                 FillColor = Theme.Dark ? Theme.Hex(0x1E1E22) : Theme.CardLit,
                 BorderColor = Theme.ControlStroke,
                 CornerRadius = 8,
@@ -213,11 +212,12 @@ namespace CoCHD
                 Left = Theme.S(12),
                 Top = Theme.S(10),
                 Width = innerW - Theme.S(24),
-                Height = Theme.S(126),
+                Height = Theme.S(122),
             };
+            _tbLog.HandleCreated += (s, e) => Theme.StyleScrollBars(_tbLog);
             logCard.Controls.Add(_tbLog);
             Controls.Add(logCard);
-            y = logCard.Bottom + Theme.S(10);
+            y = logCard.Bottom + Theme.S(12);
 
             _progress = new FluentProgressBar
             {
@@ -249,7 +249,11 @@ namespace CoCHD
                 Left = _btnClose.Left - Theme.S(12) - Theme.S(160),
                 Top = btnY,
             };
-            _btnInstall.Click += (s, e) => RunInstall();
+            _btnInstall.Click += (s, e) =>
+            {
+                if (_launchReady) LaunchInstalled();
+                else RunInstall();
+            };
 
             _btnUninstall = new FluentButton
             {
@@ -267,6 +271,10 @@ namespace CoCHD
 
             Shown += (s, e) =>
             {
+                // Avoid highlighting the auto-detected path on open
+                _tbDir.SelectionStart = _tbDir.TextLength;
+                _tbDir.SelectionLength = 0;
+                _btnInstall.Focus();
                 if (!string.IsNullOrEmpty(_snapshotDir))
                 {
                     CaptureSnapshot(_snapshotDir);
@@ -281,6 +289,7 @@ namespace CoCHD
             if (string.IsNullOrEmpty(dir))
             {
                 _status.SetStatus(StatusKind.Info, "Choose the folder containing Engine\\CoCMainWin32.exe.");
+                _btnInstall.Text = "Install";
                 _btnInstall.Enabled = false;
                 _btnUninstall.Visible = _uninstallMode;
                 return;
@@ -288,18 +297,20 @@ namespace CoCHD
             if (Game.IsGameDir(dir))
             {
                 bool installed = Installer.IsInstalled(dir);
-                string exe = Game.GameExe;
+                bool steam = Game.IsSteamDir(dir);
+                string edition = steam ? "Steam release" : "GOG / retail release";
                 if (installed)
-                    _status.SetStatus(StatusKind.Good, "Game found and launcher is already installed.\r\n" + exe + " (ready to update or uninstall)");
+                    _status.SetStatus(StatusKind.Good, "Game found (" + edition + ") and launcher is installed.\r\n" + Game.GameExe + " (ready to update or uninstall)");
                 else
-                    _status.SetStatus(StatusKind.Good, "Game found: ready to install DCoTE Launcher.\r\n" + exe);
-                _btnInstall.Text = installed ? "Update" : "Install";
+                    _status.SetStatus(StatusKind.Good, "Game found (" + edition + "): ready to install DCoTE Launcher.\r\n" + Game.GameExe);
+                _btnInstall.Text = _launchReady ? "Launch" : (installed ? "Update" : "Install");
                 _btnInstall.Enabled = true;
                 _btnUninstall.Visible = installed || _uninstallMode;
             }
             else
             {
                 _status.SetStatus(StatusKind.Warn, "Game executable not found in this folder.\r\nExpected: " + Game.GameExe);
+                _btnInstall.Text = "Install";
                 _btnInstall.Enabled = false;
                 _btnUninstall.Visible = _uninstallMode;
             }
@@ -323,11 +334,38 @@ namespace CoCHD
             _progress.Visible = busy || _progress.Value > 0;
         }
 
+        void LaunchInstalled()
+        {
+            string dir = _tbDir.Text.Trim();
+            string launcherExe = Path.Combine(dir, Game.LauncherExe);
+            if (!File.Exists(launcherExe))
+            {
+                _status.SetStatus(StatusKind.Bad, "Launcher executable not found:\r\n" + launcherExe);
+                _launchReady = false;
+                RefreshGameStatus();
+                return;
+            }
+            try
+            {
+                Process.Start(new ProcessStartInfo(launcherExe)
+                {
+                    WorkingDirectory = Path.GetDirectoryName(launcherExe),
+                    UseShellExecute = true,
+                });
+                Close();
+            }
+            catch (Exception ex)
+            {
+                _status.SetStatus(StatusKind.Bad, "Could not launch DCotELauncher.exe.\r\n" + ex.Message);
+            }
+        }
+
         void RunInstall()
         {
             string dir = _tbDir.Text.Trim();
             bool desktop = _cbDesktop.Checked;
             bool startMenu = _cbStartMenu.Checked;
+            _launchReady = false;
             _tbLog.Clear();
             _progress.Value = 15;
             SetBusy(true);
@@ -351,7 +389,12 @@ namespace CoCHD
                     SetBusy(false);
                     if (err == null)
                     {
-                        _status.SetStatus(StatusKind.Good, "Installed successfully (" + count + " items).\r\nYou can now launch from your shortcut or Engine\\DCotELauncher.exe.");
+                        _launchReady = true;
+                        _btnInstall.Text = "Launch";
+                        _btnInstall.Enabled = true;
+                        _btnUninstall.Visible = true;
+                        _btnInstall.Focus();
+                        _status.SetStatus(StatusKind.Good, "Installed successfully (" + count + " items).\r\nClick Launch to open DCoTE Launcher.");
                         Log("Done.");
                     }
                     else
@@ -366,6 +409,7 @@ namespace CoCHD
         void RunUninstall()
         {
             string dir = _tbDir.Text.Trim();
+            _launchReady = false;
             _tbLog.Clear();
             _progress.Value = 25;
             SetBusy(true);

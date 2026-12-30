@@ -112,6 +112,35 @@ namespace CoCHD
                 BackColor = Theme.Window,
                 AutoScroll = true,
                 Dock = DockStyle.Fill,
+                Padding = new Padding(0, 0, Theme.S(12), Theme.S(12)),
+            };
+            p.HandleCreated += (sender, e) => Theme.StyleScrollBars(p);
+            p.Resize += (sender, e) =>
+            {
+                int w = Math.Max(Theme.S(480), p.ClientSize.Width - Theme.S(18));
+                p.SuspendLayout();
+                int shift = 0;
+                foreach (Control c in p.Controls)
+                {
+                    if (shift != 0) c.Top += shift;
+                    if (c is Surface || c is SubtitlePreview || c is Label)
+                    {
+                        int oldH = c.Height;
+                        c.Width = w;
+                        if (c is Label && c.Font == Theme.Caption && !string.IsNullOrEmpty(c.Text))
+                        {
+                            c.Height = Math.Max(Theme.S(22),
+                                TextRenderer.MeasureText(c.Text, Theme.Caption, new Size(w, 0),
+                                    TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl).Height + Theme.S(8));
+                        }
+                        else if (c is Surface && c.Tag is Action<int>)
+                        {
+                            ((Action<int>)c.Tag)(w);
+                        }
+                        shift += c.Height - oldH;
+                    }
+                }
+                p.ResumeLayout();
             };
             y = 0;
             if (!string.IsNullOrEmpty(title))
@@ -124,7 +153,7 @@ namespace CoCHD
                     BackColor = Color.Transparent,
                     Left = 0,
                     Top = 0,
-                    Width = PageW,
+                    Width = CardWidth(),
                     Height = Theme.S(42),
                 };
                 p.Controls.Add(lbl);
@@ -133,8 +162,11 @@ namespace CoCHD
             return p;
         }
 
+        static int CardWidth() { return Theme.S(PageW); }
+
         Label Note(Panel p, ref int y, string text, Ink ink = Ink.Secondary)
         {
+            int w = CardWidth();
             var lbl = new Label
             {
                 Text = text ?? "",
@@ -143,9 +175,9 @@ namespace CoCHD
                 BackColor = Color.Transparent,
                 Left = 0,
                 Top = y,
-                Width = PageW,
+                Width = w,
                 AutoSize = false,
-                Height = Math.Max(Theme.S(22), TextRenderer.MeasureText(text ?? "", Theme.Caption, new Size(PageW, 0), TextFormatFlags.WordBreak).Height + Theme.S(6)),
+                Height = Math.Max(Theme.S(22), TextRenderer.MeasureText(text ?? "", Theme.Caption, new Size(w, 0), TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl).Height + Theme.S(8)),
             };
             p.Controls.Add(lbl);
             y = lbl.Bottom + Theme.S(8);
@@ -162,7 +194,7 @@ namespace CoCHD
                 BackColor = Color.Transparent,
                 Left = 0,
                 Top = y,
-                Width = PageW,
+                Width = CardWidth(),
                 Height = Theme.S(28),
             };
             p.Controls.Add(lbl);
@@ -180,12 +212,29 @@ namespace CoCHD
 
         Surface Card(Panel p, ref int y, string glyph, string title, string description, Control right, out InkLabel descLabel)
         {
+            int cw = CardWidth();
+            int rightW = right != null ? right.Width : 0;
+            int textX = Theme.S(48);
+            int rightPad = right != null ? rightW + Theme.S(34) : Theme.S(20);
+            int textW = Math.Max(Theme.S(160), cw - textX - rightPad);
+
+            int descH = 0;
+            if (!string.IsNullOrEmpty(description))
+            {
+                descH = Math.Max(Theme.S(20),
+                    TextRenderer.MeasureText(description, Theme.Caption, new Size(textW, 0),
+                        TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl).Height + Theme.S(4));
+            }
+            int contentH = string.IsNullOrEmpty(description) ? Theme.S(44) : Theme.S(14) + Theme.S(22) + Theme.S(2) + descH + Theme.S(14);
+            int rightH = right != null ? right.Height + Theme.S(24) : 0;
+            int cardH = Math.Max(Theme.S(68), Math.Max(contentH, rightH));
+
             var card = new Surface
             {
                 Left = 0,
                 Top = y,
-                Width = PageW,
-                Height = Theme.S(70),
+                Width = cw,
+                Height = cardH,
                 Glyph = glyph,
             };
             var lbl = new InkLabel
@@ -193,10 +242,11 @@ namespace CoCHD
                 Text = title ?? "",
                 Font = Theme.BodyStrong,
                 Ink = Ink.Default,
-                Left = Theme.S(48),
-                Top = Theme.S(string.IsNullOrEmpty(description) ? 22 : 12),
-                Width = PageW - Theme.S(260),
+                Left = textX,
+                Top = string.IsNullOrEmpty(description) ? (cardH - Theme.S(22)) / 2 : Theme.S(13),
+                Width = textW,
                 Height = Theme.S(22),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
             };
             card.Controls.Add(lbl);
             descLabel = new InkLabel
@@ -204,10 +254,11 @@ namespace CoCHD
                 Text = description ?? "",
                 Font = Theme.Caption,
                 Ink = Ink.Secondary,
-                Left = Theme.S(48),
-                Top = Theme.S(34),
-                Width = PageW - Theme.S(260),
-                Height = Theme.S(26),
+                Left = textX,
+                Top = Theme.S(37),
+                Width = textW,
+                Height = Math.Max(Theme.S(20), descH),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
             };
             if (!string.IsNullOrEmpty(description))
                 card.Controls.Add(descLabel);
@@ -218,6 +269,30 @@ namespace CoCHD
                 right.Anchor = AnchorStyles.Top | AnchorStyles.Right;
                 card.Controls.Add(right);
             }
+            var capturedTitle = lbl;
+            var capturedDesc = descLabel;
+            var capturedRight = right;
+            card.Tag = (Action<int>)(newW =>
+            {
+                int rw = capturedRight != null ? capturedRight.Width : 0;
+                int rp = capturedRight != null ? rw + Theme.S(34) : Theme.S(20);
+                int tw = Math.Max(Theme.S(160), newW - textX - rp);
+                string descText = capturedDesc.Text ?? "";
+                int dh = 0;
+                if (!string.IsNullOrEmpty(descText))
+                {
+                    dh = Math.Max(Theme.S(20),
+                        TextRenderer.MeasureText(descText, Theme.Caption, new Size(tw, 0),
+                            TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl).Height + Theme.S(4));
+                    capturedDesc.Height = dh;
+                }
+                int ch = string.IsNullOrEmpty(descText) ? Theme.S(44) : Theme.S(14) + Theme.S(22) + Theme.S(2) + dh + Theme.S(14);
+                int rh = capturedRight != null ? capturedRight.Height + Theme.S(24) : 0;
+                card.Height = Math.Max(Theme.S(68), Math.Max(ch, rh));
+                capturedTitle.Top = string.IsNullOrEmpty(descText) ? (card.Height - Theme.S(22)) / 2 : Theme.S(13);
+                if (capturedRight != null)
+                    capturedRight.Top = (card.Height - capturedRight.Height) / 2;
+            });
             p.Controls.Add(card);
             y = card.Bottom + Theme.S(CardGap);
             return card;
@@ -229,7 +304,7 @@ namespace CoCHD
             {
                 Left = 0,
                 Top = y,
-                Width = PageW,
+                Width = CardWidth(),
                 Height = Theme.S(height),
                 Padding = new Padding(Theme.S(8)),
             };

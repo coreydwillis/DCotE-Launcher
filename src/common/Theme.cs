@@ -55,9 +55,25 @@ namespace CoCHD
         public static Font Body = new Font("Segoe UI", 13f, FontStyle.Regular, GraphicsUnit.Pixel);
         public static Font Caption = new Font("Segoe UI", 11.5f, FontStyle.Regular, GraphicsUnit.Pixel);
         public static Font Mono = new Font("Consolas", 11.5f, FontStyle.Regular, GraphicsUnit.Pixel);
-        public static Font IconsFont = new Font("Segoe MDL2 Assets", 14f, FontStyle.Regular, GraphicsUnit.Pixel);
-        public static Font Icons(float size) { return MakeFont("Segoe MDL2 Assets", size, FontStyle.Regular); }
-        public static Font Icon16 = new Font("Segoe MDL2 Assets", 16f, FontStyle.Regular, GraphicsUnit.Pixel);
+        static readonly string IconFamily = ResolveIconFamily();
+        public static Font IconsFont = new Font(IconFamily, 14f, FontStyle.Regular, GraphicsUnit.Pixel);
+        public static Font Icons(float size) { return MakeFont(IconFamily, size, FontStyle.Regular); }
+        public static Font Icon16 = new Font(IconFamily, 16f, FontStyle.Regular, GraphicsUnit.Pixel);
+
+        static string ResolveIconFamily()
+        {
+            try
+            {
+                using (var installed = new InstalledFontCollection())
+                {
+                    foreach (var ff in installed.Families)
+                        if (string.Equals(ff.Name, "Segoe Fluent Icons", StringComparison.OrdinalIgnoreCase))
+                            return "Segoe Fluent Icons";
+                }
+            }
+            catch (Exception) { }
+            return "Segoe MDL2 Assets";
+        }
 
         // Segoe MDL2 Assets glyph strings
         public const string GlyphBright = "\uE706";
@@ -188,8 +204,8 @@ namespace CoCHD
             Body = MakeFont("Segoe UI", 13.5f, FontStyle.Regular);
             Caption = MakeFont("Segoe UI", 12f, FontStyle.Regular);
             Mono = MakeFont("Consolas", 12f, FontStyle.Regular);
-            IconsFont = MakeFont("Segoe MDL2 Assets", 14f, FontStyle.Regular);
-            Icon16 = MakeFont("Segoe MDL2 Assets", 16f, FontStyle.Regular);
+            IconsFont = MakeFont(IconFamily, 14f, FontStyle.Regular);
+            Icon16 = MakeFont(IconFamily, 16f, FontStyle.Regular);
         }
 
         static Font MakeFont(string family, float px, FontStyle style)
@@ -339,14 +355,30 @@ namespace CoCHD
             form.ForeColor = Text;
             try
             {
+                var appIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+                if (appIcon != null) form.Icon = appIcon;
+            }
+            catch (Exception) { }
+            try
+            {
                 int dark = Dark ? 1 : 0;
                 DwmSetWindowAttribute(form.Handle, 20, ref dark, sizeof(int));
             }
             catch (Exception) { }
         }
 
+        [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
+        static extern int SetWindowTheme(IntPtr hwnd, string subAppName, string subIdList);
+
         public static void StyleScrollBars(Control control)
         {
+            if (control == null) return;
+            try
+            {
+                if (!control.IsHandleCreated) return;
+                SetWindowTheme(control.Handle, Dark ? "DarkMode_Explorer" : "Explorer", null);
+            }
+            catch (Exception) { }
         }
     }
 
@@ -361,6 +393,14 @@ namespace CoCHD
             DoubleBuffered = true;
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             Height = Theme.S(116);
+        }
+
+        public void PaintBackdrop(Graphics g, Control child)
+        {
+            if (child == null || Width <= 0 || Height <= 0) return;
+            var full = new RectangleF(-child.Left, -child.Top, Math.Max(1, Width), Math.Max(1, Height));
+            using (var br = new LinearGradientBrush(full, Theme.HeroStart, Theme.HeroEnd, LinearGradientMode.Horizontal))
+                g.FillRectangle(br, child.ClientRectangle);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -607,11 +647,11 @@ namespace CoCHD
         {
             DropDownStyle = ComboBoxStyle.DropDownList;
             DrawMode = DrawMode.OwnerDrawFixed;
-            ItemHeight = Theme.S(24);
             BackColor = Theme.Control;
             ForeColor = Theme.Text;
             FlatStyle = FlatStyle.Flat;
             Font = Theme.Body;
+            ItemHeight = Math.Max(Theme.S(28), Font.Height + Theme.S(8));
         }
 
         protected override void OnDrawItem(DrawItemEventArgs e)

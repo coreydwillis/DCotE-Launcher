@@ -255,6 +255,7 @@ namespace CoCHD
                 AutoScroll = true,
                 BackColor = Theme.Window,
             };
+            scroll.HandleCreated += (s, e) => Theme.StyleScrollBars(scroll);
             var lbl = new Label
             {
                 Text = heading,
@@ -484,10 +485,17 @@ namespace CoCHD
         {
             FlowLayoutPanel s;
             var p = NewPageShell("Graphics", out s);
-            int savedSpec = _settings.CharacterSpecular > 0 ? _settings.CharacterSpecular : 100;
             s.Controls.Add(MakeToggleCard(Theme.GlyphBright, "Lamp glow", "Improves lighting halos around lanterns and lamps.", _settings.LampGlow, v => _settings.LampGlow = v));
+            s.Controls.Add(MakeToggleCard(Theme.GlyphBright, "Xbox brightness", "Uses the warmer contrast and brightness balance of the Xbox release.", _settings.Brightness == 1, v => _settings.Brightness = v ? 1 : 0));
+            s.Controls.Add(MakeToggleCard(Theme.GlyphEye, "Xbox lighting", "Restores the Xbox release's world and prop lighting model.", _settings.Lighting == 1, v => _settings.Lighting = v ? 1 : 0));
+            s.Controls.Add(MakeComboCard(Theme.GlyphColor, "Character lighting", "Controls how characters respond to lights in the scene.", new[] { "Automatic", "PC original", "Xbox" }, Math.Max(0, Math.Min(2, _settings.CharacterLighting)), i => _settings.CharacterLighting = i));
+            int[] specVals = { 0, 25, 50, 75, 100 };
+            int specIdx = Array.IndexOf(specVals, (_settings.CharacterSpecular / 25) * 25);
+            s.Controls.Add(MakeComboCard(Theme.GlyphColor, "Character specular", "Adjusts highlights on characters and clothing.", new[] { "Off (0%)", "25%", "50%", "75%", "100%" }, specIdx >= 0 ? specIdx : 4, i => _settings.CharacterSpecular = specVals[i]));
             s.Controls.Add(MakeComboCard(Theme.GlyphFilter, "Anisotropic filtering", "Sharpens floor and wall textures viewed at an angle.", new[] { "Off", "4x", "8x", "16x" }, _settings.Anisotropy == 0 ? 0 : _settings.Anisotropy == 4 ? 1 : _settings.Anisotropy == 8 ? 2 : 3, i => _settings.Anisotropy = i == 0 ? 0 : i == 1 ? 4 : i == 2 ? 8 : 16));
-            s.Controls.Add(MakeToggleCard(Theme.GlyphColor, "Character specular", "Restores subtle highlights on characters and clothing.", _settings.CharacterSpecular > 0, v => _settings.CharacterSpecular = v ? savedSpec : 0));
+            double[] fovVals = { 0.75, 0.85, 1.0, 1.1, 1.2, 1.35 };
+            int fovIdx = ClosestIndex(fovVals, _settings.FovScale);
+            s.Controls.Add(MakeComboCard(Theme.GlyphOpen, "Field of view", "Scales the horizontal camera field of view.", new[] { "75%", "85%", "100% (default)", "110%", "120%", "135%" }, fovIdx, i => _settings.FovScale = fovVals[i]));
             s.Controls.Add(MakeToggleCard(Theme.GlyphCode, "Single CPU core affinity", "Prevents timing glitches on older multi-core systems.", _settings.SingleCore, v => _settings.SingleCore = v));
             return p;
         }
@@ -502,12 +510,28 @@ namespace CoCHD
             return p;
         }
 
+        static int ClosestIndex(double[] values, double target)
+        {
+            int best = 0;
+            double bestDiff = Math.Abs(values[0] - target);
+            for (int i = 1; i < values.Length; i++)
+            {
+                double d = Math.Abs(values[i] - target);
+                if (d < bestDiff) { bestDiff = d; best = i; }
+            }
+            return best;
+        }
+
         Panel BuildMouseKeyboardPage()
         {
             FlowLayoutPanel s;
             var p = NewPageShell("Mouse & Keyboard", out s);
             s.Controls.Add(MakeComboCard("\uE962", "Mouse look mode", "Raw input bypasses Windows pointer acceleration.", new[] { "Original", "Raw Input (recommended)" }, Math.Max(0, Math.Min(1, _settings.MouseMode)), i => _settings.MouseMode = i));
             s.Controls.Add(MakeToggleCard(Theme.GlyphRefresh, "Frame-independent look", "Keeps turning speed consistent regardless of FPS.", _settings.FrameIndependent, v => _settings.FrameIndependent = v));
+            double[] sensVals = { 0.5, 0.75, 1.0, 1.25, 1.5, 2.0 };
+            s.Controls.Add(MakeComboCard(Theme.GlyphSwap, "Mouse sensitivity", "Scales camera turning speed with the mouse.", new[] { "0.5x", "0.75x", "1.0x (default)", "1.25x", "1.5x", "2.0x" }, ClosestIndex(sensVals, _settings.MouseSens), i => _settings.MouseSens = sensVals[i]));
+            double[] curVals = { 0.0, 1.0, 1.5, 2.0 };
+            s.Controls.Add(MakeComboCard(Theme.GlyphEye, "Cursor size", "Adjusts menu pointer scaling on high-DPI displays.", new[] { "Automatic", "100%", "150%", "200%" }, ClosestIndex(curVals, _settings.CursorScale), i => _settings.CursorScale = curVals[i]));
             return p;
         }
 
@@ -516,6 +540,8 @@ namespace CoCHD
             FlowLayoutPanel s;
             var p = NewPageShell("Controller", out s);
             s.Controls.Add(MakeToggleCard(Theme.GlyphGamepad, "Controller support", "Enables XInput and PlayStation controllers (USB and Bluetooth).", _settings.PadEnabled, v => _settings.PadEnabled = v));
+            double[] lookVals = { 0.6, 0.8, 1.0, 1.25, 1.5, 2.0 };
+            s.Controls.Add(MakeComboCard(Theme.GlyphSwap, "Look speed", "Scales right-stick camera turning speed.", new[] { "0.6x", "0.8x", "1.0x (default)", "1.25x", "1.5x", "2.0x" }, ClosestIndex(lookVals, _settings.PadLookSpeed), i => _settings.PadLookSpeed = lookVals[i]));
             s.Controls.Add(MakeToggleCard(Theme.GlyphSwap, "Invert Y axis", "Inverts vertical right-stick look on controllers only.", _settings.PadInvertY, v => _settings.PadInvertY = v));
             s.Controls.Add(MakeToggleCard(Theme.GlyphShake, "Rumble", "Enables vibration feedback on supported controllers.", _settings.PadRumble, v => _settings.PadRumble = v));
             s.Controls.Add(MakeToggleCard(Theme.GlyphOpen, "Analog lean", "Uses analog triggers for smooth corner leaning.", _settings.PadAnalogLean, v => _settings.PadAnalogLean = v));
@@ -529,6 +555,7 @@ namespace CoCHD
             FlowLayoutPanel s;
             var p = NewPageShell("Game", out s);
             s.Controls.Add(MakeToggleCard(Theme.GlyphGame, "Skip legal intro screens", "Allows pressing a key to skip startup logo screens.", _settings.AllowLegalSkip, v => _settings.AllowLegalSkip = v));
+            s.Controls.Add(MakeComboCard(Theme.GlyphEye, "Skip intro logos", "Skips startup publisher and developer logo videos.", new[] { "Play all logos", "Legal & Bethesda", "Skip all intro videos" }, _settings.SkipVideos >= 31 ? 2 : _settings.SkipVideos > 0 ? 1 : 0, i => _settings.SkipVideos = i == 2 ? 31 : i == 1 ? 3 : 0));
             s.Controls.Add(MakeToggleCard(Theme.GlyphDocument, "24-hour save timestamps", "Shows save times in 24-hour format.", _settings.SaveTime24h, v => _settings.SaveTime24h = v));
             s.Controls.Add(MakeComboCard(Theme.GlyphRefresh, "Enemy body fade delay", "Controls how long defeated enemies remain visible.", new[] { "Original", "30 seconds", "2 minutes", "5 minutes" }, _settings.BodyFadeSeconds == 30 ? 1 : _settings.BodyFadeSeconds == 120 ? 2 : _settings.BodyFadeSeconds == 300 ? 3 : 0, i => _settings.BodyFadeSeconds = i == 1 ? 30 : i == 2 ? 120 : i == 3 ? 300 : 0));
             s.Controls.Add(MakeComboCard(Theme.GlyphOpen, "Minimum loading screen time", "Keeps loading hints visible longer on fast SSDs.", new[] { "Off", "3 seconds", "5 seconds", "8 seconds" }, _settings.LoadingScreenTime == 3 ? 1 : _settings.LoadingScreenTime == 5 ? 2 : _settings.LoadingScreenTime == 8 ? 3 : 0, i => _settings.LoadingScreenTime = i == 1 ? 3 : i == 2 ? 5 : i == 3 ? 8 : 0));

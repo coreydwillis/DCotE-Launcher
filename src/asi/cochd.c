@@ -24,7 +24,9 @@ static struct {
     int fps;
     int pad;
     int loading_time;
-} cfg = { 60, 1, 0 };
+    int lamp_glow;
+    int skip_videos;
+} cfg = { 60, 1, 0, 1, 3 };
 
 static int pad_index = -1;
 typedef DWORD (WINAPI *XInputGetState_t)(DWORD, XINPUT_STATE *);
@@ -100,6 +102,8 @@ static void init_paths(HMODULE mod)
     cfg.fps = GetPrivateProfileIntA("Display", "FPSLimit", 60, ini_path);
     cfg.pad = GetPrivateProfileIntA("Pad", "Enabled", 1, ini_path);
     cfg.loading_time = GetPrivateProfileIntA("Game", "LoadingScreenTime", 0, ini_path);
+    cfg.lamp_glow = GetPrivateProfileIntA("Enhancements", "LampGlow", 1, ini_path) != 0;
+    cfg.skip_videos = GetPrivateProfileIntA("Game", "SkipVideos", 3, ini_path);
 }
 
 static void logm(const char *fmt, ...)
@@ -260,6 +264,32 @@ static void write_marker(void)
 #include "multiplayer.h"
 #include "loading_screens.h"
 #include "script_fixes.h"
+/* D3D9 UI state mirror globals referenced by lamp_glow.h. */
+static UINT ui_backbuffer_w;
+static UINT ui_backbuffer_h;
+static DWORD ui_fvf;
+static IDirect3DVertexShader9 *ui_vertex_shader;
+static IDirect3DVertexBuffer9 *ui_stream0;
+static DWORD ui_stream0_offset;
+static DWORD ui_stream0_stride;
+static IDirect3DBaseTexture9 *ui_texture0;
+#include "lamp_glow.h"
+
+static void patch_skip_videos(void)
+{
+    if (cfg.skip_videos <= 0)
+        return;
+    const BYTE *base = (const BYTE *)GetModuleHandleA(NULL);
+    const IMAGE_NT_HEADERS *nt = (const IMAGE_NT_HEADERS *)(base + ((const IMAGE_DOS_HEADER *)base)->e_lfanew);
+    if (!known_game(nt))
+        return;
+    static const BYTE video_jump[] = { 0x75, 0x76 };
+    static const BYTE skip[] = { 0xEB };
+    if (memcmp((const void *)(uintptr_t)MP_VIDEO_JUMP, video_jump, sizeof(video_jump)) == 0) {
+        write_code(MP_VIDEO_JUMP, skip, sizeof(skip));
+        logm("skip_videos: patched intro jump (mode=%d)", cfg.skip_videos);
+    }
+}
 
 static void install_all_hooks(void)
 {
@@ -271,7 +301,10 @@ static void install_all_hooks(void)
     init_cheats();
     patch_loading_screens();
     init_script_fixes();
+    if (cfg.lamp_glow)
+        patch_lamp_glow();
     mp_start();
+    patch_skip_videos();
     logm("CoCHD clean-room ASI initialization complete");
 }
 

@@ -42,11 +42,11 @@ namespace CoCHD
             simple = Program.Simple || Game.DemoDir == null && LauncherIni("Simple") == "1";
             chkSimple = new ToggleSwitch
             {
-                Word = "KISS", Checked = simple, Size = new Size(120, 32), AccessibleName = "KISS: " + KissTooltipText,
+                Word = "KISS", Checked = simple, Size = new Size(Theme.S(116), Theme.S(34)), AccessibleName = "KISS: " + KissTooltipText,
                 Anchor = AnchorStyles.Top | AnchorStyles.Right,
-                Backdrop = g => Banner.Background(g, new Rectangle(-chkSimple.Left, -chkSimple.Top, hero.Width, hero.Height), Theme.Window),
+                Backdrop = g => hero.PaintBackdrop(g, chkSimple),
             };
-            chkSimple.Location = new Point(hero.Width - 22 - chkSimple.Width, 24);
+            chkSimple.Location = new Point(hero.Width - Theme.S(24) - chkSimple.Width, Theme.S(22));
             chkSimple.CheckedChanged += (o, e) =>
             {
                 if (Game.DemoDir == null)

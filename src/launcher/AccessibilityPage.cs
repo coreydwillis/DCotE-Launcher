@@ -24,17 +24,19 @@ namespace CoCHD
             cbSubtitleColor = Options(PatchSettings.GameColor, T.Get("acc_color_game"), "FFFFFF", T.Get("acc_color_white"),
                 "FFE14D", T.Get("acc_color_yellow"), "7CFC8A", T.Get("acc_color_green"), "66E0FF", T.Get("acc_color_blue"),
                 "FF6666", T.Get("acc_color_red"));
-            cbSubtitleColor.Width = 204;
+            cbSubtitleColor.Width = Theme.S(160);
             cbSubtitleColor.AccessibleName = T.Get("acc_color");
-            var pick = Theme.Button(T.Get("acc_color_pick"), false).Fit();
-            pick.Location = new Point(cbSubtitleColor.Width + 8, 0);
+            var pick = Theme.Button(T.Get("acc_color_pick"), false).Fit(116);
             pick.Click += (sender, e) =>
             {
                 using (var dialog = new SubtitleColorPicker(Value(cbSubtitleColor)))
                     if (dialog.ShowDialog(this) == DialogResult.OK)
                         Select(cbSubtitleColor, dialog.SelectedColor);
             };
-            var colors = new Panel { BackColor = Color.Transparent, Size = new Size(pick.Right, pick.Height) };
+            int rowH = Math.Max(cbSubtitleColor.Height, pick.Height);
+            cbSubtitleColor.Location = new Point(0, (rowH - cbSubtitleColor.Height) / 2);
+            pick.Location = new Point(cbSubtitleColor.Right + Theme.S(8), (rowH - pick.Height) / 2);
+            var colors = new Panel { BackColor = Theme.CardLit, Size = new Size(pick.Right, rowH) };
             colors.Controls.AddRange(new Control[] { cbSubtitleColor, pick });
             Card(p, ref y, Theme.GlyphColor, T.Get("acc_color"), T.Get("acc_color_desc"), colors);
             slSubtitleSize = Percent(p, ref y, Theme.GlyphFontSize, T.Get("acc_size"), 50, 200, null);

@@ -33,8 +33,8 @@ namespace CoCHD
         public static bool IsSteamDir(string dir)
         {
             return IsGameDir(dir) &&
-                   File.Exists(Path.Combine(dir, @"Engine\steam_api.dll")) ||
-                   (!string.IsNullOrEmpty(dir) && dir.IndexOf(@"\steamapps\common\", StringComparison.OrdinalIgnoreCase) >= 0);
+                   (File.Exists(Path.Combine(dir, @"Engine\steam_api.dll")) ||
+                    dir.IndexOf(@"\steamapps\common\", StringComparison.OrdinalIgnoreCase) >= 0);
         }
 
         public static bool IsRunning()
@@ -86,5 +86,12 @@ namespace CoCHD
                 return null;
             }
         }
+    }
+
+    public static class Product
+    {
+        public const string Name = "Dark Corners of the Earth Launcher";
+        public const string Repo = "https://github.com/coreydwillis/DCotE-Launcher";
+        public const string ModStudio = "https://github.com/coreydwillis/DCoTE-mods/releases/latest";
     }
 }

@@ -55,7 +55,8 @@ namespace CoCHD
         public static Font Body = new Font("Segoe UI", 13f, FontStyle.Regular, GraphicsUnit.Pixel);
         public static Font Caption = new Font("Segoe UI", 11.5f, FontStyle.Regular, GraphicsUnit.Pixel);
         public static Font Mono = new Font("Consolas", 11.5f, FontStyle.Regular, GraphicsUnit.Pixel);
-        public static Font Icons = new Font("Segoe MDL2 Assets", 14f, FontStyle.Regular, GraphicsUnit.Pixel);
+        public static Font IconsFont = new Font("Segoe MDL2 Assets", 14f, FontStyle.Regular, GraphicsUnit.Pixel);
+        public static Font Icons(float size) { return MakeFont("Segoe MDL2 Assets", size, FontStyle.Regular); }
         public static Font Icon16 = new Font("Segoe MDL2 Assets", 16f, FontStyle.Regular, GraphicsUnit.Pixel);
 
         // Segoe MDL2 Assets glyph strings
@@ -187,7 +188,7 @@ namespace CoCHD
             Body = MakeFont("Segoe UI", 13.5f, FontStyle.Regular);
             Caption = MakeFont("Segoe UI", 12f, FontStyle.Regular);
             Mono = MakeFont("Consolas", 12f, FontStyle.Regular);
-            Icons = MakeFont("Segoe MDL2 Assets", 14f, FontStyle.Regular);
+            IconsFont = MakeFont("Segoe MDL2 Assets", 14f, FontStyle.Regular);
             Icon16 = MakeFont("Segoe MDL2 Assets", 16f, FontStyle.Regular);
         }
 
@@ -277,9 +278,50 @@ namespace CoCHD
             };
         }
 
-        public static FluentButton Button(string text, bool primary = false)
+        public static InkLabel Label(string text, Font font, Ink ink = Ink.Default)
         {
-            return new FluentButton { Text = text ?? "", Primary = primary };
+            return new InkLabel
+            {
+                Text = text ?? "",
+                AutoSize = true,
+                Font = font ?? Body,
+                Ink = ink,
+            };
+        }
+
+        public static void Glyph(Graphics g, string glyph, Font font, Rectangle bounds, Color color)
+        {
+            TextRenderer.DrawText(g, glyph ?? "", font ?? IconsFont, bounds, color,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+        }
+
+        public static void CheckBox(Graphics g, Rectangle box, bool isChecked, bool enabled, bool focused)
+        {
+            var br = new RectangleF(box.X + 0.5f, box.Y + 0.5f, box.Width - 1f, box.Height - 1f);
+            Color fill = !enabled ? SwitchOff : isChecked ? Accent : Control;
+            Color border = !enabled ? ControlStroke : isChecked ? Accent : StrongStroke;
+            Surface(g, br, S(4), fill, border);
+            if (isChecked)
+            {
+                using (var pen = new Pen(OnAccent, S(2f)))
+                {
+                    pen.StartCap = LineCap.Round;
+                    pen.EndCap = LineCap.Round;
+                    pen.LineJoin = LineJoin.Round;
+                    g.DrawLines(pen, new[]
+                    {
+                        new PointF(br.X + br.Width * 0.22f, br.Y + br.Height * 0.52f),
+                        new PointF(br.X + br.Width * 0.43f, br.Y + br.Height * 0.74f),
+                        new PointF(br.X + br.Width * 0.78f, br.Y + br.Height * 0.28f),
+                    });
+                }
+            }
+            if (focused) FocusRing(g, box);
+        }
+
+        public static FluentButton Button(string text, bool primary = false, string glyph = null)
+        {
+            return new FluentButton { Text = text ?? "", Primary = primary, Glyph = glyph };
         }
 
         public static CheckBox CheckBox(string text, bool isChecked = false)
@@ -548,7 +590,7 @@ namespace CoCHD
                 int gw = Theme.S(20);
                 int total = gw + Theme.S(6) + textW;
                 int x = Math.Max(Theme.S(8), (Width - total) / 2);
-                TextRenderer.DrawText(g, Glyph, Theme.Icons, new Rectangle(x, 0, gw, Height), ink, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                TextRenderer.DrawText(g, Glyph, Theme.IconsFont, new Rectangle(x, 0, gw, Height), ink, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
                 TextRenderer.DrawText(g, Text ?? "", Font, new Rectangle(x + gw + Theme.S(4), 0, Width - x - gw, Height), ink, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
             }
             else
@@ -573,6 +615,10 @@ namespace CoCHD
 
     public class ToggleSwitch : CheckBox
     {
+        public Action<Graphics> Backdrop { get; set; }
+        public string Word { get; set; }
+        public event EventHandler Settled;
+
         public ToggleSwitch()
         {
             Appearance = Appearance.Normal;
@@ -583,11 +629,20 @@ namespace CoCHD
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
         }
 
+        protected override void OnCheckedChanged(EventArgs e)
+        {
+            base.OnCheckedChanged(e);
+            Invalidate();
+            var h = Settled;
+            if (h != null) h(this, EventArgs.Empty);
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.Clear(Parent != null ? Parent.BackColor : Theme.Window);
+            if (Backdrop != null) Backdrop(g);
             var r = new RectangleF(1f, 1f, Width - 2f, Height - 2f);
             Color fill = Checked ? Theme.Accent : Theme.SwitchOff;
             Color border = Checked ? Theme.Accent : Theme.StrongStroke;
@@ -597,6 +652,254 @@ namespace CoCHD
             using (var b = new SolidBrush(Color.White))
                 g.FillEllipse(b, x, r.Y + 3f, knob, knob);
             if (Focused) Theme.FocusRing(g, ClientRectangle);
+        }
+    }
+
+    public enum Ink
+    {
+        Default,
+        Secondary,
+        Good,
+        Warn,
+        Bad,
+    }
+
+    public enum Severity
+    {
+        Info,
+        Success,
+        Warning,
+        Error,
+    }
+
+    public sealed class Choice
+    {
+        public readonly string Value;
+        public readonly string Label;
+
+        public Choice(string value, string label)
+        {
+            Value = value ?? "";
+            Label = label ?? "";
+        }
+
+        public override string ToString() { return Label; }
+    }
+
+    public class FluentControl : Control
+    {
+        public Func<Graphics, bool> Backdrop { get; set; }
+
+        public FluentControl()
+        {
+            DoubleBuffered = true;
+            TabStop = true;
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
+        }
+
+        protected bool ShowFocus { get { return Focused && Theme.FocusVisible; } }
+        protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
+        protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
+    }
+
+    public class InkLabel : Label
+    {
+        Ink _ink = Ink.Default;
+        public Ink Ink
+        {
+            get { return _ink; }
+            set
+            {
+                _ink = value;
+                ForeColor = value == Ink.Secondary ? Theme.TextSecondary
+                    : value == Ink.Good ? Theme.Good
+                    : value == Ink.Warn ? Theme.Warn
+                    : value == Ink.Bad ? Theme.Bad
+                    : Theme.Text;
+            }
+        }
+
+        public InkLabel()
+        {
+            AutoSize = false;
+            BackColor = Color.Transparent;
+            ForeColor = Theme.Text;
+            Font = Theme.Body;
+        }
+    }
+
+    public class Surface : CardPanel
+    {
+        public string Glyph { get; set; }
+
+        public Surface()
+        {
+            CornerRadius = 8;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            if (!string.IsNullOrEmpty(Glyph))
+            {
+                var g = e.Graphics;
+                g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+                TextRenderer.DrawText(g, Glyph, Theme.Icon16,
+                    new Rectangle(Theme.S(16), 0, Theme.S(26), Height),
+                    Theme.TextSecondary,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            }
+        }
+    }
+
+    public class FluentSlider : FluentControl
+    {
+        int _min;
+        int _max = 100;
+        int _value;
+        bool _dragging;
+
+        public event EventHandler ValueChanged;
+
+        public int Minimum
+        {
+            get { return _min; }
+            set { _min = value; if (_max < _min) _max = _min; Value = _value; Invalidate(); }
+        }
+
+        public int Maximum
+        {
+            get { return _max; }
+            set { _max = value; if (_min > _max) _min = _max; Value = _value; Invalidate(); }
+        }
+
+        public int Value
+        {
+            get { return _value; }
+            set
+            {
+                int clamped = Math.Max(_min, Math.Min(_max, value));
+                if (clamped == _value) return;
+                _value = clamped;
+                Invalidate();
+                var h = ValueChanged;
+                if (h != null) h(this, EventArgs.Empty);
+            }
+        }
+
+        public FluentSlider()
+        {
+            Height = Theme.S(32);
+            Width = Theme.S(200);
+            Cursor = Cursors.Hand;
+        }
+
+        void SetFromX(int x)
+        {
+            int pad = Theme.S(10);
+            int span = Math.Max(1, Width - pad * 2);
+            float t = Math.Max(0f, Math.Min(1f, (x - pad) / (float)span));
+            Value = _min + (int)Math.Round(t * (_max - _min));
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left)
+            {
+                Focus();
+                _dragging = true;
+                SetFromX(e.X);
+            }
+            base.OnMouseDown(e);
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            if (_dragging) SetFromX(e.X);
+            base.OnMouseMove(e);
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            _dragging = false;
+            base.OnMouseUp(e);
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            int step = Math.Max(1, (_max - _min) / 20);
+            if (e.KeyCode == Keys.Left || e.KeyCode == Keys.Down) { Value -= 1; e.Handled = true; }
+            else if (e.KeyCode == Keys.Right || e.KeyCode == Keys.Up) { Value += 1; e.Handled = true; }
+            else if (e.KeyCode == Keys.PageDown) { Value -= step; e.Handled = true; }
+            else if (e.KeyCode == Keys.PageUp) { Value += step; e.Handled = true; }
+            else if (e.KeyCode == Keys.Home) { Value = _min; e.Handled = true; }
+            else if (e.KeyCode == Keys.End) { Value = _max; e.Handled = true; }
+            base.OnKeyDown(e);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.Clear(Parent != null ? Parent.BackColor : Theme.Window);
+            if (Backdrop != null) Backdrop(g);
+
+            int pad = Theme.S(10);
+            float trackH = Theme.S(4);
+            float cy = Height / 2f;
+            float span = Math.Max(1, Width - pad * 2);
+            float t = _max > _min ? (_value - _min) / (float)(_max - _min) : 0f;
+            float kx = pad + t * span;
+
+            Theme.Surface(g, new RectangleF(pad, cy - trackH / 2f, span, trackH), trackH / 2f, Theme.SwitchOff, null);
+            if (kx > pad)
+                Theme.Surface(g, new RectangleF(pad, cy - trackH / 2f, kx - pad, trackH), trackH / 2f, Theme.Accent, null);
+
+            float kr = Theme.S(8);
+            using (var b = new SolidBrush(Theme.Accent))
+                g.FillEllipse(b, kx - kr, cy - kr, kr * 2f, kr * 2f);
+            using (var pen = new Pen(Theme.CardLit, Theme.S(2f)))
+                g.DrawEllipse(pen, kx - kr, cy - kr, kr * 2f, kr * 2f);
+
+            if (Focused) Theme.FocusRing(g, ClientRectangle);
+        }
+    }
+
+    public class TextField : CardPanel
+    {
+        public readonly TextBox Box;
+
+        public override string Text
+        {
+            get { return Box.Text; }
+            set { Box.Text = value ?? ""; }
+        }
+
+        public Color TextColor
+        {
+            get { return Box.ForeColor; }
+            set { Box.ForeColor = value; }
+        }
+
+        public TextField(bool multiline = false)
+        {
+            CornerRadius = 6;
+            FillColor = Theme.Control;
+            BorderColor = Theme.ControlStroke;
+            Height = multiline ? Theme.S(96) : Theme.S(34);
+            Padding = new Padding(Theme.S(10), Theme.S(7), Theme.S(10), Theme.S(7));
+            Box = new TextBox
+            {
+                Multiline = multiline,
+                ReadOnly = false,
+                BorderStyle = BorderStyle.None,
+                BackColor = Theme.Control,
+                ForeColor = Theme.Text,
+                Font = Theme.Body,
+                Dock = DockStyle.Fill,
+                ScrollBars = multiline ? ScrollBars.Vertical : ScrollBars.None,
+            };
+            Controls.Add(Box);
         }
     }
 }

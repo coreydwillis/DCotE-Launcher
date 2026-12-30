@@ -11,12 +11,12 @@ using System.Windows.Forms;
 
 namespace CoCHD
 {
-    public sealed class LauncherForm : Form
+    public sealed partial class LauncherForm : Form
     {
         readonly string _gameDir;
         readonly string _snapshotDir;
         readonly PatchSettings _settings;
-        readonly List<Panel> _pages = new List<Panel>();
+        readonly List<Control> _pages = new List<Control>();
         readonly List<string> _pageKeys = new List<string>();
         readonly List<NavItem> _navItems = new List<NavItem>();
         readonly Panel _host;
@@ -46,14 +46,15 @@ namespace CoCHD
                 BackColor = Theme.Window,
                 Padding = new Padding(pad, Theme.S(12), pad, Theme.S(12)),
             };
-            var hero = new HeroBanner
+            this.hero = new HeroBanner
             {
                 Dock = DockStyle.Fill,
                 Kicker = "CALL OF CTHULHU",
                 Heading = "Dark Corners of the Earth",
                 Meta = "Launcher  \u00B7  Version " + Version.Text,
             };
-            topBar.Controls.Add(hero);
+            check.Steam = Game.IsSteamDir(_gameDir);
+            topBar.Controls.Add(this.hero);
 
             var bottom = new Panel
             {
@@ -167,6 +168,7 @@ namespace CoCHD
             for (int i = _navItems.Count - 1; i >= 0; i--)
                 navList.Controls.Add(_navItems[i]);
 
+            LoadAccessibility();
             ShowPage(0);
 
             Shown += (s, e) =>
@@ -194,6 +196,7 @@ namespace CoCHD
         {
             try
             {
+                TakeAccessibility();
                 _settings.Save(_gameDir);
                 _dirty = false;
                 _lblStatus.Text = "Settings saved to " + PatchSettings.CocHdIni;
@@ -206,7 +209,7 @@ namespace CoCHD
             }
         }
 
-        void AddPage(string key, string title, string glyph, Panel panel)
+        void AddPage(string key, string title, string glyph, Control panel)
         {
             int idx = _pages.Count;
             panel.Dock = DockStyle.Fill;
@@ -505,37 +508,6 @@ namespace CoCHD
             s.Controls.Add(MakeToggleCard(Theme.GlyphSwap, "Invert Y axis", "Inverts vertical right-stick look on controllers only.", _settings.PadInvertY, v => _settings.PadInvertY = v));
             s.Controls.Add(MakeToggleCard(Theme.GlyphShake, "Rumble", "Enables vibration feedback on supported controllers.", _settings.PadRumble, v => _settings.PadRumble = v));
             s.Controls.Add(MakeToggleCard(Theme.GlyphOpen, "Analog lean", "Uses analog triggers for smooth corner leaning.", _settings.PadAnalogLean, v => _settings.PadAnalogLean = v));
-            return p;
-        }
-
-        Panel BuildAccessibilityPage()
-        {
-            FlowLayoutPanel s;
-            var p = NewPageShell("Accessibility", out s);
-            int savedBg = _settings.SubtitleBackground > 0 ? _settings.SubtitleBackground : 80;
-            int savedDrift = _settings.ControlDrift > 0 ? _settings.ControlDrift : 100;
-            s.Controls.Add(MakeToggleCard(Theme.GlyphCaptions, "Subtitle background", "Adds a dark backing box behind spoken subtitles.", _settings.SubtitleBackground > 0, v => _settings.SubtitleBackground = v ? savedBg : 0));
-            s.Controls.Add(MakeToggleCard(Theme.GlyphShake, "Control drift", "Allows sanity effects to drift camera movement.", _settings.ControlDrift > 0, v => _settings.ControlDrift = v ? savedDrift : 0));
-            s.Controls.Add(MakeInfoCard(Theme.GlyphFontSize, "Subtitle size and color", "Current: " + _settings.SubtitleSize + "%  |  Color: #" + _settings.SubtitleColor + "  |  Screen shake: " + _settings.ScreenShake + "%  |  Flashes: " + _settings.Flashes + "%"));
-            return p;
-        }
-
-        Panel BuildModsPage()
-        {
-            FlowLayoutPanel s;
-            var p = NewPageShell("Mods", out s);
-            s.Controls.Add(MakeInfoCard(Theme.GlyphPuzzle, "DCoTE-mods Integration", "Install, enable, and reorder mod packs created with DCoTE Mod Studio."));
-            s.Controls.Add(MakeToggleCard(Theme.GlyphGame, "Skip legal intro screens", "Allows pressing a key to skip startup logo screens.", _settings.AllowLegalSkip, v => _settings.AllowLegalSkip = v));
-            s.Controls.Add(MakeToggleCard(Theme.GlyphDocument, "24-hour save timestamps", "Shows save times in 24-hour format.", _settings.SaveTime24h, v => _settings.SaveTime24h = v));
-            return p;
-        }
-
-        Panel BuildMultiplayerPage()
-        {
-            FlowLayoutPanel s;
-            var p = NewPageShell("Multiplayer", out s);
-            s.Controls.Add(MakeInfoCard("\uE716", "PsyNet v2.8.0 Online Multiplayer", "Up to 8 players across Windows, macOS, and Linux. Host rooms, join public lobbies, or play over LAN."));
-            s.Controls.Add(MakeToggleCard(Theme.GlyphRefresh, "Check for launcher updates", "Checks GitHub releases for newer DCoTE Launcher builds.", _settings.CheckUpdates, v => _settings.CheckUpdates = v));
             return p;
         }
 

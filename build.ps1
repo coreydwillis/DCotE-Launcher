@@ -68,7 +68,7 @@ $refs = @('System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Windows
     ForEach-Object { "/reference:$fw\$_" }
 $common = Get-ChildItem "$src\common\*.cs" -File | Sort-Object Name | ForEach-Object { $_.FullName }
 $cscBase = @('/nologo', '/target:winexe', '/optimize+', '/platform:anycpu', '/codepage:65001',
-             "/win32manifest:$src\app.manifest", '/utf8output') + $refs
+             "/win32icon:$root\assets\icon.ico", "/win32manifest:$src\app.manifest", '/utf8output') + $refs
 
 Write-Host "== DCotELauncher.exe ($version)"
 $launcher = Join-Path $obj 'DCotELauncher.exe'

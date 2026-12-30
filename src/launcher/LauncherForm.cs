@@ -255,6 +255,7 @@ namespace CoCHD
                 AutoScroll = true,
                 BackColor = Theme.Window,
             };
+            scroll.HandleCreated += (s, e) => Theme.StyleScrollBars(scroll);
             var lbl = new Label
             {
                 Text = heading,

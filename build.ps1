@@ -15,13 +15,39 @@ New-Item -ItemType Directory -Force $obj, $release | Out-Null
 $product = Get-Content (Join-Path $root 'platforms\shared\product.json') -Raw | ConvertFrom-Json
 $version = $product.version
 
-$vcvars = 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars32.bat'
-if (-not (Test-Path $vcvars)) {
-    $vcvars = 'C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars32.bat'
+$vswhere = 'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe'
+$vsPath = $null
+if (Test-Path $vswhere) {
+    $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Select-Object -First 1
+}
+$vcvars = $null
+if ($vsPath) {
+    $vcvars = Join-Path $vsPath 'VC\Auxiliary\Build\vcvars32.bat'
+}
+if (-not $vcvars -or -not (Test-Path $vcvars)) {
+    $vcvars = @(
+        'C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars32.bat',
+        'C:\Program Files\Microsoft Visual Studio\2022\Professional\VC\Auxiliary\Build\vcvars32.bat',
+        'C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars32.bat',
+        'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars32.bat',
+        'C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Auxiliary\Build\vcvars32.bat',
+        'C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars32.bat',
+        'C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Auxiliary\Build\vcvars32.bat'
+    ) | Where-Object { Test-Path $_ } | Select-Object -First 1
 }
 $fw = 'C:\Windows\Microsoft.NET\Framework\v4.0.30319'
-$csc = 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\MSBuild\Current\Bin\Roslyn\csc.exe'
-if (-not (Test-Path $csc)) { $csc = "$fw\csc.exe" }
+$csc = $null
+if ($vsPath) {
+    $roslyn = Join-Path $vsPath 'MSBuild\Current\Bin\Roslyn\csc.exe'
+    if (Test-Path $roslyn) { $csc = $roslyn }
+}
+if (-not $csc) {
+    $csc = @(
+        'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\MSBuild\Current\Bin\Roslyn\csc.exe',
+        'C:\Program Files\Microsoft Visual Studio\2022\Enterprise\MSBuild\Current\Bin\Roslyn\csc.exe',
+        "$fw\csc.exe"
+    ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+}
 
 function Invoke-Checked([string]$what, [scriptblock]$cmd) {
     & $cmd
@@ -29,7 +55,7 @@ function Invoke-Checked([string]$what, [scriptblock]$cmd) {
 }
 
 Write-Host "== CoCHD.asi ($version)"
-if (-not (Test-Path $vcvars)) { throw "MSVC vcvars32.bat not found" }
+if (-not $vcvars -or -not (Test-Path $vcvars)) { throw "MSVC vcvars32.bat not found" }
 Invoke-Checked 'CoCHD.asi' {
     cmd /c "call `"$vcvars`" >nul 2>nul && cd /d `"$obj`" && rc /nologo /fo cochd.res `"$src\asi\cochd.rc`" && cl /nologo /W3 /O1 /LD /GS /MT /D_CRT_SECURE_NO_WARNINGS `"$src\asi\cochd.c`" cochd.res /link winmm.lib user32.lib gdi32.lib kernel32.lib shell32.lib setupapi.lib hid.lib ws2_32.lib /OUT:CoCHD.asi"
 }

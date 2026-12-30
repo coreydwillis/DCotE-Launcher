@@ -17,10 +17,9 @@ final class ControllerMonitor {
         self.model = model
         connectObserver = NotificationCenter.default.addObserver(
             forName: .GCControllerDidConnect, object: nil, queue: .main
-        ) { [weak self] note in
-            let controller = note.object as? GCController
+        ) { [weak self] _ in
             Task { @MainActor in
-                self?.configure(controller)
+                self?.refresh()
             }
         }
         disconnectObserver = NotificationCenter.default.addObserver(

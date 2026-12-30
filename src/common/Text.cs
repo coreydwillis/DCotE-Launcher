@@ -391,6 +391,7 @@ namespace CoCHD
             { "acc_color_light", new[] { "Helligkeit", "Brightness", "Brillo", "Luminosité", "明るさ", "Jas" } },
             { "acc_color_wheel", new[] { "Farbrad", "Color wheel", "Rueda de colores", "Roue chromatique", "カラーホイール", "Barevné kolečko" } },
             { "addon_failed", new[] { "Fehlgeschlagen: {0}", "Failed: {0}", "Error: {0}", "Échec : {0}", "失敗: {0}", "Selhalo: {0}" } },
+            { "addon_file", new[] { "Datei wählen", "Choose file", "Elegir archivo", "Choisir un fichier", "ファイルを選択", "Vybrat soubor" } },
             { "addon_filter", new[] { "Archive (*.zip)|*.zip|Alle Dateien (*.*)|*.*", "Archives (*.zip)|*.zip|All files (*.*)|*.*", "Archivos (*.zip)|*.zip|Todos los archivos (*.*)|*.*", "Archives (*.zip)|*.zip|Tous les fichiers (*.*)|*.*", "アーカイブ (*.zip)|*.zip|すべてのファイル (*.*)|*.*", "Archivy (*.zip)|*.zip|Všechny soubory (*.*)|*.*" } },
             { "addon_folder", new[] { "Ordner öffnen", "Open folder", "Abrir carpeta", "Ouvrir le dossier", "フォルダーを開く", "Otevřít složku" } },
             { "addon_folder_hint", new[] { "Dateien in diesem Ordner", "Files in this folder", "Archivos en esta carpeta", "Fichiers dans ce dossier", "このフォルダー内のファイル", "Soubory v této složce" } },

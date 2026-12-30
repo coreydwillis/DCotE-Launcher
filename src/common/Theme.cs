@@ -662,9 +662,23 @@ namespace CoCHD
         {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
             g.Clear(Parent != null ? Parent.BackColor : Theme.Window);
             if (Backdrop != null) Backdrop(g);
-            var r = new RectangleF(1f, 1f, Width - 2f, Height - 2f);
+
+            float swW = Theme.S(42);
+            float swH = Theme.S(22);
+            float swX = Math.Max(0, Width - swW - 1f);
+            float swY = (Height - swH) / 2f;
+
+            if (!string.IsNullOrEmpty(Word))
+            {
+                var tr = new Rectangle(0, 0, Math.Max(1, (int)swX - Theme.S(8)), Height);
+                TextRenderer.DrawText(g, Word, Theme.BodyStrong, tr, Theme.HeroKicker,
+                    TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            }
+
+            var r = new RectangleF(swX, swY, swW, swH);
             Color fill = Checked ? Theme.Accent : Theme.SwitchOff;
             Color border = Checked ? Theme.Accent : Theme.StrongStroke;
             Theme.Surface(g, r, r.Height / 2f, fill, border);

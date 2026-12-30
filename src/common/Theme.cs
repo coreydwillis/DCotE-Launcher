@@ -599,4 +599,191 @@ namespace CoCHD
             if (Focused) Theme.FocusRing(g, ClientRectangle);
         }
     }
+
+    public enum Severity
+    {
+        Info,
+        Success,
+        Warning,
+        Error,
+    }
+
+    public class FluentControl : Control
+    {
+        public Func<Graphics, bool> Backdrop { get; set; }
+
+        public FluentControl()
+        {
+            DoubleBuffered = true;
+            TabStop = true;
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
+        }
+
+        protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
+        protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
+    }
+
+    public class InkLabel : Label
+    {
+        public InkLabel()
+        {
+            AutoSize = false;
+            BackColor = Color.Transparent;
+            ForeColor = Theme.Text;
+            Font = Theme.Body;
+        }
+    }
+
+    public class Surface : CardPanel
+    {
+        public Surface()
+        {
+            CornerRadius = 8;
+        }
+    }
+
+    public class FluentSlider : FluentControl
+    {
+        int _min;
+        int _max = 100;
+        int _value;
+        bool _dragging;
+
+        public event EventHandler ValueChanged;
+
+        public int Minimum
+        {
+            get { return _min; }
+            set { _min = value; if (_max < _min) _max = _min; Value = _value; Invalidate(); }
+        }
+
+        public int Maximum
+        {
+            get { return _max; }
+            set { _max = value; if (_min > _max) _min = _max; Value = _value; Invalidate(); }
+        }
+
+        public int Value
+        {
+            get { return _value; }
+            set
+            {
+                int clamped = Math.Max(_min, Math.Min(_max, value));
+                if (clamped == _value) return;
+                _value = clamped;
+                Invalidate();
+                var h = ValueChanged;
+                if (h != null) h(this, EventArgs.Empty);
+            }
+        }
+
+        public FluentSlider()
+        {
+            Height = Theme.S(32);
+            Width = Theme.S(200);
+            Cursor = Cursors.Hand;
+        }
+
+        void SetFromX(int x)
+        {
+            int pad = Theme.S(10);
+            int span = Math.Max(1, Width - pad * 2);
+            float t = Math.Max(0f, Math.Min(1f, (x - pad) / (float)span));
+            Value = _min + (int)Math.Round(t * (_max - _min));
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left)
+            {
+                Focus();
+                _dragging = true;
+                SetFromX(e.X);
+            }
+            base.OnMouseDown(e);
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            if (_dragging) SetFromX(e.X);
+            base.OnMouseMove(e);
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            _dragging = false;
+            base.OnMouseUp(e);
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            int step = Math.Max(1, (_max - _min) / 20);
+            if (e.KeyCode == Keys.Left || e.KeyCode == Keys.Down) { Value -= 1; e.Handled = true; }
+            else if (e.KeyCode == Keys.Right || e.KeyCode == Keys.Up) { Value += 1; e.Handled = true; }
+            else if (e.KeyCode == Keys.PageDown) { Value -= step; e.Handled = true; }
+            else if (e.KeyCode == Keys.PageUp) { Value += step; e.Handled = true; }
+            else if (e.KeyCode == Keys.Home) { Value = _min; e.Handled = true; }
+            else if (e.KeyCode == Keys.End) { Value = _max; e.Handled = true; }
+            base.OnKeyDown(e);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.Clear(Parent != null ? Parent.BackColor : Theme.Window);
+            if (Backdrop != null) Backdrop(g);
+
+            int pad = Theme.S(10);
+            float trackH = Theme.S(4);
+            float cy = Height / 2f;
+            float span = Math.Max(1, Width - pad * 2);
+            float t = _max > _min ? (_value - _min) / (float)(_max - _min) : 0f;
+            float kx = pad + t * span;
+
+            Theme.Surface(g, new RectangleF(pad, cy - trackH / 2f, span, trackH), trackH / 2f, Theme.SwitchOff, null);
+            if (kx > pad)
+                Theme.Surface(g, new RectangleF(pad, cy - trackH / 2f, kx - pad, trackH), trackH / 2f, Theme.Accent, null);
+
+            float kr = Theme.S(8);
+            using (var b = new SolidBrush(Theme.Accent))
+                g.FillEllipse(b, kx - kr, cy - kr, kr * 2f, kr * 2f);
+            using (var pen = new Pen(Theme.CardLit, Theme.S(2f)))
+                g.DrawEllipse(pen, kx - kr, cy - kr, kr * 2f, kr * 2f);
+
+            if (Focused) Theme.FocusRing(g, ClientRectangle);
+        }
+    }
+
+    public class TextField : CardPanel
+    {
+        public readonly TextBox Box;
+
+        public override string Text
+        {
+            get { return Box.Text; }
+            set { Box.Text = value ?? ""; }
+        }
+
+        public TextField(bool multiline = false)
+        {
+            CornerRadius = 6;
+            FillColor = Theme.Control;
+            BorderColor = Theme.ControlStroke;
+            Height = multiline ? Theme.S(96) : Theme.S(34);
+            Padding = new Padding(Theme.S(10), Theme.S(7), Theme.S(10), Theme.S(7));
+            Box = new TextBox
+            {
+                Multiline = multiline,
+                ReadOnly = false,
+                BorderStyle = BorderStyle.None,
+                BackColor = Theme.Control,
+                ForeColor = Theme.Text,
+                Font = Theme.Body,
+                Dock = DockStyle.Fill,
+                ScrollBars = multiline ? ScrollBars.Vertical : ScrollBars.None,
+            };
+            Controls.Add(Box);
+        }
+    }
 }

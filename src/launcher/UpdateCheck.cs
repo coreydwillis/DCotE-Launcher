@@ -278,7 +278,7 @@ namespace CoCHD
     {
         /// <summary>Install in the update message: downloads and checks the setup behind a progress window, starts it,
         /// and closes. Not while the game runs, and changes that weren't saved are asked about first.</summary>
-        public void InstallUpdate(UpdateCheck.Release release)
+        internal void InstallUpdate(UpdateCheck.Release release)
         {
             if (Busy() || !LeaveChanges())
                 return;

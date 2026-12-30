@@ -67,6 +67,7 @@ struct WorkView: View {
 
 struct MainView: View {
     @Environment(LauncherModel.self) private var model
+    @State private var controller = ControllerMonitor()
 
     var body: some View {
         @Bindable var model = model
@@ -102,7 +103,25 @@ struct MainView: View {
                         .help(Recomp.included ? t("btn_play") : t("mac_play_later"))
                     }
                 }
+                .safeAreaInset(edge: .bottom) {
+                    if let name = controller.connectedName {
+                        HStack(spacing: 8) {
+                            Image(systemName: "gamecontroller.fill")
+                                .foregroundStyle(Color.accentColor)
+                            Text("Controller detected: \(name)")
+                                .font(.callout)
+                            Spacer()
+                            Text("L1/R1 tabs · Options play")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        .background(.regularMaterial)
+                    }
+                }
         }
+        .onAppear { controller.attach(model: model) }
     }
 }
 

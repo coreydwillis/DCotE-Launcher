@@ -367,9 +367,9 @@ namespace CoCHD
             return cb;
         }
 
-        FluentCombo ComboRow(Panel p, ref int y, string glyph, string title, ComboBox combo, string description = null)
+        FluentCombo ComboRow(Panel p, ref int y, string glyph, string title, FluentCombo combo, string description = null)
         {
-            var fc = combo as FluentCombo ?? new FluentCombo();
+            var fc = combo ?? new FluentCombo();
             if (fc.Width < Theme.S(120)) fc.Width = Theme.S(200);
             fc.AccessibleName = title;
             Card(p, ref y, glyph, title, description, fc);
@@ -415,14 +415,14 @@ namespace CoCHD
             return sl;
         }
 
-        static string Value(ComboBox cb)
+        static string Value(FluentCombo cb)
         {
             if (cb == null) return "";
             var c = cb.SelectedItem as Choice;
             return c != null ? c.Value : (cb.SelectedItem != null ? cb.SelectedItem.ToString() : "");
         }
 
-        static void Select(ComboBox cb, string value)
+        static void Select(FluentCombo cb, string value)
         {
             if (cb == null) return;
             for (int i = 0; i < cb.Items.Count; i++)

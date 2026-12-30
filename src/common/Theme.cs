@@ -641,36 +641,204 @@ namespace CoCHD
         }
     }
 
-    public class FluentCombo : ComboBox
+    public class FluentCombo : FluentControl
     {
+        public readonly System.Collections.Generic.List<object> Items = new System.Collections.Generic.List<object>();
+        int _index = -1;
+        ToolStripDropDown _openDrop;
+        public event EventHandler SelectedIndexChanged;
+
         public FluentCombo()
         {
-            DropDownStyle = ComboBoxStyle.DropDownList;
-            DrawMode = DrawMode.OwnerDrawFixed;
+            Size = new Size(Theme.S(200), Theme.S(34));
+            Font = Theme.Body;
             BackColor = Theme.Control;
             ForeColor = Theme.Text;
-            FlatStyle = FlatStyle.Flat;
-            Font = Theme.Body;
-            ItemHeight = Math.Max(Theme.S(28), Font.Height + Theme.S(8));
+            Cursor = Cursors.Hand;
         }
 
-        protected override void OnDrawItem(DrawItemEventArgs e)
+        public bool DroppedDown
+        {
+            get { return _openDrop != null && !_openDrop.IsDisposed && _openDrop.Visible; }
+            set { if (value) Open(); else Close(); }
+        }
+
+        public int SelectedIndex
+        {
+            get { return _index; }
+            set
+            {
+                int v = Items.Count == 0 ? -1 : Math.Max(-1, Math.Min(Items.Count - 1, value));
+                if (v == _index) return;
+                _index = v;
+                Invalidate();
+                var h = SelectedIndexChanged;
+                if (h != null) h(this, EventArgs.Empty);
+            }
+        }
+
+        public object SelectedItem
+        {
+            get { return _index >= 0 && _index < Items.Count ? Items[_index] : null; }
+            set { SelectedIndex = Items.IndexOf(value); }
+        }
+
+        protected override bool IsInputKey(Keys k)
+        {
+            return k == Keys.Left || k == Keys.Right || k == Keys.Up || k == Keys.Down || base.IsInputKey(k);
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Left || e.KeyCode == Keys.Up) { Step(-1); e.Handled = true; }
+            else if (e.KeyCode == Keys.Right || e.KeyCode == Keys.Down) { Step(1); e.Handled = true; }
+            else if (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space || e.KeyCode == Keys.F4) { Open(); e.Handled = true; }
+            base.OnKeyDown(e);
+        }
+
+        public void Step(int d)
+        {
+            if (Enabled && Items.Count > 0)
+                SelectedIndex = Math.Max(0, Math.Min(Items.Count - 1, _index + d));
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button == MouseButtons.Left)
+            {
+                Focus();
+                Open();
+            }
+        }
+
+        public void Close()
+        {
+            if (_openDrop != null && !_openDrop.IsDisposed)
+                _openDrop.Close();
+        }
+
+        public void Open()
+        {
+            if (!Enabled || Items.Count == 0 || DroppedDown) return;
+            int itemH = Theme.S(34), pad = Theme.S(4);
+            Color flyout = Theme.Blend(Theme.Window, Theme.CardLit, 0.92);
+            var list = new ListBox
+            {
+                BorderStyle = BorderStyle.None,
+                DrawMode = DrawMode.OwnerDrawFixed,
+                Font = Font,
+                ItemHeight = itemH,
+                BackColor = flyout,
+                ForeColor = Theme.Text,
+                IntegralHeight = false,
+            };
+            foreach (var item in Items)
+                list.Items.Add(item);
+            list.SelectedIndex = _index;
+            int hot = _index;
+            list.Size = new Size(Width, Math.Min(Items.Count, 10) * itemH);
+            list.DrawItem += (o, e) =>
+            {
+                if (e.Index < 0) return;
+                var g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var b = new SolidBrush(flyout))
+                    g.FillRectangle(b, e.Bounds);
+                bool sel = e.Index == _index, isHot = e.Index == hot;
+                var cell = new Rectangle(e.Bounds.X + pad, e.Bounds.Y + Theme.S(2), e.Bounds.Width - 2 * pad, e.Bounds.Height - Theme.S(4));
+                if (sel || isHot)
+                    Theme.Surface(g, cell, Theme.S(5), isHot && !sel ? Theme.Control : Theme.Blend(Theme.Control, Theme.Accent, 0.24), null);
+                if (sel)
+                {
+                    float h = Theme.S(16), w = Theme.S(3);
+                    Theme.Surface(g, new RectangleF(cell.X, cell.Y + (cell.Height - h) / 2f, w + 1, h + 1), Theme.S(2), Theme.Accent, null);
+                }
+                TextRenderer.DrawText(g, list.Items[e.Index].ToString(), Font,
+                    new Rectangle(cell.X + Theme.S(12), cell.Y, Math.Max(1, cell.Width - Theme.S(16)), cell.Height),
+                    Theme.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                if (isHot && Theme.FocusVisible)
+                    Theme.FocusRing(g, cell);
+            };
+            var frame = new Panel { Padding = new Padding(1, pad, 1, pad), BackColor = flyout, Size = new Size(list.Width + 2, list.Height + 2 * pad) };
+            frame.Paint += (o, e) =>
+            {
+                using (var p = new Pen(Theme.StrongStroke))
+                    e.Graphics.DrawRectangle(p, 0, 0, frame.Width - 1, frame.Height - 1);
+            };
+            list.Dock = DockStyle.Fill;
+            frame.Controls.Add(list);
+            var host = new ToolStripControlHost(frame) { Margin = Padding.Empty, Padding = Padding.Empty, AutoSize = false, Size = frame.Size };
+            var drop = new ToolStripDropDown { Padding = Padding.Empty, AutoClose = true, DropShadowEnabled = true };
+            drop.Items.Add(host);
+            _openDrop = drop;
+            list.HandleCreated += (o, e) => Theme.StyleScrollBars(list);
+            list.MouseMove += (o, e) =>
+            {
+                int i = list.IndexFromPoint(e.Location);
+                if (i >= 0 && i != hot) { hot = i; list.Invalidate(); }
+            };
+            list.MouseClick += (o, e) =>
+            {
+                int i = list.IndexFromPoint(e.Location);
+                drop.Close();
+                if (i >= 0) SelectedIndex = i;
+            };
+            list.KeyDown += (o, e) =>
+            {
+                if (e.KeyCode == Keys.Up || e.KeyCode == Keys.Down)
+                {
+                    hot = Math.Max(0, Math.Min(Items.Count - 1, hot + (e.KeyCode == Keys.Down ? 1 : -1)));
+                    list.SelectedIndex = hot;
+                    list.Invalidate();
+                    e.Handled = true;
+                }
+                else if (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space)
+                {
+                    drop.Close();
+                    if (hot >= 0) SelectedIndex = hot;
+                    e.Handled = true;
+                }
+                else if (e.KeyCode == Keys.Escape)
+                {
+                    drop.Close();
+                    e.Handled = true;
+                }
+            };
+            drop.Closed += (o, e) =>
+            {
+                _openDrop = null;
+                if (!IsDisposed && IsHandleCreated)
+                    BeginInvoke(new Action(() => { if (!drop.IsDisposed) drop.Dispose(); if (!IsDisposed) Focus(); }));
+            };
+            drop.Show(this, new Point(0, Height + Theme.S(2)));
+            list.Focus();
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            bool selected = (e.State & DrawItemState.Selected) != 0;
-            bool editBox = (e.State & DrawItemState.ComboBoxEdit) != 0;
-            Color bg = selected && !editBox ? Theme.Blend(Theme.Control, Theme.Accent, 0.30) : Theme.Control;
-            using (var b = new SolidBrush(bg))
-                g.FillRectangle(b, e.Bounds);
-            if (e.Index >= 0 && e.Index < Items.Count)
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+            g.Clear(Parent != null ? Parent.BackColor : Theme.CardLit);
+            var r = new RectangleF(0.5f, 0.5f, Math.Max(1, Width - 1), Math.Max(1, Height - 1));
+            Color fill = !Enabled ? Theme.Blend(Theme.CardLit, Theme.Control, 0.5) : Theme.Control;
+            Color stroke = Focused ? Theme.Accent : Theme.ControlStroke;
+            Theme.Surface(g, r, Theme.S(6), fill, stroke);
+            int chev = Theme.S(14);
+            var chevRect = new Rectangle(Width - chev - Theme.S(10), 0, chev, Height);
+            TextRenderer.DrawText(g, Theme.GlyphDown, Theme.Icons(11), chevRect,
+                Enabled ? Theme.TextSecondary : Theme.TextDisabled,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            var item = SelectedItem;
+            if (item != null)
             {
-                string txt = GetItemText(Items[e.Index]);
-                var r = new Rectangle(e.Bounds.X + Theme.S(6), e.Bounds.Y, Math.Max(1, e.Bounds.Width - Theme.S(10)), e.Bounds.Height);
-                TextRenderer.DrawText(g, txt, Font, r, Enabled ? Theme.Text : Theme.TextDisabled,
-                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                var tr = new Rectangle(Theme.S(12), 0, Math.Max(1, Width - chev - Theme.S(26)), Height);
+                TextRenderer.DrawText(g, item.ToString(), Font, tr,
+                    Enabled ? Theme.Text : Theme.TextDisabled,
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
             }
-            if ((e.State & DrawItemState.Focus) != 0 && !editBox)
-                Theme.FocusRing(g, e.Bounds);
+            if (Focused) Theme.FocusRing(g, ClientRectangle);
         }
     }
 

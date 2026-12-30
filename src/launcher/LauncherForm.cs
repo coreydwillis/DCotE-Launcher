@@ -21,6 +21,14 @@ namespace CoCHD
         readonly List<NavItem> _navItems = new List<NavItem>();
         readonly Panel _host;
         readonly Label _lblStatus;
+        readonly Panel _padBanner;
+        readonly Label _padLabel;
+        readonly System.Windows.Forms.Timer _padTimer;
+        PadButtons _prevPadButtons;
+        PadButtons _repeatDir;
+        long _repeatAtMs;
+        bool _padWasConnected;
+        string _padLastName = "";
         bool _dirty;
 
         public LauncherForm(string gameDir, string snapshotDir)
@@ -151,7 +159,39 @@ namespace CoCHD
             body.Controls.Add(_host);
             body.Controls.Add(nav);
 
+            _padBanner = new Panel
+            {
+                Dock = DockStyle.Bottom,
+                Height = Theme.S(34),
+                BackColor = Theme.CardLit,
+                Padding = new Padding(pad, 0, pad, 0),
+                Visible = false,
+            };
+            var padIcon = new Label
+            {
+                Text = Theme.GlyphGamepad,
+                Font = Theme.Icon16,
+                ForeColor = Theme.Accent,
+                BackColor = Color.Transparent,
+                Dock = DockStyle.Left,
+                Width = Theme.S(28),
+                TextAlign = ContentAlignment.MiddleCenter,
+            };
+            _padLabel = new Label
+            {
+                Text = "",
+                Font = Theme.Caption,
+                ForeColor = Theme.Text,
+                BackColor = Color.Transparent,
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleLeft,
+                UseMnemonic = false,
+            };
+            _padBanner.Controls.Add(_padLabel);
+            _padBanner.Controls.Add(padIcon);
+
             Controls.Add(body);
+            Controls.Add(_padBanner);
             Controls.Add(bottom);
             Controls.Add(topBar);
 
@@ -176,14 +216,141 @@ namespace CoCHD
             BuildSimpleSwitch();
             ShowPage(0);
 
+            _padTimer = new System.Windows.Forms.Timer { Interval = 33 };
+            _padTimer.Tick += OnPadTick;
+
             Shown += (s, e) =>
             {
                 if (!string.IsNullOrEmpty(_snapshotDir))
                 {
                     CaptureAllSnapshots(_snapshotDir);
                     Close();
+                    return;
                 }
+                Pad.Start();
+                _padTimer.Start();
             };
+            FormClosing += (s, e) =>
+            {
+                _padTimer.Stop();
+                Pad.Stop();
+            };
+        }
+
+        void OnPadTick(object sender, EventArgs e)
+        {
+            PadState st = Pad.Poll();
+            if (st.Connected != _padWasConnected || (st.Connected && st.DeviceName != _padLastName))
+            {
+                _padWasConnected = st.Connected;
+                _padLastName = st.DeviceName ?? "";
+                if (st.Connected)
+                {
+                    _padLabel.Text = "Controller detected: " + _padLastName + "  (LB/RB tabs, D-pad/Stick move, A select, B back, Start play)";
+                    _padBanner.Visible = true;
+                }
+                else
+                {
+                    _padBanner.Visible = false;
+                }
+            }
+            if (!st.Connected || !ContainsFocus || (playing != null && !playing.HasExited))
+            {
+                _prevPadButtons = st.Buttons;
+                _repeatDir = PadButtons.None;
+                return;
+            }
+
+            PadButtons cur = st.Buttons;
+            if (st.LY < -0.45f) cur |= PadButtons.Up;
+            else if (st.LY > 0.45f) cur |= PadButtons.Down;
+            if (st.LX < -0.45f) cur |= PadButtons.Left;
+            else if (st.LX > 0.45f) cur |= PadButtons.Right;
+
+            PadButtons pressed = cur & ~_prevPadButtons;
+            _prevPadButtons = cur;
+
+            long now = Environment.TickCount;
+            PadButtons dir = cur & (PadButtons.Up | PadButtons.Down | PadButtons.Left | PadButtons.Right);
+            PadButtons navPress = pressed & (PadButtons.Up | PadButtons.Down | PadButtons.Left | PadButtons.Right);
+            if (navPress != PadButtons.None)
+            {
+                _repeatDir = navPress;
+                _repeatAtMs = now + 380;
+            }
+            else if (dir != PadButtons.None && (dir & _repeatDir) != PadButtons.None && now >= _repeatAtMs)
+            {
+                navPress = _repeatDir;
+                _repeatAtMs = now + 140;
+            }
+            else if (dir == PadButtons.None)
+            {
+                _repeatDir = PadButtons.None;
+            }
+
+            if ((pressed & PadButtons.LB) != 0)
+            {
+                ShowPage(PageAfter(page, -1));
+                return;
+            }
+            if ((pressed & PadButtons.RB) != 0)
+            {
+                ShowPage(PageAfter(page, 1));
+                return;
+            }
+            if ((pressed & PadButtons.Start) != 0)
+            {
+                if (SaveIfDirty()) LaunchGame();
+                return;
+            }
+            if ((navPress & (PadButtons.Left | PadButtons.Right)) != 0)
+            {
+                int delta = (navPress & PadButtons.Right) != 0 ? 1 : -1;
+                var sl = ActiveControl as FluentSlider;
+                if (sl != null)
+                {
+                    int step = Math.Max(1, (sl.Maximum - sl.Minimum) / 20);
+                    sl.Value = Math.Max(sl.Minimum, Math.Min(sl.Maximum, sl.Value + delta * step));
+                    return;
+                }
+                var fc = ActiveControl as FluentCombo;
+                if (fc != null)
+                {
+                    fc.Step(delta);
+                    return;
+                }
+            }
+            if ((navPress & (PadButtons.Down | PadButtons.Right)) != 0)
+            {
+                SelectNextControl(ActiveControl, true, true, true, true);
+                return;
+            }
+            if ((navPress & (PadButtons.Up | PadButtons.Left)) != 0)
+            {
+                SelectNextControl(ActiveControl, false, true, true, true);
+                return;
+            }
+            if ((pressed & PadButtons.A) != 0)
+            {
+                Control ac = ActiveControl;
+                if (ac is Button) ((Button)ac).PerformClick();
+                else if (ac is ToggleSwitch) ((ToggleSwitch)ac).Checked = !((ToggleSwitch)ac).Checked;
+                else if (ac is FluentCombo) ((FluentCombo)ac).DroppedDown = !((FluentCombo)ac).DroppedDown;
+                else if (ac is NavItem)
+                {
+                    int idx = _navItems.IndexOf((NavItem)ac);
+                    if (idx >= 0) ShowPage(idx);
+                }
+                return;
+            }
+            if ((pressed & PadButtons.B) != 0)
+            {
+                Control ac = ActiveControl;
+                if (ac is FluentCombo && ((FluentCombo)ac).DroppedDown)
+                    ((FluentCombo)ac).DroppedDown = false;
+                else if (page >= 0 && page < _navItems.Count)
+                    _navItems[page].Focus();
+            }
         }
 
         void MarkDirty()
@@ -360,6 +527,83 @@ namespace CoCHD
             return card;
         }
 
+        CardPanel MakeSliderCard(string glyph, string title, string desc, int min, int max, int value, Func<int, string> format, Action<int> onChanged)
+        {
+            var card = new CardPanel
+            {
+                Width = Theme.S(700),
+                Height = Theme.S(68),
+                Margin = new Padding(0, 0, 0, Theme.S(10)),
+            };
+            var icon = new Label
+            {
+                Text = glyph,
+                Font = Theme.Icon16,
+                ForeColor = Theme.TextSecondary,
+                BackColor = Color.Transparent,
+                Left = Theme.S(18),
+                Top = Theme.S(21),
+                Width = Theme.S(28),
+                Height = Theme.S(26),
+            };
+            var lblTitle = new Label
+            {
+                Text = title,
+                Font = Theme.BodyStrong,
+                ForeColor = Theme.Text,
+                BackColor = Color.Transparent,
+                Left = Theme.S(54),
+                Top = Theme.S(13),
+                AutoSize = true,
+            };
+            var lblDesc = new Label
+            {
+                Text = desc,
+                Font = Theme.Caption,
+                ForeColor = Theme.TextSecondary,
+                BackColor = Color.Transparent,
+                Left = Theme.S(54),
+                Top = Theme.S(34),
+                Width = Theme.S(360),
+                Height = Theme.S(22),
+                AutoEllipsis = true,
+            };
+            var lblVal = new Label
+            {
+                Text = format(value),
+                Font = Theme.BodyStrong,
+                ForeColor = Theme.TextSecondary,
+                BackColor = Color.Transparent,
+                Width = Theme.S(58),
+                Height = Theme.S(26),
+                Top = Theme.S(21),
+                Left = card.Width - Theme.S(18 + 58),
+                TextAlign = ContentAlignment.MiddleRight,
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+            };
+            var sl = new FluentSlider
+            {
+                Minimum = min,
+                Maximum = max,
+                Value = Math.Max(min, Math.Min(max, value)),
+                AccessibleName = title,
+                BackColor = Theme.CardLit,
+                Width = Theme.S(172),
+                Height = Theme.S(32),
+                Top = Theme.S(18),
+                Left = lblVal.Left - Theme.S(172 + 8),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+            };
+            sl.ValueChanged += (s, e) =>
+            {
+                lblVal.Text = format(sl.Value);
+                onChanged(sl.Value);
+                MarkDirty();
+            };
+            card.Controls.AddRange(new Control[] { icon, lblTitle, lblDesc, sl, lblVal });
+            return card;
+        }
+
         CardPanel MakeComboCard(string glyph, string title, string desc, string[] items, int selectedIndex, Action<int> onChanged)
         {
             var card = new CardPanel
@@ -490,13 +734,10 @@ namespace CoCHD
             s.Controls.Add(MakeToggleCard(Theme.GlyphBright, "Xbox brightness", "Uses the warmer contrast and brightness balance of the Xbox release.", _settings.Brightness == 1, v => _settings.Brightness = v ? 1 : 0));
             s.Controls.Add(MakeToggleCard(Theme.GlyphEye, "Xbox lighting", "Restores the Xbox release's world and prop lighting model.", _settings.Lighting == 1, v => _settings.Lighting = v ? 1 : 0));
             s.Controls.Add(MakeComboCard(Theme.GlyphColor, "Character lighting", "Controls how characters respond to lights in the scene.", new[] { "Automatic", "PC original", "Xbox" }, Math.Max(0, Math.Min(2, _settings.CharacterLighting)), i => _settings.CharacterLighting = i));
-            int[] specVals = { 0, 25, 50, 75, 100 };
-            int specIdx = Array.IndexOf(specVals, (_settings.CharacterSpecular / 25) * 25);
-            s.Controls.Add(MakeComboCard(Theme.GlyphColor, "Character specular", "Adjusts highlights on characters and clothing.", new[] { "Off (0%)", "25%", "50%", "75%", "100%" }, specIdx >= 0 ? specIdx : 4, i => _settings.CharacterSpecular = specVals[i]));
+            s.Controls.Add(MakeSliderCard(Theme.GlyphColor, "Character specular", "Adjusts highlights on characters and clothing.", 0, 100, _settings.CharacterSpecular, v => v + "%", v => _settings.CharacterSpecular = v));
             s.Controls.Add(MakeComboCard(Theme.GlyphFilter, "Anisotropic filtering", "Sharpens floor and wall textures viewed at an angle.", new[] { "Off", "4x", "8x", "16x" }, _settings.Anisotropy == 0 ? 0 : _settings.Anisotropy == 4 ? 1 : _settings.Anisotropy == 8 ? 2 : 3, i => _settings.Anisotropy = i == 0 ? 0 : i == 1 ? 4 : i == 2 ? 8 : 16));
-            double[] fovVals = { 0.75, 0.85, 1.0, 1.1, 1.2, 1.35 };
-            int fovIdx = ClosestIndex(fovVals, _settings.FovScale);
-            s.Controls.Add(MakeComboCard(Theme.GlyphOpen, "Field of view", "Scales the horizontal camera field of view.", new[] { "75%", "85%", "100% (default)", "110%", "120%", "135%" }, fovIdx, i => _settings.FovScale = fovVals[i]));
+            int fovPct = Math.Max(50, Math.Min(160, (int)Math.Round(_settings.FovScale * 100.0)));
+            s.Controls.Add(MakeSliderCard(Theme.GlyphOpen, "Field of view", "Scales the horizontal camera field of view.", 50, 160, fovPct, v => v + "%", v => _settings.FovScale = v / 100.0));
             s.Controls.Add(MakeToggleCard(Theme.GlyphCode, "Single CPU core affinity", "Prevents timing glitches on older multi-core systems.", _settings.SingleCore, v => _settings.SingleCore = v));
             return p;
         }
@@ -511,28 +752,16 @@ namespace CoCHD
             return p;
         }
 
-        static int ClosestIndex(double[] values, double target)
-        {
-            int best = 0;
-            double bestDiff = Math.Abs(values[0] - target);
-            for (int i = 1; i < values.Length; i++)
-            {
-                double d = Math.Abs(values[i] - target);
-                if (d < bestDiff) { bestDiff = d; best = i; }
-            }
-            return best;
-        }
-
         Panel BuildMouseKeyboardPage()
         {
             FlowLayoutPanel s;
             var p = NewPageShell("Mouse & Keyboard", out s);
             s.Controls.Add(MakeComboCard("\uE962", "Mouse look mode", "Raw input bypasses Windows pointer acceleration.", new[] { "Original", "Raw Input" }, Math.Max(0, Math.Min(1, _settings.MouseMode)), i => _settings.MouseMode = i));
             s.Controls.Add(MakeToggleCard(Theme.GlyphRefresh, "Frame-independent look", "Keeps turning speed consistent regardless of FPS.", _settings.FrameIndependent, v => _settings.FrameIndependent = v));
-            double[] sensVals = { 0.5, 0.75, 1.0, 1.25, 1.5, 2.0 };
-            s.Controls.Add(MakeComboCard(Theme.GlyphSwap, "Mouse sensitivity", "Scales camera turning speed with the mouse.", new[] { "0.5x", "0.75x", "1.0x (default)", "1.25x", "1.5x", "2.0x" }, ClosestIndex(sensVals, _settings.MouseSens), i => _settings.MouseSens = sensVals[i]));
-            double[] curVals = { 0.0, 1.0, 1.5, 2.0 };
-            s.Controls.Add(MakeComboCard(Theme.GlyphEye, "Cursor size", "Adjusts menu pointer scaling on high-DPI displays.", new[] { "Automatic", "100%", "150%", "200%" }, ClosestIndex(curVals, _settings.CursorScale), i => _settings.CursorScale = curVals[i]));
+            int sensPct = Math.Max(10, Math.Min(300, (int)Math.Round(_settings.MouseSens * 100.0)));
+            s.Controls.Add(MakeSliderCard(Theme.GlyphSwap, "Mouse sensitivity", "Scales camera turning speed with the mouse.", 10, 300, sensPct, v => (v / 100.0).ToString("0.00") + "x", v => _settings.MouseSens = v / 100.0));
+            int curPct = Math.Max(0, Math.Min(300, (int)Math.Round(_settings.CursorScale * 100.0)));
+            s.Controls.Add(MakeSliderCard(Theme.GlyphEye, "Cursor size", "Adjusts menu pointer scaling (0% = Auto).", 0, 300, curPct, v => v == 0 ? "Auto" : v + "%", v => _settings.CursorScale = v / 100.0));
             return p;
         }
 
@@ -541,8 +770,8 @@ namespace CoCHD
             FlowLayoutPanel s;
             var p = NewPageShell("Controller", out s);
             s.Controls.Add(MakeToggleCard(Theme.GlyphGamepad, "Controller support", "Enables XInput and PlayStation controllers (USB and Bluetooth).", _settings.PadEnabled, v => _settings.PadEnabled = v));
-            double[] lookVals = { 0.6, 0.8, 1.0, 1.25, 1.5, 2.0 };
-            s.Controls.Add(MakeComboCard(Theme.GlyphSwap, "Look speed", "Scales right-stick camera turning speed.", new[] { "0.6x", "0.8x", "1.0x (default)", "1.25x", "1.5x", "2.0x" }, ClosestIndex(lookVals, _settings.PadLookSpeed), i => _settings.PadLookSpeed = lookVals[i]));
+            int lookPct = Math.Max(60, Math.Min(400, (int)Math.Round(_settings.PadLookSpeed * 100.0)));
+            s.Controls.Add(MakeSliderCard(Theme.GlyphSwap, "Look speed", "Scales right-stick camera turning speed.", 60, 400, lookPct, v => (v / 100.0).ToString("0.00") + "x", v => _settings.PadLookSpeed = v / 100.0));
             s.Controls.Add(MakeToggleCard(Theme.GlyphSwap, "Invert Y axis", "Inverts vertical right-stick look on controllers only.", _settings.PadInvertY, v => _settings.PadInvertY = v));
             s.Controls.Add(MakeToggleCard(Theme.GlyphShake, "Rumble", "Enables vibration feedback on supported controllers.", _settings.PadRumble, v => _settings.PadRumble = v));
             s.Controls.Add(MakeToggleCard(Theme.GlyphOpen, "Analog lean", "Uses analog triggers for smooth corner leaning.", _settings.PadAnalogLean, v => _settings.PadAnalogLean = v));
@@ -623,11 +852,31 @@ namespace CoCHD
             }
             try
             {
-                Process.Start(new ProcessStartInfo(exe)
+                var proc = Process.Start(new ProcessStartInfo(exe)
                 {
                     WorkingDirectory = Path.GetDirectoryName(exe),
                     UseShellExecute = true,
                 });
+                if (proc != null)
+                {
+                    playing = proc;
+                    try
+                    {
+                        proc.EnableRaisingEvents = true;
+                        proc.Exited += (s, ev) =>
+                        {
+                            if (!IsDisposed && IsHandleCreated)
+                                BeginInvoke(new Action(() => playing = null));
+                            else
+                                playing = null;
+                        };
+                    }
+                    catch (Exception) { playing = null; }
+                    if (_settings.SingleCore)
+                    {
+                        try { proc.ProcessorAffinity = new IntPtr(1); } catch (Exception) { }
+                    }
+                }
             }
             catch (Exception ex)
             {

@@ -32,6 +32,8 @@ static int pad_index = -1;
 typedef DWORD (WINAPI *XInputGetState_t)(DWORD, XINPUT_STATE *);
 static XInputGetState_t dyn_xinput_get;
 
+static DWORD sony_pad_poll(XINPUT_STATE *state);
+
 static DWORD pad_get(DWORD idx, XINPUT_STATE *state)
 {
     if (!dyn_xinput_get) {
@@ -40,7 +42,10 @@ static DWORD pad_get(DWORD idx, XINPUT_STATE *state)
         if (!xi) xi = LoadLibraryA("xinput1_3.dll");
         if (xi) dyn_xinput_get = (XInputGetState_t)GetProcAddress(xi, "XInputGetState");
     }
-    return dyn_xinput_get ? dyn_xinput_get(idx, state) : ERROR_DEVICE_NOT_CONNECTED;
+    DWORD res = dyn_xinput_get ? dyn_xinput_get(idx, state) : ERROR_DEVICE_NOT_CONNECTED;
+    if (res != ERROR_SUCCESS && idx == 0 && cfg.pad)
+        return sony_pad_poll(state);
+    return res;
 }
 
 typedef struct {
@@ -274,6 +279,7 @@ static DWORD ui_stream0_offset;
 static DWORD ui_stream0_stride;
 static IDirect3DBaseTexture9 *ui_texture0;
 #include "lamp_glow.h"
+#include "sony_pad.h"
 
 static void patch_skip_videos(void)
 {
@@ -303,6 +309,10 @@ static void install_all_hooks(void)
     init_script_fixes();
     if (cfg.lamp_glow)
         patch_lamp_glow();
+    if (cfg.pad) {
+        pad_index = 0;
+        sony_pad_init();
+    }
     mp_start();
     patch_skip_videos();
     logm("CoCHD clean-room ASI initialization complete");

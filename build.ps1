@@ -64,29 +64,15 @@ if ($HookOnly) {
     return
 }
 
-$refs = @('System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'Microsoft.CSharp.dll', 'System.Web.Extensions.dll') |
+$refs = @('System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'Microsoft.CSharp.dll', 'System.Web.Extensions.dll', 'System.IO.Compression.dll', 'System.IO.Compression.FileSystem.dll') |
     ForEach-Object { "/reference:$fw\$_" }
-$common = @(
-    "$src\common\Game.cs",
-    "$src\common\IniDoc.cs",
-    "$src\common\Native.cs",
-    "$src\common\PatchSettings.cs",
-    "$src\common\Text.cs",
-    "$src\common\Theme.cs",
-    "$src\common\FolderPicker.cs",
-    "$src\common\GameOptions.cs"
-)
+$common = Get-ChildItem "$src\common\*.cs" -File | Sort-Object Name | ForEach-Object { $_.FullName }
 $cscBase = @('/nologo', '/target:winexe', '/optimize+', '/platform:anycpu', '/codepage:65001',
              "/win32manifest:$src\app.manifest", '/utf8output') + $refs
 
 Write-Host "== DCotELauncher.exe ($version)"
 $launcher = Join-Path $obj 'DCotELauncher.exe'
-$launcherSrc = @(
-    "$src\launcher\AssemblyInfo.cs",
-    "$src\launcher\Program.cs",
-    "$src\launcher\Pad.cs",
-    "$src\launcher\LauncherForm.cs"
-)
+$launcherSrc = Get-ChildItem "$src\launcher\*.cs" -File | Sort-Object Name | ForEach-Object { $_.FullName }
 Invoke-Checked 'DCotELauncher.exe' { & $csc @cscBase "/out:$launcher" @common @launcherSrc }
 
 Write-Host "== DCoTE_Launcher_${version}_Windows_Setup.exe"

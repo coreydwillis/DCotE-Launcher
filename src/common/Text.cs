@@ -12,7 +12,7 @@ namespace CoCHD
 
     public static class T
     {
-        public static readonly string[][] Languages = { { "de", "Deutsch" }, { "en", "English" }, { "es", "Español" }, { "fr", "Français" }, { "ja", "日本語" }, { "cs", "Čeština" } };
+        public static readonly string[][] Languages = { new[] { "de", "Deutsch" }, new[] { "en", "English" }, new[] { "es", "Español" }, new[] { "fr", "Français" }, new[] { "ja", "日本語" }, new[] { "cs", "Čeština" } };
         public static string Lang = "en";
         static readonly Dictionary<string, string[]> Table = new Dictionary<string, string[]> {
             { "acc_back", new[] { "Deckkraft des Hintergrunds", "Background opacity", "Opacidad del fondo", "Opacité de l'arrière-plan", "背景の不透明度", "Krytí pozadí" } },

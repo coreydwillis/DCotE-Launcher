@@ -45,13 +45,6 @@ namespace CoCHD
                 : Theme.Text;
         }
 
-        void Inv(Action a)
-        {
-            if (a == null || IsDisposed) return;
-            if (InvokeRequired) { try { BeginInvoke(a); } catch (Exception) { } }
-            else a();
-        }
-
         bool LeaveChanges() { return !_dirty || SaveSettings(); }
         void Play() { if (SaveIfDirty()) LaunchGame(); }
         void Play(bool force, bool allowMods) { if (SaveIfDirty()) LaunchGame(); }

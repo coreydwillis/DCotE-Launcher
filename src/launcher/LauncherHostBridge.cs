@@ -40,7 +40,6 @@ namespace CoCHD
             else a();
         }
 
-        bool Busy() { return playing; }
         bool LeaveChanges() { return !_dirty || SaveSettings(); }
         void Play() { if (SaveIfDirty()) LaunchGame(); }
         void ShowFocus() { Theme.FocusVisible = true; Invalidate(true); }

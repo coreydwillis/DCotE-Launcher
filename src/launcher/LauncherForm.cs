@@ -525,11 +525,19 @@ namespace CoCHD
 
         readonly Dictionary<string, bool> _cheats = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
 
+        int _skipVideos = 3;
+        bool _skipVideosLoaded;
+
         Panel BuildGamePage()
         {
             FlowLayoutPanel s;
             var p = NewPageShell("Game", out s);
+            var ini = IniDoc.Load(Path.Combine(_gameDir ?? "", PatchSettings.CocHdIni));
+            if (!int.TryParse(ini.Get("Game", "SkipVideos", "3"), out _skipVideos))
+                _skipVideos = 3;
+            _skipVideosLoaded = true;
             s.Controls.Add(MakeToggleCard(Theme.GlyphGame, "Skip legal intro screens", "Allows pressing a key to skip startup logo screens.", _settings.AllowLegalSkip, v => _settings.AllowLegalSkip = v));
+            s.Controls.Add(MakeComboCard(Theme.GlyphEye, "Skip intro logos", "Skips startup publisher and developer logo videos.", new[] { "Play all logos", "Skip legal & Bethesda logos (default)", "Skip all intro videos" }, _skipVideos >= 31 ? 2 : _skipVideos > 0 ? 1 : 0, i => _skipVideos = i == 2 ? 31 : i == 1 ? 3 : 0));
             s.Controls.Add(MakeToggleCard(Theme.GlyphDocument, "24-hour save timestamps", "Shows save times in 24-hour format.", _settings.SaveTime24h, v => _settings.SaveTime24h = v));
             s.Controls.Add(MakeComboCard(Theme.GlyphRefresh, "Enemy body fade delay", "Controls how long defeated enemies remain visible.", new[] { "Original", "30 seconds", "2 minutes", "5 minutes" }, _settings.BodyFadeSeconds == 30 ? 1 : _settings.BodyFadeSeconds == 120 ? 2 : _settings.BodyFadeSeconds == 300 ? 3 : 0, i => _settings.BodyFadeSeconds = i == 1 ? 30 : i == 2 ? 120 : i == 3 ? 300 : 0));
             s.Controls.Add(MakeComboCard(Theme.GlyphOpen, "Minimum loading screen time", "Keeps loading hints visible longer on fast SSDs.", new[] { "Off", "3 seconds", "5 seconds", "8 seconds" }, _settings.LoadingScreenTime == 3 ? 1 : _settings.LoadingScreenTime == 5 ? 2 : _settings.LoadingScreenTime == 8 ? 3 : 0, i => _settings.LoadingScreenTime = i == 1 ? 3 : i == 2 ? 5 : i == 3 ? 8 : 0));
@@ -569,8 +577,10 @@ namespace CoCHD
 
         void SaveCheats()
         {
-            if (string.IsNullOrWhiteSpace(_gameDir) || _cheats.Count == 0) return;
+            if (string.IsNullOrWhiteSpace(_gameDir) || (_cheats.Count == 0 && !_skipVideosLoaded)) return;
             var ini = IniDoc.Load(Path.Combine(_gameDir, PatchSettings.CocHdIni));
+            if (_skipVideosLoaded)
+                ini.Set("Game", "SkipVideos", _skipVideos.ToString());
             foreach (var kv in _cheats)
                 ini.Set("Cheats", kv.Key, kv.Value ? "1" : "0");
             ini.Save();

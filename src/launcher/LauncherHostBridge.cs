@@ -115,6 +115,17 @@ namespace CoCHD
                 Padding = new Padding(0, 0, Theme.S(12), Theme.S(12)),
             };
             p.HandleCreated += (sender, e) => Theme.StyleScrollBars(p);
+            p.Resize += (sender, e) =>
+            {
+                int w = Math.Max(Theme.S(480), p.ClientSize.Width - Theme.S(18));
+                p.SuspendLayout();
+                foreach (Control c in p.Controls)
+                {
+                    if (c is Surface || c is SubtitlePreview || c is Label)
+                        c.Width = w;
+                }
+                p.ResumeLayout();
+            };
             y = 0;
             if (!string.IsNullOrEmpty(title))
             {
@@ -128,7 +139,6 @@ namespace CoCHD
                     Top = 0,
                     Width = CardWidth(),
                     Height = Theme.S(42),
-                    Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
                 };
                 p.Controls.Add(lbl);
                 y = lbl.Bottom + Theme.S(8);
@@ -152,7 +162,6 @@ namespace CoCHD
                 Width = w,
                 AutoSize = false,
                 Height = Math.Max(Theme.S(22), TextRenderer.MeasureText(text ?? "", Theme.Caption, new Size(w, 0), TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl).Height + Theme.S(8)),
-                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
             };
             p.Controls.Add(lbl);
             y = lbl.Bottom + Theme.S(8);
@@ -171,7 +180,6 @@ namespace CoCHD
                 Top = y,
                 Width = CardWidth(),
                 Height = Theme.S(28),
-                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
             };
             p.Controls.Add(lbl);
             y = lbl.Bottom + Theme.S(4);
@@ -212,7 +220,6 @@ namespace CoCHD
                 Width = cw,
                 Height = cardH,
                 Glyph = glyph,
-                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
             };
             var lbl = new InkLabel
             {
@@ -260,7 +267,6 @@ namespace CoCHD
                 Width = CardWidth(),
                 Height = Theme.S(height),
                 Padding = new Padding(Theme.S(8)),
-                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
             };
             grid.Dock = DockStyle.Fill;
             card.Controls.Add(grid);

@@ -271,6 +271,8 @@ namespace CoCHD
             foreach (var b in buttons)
             {
                 if (b == null) continue;
+                var fb = b as FluentButton;
+                if (fb != null) fb.Fit(88);
                 b.Left = x;
                 b.Top = y;
                 p.Controls.Add(b);
@@ -308,7 +310,7 @@ namespace CoCHD
 
         FluentSlider Slider(Panel p, ref int y, string glyph, string title, int min, int max, out InkLabel valueLabel, string description = null)
         {
-            var wrap = new Panel { Width = Theme.S(250), Height = Theme.S(34), BackColor = Color.Transparent };
+            var wrap = new Panel { Width = Theme.S(250), Height = Theme.S(34), BackColor = Theme.CardLit };
             valueLabel = new InkLabel
             {
                 Text = min.ToString(CultureInfo.InvariantCulture),
@@ -326,6 +328,7 @@ namespace CoCHD
                 Maximum = max,
                 Value = min,
                 AccessibleName = title,
+                BackColor = Theme.CardLit,
                 Left = 0,
                 Top = Theme.S(1),
                 Width = Theme.S(186),

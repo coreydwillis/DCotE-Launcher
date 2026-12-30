@@ -736,6 +736,20 @@ namespace CoCHD
         {
             CornerRadius = 8;
         }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            if (!string.IsNullOrEmpty(Glyph))
+            {
+                var g = e.Graphics;
+                g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+                TextRenderer.DrawText(g, Glyph, Theme.Icon16,
+                    new Rectangle(Theme.S(16), 0, Theme.S(26), Height),
+                    Theme.TextSecondary,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            }
+        }
     }
 
     public class FluentSlider : FluentControl

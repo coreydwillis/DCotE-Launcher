@@ -59,7 +59,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.controller = controller.ControllerMonitor()
         self._ctrl_last_name = ""
         self._ctrl_timer = None
-        self.connect("close-request", lambda *_: self.controller.close() or False)
+        self.connect("close-request", self._close_controller)
 
         # the game's menus write the same files
         self.connect("notify::is-active", lambda *_: self.reload() if self.is_active() else None)
@@ -80,6 +80,13 @@ class LauncherWindow(Adw.ApplicationWindow):
                     GLib.idle_add(lambda: self.report(t("mac_upd_failed"), t("mac_upd_rolled_back", failed, have)) or False)
                 else:
                     self.check_updates(asked=False)
+
+    def _close_controller(self, *_args) -> bool:
+        if self._ctrl_timer is not None:
+            GLib.source_remove(self._ctrl_timer)
+            self._ctrl_timer = None
+        self.controller.close()
+        return False
 
     def _poll_controller(self) -> bool:
         pressed = self.controller.poll()

@@ -254,7 +254,7 @@ namespace CoCHD
                     _padBanner.Visible = false;
                 }
             }
-            if (!st.Connected || !ContainsFocus)
+            if (!st.Connected || !ContainsFocus || playing)
             {
                 _prevPadButtons = st.Buttons;
                 _repeatDir = PadButtons.None;
@@ -857,9 +857,25 @@ namespace CoCHD
                     WorkingDirectory = Path.GetDirectoryName(exe),
                     UseShellExecute = true,
                 });
-                if (proc != null && _settings.SingleCore)
+                if (proc != null)
                 {
-                    try { proc.ProcessorAffinity = new IntPtr(1); } catch (Exception) { }
+                    playing = true;
+                    try
+                    {
+                        proc.EnableRaisingEvents = true;
+                        proc.Exited += (s, ev) =>
+                        {
+                            if (!IsDisposed && IsHandleCreated)
+                                BeginInvoke(new Action(() => playing = false));
+                            else
+                                playing = false;
+                        };
+                    }
+                    catch (Exception) { playing = false; }
+                    if (_settings.SingleCore)
+                    {
+                        try { proc.ProcessorAffinity = new IntPtr(1); } catch (Exception) { }
+                    }
                 }
             }
             catch (Exception ex)

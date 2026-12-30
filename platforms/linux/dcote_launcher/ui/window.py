@@ -92,7 +92,7 @@ class LauncherWindow(Adw.ApplicationWindow):
                     self.toast_overlay.add_toast(Adw.Toast(title=f"Controller detected: {name}"))
                 elif prev:
                     self.toast_overlay.add_toast(Adw.Toast(title=f"Controller disconnected: {prev}"))
-        if not self.controller.connected or not self.is_active():
+        if not self.controller.connected or not self.is_active() or self.playing:
             return True
         if not pressed:
             return True

@@ -303,6 +303,23 @@ namespace CoCHD
                 if (SaveIfDirty()) LaunchGame();
                 return;
             }
+            if ((navPress & (PadButtons.Left | PadButtons.Right)) != 0)
+            {
+                int delta = (navPress & PadButtons.Right) != 0 ? 1 : -1;
+                var sl = ActiveControl as FluentSlider;
+                if (sl != null)
+                {
+                    int step = Math.Max(1, (sl.Maximum - sl.Minimum) / 20);
+                    sl.Value = Math.Max(sl.Minimum, Math.Min(sl.Maximum, sl.Value + delta * step));
+                    return;
+                }
+                var fc = ActiveControl as FluentCombo;
+                if (fc != null)
+                {
+                    fc.Step(delta);
+                    return;
+                }
+            }
             if ((navPress & (PadButtons.Down | PadButtons.Right)) != 0)
             {
                 SelectNextControl(ActiveControl, true, true, true, true);

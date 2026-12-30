@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 
-namespace DCoTE
+namespace CoCHD
 {
     /// <summary>Minimal INI file editor that preserves comments, blank lines, and section order.</summary>
     public sealed class IniDoc

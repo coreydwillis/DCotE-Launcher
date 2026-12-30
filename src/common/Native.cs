@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 
-namespace DCoTE
+namespace CoCHD
 {
     /// <summary>Minimal Win32 helpers used by the launcher modules.</summary>
     public static class NativeMethods

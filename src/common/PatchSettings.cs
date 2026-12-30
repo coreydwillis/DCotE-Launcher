@@ -4,7 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Text.RegularExpressions;
 
-namespace DCoTE
+namespace CoCHD
 {
     /// <summary>Reads and writes DCoTE Launcher settings in Engine\scripts\CoCHD.ini.</summary>
     public sealed class PatchSettings

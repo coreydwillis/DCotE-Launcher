@@ -3,7 +3,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace DCoTE
+namespace CoCHD
 {
     public static class Version
     {

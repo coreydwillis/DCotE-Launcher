@@ -278,16 +278,45 @@ namespace CoCHD
             };
         }
 
-        public static Label Label(string text, Font font)
+        public static InkLabel Label(string text, Font font, Ink ink = Ink.Default)
         {
-            return new Label
+            return new InkLabel
             {
                 Text = text ?? "",
                 AutoSize = true,
                 Font = font ?? Body,
-                ForeColor = Text,
-                BackColor = Color.Transparent,
+                Ink = ink,
             };
+        }
+
+        public static void Glyph(Graphics g, string glyph, Font font, Rectangle bounds, Color color)
+        {
+            TextRenderer.DrawText(g, glyph ?? "", font ?? IconsFont, bounds, color,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+        }
+
+        public static void CheckBox(Graphics g, Rectangle box, bool isChecked, bool enabled, bool focused)
+        {
+            var br = new RectangleF(box.X + 0.5f, box.Y + 0.5f, box.Width - 1f, box.Height - 1f);
+            Color fill = !enabled ? SwitchOff : isChecked ? Accent : Control;
+            Color border = !enabled ? ControlStroke : isChecked ? Accent : StrongStroke;
+            Surface(g, br, S(4), fill, border);
+            if (isChecked)
+            {
+                using (var pen = new Pen(OnAccent, S(2f)))
+                {
+                    pen.StartCap = LineCap.Round;
+                    pen.EndCap = LineCap.Round;
+                    pen.LineJoin = LineJoin.Round;
+                    g.DrawLines(pen, new[]
+                    {
+                        new PointF(br.X + br.Width * 0.22f, br.Y + br.Height * 0.52f),
+                        new PointF(br.X + br.Width * 0.43f, br.Y + br.Height * 0.74f),
+                        new PointF(br.X + br.Width * 0.78f, br.Y + br.Height * 0.28f),
+                    });
+                }
+            }
+            if (focused) FocusRing(g, box);
         }
 
         public static FluentButton Button(string text, bool primary = false, string glyph = null)
@@ -668,6 +697,7 @@ namespace CoCHD
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
         }
 
+        protected void ShowFocus() { Theme.FocusVisible = true; Invalidate(); }
         protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
         protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
     }

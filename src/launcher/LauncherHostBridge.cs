@@ -30,7 +30,7 @@ namespace CoCHD
         Process playing;
         GameCheckState check = new GameCheckState();
         int page;
-        FluentCheckBox chkSubtitles = new FluentCheckBox { Checked = true };
+        ToggleSwitch chkSubtitles = new ToggleSwitch { Checked = true };
         readonly List<KeyValuePair<DataGridView, bool>> grids = new List<KeyValuePair<DataGridView, bool>>();
         readonly List<Control> pages = new List<Control>();
         readonly List<Control> navItems = new List<Control>();
@@ -49,7 +49,7 @@ namespace CoCHD
         void Play() { if (SaveIfDirty()) LaunchGame(); }
         void Play(bool force, bool allowMods) { if (SaveIfDirty()) LaunchGame(); }
 
-        void Play(string mpSession, bool force, bool allowMods)
+        void Play(string mpSession, bool force, bool allowMods = true)
         {
             if (!SaveIfDirty()) return;
             if (!string.IsNullOrEmpty(mpSession) && !string.IsNullOrEmpty(_gameDir))

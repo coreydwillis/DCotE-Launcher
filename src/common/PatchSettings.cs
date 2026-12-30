@@ -66,7 +66,9 @@ namespace CoCHD
             return !string.IsNullOrEmpty(value) && Regex.IsMatch(value.Trim(), "^[0-9A-Fa-f]{6}$");
         }
 
-        public static int GameColor(string hex)
+        public const string GameColor = "game";
+
+        public static int ParseGameColor(string hex)
         {
             if (!IsColor(hex)) return 0xFFFFFF;
             return int.Parse(hex.Trim(), NumberStyles.HexNumber, CultureInfo.InvariantCulture);

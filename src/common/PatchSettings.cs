@@ -22,7 +22,7 @@ namespace CoCHD
         public bool LampGlow = true;
         public int Lighting;
         public int CharacterLighting;
-        public bool CharacterSpecular = true;
+        public int CharacterSpecular = 100;
         public int Brightness;
         public double FovScale = 1.0;
         public double CursorScale = 1.0;
@@ -45,11 +45,11 @@ namespace CoCHD
 
         public string SubtitleColor = "FFFFFF";
         public int SubtitleSize = 100;
-        public bool SubtitleBackground;
+        public int SubtitleBackground = 80;
         public int ScreenShake = 100;
         public int Flashes = 100;
         public int ViewDistortion = 100;
-        public bool ControlDrift;
+        public int ControlDrift = 100;
 
         public bool Headphones;
         public bool Surround;
@@ -87,7 +87,7 @@ namespace CoCHD
             s.LampGlow = Bool(hd, "Enhancements", "LampGlow", s.LampGlow);
             s.Lighting = Int(hd, "Enhancements", "Lighting", s.Lighting);
             s.CharacterLighting = Int(hd, "Enhancements", "CharacterLighting", s.CharacterLighting);
-            s.CharacterSpecular = Bool(hd, "Enhancements", "CharacterSpecular", s.CharacterSpecular);
+            s.CharacterSpecular = ClampPercent(Int(hd, "Enhancements", "CharacterSpecular", 100), 100);
             s.Brightness = Int(hd, "Enhancements", "Brightness", s.Brightness);
             s.FovScale = Double(hd, "Enhancements", "FovScale", s.FovScale);
             s.CursorScale = Double(hd, "Enhancements", "CursorScale", s.CursorScale);
@@ -111,11 +111,11 @@ namespace CoCHD
             string color = hd.Get("Accessibility", "SubtitleColor", s.SubtitleColor);
             s.SubtitleColor = IsColor(color) ? color.Trim().ToUpperInvariant() : "FFFFFF";
             s.SubtitleSize = Percent(hd, "SubtitleSize", s.SubtitleSize);
-            s.SubtitleBackground = Bool(hd, "Accessibility", "SubtitleBackground", s.SubtitleBackground);
+            s.SubtitleBackground = ClampPercent(Int(hd, "Accessibility", "SubtitleBackground", 80), 100);
             s.ScreenShake = Percent(hd, "ScreenShake", s.ScreenShake);
             s.Flashes = Percent(hd, "Flashes", s.Flashes);
             s.ViewDistortion = Percent(hd, "ViewDistortion", s.ViewDistortion);
-            s.ControlDrift = Bool(hd, "Accessibility", "ControlDrift", s.ControlDrift);
+            s.ControlDrift = ClampPercent(Int(hd, "Accessibility", "ControlDrift", 100), 100);
 
             s.Headphones = Bool(hd, "Audio", "Headphones", s.Headphones);
             s.Surround = Bool(hd, "Audio", "Surround", s.Surround);
@@ -131,7 +131,8 @@ namespace CoCHD
 
         public void Save(string gameDir)
         {
-            if (string.IsNullOrEmpty(gameDir)) return;
+            if (string.IsNullOrWhiteSpace(gameDir))
+                throw new InvalidOperationException("No game folder is selected.");
             string path = Path.Combine(gameDir, CocHdIni);
             var hd = IniDoc.Load(path);
             hd.Set("Display", "Resolution", Resolution.ToString(CultureInfo.InvariantCulture));
@@ -145,7 +146,7 @@ namespace CoCHD
             hd.Set("Enhancements", "LampGlow", LampGlow ? "1" : "0");
             hd.Set("Enhancements", "Lighting", Lighting.ToString(CultureInfo.InvariantCulture));
             hd.Set("Enhancements", "CharacterLighting", CharacterLighting.ToString(CultureInfo.InvariantCulture));
-            hd.Set("Enhancements", "CharacterSpecular", CharacterSpecular ? "1" : "0");
+            hd.Set("Enhancements", "CharacterSpecular", ClampPercent(CharacterSpecular, 100).ToString(CultureInfo.InvariantCulture));
             hd.Set("Enhancements", "Brightness", Brightness.ToString(CultureInfo.InvariantCulture));
             hd.Set("Enhancements", "FovScale", FovScale.ToString("0.00", CultureInfo.InvariantCulture));
             hd.Set("Enhancements", "CursorScale", CursorScale.ToString("0.00", CultureInfo.InvariantCulture));
@@ -168,11 +169,11 @@ namespace CoCHD
 
             hd.Set("Accessibility", "SubtitleColor", IsColor(SubtitleColor) ? SubtitleColor.Trim().ToUpperInvariant() : "FFFFFF");
             hd.Set("Accessibility", "SubtitleSize", SubtitleSize.ToString(CultureInfo.InvariantCulture));
-            hd.Set("Accessibility", "SubtitleBackground", SubtitleBackground ? "1" : "0");
+            hd.Set("Accessibility", "SubtitleBackground", ClampPercent(SubtitleBackground, 100).ToString(CultureInfo.InvariantCulture));
             hd.Set("Accessibility", "ScreenShake", ScreenShake.ToString(CultureInfo.InvariantCulture));
             hd.Set("Accessibility", "Flashes", Flashes.ToString(CultureInfo.InvariantCulture));
             hd.Set("Accessibility", "ViewDistortion", ViewDistortion.ToString(CultureInfo.InvariantCulture));
-            hd.Set("Accessibility", "ControlDrift", ControlDrift ? "1" : "0");
+            hd.Set("Accessibility", "ControlDrift", ClampPercent(ControlDrift, 100).ToString(CultureInfo.InvariantCulture));
 
             hd.Set("Audio", "Headphones", Headphones ? "1" : "0");
             hd.Set("Audio", "Surround", Surround ? "1" : "0");
@@ -210,6 +211,11 @@ namespace CoCHD
         {
             int n = Int(hd, "Accessibility", key, fallback);
             return n < 0 ? 0 : n > 400 ? 400 : n;
+        }
+
+        static int ClampPercent(int value, int max)
+        {
+            return value < 0 ? 0 : value > max ? max : value;
         }
     }
 }

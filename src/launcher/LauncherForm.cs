@@ -70,7 +70,7 @@ namespace CoCHD
                 Height = Theme.S(38),
                 Dock = DockStyle.Right,
             };
-            btnPlay.Click += (s, e) => { SaveIfDirty(); LaunchGame(); };
+            btnPlay.Click += (s, e) => { if (SaveIfDirty()) LaunchGame(); };
 
             var gap1 = new Panel { Dock = DockStyle.Right, Width = Theme.S(10), BackColor = Color.Transparent };
             var btnApply = new FluentButton
@@ -185,22 +185,24 @@ namespace CoCHD
             _lblStatus.Text = "Unsaved changes. Click Apply or Play to save.";
         }
 
-        void SaveIfDirty()
+        bool SaveIfDirty()
         {
-            if (_dirty) SaveSettings();
+            return !_dirty || SaveSettings();
         }
 
-        void SaveSettings()
+        bool SaveSettings()
         {
             try
             {
                 _settings.Save(_gameDir);
                 _dirty = false;
                 _lblStatus.Text = "Settings saved to " + PatchSettings.CocHdIni;
+                return true;
             }
             catch (Exception ex)
             {
                 _lblStatus.Text = "Failed to save settings: " + ex.Message;
+                return false;
             }
         }
 
@@ -315,6 +317,7 @@ namespace CoCHD
             var sw = new ToggleSwitch
             {
                 Checked = value,
+                AccessibleName = title,
                 Left = card.Width - Theme.S(64),
                 Top = Theme.S(25),
                 Anchor = AnchorStyles.Top | AnchorStyles.Right,
@@ -384,6 +387,7 @@ namespace CoCHD
             };
             var cb = new FluentCombo
             {
+                AccessibleName = title,
                 Left = card.Width - Theme.S(220),
                 Top = Theme.S(22),
                 Width = Theme.S(200),
@@ -441,11 +445,19 @@ namespace CoCHD
             return card;
         }
 
+        static readonly int[] ResolutionWidths = { 0, 1280, 1920, 2560, 3840 };
+
+        static int ResolutionIndex(int width)
+        {
+            int idx = Array.IndexOf(ResolutionWidths, width);
+            return idx >= 0 ? idx : 0;
+        }
+
         Panel BuildDisplayPage()
         {
             FlowLayoutPanel s;
             var p = NewPageShell("Display", out s);
-            s.Controls.Add(MakeComboCard(Theme.GlyphOpen, "Resolution", "Automatic uses your monitor's native resolution.", new[] { "Automatic", "1280 x 720", "1920 x 1080", "2560 x 1440", "3840 x 2160" }, Math.Max(0, Math.Min(4, _settings.Resolution)), i => _settings.Resolution = i));
+            s.Controls.Add(MakeComboCard(Theme.GlyphOpen, "Resolution", "Automatic uses your monitor's native resolution.", new[] { "Automatic", "1280 x 720", "1920 x 1080", "2560 x 1440", "3840 x 2160" }, ResolutionIndex(_settings.Resolution), i => _settings.Resolution = ResolutionWidths[i]));
             s.Controls.Add(MakeComboCard(Theme.GlyphBright, "Display mode", "Choose fullscreen, borderless window, or windowed.", new[] { "Fullscreen", "Borderless Window", "Windowed" }, Math.Max(0, Math.Min(2, _settings.Mode)), i => _settings.Mode = i));
             s.Controls.Add(MakeToggleCard(Theme.GlyphRefresh, "VSync", "Syncs frames to the display. Recommended at 60 FPS.", _settings.VSync, v => _settings.VSync = v));
             s.Controls.Add(MakeComboCard(Theme.GlyphSwap, "Frame rate limit", "Caps the frame rate. 60 FPS matches the game's original scripts.", new[] { "60 FPS (recommended)", "30 FPS", "120 FPS (experimental)" }, _settings.FpsLimit == 30 ? 1 : _settings.FpsLimit == 120 ? 2 : 0, i => _settings.FpsLimit = i == 1 ? 30 : i == 2 ? 120 : 60));
@@ -458,9 +470,10 @@ namespace CoCHD
         {
             FlowLayoutPanel s;
             var p = NewPageShell("Graphics", out s);
+            int savedSpec = _settings.CharacterSpecular > 0 ? _settings.CharacterSpecular : 100;
             s.Controls.Add(MakeToggleCard(Theme.GlyphBright, "Lamp glow", "Improves lighting halos around lanterns and lamps.", _settings.LampGlow, v => _settings.LampGlow = v));
             s.Controls.Add(MakeComboCard(Theme.GlyphFilter, "Anisotropic filtering", "Sharpens floor and wall textures viewed at an angle.", new[] { "Off", "4x", "8x", "16x" }, _settings.Anisotropy == 0 ? 0 : _settings.Anisotropy == 4 ? 1 : _settings.Anisotropy == 8 ? 2 : 3, i => _settings.Anisotropy = i == 0 ? 0 : i == 1 ? 4 : i == 2 ? 8 : 16));
-            s.Controls.Add(MakeToggleCard(Theme.GlyphColor, "Character specular", "Restores subtle highlights on characters and clothing.", _settings.CharacterSpecular, v => _settings.CharacterSpecular = v));
+            s.Controls.Add(MakeToggleCard(Theme.GlyphColor, "Character specular", "Restores subtle highlights on characters and clothing.", _settings.CharacterSpecular > 0, v => _settings.CharacterSpecular = v ? savedSpec : 0));
             s.Controls.Add(MakeToggleCard(Theme.GlyphCode, "Single CPU core affinity", "Prevents timing glitches on older multi-core systems.", _settings.SingleCore, v => _settings.SingleCore = v));
             return p;
         }
@@ -499,8 +512,10 @@ namespace CoCHD
         {
             FlowLayoutPanel s;
             var p = NewPageShell("Accessibility", out s);
-            s.Controls.Add(MakeToggleCard(Theme.GlyphCaptions, "Subtitle background", "Adds a dark backing box behind spoken subtitles.", _settings.SubtitleBackground, v => _settings.SubtitleBackground = v));
-            s.Controls.Add(MakeToggleCard(Theme.GlyphShake, "Control drift", "Allows sanity effects to drift camera movement.", _settings.ControlDrift, v => _settings.ControlDrift = v));
+            int savedBg = _settings.SubtitleBackground > 0 ? _settings.SubtitleBackground : 80;
+            int savedDrift = _settings.ControlDrift > 0 ? _settings.ControlDrift : 100;
+            s.Controls.Add(MakeToggleCard(Theme.GlyphCaptions, "Subtitle background", "Adds a dark backing box behind spoken subtitles.", _settings.SubtitleBackground > 0, v => _settings.SubtitleBackground = v ? savedBg : 0));
+            s.Controls.Add(MakeToggleCard(Theme.GlyphShake, "Control drift", "Allows sanity effects to drift camera movement.", _settings.ControlDrift > 0, v => _settings.ControlDrift = v ? savedDrift : 0));
             s.Controls.Add(MakeInfoCard(Theme.GlyphFontSize, "Subtitle size and color", "Current: " + _settings.SubtitleSize + "%  |  Color: #" + _settings.SubtitleColor + "  |  Screen shake: " + _settings.ScreenShake + "%  |  Flashes: " + _settings.Flashes + "%"));
             return p;
         }
@@ -584,11 +599,26 @@ namespace CoCHD
                 _text = text;
                 _glyph = glyph;
                 Cursor = Cursors.Hand;
-                SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+                TabStop = true;
+                AccessibleName = text;
+                AccessibleRole = AccessibleRole.PushButton;
+                SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
             }
 
             protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
             protected override void OnMouseLeave(EventArgs e) { _hover = false; Invalidate(); base.OnMouseLeave(e); }
+            protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
+            protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
+            protected override void OnKeyDown(KeyEventArgs e)
+            {
+                if (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space)
+                {
+                    e.Handled = true;
+                    OnClick(EventArgs.Empty);
+                    return;
+                }
+                base.OnKeyDown(e);
+            }
 
             protected override void OnPaint(PaintEventArgs e)
             {
@@ -607,6 +637,13 @@ namespace CoCHD
                 {
                     var bar = new RectangleF(Theme.S(2), Theme.S(10), Theme.S(3), Height - Theme.S(20));
                     Theme.Surface(g, bar, Theme.S(2), Theme.Accent, null);
+                }
+                if (Focused)
+                {
+                    var fr = new RectangleF(1, Theme.S(2) + 1, Math.Max(1, Width - 3), Math.Max(1, Height - Theme.S(4) - 2));
+                    using (var path = Theme.Round(fr, Theme.S(6)))
+                    using (var pen = new Pen(Theme.Accent, 1.5f))
+                        g.DrawPath(pen, path);
                 }
 
                 Color ink = Active ? Theme.Text : Theme.TextSecondary;

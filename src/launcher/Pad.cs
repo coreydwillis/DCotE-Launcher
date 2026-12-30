@@ -82,7 +82,7 @@ namespace CoCHD
         static extern bool SetupDiEnumDeviceInterfaces(IntPtr deviceInfoSet, IntPtr deviceInfoData, ref Guid interfaceClassGuid, uint memberIndex, ref SP_DEVICE_INTERFACE_DATA deviceInterfaceData);
 
         [DllImport("setupapi.dll", CharSet = CharSet.Ansi, SetLastError = true)]
-        static extern bool SetupDiGetDeviceInterfaceDetailA(IntPtr deviceInfoSet, ref SP_DEVICE_INTERFACE_DATA deviceInterfaceData, ref SP_DEVICE_INTERFACE_DETAIL_DATA_A deviceInterfaceDetailData, int deviceInterfaceDetailDataSize, out int requiredSize, IntPtr deviceInfoData);
+        static extern bool SetupDiGetDeviceInterfaceDetailA(IntPtr deviceInfoSet, ref SP_DEVICE_INTERFACE_DATA deviceInterfaceData, IntPtr deviceInterfaceDetailData, int deviceInterfaceDetailDataSize, out int requiredSize, IntPtr deviceInfoData);
 
         [DllImport("setupapi.dll", SetLastError = true)]
         static extern bool SetupDiDestroyDeviceInfoList(IntPtr deviceInfoSet);
@@ -247,15 +247,25 @@ namespace CoCHD
 
                 var ifdata = new SP_DEVICE_INTERFACE_DATA();
                 ifdata.cbSize = Marshal.SizeOf(typeof(SP_DEVICE_INTERFACE_DATA));
-                for (uint i = 0; SetupDiEnumDeviceInterfaces(devs, IntPtr.Zero, ref hidGuid, i, ref ifdata); i++)
+                int detailSize = 2048;
+                IntPtr detailBuf = Marshal.AllocHGlobal(detailSize);
+                try
                 {
-                    var detail = new SP_DEVICE_INTERFACE_DETAIL_DATA_A();
-                    detail.cbSize = IntPtr.Size == 8 ? 8 : 5;
-                    int required;
-                    if (!SetupDiGetDeviceInterfaceDetailA(devs, ref ifdata, ref detail, Marshal.SizeOf(typeof(SP_DEVICE_INTERFACE_DETAIL_DATA_A)), out required, IntPtr.Zero))
-                        continue;
-                    if (IsSonyDevicePath(detail.DevicePath))
-                        return detail.DevicePath;
+                    for (uint i = 0; SetupDiEnumDeviceInterfaces(devs, IntPtr.Zero, ref hidGuid, i, ref ifdata); i++)
+                    {
+                        Marshal.WriteInt32(detailBuf, IntPtr.Size == 8 ? 8 : 5);
+                        int required;
+                        if (!SetupDiGetDeviceInterfaceDetailA(devs, ref ifdata, detailBuf, detailSize, out required, IntPtr.Zero))
+                            continue;
+                        // SP_DEVICE_INTERFACE_DETAIL_DATA_A.DevicePath is a CHAR[1] immediately following the 4-byte DWORD cbSize
+                        string devPath = Marshal.PtrToStringAnsi(IntPtr.Add(detailBuf, 4));
+                        if (IsSonyDevicePath(devPath))
+                            return devPath;
+                    }
+                }
+                finally
+                {
+                    Marshal.FreeHGlobal(detailBuf);
                 }
             }
             catch (Exception) { }

@@ -57,6 +57,8 @@ class ControllerMonitor:
         self.ly: float = 0.0
         self.dpad_x: int = 0
         self.dpad_y: int = 0
+        self._repeat_dir: str = ""
+        self._repeat_at: float = 0.0
 
     @property
     def connected(self) -> bool:
@@ -74,6 +76,8 @@ class ControllerMonitor:
         self.buttons.clear()
         self.lx = self.ly = 0.0
         self.dpad_x = self.dpad_y = 0
+        self._repeat_dir = ""
+        self._repeat_at = 0.0
 
     def close(self) -> None:
         self._close()
@@ -92,8 +96,21 @@ class ControllerMonitor:
             self.device_name = read_device_name(candidate)
             return
 
+    def _active_direction(self) -> str:
+        if self.dpad_y < 0 or self.ly < -0.45:
+            return "Up"
+        if self.dpad_y > 0 or self.ly > 0.45:
+            return "Down"
+        if self.dpad_x < 0 or self.lx < -0.45:
+            return "Left"
+        if self.dpad_x > 0 or self.lx > 0.45:
+            return "Right"
+        return ""
+
     def poll(self) -> list[str]:
-        """Drain pending events and return newly pressed logical button names."""
+        """Drain pending events and return newly pressed or repeated logical button names."""
+        import time
+
         if self._fd is None:
             self._try_open()
             if self._fd is None:
@@ -129,17 +146,23 @@ class ControllerMonitor:
                     elif num == AXIS_LY:
                         self.ly = val / 32767.0
                     elif num == AXIS_DPAD_X:
-                        nv = -1 if val < -16000 else (1 if val > 16000 else 0)
-                        if nv != self.dpad_x and nv != 0:
-                            pressed.append("Left" if nv < 0 else "Right")
-                        self.dpad_x = nv
+                        self.dpad_x = -1 if val < -16000 else (1 if val > 16000 else 0)
                     elif num == AXIS_DPAD_Y:
-                        nv = -1 if val < -16000 else (1 if val > 16000 else 0)
-                        if nv != self.dpad_y and nv != 0:
-                            pressed.append("Up" if nv < 0 else "Down")
-                        self.dpad_y = nv
+                        self.dpad_y = -1 if val < -16000 else (1 if val > 16000 else 0)
         except BlockingIOError:
             pass
         except OSError:
             self._close()
+            return []
+
+        direction = self._active_direction()
+        now = time.monotonic()
+        if direction != self._repeat_dir:
+            self._repeat_dir = direction
+            if direction:
+                pressed.append(direction)
+                self._repeat_at = now + 0.38
+        elif direction and now >= self._repeat_at:
+            pressed.append(direction)
+            self._repeat_at = now + 0.14
         return pressed

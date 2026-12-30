@@ -290,17 +290,17 @@ namespace CoCHD
 
             if ((pressed & PadButtons.LB) != 0)
             {
-                ShowPage((page - 1 + _pages.Count) % _pages.Count);
+                ShowPage(PageAfter(page, -1));
                 return;
             }
             if ((pressed & PadButtons.RB) != 0)
             {
-                ShowPage((page + 1) % _pages.Count);
+                ShowPage(PageAfter(page, 1));
                 return;
             }
             if ((pressed & PadButtons.Start) != 0)
             {
-                LaunchGame();
+                if (SaveIfDirty()) LaunchGame();
                 return;
             }
             if ((navPress & (PadButtons.Down | PadButtons.Right)) != 0)

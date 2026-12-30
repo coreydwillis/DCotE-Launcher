@@ -218,15 +218,25 @@ static void sony_to_xinput(const SonyPadState *in, XINPUT_STATE *out, DWORD pack
 
 static HANDLE sony_open_first(char *out_path, size_t out_path_sz, int *out_dualsense)
 {
-    HMODULE hid = LoadLibraryA("hid.dll");
-    HMODULE setup = LoadLibraryA("setupapi.dll");
-    if (!hid || !setup)
-        return INVALID_HANDLE_VALUE;
-    SonyHidGuid_t get_guid = (SonyHidGuid_t)GetProcAddress(hid, "HidD_GetHidGuid");
-    SonyGetClassDevsA_t get_devs = (SonyGetClassDevsA_t)GetProcAddress(setup, "SetupDiGetClassDevsA");
-    SonyEnumInterfaces_t enum_if = (SonyEnumInterfaces_t)GetProcAddress(setup, "SetupDiEnumDeviceInterfaces");
-    SonyGetInterfaceDetailA_t get_detail = (SonyGetInterfaceDetailA_t)GetProcAddress(setup, "SetupDiGetDeviceInterfaceDetailA");
-    SonyDestroyDevInfo_t destroy_devs = (SonyDestroyDevInfo_t)GetProcAddress(setup, "SetupDiDestroyDeviceInfoList");
+    static int resolved;
+    static SonyHidGuid_t get_guid;
+    static SonyGetClassDevsA_t get_devs;
+    static SonyEnumInterfaces_t enum_if;
+    static SonyGetInterfaceDetailA_t get_detail;
+    static SonyDestroyDevInfo_t destroy_devs;
+    if (!resolved) {
+        HMODULE hid = LoadLibraryA("hid.dll");
+        HMODULE setup = LoadLibraryA("setupapi.dll");
+        if (hid)
+            get_guid = (SonyHidGuid_t)GetProcAddress(hid, "HidD_GetHidGuid");
+        if (setup) {
+            get_devs = (SonyGetClassDevsA_t)GetProcAddress(setup, "SetupDiGetClassDevsA");
+            enum_if = (SonyEnumInterfaces_t)GetProcAddress(setup, "SetupDiEnumDeviceInterfaces");
+            get_detail = (SonyGetInterfaceDetailA_t)GetProcAddress(setup, "SetupDiGetDeviceInterfaceDetailA");
+            destroy_devs = (SonyDestroyDevInfo_t)GetProcAddress(setup, "SetupDiDestroyDeviceInfoList");
+        }
+        resolved = 1;
+    }
     if (!get_guid || !get_devs || !enum_if || !get_detail || !destroy_devs)
         return INVALID_HANDLE_VALUE;
 
@@ -284,6 +294,8 @@ static DWORD WINAPI sony_pad_reader(LPVOID param)
         snprintf(sony_pad_name, sizeof(sony_pad_name), "%s", name);
         LeaveCriticalSection(&sony_pad_lock);
         InterlockedExchange(&sony_pad_connected, 1);
+        if (pad_index < 0)
+            pad_index = 0;
         logm("sony_pad: connected %s (%s)", name, path);
 
         BYTE report[128];

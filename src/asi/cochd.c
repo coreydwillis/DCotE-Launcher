@@ -309,8 +309,10 @@ static void install_all_hooks(void)
     init_script_fixes();
     if (cfg.lamp_glow)
         patch_lamp_glow();
-    if (cfg.pad)
+    if (cfg.pad) {
+        pad_index = 0;
         sony_pad_init();
+    }
     mp_start();
     patch_skip_videos();
     logm("CoCHD clean-room ASI initialization complete");

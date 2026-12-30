@@ -69,6 +69,35 @@ final class ControllerMonitor {
             guard pressed, NSApp.isActive else { return }
             Task { @MainActor in self?.stepPage(delta: 1) }
         }
+        var stickDir = 0
+        gp.leftThumbstick.yAxis.valueChangedHandler = { [weak self] _, value in
+            guard NSApp.isActive else { stickDir = 0; return }
+            let next = value > 0.45 ? -1 : (value < -0.45 ? 1 : 0)
+            if next != stickDir, next != 0 {
+                Task { @MainActor in self?.stepPage(delta: next) }
+            }
+            stickDir = next
+        }
+        gp.buttonA.pressedChangedHandler = { _, _, pressed in
+            guard pressed, NSApp.isActive else { return }
+            Task { @MainActor in
+                if let win = NSApp.keyWindow,
+                   let ev = NSEvent.keyEvent(
+                       with: .keyDown, location: .zero, modifierFlags: [],
+                       timestamp: ProcessInfo.processInfo.systemUptime,
+                       windowNumber: win.windowNumber,
+                       context: nil, characters: "\r", charactersIgnoringModifiers: "\r",
+                       isARepeat: false, keyCode: 36) {
+                    win.sendEvent(ev)
+                }
+            }
+        }
+        gp.buttonB.pressedChangedHandler = { _, _, pressed in
+            guard pressed, NSApp.isActive else { return }
+            Task { @MainActor in
+                NSApp.keyWindow?.firstResponder?.cancelOperation(nil)
+            }
+        }
     }
 
     private func stepPage(delta: Int) {

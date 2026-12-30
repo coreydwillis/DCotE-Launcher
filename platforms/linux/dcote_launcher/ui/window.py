@@ -96,7 +96,9 @@ class LauncherWindow(Adw.ApplicationWindow):
             return True
         if not pressed:
             return True
-        names = [p[0] for p in PAGES]
+        names = [p[0] for p in PAGES if not (self.simple and p[3])]
+        if not names:
+            return True
         cur_name = self.stack.get_visible_child_name() if hasattr(self, "stack") else names[0]
         cur_idx = names.index(cur_name) if cur_name in names else 0
         for btn in pressed:

@@ -1,0 +1,158 @@
+// MIT License - Copyright (c) 2026 Corey Willis
+using System;
+using System.Globalization;
+using System.IO;
+using System.Text.RegularExpressions;
+
+namespace DCoTE
+{
+    /// <summary>Reads and writes DCoTE Launcher settings in Engine\scripts\CoCHD.ini.</summary>
+    public sealed class PatchSettings
+    {
+        public const string CocHdIni = @"Engine\scripts\CoCHD.ini";
+
+        public int Resolution;
+        public int Mode;
+        public bool VSync = true;
+        public int FpsLimit = 60;
+        public int Anisotropy = 16;
+        public bool FilmGrain = true;
+        public bool PillarboxVideos = true;
+
+        public bool LampGlow = true;
+        public int Lighting;
+        public int CharacterLighting;
+        public bool CharacterSpecular = true;
+        public int Brightness;
+        public double FovScale = 1.0;
+        public double CursorScale = 1.0;
+        public bool SingleCore;
+
+        public int MouseMode = 1;
+        public bool FrameIndependent = true;
+        public double MouseSens = 1.0;
+
+        public bool PadEnabled = true;
+        public double PadLookSpeed = 1.0;
+        public bool PadInvertY;
+        public bool PadRumble = true;
+        public bool PadAnalogLean = true;
+
+        public bool SaveTime24h = true;
+        public bool AllowLegalSkip = true;
+        public int BodyFadeSeconds;
+        public int LoadingScreenTime;
+
+        public string SubtitleColor = "FFFFFF";
+        public int SubtitleSize = 100;
+        public bool SubtitleBackground;
+        public int ScreenShake = 100;
+        public int Flashes = 100;
+        public int ViewDistortion = 100;
+        public bool ControlDrift;
+
+        public bool Headphones;
+        public bool Surround;
+        public bool CzechDub;
+
+        public bool CheckUpdates = true;
+        public bool CrashReport = true;
+        public bool CrashDump;
+        public bool Log;
+        public bool AudioTrace;
+
+        public static bool IsColor(string value)
+        {
+            return !string.IsNullOrEmpty(value) && Regex.IsMatch(value.Trim(), "^[0-9A-Fa-f]{6}$");
+        }
+
+        public static int GameColor(string hex)
+        {
+            if (!IsColor(hex)) return 0xFFFFFF;
+            return int.Parse(hex.Trim(), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+        }
+
+        public static PatchSettings Load(string gameDir)
+        {
+            var s = new PatchSettings();
+            var hd = IniDoc.Load(Path.Combine(gameDir ?? "", CocHdIni));
+            s.Resolution = Int(hd, "Display", "Resolution", s.Resolution);
+            s.Mode = Int(hd, "Display", "Mode", s.Mode);
+            s.VSync = Bool(hd, "Display", "VSync", s.VSync);
+            s.FpsLimit = Int(hd, "Display", "FPSLimit", s.FpsLimit);
+            s.Anisotropy = Int(hd, "Display", "Anisotropy", s.Anisotropy);
+            s.FilmGrain = Bool(hd, "Display", "FilmGrain", s.FilmGrain);
+            s.PillarboxVideos = Bool(hd, "Display", "PillarboxVideos", s.PillarboxVideos);
+
+            s.LampGlow = Bool(hd, "Enhancements", "LampGlow", s.LampGlow);
+            s.Lighting = Int(hd, "Enhancements", "Lighting", s.Lighting);
+            s.CharacterLighting = Int(hd, "Enhancements", "CharacterLighting", s.CharacterLighting);
+            s.CharacterSpecular = Bool(hd, "Enhancements", "CharacterSpecular", s.CharacterSpecular);
+            s.Brightness = Int(hd, "Enhancements", "Brightness", s.Brightness);
+            s.FovScale = Double(hd, "Enhancements", "FovScale", s.FovScale);
+            s.CursorScale = Double(hd, "Enhancements", "CursorScale", s.CursorScale);
+            s.SingleCore = Bool(hd, "Enhancements", "SingleCore", s.SingleCore);
+
+            s.MouseMode = Int(hd, "Mouse", "Mode", s.MouseMode);
+            s.FrameIndependent = Bool(hd, "Mouse", "FrameIndependent", s.FrameIndependent);
+            s.MouseSens = Double(hd, "Mouse", "Sens", s.MouseSens);
+
+            s.PadEnabled = Bool(hd, "Pad", "Enabled", s.PadEnabled);
+            s.PadLookSpeed = Double(hd, "Pad", "LookSpeed", s.PadLookSpeed);
+            s.PadInvertY = Bool(hd, "Pad", "InvertY", s.PadInvertY);
+            s.PadRumble = Bool(hd, "Pad", "Rumble", s.PadRumble);
+            s.PadAnalogLean = Bool(hd, "Pad", "AnalogLean", s.PadAnalogLean);
+
+            s.SaveTime24h = Bool(hd, "Game", "SaveTime24h", s.SaveTime24h);
+            s.AllowLegalSkip = Bool(hd, "Game", "AllowLegalSkip", s.AllowLegalSkip);
+            s.BodyFadeSeconds = Int(hd, "Game", "BodyFadeSeconds", s.BodyFadeSeconds);
+            s.LoadingScreenTime = Int(hd, "Game", "LoadingScreenTime", s.LoadingScreenTime);
+
+            string color = hd.Get("Accessibility", "SubtitleColor", s.SubtitleColor);
+            s.SubtitleColor = IsColor(color) ? color.Trim().ToUpperInvariant() : "FFFFFF";
+            s.SubtitleSize = Percent(hd, "SubtitleSize", s.SubtitleSize);
+            s.SubtitleBackground = Bool(hd, "Accessibility", "SubtitleBackground", s.SubtitleBackground);
+            s.ScreenShake = Percent(hd, "ScreenShake", s.ScreenShake);
+            s.Flashes = Percent(hd, "Flashes", s.Flashes);
+            s.ViewDistortion = Percent(hd, "ViewDistortion", s.ViewDistortion);
+            s.ControlDrift = Bool(hd, "Accessibility", "ControlDrift", s.ControlDrift);
+
+            s.Headphones = Bool(hd, "Audio", "Headphones", s.Headphones);
+            s.Surround = Bool(hd, "Audio", "Surround", s.Surround);
+            s.CzechDub = Bool(hd, "Audio", "CzechDub", s.CzechDub);
+
+            s.CheckUpdates = Bool(hd, "Launcher", "CheckUpdates", s.CheckUpdates);
+            s.CrashReport = Bool(hd, "Debug", "CrashReport", s.CrashReport);
+            s.CrashDump = Bool(hd, "Debug", "CrashDump", s.CrashDump);
+            s.Log = Bool(hd, "Debug", "Log", s.Log);
+            s.AudioTrace = Bool(hd, "Debug", "AudioTrace", s.AudioTrace);
+            return s;
+        }
+
+        static bool Bool(IniDoc hd, string section, string key, bool fallback)
+        {
+            string v = hd.Get(section, key, "");
+            if (v == "1" || v.Equals("true", StringComparison.OrdinalIgnoreCase)) return true;
+            if (v == "0" || v.Equals("false", StringComparison.OrdinalIgnoreCase)) return false;
+            return fallback;
+        }
+
+        static int Int(IniDoc hd, string section, string key, int fallback)
+        {
+            int n;
+            return int.TryParse(hd.Get(section, key, ""), NumberStyles.Integer, CultureInfo.InvariantCulture, out n) ? n : fallback;
+        }
+
+        static double Double(IniDoc hd, string section, string key, double fallback)
+        {
+            double d;
+            return double.TryParse(hd.Get(section, key, ""), NumberStyles.Float, CultureInfo.InvariantCulture, out d) ? d : fallback;
+        }
+
+        static int Percent(IniDoc hd, string key, int fallback)
+        {
+            int n = Int(hd, "Accessibility", key, fallback);
+            return n < 0 ? 0 : n > 400 ? 400 : n;
+        }
+    }
+}

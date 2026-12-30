@@ -62,7 +62,8 @@
     "Debug.CrashReport": "The program always writes one",
     "Debug.CrashDump": "Windows only",
     "Debug.Log": "For finding bugs in CoCHD.asi",
-    "Debug.AudioTrace": "For finding bugs in CoCHD.asi"
+    "Debug.AudioTrace": "For finding bugs in CoCHD.asi",
+    "Launcher.CheckUpdates": "Windows launcher option"
   },
   "file_only": {
     "Display.RefreshRate": "The system chooses it",

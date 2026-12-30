@@ -6,6 +6,7 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <d3d9.h>
+#include <d3dcommon.h>
 #include <xinput.h>
 #include <math.h>
 #include <stdarg.h>

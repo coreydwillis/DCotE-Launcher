@@ -39,6 +39,16 @@ namespace CoCHD
             var installed = new List<string>();
             var asm = Assembly.GetExecutingAssembly();
 
+            string backupDir = Path.Combine(root, Game.BackupDir);
+            string origGog = Path.Combine(root, Game.GogLauncherExe);
+            string backupGog = Path.Combine(backupDir, Game.GogLauncherExe);
+            if (File.Exists(origGog) && !File.Exists(backupGog))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(backupGog));
+                File.Copy(origGog, backupGog, false);
+                if (progress != null) progress("Backed up original " + Game.GogLauncherExe);
+            }
+
             foreach (string resName in asm.GetManifestResourceNames())
             {
                 if (!resName.StartsWith("payload/", StringComparison.Ordinal)) continue;
@@ -105,6 +115,12 @@ namespace CoCHD
                 if (progress != null) progress("Created Start menu entries");
             }
 
+            try
+            {
+                PatchSettings.Load(root).Save(root);
+            }
+            catch (Exception) { }
+
             WriteUninstallEntry(root);
         }
 
@@ -130,6 +146,29 @@ namespace CoCHD
                 }
                 try { File.Delete(manifest); } catch (Exception) { }
             }
+            try
+            {
+                string backupDir = Path.Combine(root, Game.BackupDir);
+                if (Directory.Exists(backupDir))
+                {
+                    string backupPrefix = backupDir.TrimEnd('\\') + "\\";
+                    foreach (string src in Directory.GetFiles(backupDir, "*", SearchOption.AllDirectories))
+                    {
+                        if (!src.StartsWith(backupPrefix, StringComparison.OrdinalIgnoreCase)) continue;
+                        string rel = src.Substring(backupPrefix.Length);
+                        string targetRel = rel.StartsWith("pcvideo\\", StringComparison.OrdinalIgnoreCase)
+                            ? Path.Combine("Development", rel)
+                            : rel;
+                        string dst = Path.GetFullPath(Path.Combine(root, targetRel));
+                        if (!dst.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase)) continue;
+                        Directory.CreateDirectory(Path.GetDirectoryName(dst));
+                        File.Copy(src, dst, true);
+                        if (progress != null) progress("Restored original " + targetRel);
+                    }
+                    Directory.Delete(backupDir, true);
+                }
+            }
+            catch (Exception) { }
             try
             {
                 string desktopLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), ShortcutName);

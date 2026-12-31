@@ -420,7 +420,7 @@ final class LauncherModel {
                 report(t("info_updates"), t("upd_current", Product.value("version")))
             }
         } catch {
-            if asked { report(t("info_updates"), t("upd_failed")) }
+            if asked { report(t("info_updates"), "\(t("upd_failed"))\n\n\(error.localizedDescription)") }
         }
     }
 

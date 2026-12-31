@@ -66,6 +66,7 @@ int main(int argc, char **argv)
     const char *mode = argc > 1 ? argv[1] : "int";
     int legacy_mode = strcmp(mode, "legacy") == 0;
     int nomods_mode = strcmp(mode, "nomods") == 0;
+    int autoload_mode = strcmp(mode, "autoload") == 0;
 
     DWORD n = GetModuleFileNameA(NULL, exe_path, sizeof(exe_path));
     if (n == 0 || n >= sizeof(exe_path)) {
@@ -82,7 +83,7 @@ int main(int argc, char **argv)
     snprintf(scripts_dir, sizeof(scripts_dir), "%s\\scripts", engine_dir);
     snprintf(mods_dir, sizeof(mods_dir), "%s\\mods", game_root);
     CreateDirectoryA(scripts_dir, NULL);
-    if (!nomods_mode) {
+    if (!nomods_mode && !autoload_mode) {
         CreateDirectoryA(mods_dir, NULL);
         snprintf(tmp, sizeof(tmp), "%s\\Data", mods_dir);
         CreateDirectoryA(tmp, NULL);
@@ -112,11 +113,22 @@ int main(int argc, char **argv)
     snprintf(asi_path, sizeof(asi_path), "%s\\CoCHD.asi", scripts_dir);
     snprintf(ini_path, sizeof(ini_path), "%s\\CoCHD.ini", scripts_dir);
     snprintf(loaded_path, sizeof(loaded_path), "%s\\CoCHD.loaded", scripts_dir);
-    DeleteFileA(loaded_path);
-    snprintf(tmp, sizeof(tmp), "%s\\CoCHD.log", scripts_dir);
-    DeleteFileA(tmp);
+    if (!autoload_mode) {
+        DeleteFileA(loaded_path);
+        snprintf(tmp, sizeof(tmp), "%s\\CoCHD.log", scripts_dir);
+        DeleteFileA(tmp);
+    }
 
-    if (legacy_mode) {
+    if (autoload_mode) {
+        /* dinput8.dll (Ultimate ASI Loader) in Engine\ must have loaded Engine\scripts\CoCHD.asi automatically. */
+        HMODULE asi = GetModuleHandleA("CoCHD.asi");
+        check(asi != NULL, "CoCHD.asi auto-loaded by payload/Engine/dinput8.dll");
+        char ev_name[96];
+        snprintf(ev_name, sizeof(ev_name), "Local\\CoCHD.started.%lu", (unsigned long)GetCurrentProcessId());
+        HANDLE ev = OpenEventA(SYNCHRONIZE, FALSE, ev_name);
+        check(ev != NULL, "Local\\CoCHD.started.<pid> event signaled");
+        if (ev) CloseHandle(ev);
+    } else if (legacy_mode) {
         write_file(ini_path,
             "[Display]\r\nResolution=1280x720\r\nMode=borderless\r\nVSync=0\r\nFPSLimit=60\r\nPillarboxVideos=0\r\n"
             "[Enhancements]\r\nLighting=Xbox\r\nCharacterLighting=Xbox\r\nBrightness=Xbox\r\nCursorScale=1.50\r\n"
@@ -142,20 +154,22 @@ int main(int argc, char **argv)
             "[Debug]\r\nLog=1\r\n");
     }
 
-    HMODULE asi = LoadLibraryA(asi_path);
-    if (!asi) {
-        DWORD err = GetLastError();
-        char lbuf[4096] = "";
-        printf("  LoadLibraryA(%s) failed: GetLastError=%lu (0x%lX)\n", asi_path, (unsigned long)err, (unsigned long)err);
-        snprintf(tmp, sizeof(tmp), "%s\\CoCHD.log", scripts_dir);
-        if (read_file(tmp, lbuf, sizeof(lbuf)))
-            printf("  CoCHD.log:\n%s\n", lbuf);
-        if (read_file(loaded_path, lbuf, sizeof(lbuf)))
-            printf("  CoCHD.loaded:\n%s\n", lbuf);
+    if (!autoload_mode) {
+        HMODULE asi = LoadLibraryA(asi_path);
+        if (!asi) {
+            DWORD err = GetLastError();
+            char lbuf[4096] = "";
+            printf("  LoadLibraryA(%s) failed: GetLastError=%lu (0x%lX)\n", asi_path, (unsigned long)err, (unsigned long)err);
+            snprintf(tmp, sizeof(tmp), "%s\\CoCHD.log", scripts_dir);
+            if (read_file(tmp, lbuf, sizeof(lbuf)))
+                printf("  CoCHD.log:\n%s\n", lbuf);
+            if (read_file(loaded_path, lbuf, sizeof(lbuf)))
+                printf("  CoCHD.loaded:\n%s\n", lbuf);
+        }
+        check(asi != NULL, "CoCHD.asi loaded via LoadLibraryA");
+        if (!asi)
+            return 1;
     }
-    check(asi != NULL, "CoCHD.asi loaded via LoadLibraryA");
-    if (!asi)
-        return 1;
 
     char status[512] = "";
     check(read_file(loaded_path, status, sizeof(status)), "CoCHD.loaded status marker created");
@@ -164,7 +178,7 @@ int main(int argc, char **argv)
     check(strstr(status, "shget=1") != NULL, "SHLWAPI!SHGetValueA hooked");
     check(strstr(status, "di8=1") != NULL, "DINPUT8!DirectInput8Create hooked");
     check(strstr(status, "d3d9=iat") != NULL || strstr(status, "d3d9=detour") != NULL, "d3d9!Direct3DCreate9 hooked");
-    if (!nomods_mode) {
+    if (!nomods_mode && !autoload_mode) {
         check(strstr(status, "lean=1") != NULL, "AnalogLean parsed and active");
         check(strstr(status, "mm=1") != NULL, "Mouse.Mode parsed and active");
         check(strstr(status, legacy_mode ? "fi=0" : "fi=1") != NULL, "FrameIndependent parsed");
@@ -178,6 +192,18 @@ int main(int argc, char **argv)
         check(read_file(tmp, lbuf, sizeof(lbuf)) &&
               strstr(lbuf, "hooked kernel32!CreateFileA (mods=0") != NULL,
               "CreateFileA hooked for Xbox lighting even with no mods directory");
+        printf("== %s (%d failures, mode=%s)\n", fails ? "FAILED" : "ALL PASSED", fails, mode);
+        return fails ? 1 : 0;
+    }
+    if (autoload_mode) {
+        DWORD w = 0, h = 0, type = 0, sz = sizeof(DWORD);
+        LONG rcw = SHGetValueA(HKEY_CURRENT_USER, "Software\\Bethesda Softworks\\Call Of Cthulhu DCoTE\\Settings",
+                               "ScreenWidth", &type, &w, &sz);
+        sz = sizeof(DWORD);
+        LONG rch = SHGetValueA(HKEY_CURRENT_USER, "Software\\Bethesda Softworks\\Call Of Cthulhu DCoTE\\Settings",
+                               "ScreenHeight", &type, &h, &sz);
+        check(rcw == ERROR_SUCCESS && w == 1920 && rch == ERROR_SUCCESS && h == 1080,
+              "dinput8.dll autoload -> SHGetValueA returned 1920x1080");
         printf("== %s (%d failures, mode=%s)\n", fails ? "FAILED" : "ALL PASSED", fails, mode);
         return fails ? 1 : 0;
     }

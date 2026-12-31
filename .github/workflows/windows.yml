@@ -77,6 +77,17 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "asi_smoke_test (int) failed" }
           & "$eng\asi_smoke_test.exe" legacy
           if ($LASTEXITCODE -ne 0) { throw "asi_smoke_test (legacy) failed" }
+          # Test real Ultimate ASI Loader (payload\Engine\dinput8.dll) auto-loading Engine\scripts\CoCHD.asi
+          $adir = Join-Path $env:RUNNER_TEMP 'asi-autoload'
+          $aeng = Join-Path $adir 'Engine'
+          $ascr = Join-Path $aeng 'scripts'
+          New-Item -ItemType Directory -Force $ascr | Out-Null
+          Copy-Item 'payload\Engine\dinput8.dll' $aeng -Force
+          Copy-Item 'out\obj\CoCHD.asi' $ascr -Force
+          Copy-Item "$eng\asi_smoke_test.exe" $aeng -Force
+          Set-Content -Path "$ascr\CoCHD.ini" -Value "[Display]`r`nResolution=1920`r`nMode=1`r`nVSync=0`r`n[Debug]`r`nLog=1`r`n" -Encoding Ascii
+          & "$aeng\asi_smoke_test.exe" autoload
+          if ($LASTEXITCODE -ne 0) { throw "asi_smoke_test (dinput8 autoload) failed" }
           cmd /c "call `"$vcvars`" >nul 2>nul && cd /d `"$tdir`" && cl /nologo /W3 /O1 /MT /D_CRT_SECURE_NO_WARNINGS `"$PWD\tests\key_bindings_test.c`" /Fe:key_bindings_test.exe && key_bindings_test.exe"
           if ($LASTEXITCODE -ne 0) { throw "key_bindings_test failed" }
       - name: Open the setup and the launcher

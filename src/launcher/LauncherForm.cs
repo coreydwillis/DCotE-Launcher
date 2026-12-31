@@ -7,6 +7,9 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Drawing.Text;
 using System.IO;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace CoCHD
@@ -87,7 +90,7 @@ namespace CoCHD
                 Height = Theme.S(38),
                 Dock = DockStyle.Right,
             };
-            btnPlay.Click += (s, e) => { if (SaveIfDirty()) LaunchGame(); };
+            btnPlay.Click += (s, e) => Play();
 
             var gap1 = new Panel { Dock = DockStyle.Right, Width = Theme.S(10), BackColor = Color.Transparent };
             var btnApply = new FluentButton
@@ -238,6 +241,7 @@ namespace CoCHD
                 Pad.Start();
                 _padTimer.Start();
                 UpdateCheck.OnStart(this, _gameDir);
+                ContinueFromSteam();
             };
             FormClosing += (s, e) =>
             {
@@ -436,7 +440,7 @@ namespace CoCHD
             }
             if ((pressed & PadButtons.Start) != 0)
             {
-                if (SaveIfDirty()) LaunchGame();
+                Play();
                 return;
             }
             Control leaf = GetFocusedLeafControl();
@@ -1284,45 +1288,236 @@ namespace CoCHD
             return p;
         }
 
-        void LaunchGame()
+        void LaunchGame(bool force = false)
         {
             string exe = Path.Combine(_gameDir, Game.GameExe);
             if (!File.Exists(exe))
             {
-                MessageBox.Show(this, "Game executable not found:\n" + exe, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageDialog.Show(this, Text, "Game executable not found:\n" + exe, Severity.Warning);
+                return;
+            }
+            string dinput = Path.Combine(_gameDir, @"Engine\dinput8.dll");
+            string asi = Path.Combine(_gameDir, @"Engine\scripts\CoCHD.asi");
+            if (!File.Exists(dinput) || !File.Exists(asi))
+            {
+                MessageDialog.Show(this, Text,
+                    "Launcher hook files are missing from the Engine folder (" +
+                    (!File.Exists(dinput) ? "Engine\\dinput8.dll" : "Engine\\scripts\\CoCHD.asi") +
+                    "). Re-run the Windows setup installer to repair the installation.",
+                    Severity.Warning);
+                return;
+            }
+            if (check.Steam && !FromSteam && !force)
+            {
+                AskSteamToPlay();
                 return;
             }
             try
             {
+                NativeMethods.AllowSetForegroundWindow(-1);
+                var log = new StringBuilder();
+                log.Append("launch exe=").Append(exe)
+                    .Append(" steam=").Append(check.Steam ? "1" : "0")
+                    .Append(" fromSteam=").Append(FromSteam ? "1" : "0")
+                    .Append(" force=").Append(force ? "1" : "0");
+
                 var proc = Process.Start(new ProcessStartInfo(exe)
                 {
                     WorkingDirectory = Path.GetDirectoryName(exe),
-                    UseShellExecute = true,
+                    UseShellExecute = !check.Steam,
                 });
                 if (proc != null)
                 {
-                    playing = proc;
-                    try
+                    log.Append(" pid=").Append(proc.Id);
+                    TrackGameProcess(proc);
+                    bool isSteam = check.Steam;
+                    Task.Factory.StartNew(() => VerifyHookLoaded(proc, exe, isSteam, log));
+                }
+                else
+                {
+                    log.Append(" proc=null");
+                    WriteStartLog(log);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageDialog.Show(this, Text, ex.Message, Severity.Error);
+            }
+        }
+
+        void TrackGameProcess(Process proc)
+        {
+            if (proc == null) return;
+            playing = proc;
+            try
+            {
+                proc.EnableRaisingEvents = true;
+                proc.Exited += (s, ev) =>
+                {
+                    if (!IsDisposed && IsHandleCreated)
+                        BeginInvoke(new Action(() => { if (playing == proc) playing = null; }));
+                    else if (playing == proc)
+                        playing = null;
+                };
+            }
+            catch (Exception) { playing = null; }
+            if (_settings.SingleCore)
+            {
+                try { proc.ProcessorAffinity = new IntPtr(1); } catch (Exception) { }
+            }
+        }
+
+        static bool IsAsiLoaded(Process proc)
+        {
+            if (proc == null) return false;
+            int pid = proc.Id;
+            if (NativeMethods.HookMarked(pid, "started") || NativeMethods.HookMarked(pid, "loaded"))
+                return true;
+            foreach (var mod in NativeMethods.ModulesOf(proc))
+            {
+                if (mod.EndsWith("\\CoCHD.asi", StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
+        }
+
+        static bool WaitForHook(Process proc, int maxMs, StringBuilder log)
+        {
+            int elapsed = 0;
+            int windowWait = -1;
+            while (elapsed < maxMs)
+            {
+                bool exited = false;
+                try { exited = proc.HasExited; } catch (Exception) { exited = true; }
+                if (exited)
+                {
+                    log.Append(" exited_at=").Append(elapsed).Append("ms");
+                    return false;
+                }
+                if (IsAsiLoaded(proc))
+                {
+                    log.Append(" hook_ok_at=").Append(elapsed).Append("ms");
+                    return true;
+                }
+                try
+                {
+                    proc.Refresh();
+                    if (proc.MainWindowHandle != IntPtr.Zero)
                     {
-                        proc.EnableRaisingEvents = true;
-                        proc.Exited += (s, ev) =>
+                        if (windowWait < 0)
                         {
-                            if (!IsDisposed && IsHandleCreated)
-                                BeginInvoke(new Action(() => playing = null));
-                            else
-                                playing = null;
-                        };
+                            windowWait = 0;
+                            log.Append(" hwnd_at=").Append(elapsed).Append("ms");
+                        }
+                        else
+                        {
+                            windowWait += 200;
+                            if (windowWait >= 2400)
+                                return false;
+                        }
                     }
-                    catch (Exception) { playing = null; }
-                    if (_settings.SingleCore)
+                }
+                catch (Exception) { }
+                Thread.Sleep(200);
+                elapsed += 200;
+            }
+            return IsAsiLoaded(proc);
+        }
+
+        Process StartGameFromExplorer(string exe, StringBuilder log)
+        {
+            try
+            {
+                var before = new HashSet<int>();
+                foreach (var p in Process.GetProcessesByName("CoCMainWin32"))
+                {
+                    before.Add(p.Id);
+                    p.Dispose();
+                }
+                using (Process.Start(new ProcessStartInfo(WindowsFiles.Explorer, "\"" + exe + "\"") { UseShellExecute = false })) { }
+                for (int waited = 0; waited < 6000; waited += 200)
+                {
+                    Thread.Sleep(200);
+                    foreach (var p in Process.GetProcessesByName("CoCMainWin32"))
                     {
-                        try { proc.ProcessorAffinity = new IntPtr(1); } catch (Exception) { }
+                        if (!before.Contains(p.Id))
+                        {
+                            log.Append(" explorer_pid=").Append(p.Id);
+                            return p;
+                        }
+                        p.Dispose();
                     }
                 }
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                log.Append(" explorer_err=").Append(ex.Message);
+            }
+            return null;
+        }
+
+        void VerifyHookLoaded(Process proc, string exe, bool isSteam, StringBuilder log)
+        {
+            try
+            {
+                if (WaitForHook(proc, 15000, log))
+                {
+                    WriteStartLog(log);
+                    return;
+                }
+                bool exited = false;
+                try { exited = proc.HasExited; } catch (Exception) { exited = true; }
+                if (exited)
+                {
+                    WriteStartLog(log);
+                    return;
+                }
+
+                string[] mods = NativeMethods.ModulesOf(proc);
+                log.Append(" hook_missing mods=").Append(mods.Length);
+                if (!isSteam)
+                {
+                    log.Append(" retry=explorer");
+                    try
+                    {
+                        proc.Kill();
+                        proc.WaitForExit(2000);
+                    }
+                    catch (Exception) { }
+
+                    Process retried = StartGameFromExplorer(exe, log);
+                    if (retried != null)
+                    {
+                        if (!IsDisposed && IsHandleCreated)
+                            BeginInvoke(new Action(() => TrackGameProcess(retried)));
+                        if (WaitForHook(retried, 10000, log))
+                        {
+                            WriteStartLog(log);
+                            return;
+                        }
+                        mods = NativeMethods.ModulesOf(retried);
+                        log.Append(" retry_hook_missing mods=").Append(mods.Length);
+                    }
+                }
+
+                WriteStartLog(log);
+                if (!IsDisposed && IsHandleCreated)
+                {
+                    BeginInvoke(new Action(() =>
+                    {
+                        if (IsDisposed) return;
+                        SetStatus("Warning: CoCHD.asi did not load into the game. See Engine\\launcher-start.log.", Ink.Warn);
+                        MessageDialog.Show(this, Text,
+                            "The game started, but DCoTE Launcher's hook (Engine\\scripts\\CoCHD.asi) did not load into CoCMainWin32.exe.\n\n" +
+                            "Launcher settings will not apply until Engine\\dinput8.dll is allowed to load. Check antivirus exclusions and see Engine\\launcher-start.log for details.",
+                            Severity.Warning);
+                    }));
+                }
+            }
+            catch (Exception ex)
+            {
+                log.Append(" verify_err=").Append(ex.Message);
+                WriteStartLog(log);
             }
         }
 

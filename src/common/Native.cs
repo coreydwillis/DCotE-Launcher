@@ -42,6 +42,25 @@ namespace CoCHD
         [DllImport("kernel32.dll", SetLastError = true)]
         static extern bool CloseHandle(IntPtr hObject);
 
+        [DllImport("kernel32.dll", CharSet = CharSet.Ansi, SetLastError = true)]
+        static extern IntPtr OpenEventA(uint dwDesiredAccess, bool bInheritHandle, string lpName);
+
+        [DllImport("user32.dll")]
+        public static extern bool AllowSetForegroundWindow(int dwProcessId);
+
+        [DllImport("user32.dll")]
+        public static extern bool SetForegroundWindow(IntPtr hWnd);
+
+        public static bool HookMarked(int pid, string what)
+        {
+            if (pid <= 0 || string.IsNullOrEmpty(what)) return false;
+            const uint SYNCHRONIZE = 0x00100000;
+            IntPtr h = OpenEventA(SYNCHRONIZE, false, "Local\\CoCHD." + what + "." + pid);
+            if (h == IntPtr.Zero) return false;
+            CloseHandle(h);
+            return true;
+        }
+
         public static string[] ModulesOf(Process process)
         {
             var list = new List<string>();

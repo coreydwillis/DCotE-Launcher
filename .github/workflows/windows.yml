@@ -90,6 +90,9 @@ jobs:
       - name: Open the setup and the launcher
         run: |
           python platforms\tools\make_demo_game.py "$env:RUNNER_TEMP\game"
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\game\Engine\scripts" | Out-Null
+          Copy-Item 'payload\Engine\dinput8.dll' "$env:RUNNER_TEMP\game\Engine\" -Force
+          Copy-Item 'out\obj\CoCHD.asi' "$env:RUNNER_TEMP\game\Engine\scripts\" -Force
           $shots = "$env:RUNNER_TEMP\shots"
           foreach ($theme in 'dark', 'light') {
             foreach ($exe in (Get-Item 'out\release\DCoTE_Launcher_*_Windows_Setup.exe').FullName, 'out\obj\DCotELauncher.exe') {

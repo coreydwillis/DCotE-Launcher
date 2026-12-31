@@ -26,19 +26,19 @@
   <screenshots>
     <screenshot type="default">
       <caption>Game page with language, intro video and gameplay options</caption>
-      <image width="1504" height="1187">https://raw.githubusercontent.com/coreydwillis/DCotE-Launcher/main/docs/images/launcher-game-dark.png</image>
+      <image width="996" height="788">https://raw.githubusercontent.com/coreydwillis/DCotE-Launcher/main/docs/images/launcher-game-dark.png</image>
     </screenshot>
     <screenshot>
       <caption>Display settings for modern resolutions, frame rates and field of view</caption>
-      <image width="1504" height="1187">https://raw.githubusercontent.com/coreydwillis/DCotE-Launcher/main/docs/images/launcher-display-dark.png</image>
+      <image width="996" height="788">https://raw.githubusercontent.com/coreydwillis/DCotE-Launcher/main/docs/images/launcher-display-dark.png</image>
     </screenshot>
     <screenshot>
       <caption>Mod packs manager with load order and overlap checks</caption>
-      <image width="1504" height="1187">https://raw.githubusercontent.com/coreydwillis/DCotE-Launcher/main/docs/images/launcher-mods-dark.png</image>
+      <image width="996" height="788">https://raw.githubusercontent.com/coreydwillis/DCotE-Launcher/main/docs/images/launcher-mods-dark.png</image>
     </screenshot>
     <screenshot>
       <caption>General settings and game folder detection</caption>
-      <image width="1504" height="1187">https://raw.githubusercontent.com/coreydwillis/DCotE-Launcher/main/docs/images/launcher-settings-dark.png</image>
+      <image width="996" height="788">https://raw.githubusercontent.com/coreydwillis/DCotE-Launcher/main/docs/images/launcher-settings-dark.png</image>
     </screenshot>
   </screenshots>
   <url type="homepage">https://github.com/coreydwillis/DCotE-Launcher</url>
@@ -67,6 +67,11 @@
   </requires>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.7.16" date="2026-12-31">
+      <description>
+        <p>Add the full-window Brain Tumbler-style Home screen across Windows, macOS, and Linux (localized in all 6 languages), fix overly fast mouse look and pause menu D-pad navigation on Windows, add DualShock 4 and DualSense Bluetooth extended HID mode support on Windows, speed up Flatpak and CI PR workflows, and refresh launcher screenshots.</p>
+      </description>
+    </release>
     <release version="0.7.15" date="2026-12-31">
       <description>
         <p>Complete 100% Windows feature, UI, installer, and CoCHD.asi runtime parity (Large Address Aware, Compatibility and Settings tabs, custom WxH resolution, MSAA, ReShade profile selector, Invert Mouse with Configuration.Data sync, controller layout reference, 360-degree analog walk, smooth analog lean, Hook_WndProc, embedded XML mods, FMOD/save diagnostics, edition switcher, per-page Reset defaults) and add cross-OS controller deadzone, curve, and rumble strength sliders on macOS and Linux.</p>

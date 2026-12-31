@@ -13,8 +13,8 @@ Cross-platform launcher, mod pack manager, and **PsyNet online multiplayer** for
 <br>
 
 <picture>
-  <source media="(prefers-color-scheme: light)" srcset="docs/images/launcher-display-light.png">
-  <img src="docs/images/launcher-display-dark.png" alt="DCoTE Launcher display settings" width="760">
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/launcher-home-light.png">
+  <img src="docs/images/launcher-home-dark.png" alt="DCoTE Launcher Home screen" width="760">
 </picture>
 
 </div>
@@ -23,7 +23,7 @@ Cross-platform launcher, mod pack manager, and **PsyNet online multiplayer** for
 
 ## Features
 
-- **Cross-platform:** Native SwiftUI launcher on **macOS** (Apple silicon), GTK/Adwaita launcher on **Linux & SteamOS / Bazzite** (Flatpak and tarball), and Windows 10/11 support (clean-room MIT rewrite tracked in [`#1`](https://github.com/coreydwillis/DCotE-Launcher/issues/1)).
+- **Cross-platform:** Native SwiftUI launcher on **macOS** (Apple silicon), GTK/Adwaita launcher on **Linux & SteamOS / Bazzite** (Flatpak and tarball), and clean-room MIT **Windows 10/11** installer and game hook (`DCoTE_Launcher_<version>_Windows_Setup.exe`).
 - **Online Multiplayer (PsyNet `v2.8.0`):** Host or join public/private rooms with room codes, auto-updating Public Games lobby list, `PSY2Q` join proof verification, LAN discovery beacons, and no port forwarding required.
 - **Mod Packs & DCoTE Mod Studio:** Install, enable, reorder, and check overlaps for mod packs built with [DCoTE-mods](https://github.com/coreydwillis/DCoTE-mods).
 - **Accessibility & Enhancements:** Subtitle color/size/background, screen shake/flash/distortion controls, modern mouse look, controller support, Xbox lighting, and optional quality-of-life tweaks.
@@ -47,7 +47,7 @@ Grab the latest build from **[Releases](https://github.com/coreydwillis/DCotE-La
 - **macOS (Apple silicon):** `DCoTE_Launcher_<version>_macOS.dmg` (uses [DCotE-Recomp](https://github.com/coreydwillis/DCotE-Recomp))
 - **Linux:** `DCoTE_Launcher_<version>_Linux.tar.xz` (uses [DCotE-Recomp](https://github.com/coreydwillis/DCotE-Recomp) with SDL 3 + DXVK)
 - **SteamOS / Bazzite:** `DCoTE_Launcher_<version>_SteamOS_Bazzite.flatpak`
-- **Windows:** Clean-room MIT rewrite of the remaining Windows game hook/setup/shell files is tracked in **[`#1`](https://github.com/coreydwillis/DCotE-Launcher/issues/1)**.
+- **Windows (10/11):** `DCoTE_Launcher_<version>_Windows_Setup.exe` (clean-room MIT setup, launcher, and `CoCHD.asi` game hook)
 
 ## Documentation
 

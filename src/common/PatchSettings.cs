@@ -17,6 +17,7 @@ namespace CoCHD
         public int Mode;
         public bool VSync = true;
         public int FpsLimit = 60;
+        public int Msaa = 4;
         public int Anisotropy = 16;
         public bool FilmGrain = true;
         public bool PillarboxVideos = true;
@@ -145,6 +146,7 @@ namespace CoCHD
             s.Log = Bool(hd, "Debug", "Log", s.Log);
             s.AudioTrace = Bool(hd, "Debug", "AudioTrace", s.AudioTrace);
             s.ControllerLog = Bool(hd, "Debug", "ControllerLog", s.ControllerLog);
+            s.Msaa = ReadRegistryMsaa(s.Msaa);
             s.LargeAddressAware = Game.IsLargeAddressAware(gameDir);
             return s;
         }
@@ -247,8 +249,8 @@ namespace CoCHD
                     key.SetValue("ScreenWidth", w, RegistryValueKind.DWord);
                     key.SetValue("ScreenHeight", h, RegistryValueKind.DWord);
                     key.SetValue("RefreshRate", 60, RegistryValueKind.DWord);
-                    if (key.GetValue("MultisampleMode") == null)
-                        key.SetValue("MultisampleMode", 4, RegistryValueKind.DWord);
+                    int msaa = (Msaa == 0 || Msaa == 2 || Msaa == 4 || Msaa == 8) ? Msaa : 4;
+                    key.SetValue("MultisampleMode", msaa, RegistryValueKind.DWord);
                     key.SetValue("Executable", "CoCMainWin32.exe", RegistryValueKind.String);
                     key.SetValue("ActivateSubtitles", Subtitles ? 1 : 0, RegistryValueKind.DWord);
                     if (key.GetValue("Adapter") == null)
@@ -256,6 +258,26 @@ namespace CoCHD
                 }
             }
             catch (Exception) { }
+        }
+
+        static int ReadRegistryMsaa(int fallback)
+        {
+            try
+            {
+                using (var baseKey = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry32))
+                using (var key = baseKey.OpenSubKey(Game.RegSettings))
+                {
+                    if (key == null) return fallback;
+                    object val = key.GetValue("MultisampleMode");
+                    if (val is int)
+                    {
+                        int v = (int)val;
+                        if (v == 0 || v == 2 || v == 4 || v == 8) return v;
+                    }
+                }
+            }
+            catch (Exception) { }
+            return fallback;
         }
 
         static bool ReadRegistrySubtitles(bool fallback)

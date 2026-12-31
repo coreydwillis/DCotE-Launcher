@@ -18,7 +18,7 @@ namespace CoCHD
     {
         readonly string _gameDir;
         readonly string _snapshotDir;
-        readonly PatchSettings _settings;
+        PatchSettings _settings;
         readonly List<Control> _pages = new List<Control>();
         readonly List<string> _pageKeys = new List<string>();
         readonly List<NavItem> _navItems = new List<NavItem>();

@@ -92,6 +92,10 @@ struct ControllerDiagramView: View {
                 }
                 body.closeSubpath()
 
+                let shadowTransform = CGAffineTransform(translationX: 0, y: 3.5 * s)
+                let shadowPath = body.applying(shadowTransform)
+                ctx.fill(shadowPath, with: .color(Color.black.opacity(dark ? 0.35 : 0.14)))
+
                 let grad = Gradient(colors: [bodyTop, bodyBot])
                 ctx.fill(body, with: .linearGradient(grad, startPoint: p(0, -56), endPoint: p(0, 78)))
 

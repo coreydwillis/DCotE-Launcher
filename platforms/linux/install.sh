@@ -4,9 +4,9 @@
 #   ./install.sh --prefix DIR     installs into DIR (for example /usr/local, as root)
 #   ./install.sh --uninstall      removes it again (with the same --prefix)
 # Needs Python 3.10 or later with PyGObject, GTK 4.14 or later and libadwaita 1.5 or later:
-#   Debian, Ubuntu: sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1
-#   Fedora:         sudo dnf install python3-gobject gtk4 libadwaita
-#   Arch:           sudo pacman -S python-gobject gtk4 libadwaita
+#   Debian, Ubuntu: sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-4.0 gir1.2-adw-1
+#   Fedora:         sudo dnf install python3-gobject python3-cairo gtk4 libadwaita
+#   Arch:           sudo pacman -S python-gobject python-cairo gtk4 libadwaita
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 appid=io.github.coreydwillis.DCoTELauncher

@@ -17,7 +17,7 @@ for line in text("payload/Engine/scripts/CoCHD.ini").splitlines():
     elif m := re.match(r"(\w+)\s*=\s*([^;]*)", line):
         shipped[f"{section}.{m[1]}"] = m[2].strip()
 code = text("src/common/PatchSettings.cs")
-used = {f"{s}.{k}" for s, k in re.findall(r'(?:hd\.Get|set)\("(\w+)", "(\w+)"', code)}
+used = {f"{s}.{k}" for s, k in re.findall(r'(?:hd\.(?:Get|Set)|Int|Bool|Double)\((?:hd,\s*)?"(\w+)",\s*"(\w+)"', code)}
 used |= {f"Accessibility.{k}" for k in re.findall(r'Percent\(hd, "(\w+)"', code)}
 
 lists = ["same", "missing", "not_needed", "file_only"]

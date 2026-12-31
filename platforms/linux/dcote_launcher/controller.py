@@ -25,16 +25,39 @@ AXIS_DPAD_X = 6
 AXIS_DPAD_Y = 7
 
 
+def read_transport(js_path: Path) -> str:
+    """Return 'USB' or 'Bluetooth' from sysfs bustype when available."""
+    bus_path = Path("/sys/class/input") / js_path.name / "device" / "id" / "bustype"
+    try:
+        raw = bus_path.read_text(encoding="utf-8", errors="ignore").strip().lower()
+        if raw in ("0003", "3"):
+            return "USB"
+        if raw in ("0005", "5"):
+            return "Bluetooth"
+    except OSError:
+        pass
+    return ""
+
+
+def is_playstation_name(name: str) -> bool:
+    low = (name or "").lower()
+    if "xbox" in low or "microsoft" in low:
+        return False
+    return any(tok in low for tok in ("dualsense", "dualshock", "playstation", "sony", "ps4", "ps5")) or low.startswith("wireless controller")
+
+
 def read_device_name(js_path: Path) -> str:
     """Return the human-readable device name from sysfs, falling back to the device filename."""
     sys_name = Path("/sys/class/input") / js_path.name / "device" / "name"
+    base = f"Controller ({js_path.name})"
     try:
         name = sys_name.read_text(encoding="utf-8", errors="ignore").strip()
         if name:
-            return name
+            base = name
     except OSError:
         pass
-    return f"Controller ({js_path.name})"
+    transport = read_transport(js_path)
+    return f"{base} ({transport})" if transport else base
 
 
 def parse_event(raw: bytes) -> tuple[int, int, int] | None:
@@ -52,6 +75,7 @@ class ControllerMonitor:
         self._fd: int | None = None
         self._path: Path | None = None
         self.device_name: str = ""
+        self.is_playstation: bool = False
         self.buttons: set[str] = set()
         self.lx: float = 0.0
         self.ly: float = 0.0
@@ -73,6 +97,7 @@ class ControllerMonitor:
         self._fd = None
         self._path = None
         self.device_name = ""
+        self.is_playstation = False
         self.buttons.clear()
         self.lx = self.ly = 0.0
         self.dpad_x = self.dpad_y = 0
@@ -94,17 +119,24 @@ class ControllerMonitor:
             self._fd = fd
             self._path = candidate
             self.device_name = read_device_name(candidate)
+            self.is_playstation = is_playstation_name(self.device_name)
             return
 
     def _active_direction(self) -> str:
-        if self.dpad_y < 0 or self.ly < -0.45:
+        if self.dpad_y < 0:
             return "Up"
-        if self.dpad_y > 0 or self.ly > 0.45:
+        if self.dpad_y > 0:
             return "Down"
-        if self.dpad_x < 0 or self.lx < -0.45:
+        if self.dpad_x < 0:
             return "Left"
-        if self.dpad_x > 0 or self.lx > 0.45:
+        if self.dpad_x > 0:
             return "Right"
+        # Dominant-axis filter prevents diagonal stick movement from mixing Move and Adjust.
+        ax, ay = abs(self.lx), abs(self.ly)
+        if ay >= ax and ay > 0.55:
+            return "Up" if self.ly < 0 else "Down"
+        if ax > ay and ax > 0.55:
+            return "Left" if self.lx < 0 else "Right"
         return ""
 
     def poll(self) -> list[str]:

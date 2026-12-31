@@ -11,7 +11,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("Graphene", "1.0")
-from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk, Pango  # noqa: E402
 
 from .. import controller  # noqa: E402
 from ..core import config, data, dub, game, i18n, modpacks, options as game_options, selfupdate, settings, tools  # noqa: E402
@@ -88,12 +88,64 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.controller.close()
         return False
 
+    def _update_controller_banner(self) -> None:
+        if not hasattr(self, "_ctrl_banner") or not hasattr(self, "_ctrl_label"):
+            return
+        if not self.controller.connected:
+            self._ctrl_banner.set_visible(False)
+            return
+        ps = self.controller.is_playstation
+        tabs = "L1/R1" if ps else "LB/RB"
+        sel = "Cross" if ps else "A"
+        play = "Options" if ps else "Start"
+        focus = self.get_focus()
+        focused_name = ""
+        row = focus
+        while row is not None and not isinstance(row, Adw.PreferencesRow):
+            row = row.get_parent()
+        if row is not None and hasattr(row, "get_title"):
+            focused_name = (row.get_title() or "").strip()
+        selected_part = f"  ·  Selected: {focused_name}" if focused_name else ""
+        self._ctrl_label.set_text(
+            f"{self.controller.device_name}{selected_part}  ({tabs} tabs, ↑/↓ move, ←/→ adjust, {sel} select, {play} play)"
+        )
+        self._ctrl_banner.set_visible(True)
+
+    def _adjust_focused_control(self, delta: int) -> bool:
+        focus = self.get_focus()
+        if focus is None:
+            return False
+        if isinstance(focus, Gtk.Scale):
+            adj = focus.get_adjustment()
+            step = max(adj.get_step_increment() or 1.0, (adj.get_upper() - adj.get_lower()) / 20.0)
+            adj.set_value(max(adj.get_lower(), min(adj.get_upper(), adj.get_value() + delta * step)))
+            return True
+        if isinstance(focus, Gtk.Switch):
+            focus.set_active(delta > 0)
+            return True
+        row = focus
+        while row is not None and not isinstance(row, Adw.PreferencesRow):
+            row = row.get_parent()
+        if isinstance(row, Adw.ComboRow):
+            model = row.get_model()
+            if model is not None:
+                n = model.get_n_items()
+                if n > 0:
+                    cur = row.get_selected()
+                    row.set_selected(max(0, min(n - 1, cur + delta)))
+                    return True
+        if isinstance(row, Adw.SwitchRow):
+            row.set_active(delta > 0)
+            return True
+        return False
+
     def _poll_controller(self) -> bool:
         pressed = self.controller.poll()
         name = self.controller.device_name if self.controller.connected else ""
         if name != self._ctrl_last_name:
             prev = self._ctrl_last_name
             self._ctrl_last_name = name
+            self._update_controller_banner()
             if hasattr(self, "toast_overlay"):
                 if name:
                     self.toast_overlay.add_toast(Adw.Toast(title=f"Controller detected: {name}"))
@@ -108,23 +160,39 @@ class LauncherWindow(Adw.ApplicationWindow):
             return True
         cur_name = self.stack.get_visible_child_name() if hasattr(self, "stack") else names[0]
         cur_idx = names.index(cur_name) if cur_name in names else 0
+        page_widget = self.stack.get_visible_child() if hasattr(self, "stack") else None
         for btn in pressed:
             if btn == "LB":
                 self.show_page(names[(cur_idx - 1) % len(names)])
+                page_widget = self.stack.get_visible_child()
+                if page_widget is not None:
+                    page_widget.child_focus(Gtk.DirectionType.TAB_FORWARD)
             elif btn == "RB":
                 self.show_page(names[(cur_idx + 1) % len(names)])
+                page_widget = self.stack.get_visible_child()
+                if page_widget is not None:
+                    page_widget.child_focus(Gtk.DirectionType.TAB_FORWARD)
             elif btn == "Start" and self.can_play:
                 self.play()
+            elif btn in ("Left", "Right"):
+                self._adjust_focused_control(1 if btn == "Right" else -1)
             elif btn == "Down":
-                self.child_focus(Gtk.DirectionType.TAB_FORWARD)
+                if page_widget is not None:
+                    page_widget.child_focus(Gtk.DirectionType.TAB_FORWARD)
+                else:
+                    self.child_focus(Gtk.DirectionType.TAB_FORWARD)
             elif btn == "Up":
-                self.child_focus(Gtk.DirectionType.TAB_BACKWARD)
+                if page_widget is not None:
+                    page_widget.child_focus(Gtk.DirectionType.TAB_BACKWARD)
+                else:
+                    self.child_focus(Gtk.DirectionType.TAB_BACKWARD)
             elif btn == "A":
                 focus = self.get_focus()
                 if focus is not None:
                     focus.activate()
             elif btn == "B" and hasattr(self, "nav"):
                 self.nav.grab_focus()
+        self._update_controller_banner()
         return True
 
     # ---- the window ----
@@ -141,11 +209,26 @@ class LauncherWindow(Adw.ApplicationWindow):
     def build(self, page: str = "display") -> None:
         """Everything in the window, again after the language changed."""
         self.set_title(t("app_title"))
-        self.root = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
+        self.root = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, vexpand=True)
         self.root.add_named(self._build_welcome(), "welcome")
         self.root.add_named(self._build_main(), "main")
+        self._ctrl_banner = Gtk.Box(
+            orientation=Gtk.Orientation.HORIZONTAL,
+            spacing=8,
+            margin_start=14,
+            margin_end=14,
+            margin_top=6,
+            margin_bottom=6,
+            visible=False,
+        )
+        self._ctrl_banner.append(Gtk.Image.new_from_icon_name("input-gaming-symbolic"))
+        self._ctrl_label = Gtk.Label(label="", xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END)
+        self._ctrl_banner.append(self._ctrl_label)
+        shell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        shell.append(self.root)
+        shell.append(self._ctrl_banner)
         self.toast_overlay = Adw.ToastOverlay()
-        self.toast_overlay.set_child(self.root)
+        self.toast_overlay.set_child(shell)
         self.set_content(self.toast_overlay)
         self.refresh()
         self.show_page(page)

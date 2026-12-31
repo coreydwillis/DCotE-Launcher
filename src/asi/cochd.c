@@ -619,20 +619,68 @@ static void signal_loaded_event(const char *what)
         SetEvent(ev);
 }
 
+static BOOL neutralize_video_tag(BYTE *base, DWORD size, const char *needle)
+{
+    if (!base || !needle || !needle[0])
+        return FALSE;
+    SIZE_T nlen = strlen(needle);
+    if (nlen == 0 || size <= nlen)
+        return FALSE;
+    BOOL changed = FALSE;
+    for (DWORD i = 0; i + nlen <= size; i++) {
+        if (is_readable_range(base + i, nlen) && memcmp(base + i, needle, nlen) == 0) {
+            char spaces[64];
+            if (nlen <= sizeof(spaces)) {
+                memset(spaces, ' ', nlen);
+                if (write_code(base + i, spaces, nlen)) {
+                    logm("skip_videos: neutralized %s", needle);
+                    changed = TRUE;
+                }
+            }
+        }
+    }
+    return changed;
+}
+
 static void patch_skip_videos(void)
 {
     if (cfg.skip_videos <= 0)
         return;
-    const BYTE *base = (const BYTE *)GetModuleHandleA(NULL);
-    const IMAGE_NT_HEADERS *nt = (const IMAGE_NT_HEADERS *)(base + ((const IMAGE_DOS_HEADER *)base)->e_lfanew);
-    if (!known_game(nt))
+    BYTE *base = (BYTE *)GetModuleHandleA(NULL);
+    if (!base)
         return;
-    static const BYTE video_jump[] = { 0x75, 0x76 };
-    static const BYTE skip[] = { 0xEB };
-    if (is_readable_range((const void *)(uintptr_t)MP_VIDEO_JUMP, sizeof(video_jump)) &&
-        memcmp((const void *)(uintptr_t)MP_VIDEO_JUMP, video_jump, sizeof(video_jump)) == 0) {
-        write_code((void *)(uintptr_t)MP_VIDEO_JUMP, skip, sizeof(skip));
-        logm("skip_videos: patched intro jump (mode=%d)", cfg.skip_videos);
+    const IMAGE_DOS_HEADER *dos = (const IMAGE_DOS_HEADER *)base;
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE)
+        return;
+    const IMAGE_NT_HEADERS *nt = (const IMAGE_NT_HEADERS *)(base + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE || !known_game(nt))
+        return;
+    if ((cfg.skip_videos & 31) == 31) {
+        static const BYTE video_jump[] = { 0x75, 0x76 };
+        static const BYTE skip[] = { 0xEB };
+        if (is_readable_range((const void *)(uintptr_t)MP_VIDEO_JUMP, sizeof(video_jump)) &&
+            memcmp((const void *)(uintptr_t)MP_VIDEO_JUMP, video_jump, sizeof(video_jump)) == 0) {
+            write_code((void *)(uintptr_t)MP_VIDEO_JUMP, skip, sizeof(skip));
+            logm("skip_videos: patched intro jump (mode=%d)", cfg.skip_videos);
+        }
+        return;
+    }
+    static const struct { int bit; const char *file; } intros[] = {
+        { 1,  "legal.xmv" },
+        { 2,  "beth_logo.xmv" },
+        { 4,  "hf_logo.xmv" },
+        { 8,  "warning.xmv" },
+        { 16, "cocdcote_logo.xmv" },
+    };
+    DWORD size = nt->OptionalHeader.SizeOfImage;
+    for (size_t i = 0; i < sizeof(intros) / sizeof(intros[0]); i++) {
+        if (!(cfg.skip_videos & intros[i].bit))
+            continue;
+        char tag[64];
+        snprintf(tag, sizeof(tag), "<VideoNoSkip>%s</VideoNoSkip>", intros[i].file);
+        neutralize_video_tag(base, size, tag);
+        snprintf(tag, sizeof(tag), "<Video>%s</Video>", intros[i].file);
+        neutralize_video_tag(base, size, tag);
     }
 }
 

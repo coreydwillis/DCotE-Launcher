@@ -111,7 +111,7 @@ struct MainView: View {
                             Text("Controller detected: \(name)")
                                 .font(.callout)
                             Spacer()
-                            Text("L1/R1 tabs · Options play")
+                            Text(controller.buttonHint)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }

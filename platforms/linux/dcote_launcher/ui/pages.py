@@ -782,10 +782,11 @@ def _multiplayer(page: Page):
         lan_rows.clear()
         for host_info in hosts:
             label = host_info.action()
-            btn = button(label, lambda h=host_info: (address.set_text(h.address), launch_mp("join", h.address)))
+            target = host_info.endpoint()
+            btn = button(label, lambda t=target: (address.set_text(t), launch_mp("join", t)))
             btn.set_sensitive(host_info.joinable() and win.can_play)
             title = host_info.name or host_info.host
-            row = action(title, f"{host_info.summary()}. {host_info.address}.", btn)
+            row = action(title, f"{host_info.summary()}. {target}.", btn)
             lan_group.add(row)
             lan_rows.append(row)
         return GLib.SOURCE_CONTINUE

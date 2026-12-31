@@ -842,17 +842,24 @@ class LauncherWindow(Adw.ApplicationWindow):
                 self._multiplayer_note(f"Your room: {room}. Friends join with {tools.invite(room, server)}.")
             self._multiplayer_checked(session, tools.check_host_port(), None, allow_mods)
             return
+        if role == "join":
+            parsed = tools.parse_host_address(address)
+            if parsed is None:
+                self._multiplayer_problem("Enter a host address (with optional :port between 1024 and 65535) or a room code to join.")
+                return
+            host_addr, host_port = parsed
         self._multiplayer_note(f"Checking the host at {address}...")
 
         def check():
-            problem, info = tools.check_host(address)
+            problem, info = tools.check_host(host_addr, port=host_port)
             if problem or info is None:
                 GLib.idle_add(self._multiplayer_checked, "", problem, None, False)
                 return
             eff_allow = info.allow_mods
             mods_active = eff_allow and any(p.enabled for p in self.packs)
-            session = tools.multiplayer_session("join", name, address, difficulty, friendly_fire, coop_enemies,
-                                                level=info.level, mode=info.mode, allow_mods=eff_allow, mods_active=mods_active)
+            session = tools.multiplayer_session("join", name, host_addr, difficulty, friendly_fire, coop_enemies,
+                                                level=info.level, mode=info.mode, allow_mods=eff_allow,
+                                                mods_active=mods_active, port=host_port)
             GLib.idle_add(self._multiplayer_checked, session, None, info.answer, eff_allow)
 
         threading.Thread(target=check, daemon=True).start()

@@ -21,13 +21,15 @@ enum Recomp {
                                    allowMods: Bool = false, modsActive: Bool = false, room: String = "",
                                    server: String = "", listed: Bool = false, roomName: String = "",
                                    weaponSet: String = "default", scoreLimit: Int = 0,
-                                   timeLimit: Int = 0, lives: Int = 0) -> String {
+                                   timeLimit: Int = 0, lives: Int = 0,
+                                   port: Int = multiplayerPort) -> String {
         var clean = String(name.trimmingCharacters(in: .whitespaces).unicodeScalars
             .filter { (32...126).contains($0.value) && $0 != "=" }.map(Character.init).prefix(23))
         if clean.isEmpty { clean = "Player" }
         let safeLevel = level.range(of: #"^[A-Z0-9_]{1,23}$"#, options: .regularExpression) != nil ? level : "01_HOUSE"
         let safeMode = HostCheck.modes.contains { $0.id == mode } ? mode : "coop"
         let safeWeapon = HostCheck.weaponSets.contains { $0.id == weaponSet } ? weaponSet : "default"
+        let safePort = (1024...65535).contains(port) ? port : multiplayerPort
         let cleanName = String(roomName.trimmingCharacters(in: .whitespaces).unicodeScalars
             .filter { (32...126).contains($0.value) && $0 != "=" && $0 != "|" }.map(Character.init).prefix(48))
         var lines = ["role=\(role)"]
@@ -38,7 +40,7 @@ enum Recomp {
                 lines.append("listed=\(listed ? 1 : 0)")
             }
         } else if role == "join" { lines.append("address=\(address)") }
-        lines += ["port=\(multiplayerPort)", "name=\(clean)", "level=\(safeLevel)", "mode=\(safeMode)",
+        lines += ["port=\(safePort)", "name=\(clean)", "level=\(safeLevel)", "mode=\(safeMode)",
                   "mods_active=\(modsActive ? 1 : 0)"]
         if role == "host" {
             if !cleanName.isEmpty { lines.append("server_name=\(cleanName)") }

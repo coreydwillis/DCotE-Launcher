@@ -1028,6 +1028,28 @@ class LanDiscoveryTests(unittest.TestCase):
         self.assertFalse(pw.joinable())
         self.assertEqual(pw.action(), "Password")
 
+        low_port = tools.parse_lan_beacon(f"DCOTELAN1|{v}|80|1|8|coop|01_HOUSE|Bo|0|Low", "192.168.1.15", now=12.0)
+        self.assertIsNotNone(low_port)
+        self.assertFalse(low_port.joinable())
+        self.assertEqual(low_port.action(), "Invalid port")
+        self.assertIn("invalid port", low_port.summary())
+
+        alt_port = tools.parse_lan_beacon(f"DCOTELAN1|{v}|39745|1|8|coop|01_HOUSE|Bo|0|Alt", "192.168.1.16", now=12.0)
+        self.assertIsNotNone(alt_port)
+        self.assertTrue(alt_port.joinable())
+        self.assertEqual(alt_port.endpoint(), "192.168.1.16:39745")
+        self.assertEqual(ten.endpoint(), "192.168.1.10")
+
+        self.assertEqual(tools.parse_host_address("192.168.1.10"), ("192.168.1.10", tools.MULTIPLAYER_PORT))
+        self.assertEqual(tools.parse_host_address("my-host"), ("my-host", tools.MULTIPLAYER_PORT))
+        self.assertEqual(tools.parse_host_address("192.168.1.10:39745"), ("192.168.1.10", 39745))
+        for bad_addr in ("", "192.168.1.10:80", "192.168.1.10:70000", "192.168.1.10:abc", "::1", "host name"):
+            self.assertIsNone(tools.parse_host_address(bad_addr), bad_addr)
+
+        custom_port_session = tools.multiplayer_session("join", "Bo", "192.168.1.10", port=39745).splitlines()
+        self.assertIn("address=192.168.1.10", custom_port_session)
+        self.assertIn("port=39745", custom_port_session)
+
         for bad in (
             "",
             "OTHER|12|39741|1|8|coop|01_HOUSE|Ann|0",

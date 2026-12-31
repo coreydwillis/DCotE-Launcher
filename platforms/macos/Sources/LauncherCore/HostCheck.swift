@@ -5,6 +5,25 @@ import Foundation
 /// and not later behind the game.
 public enum HostCheck {
     public static let protocolVersion: UInt8 = 12   // MP_VERSION in mp_net.h
+    public static let defaultPort: UInt16 = 39741
+
+    /// Parses a direct-join "host" or "host:port" target (port must be in 1024...65535), or returns nil.
+    public static func parseAddress(_ text: String, defaultPort: UInt16 = defaultPort) -> (host: String, port: UInt16)? {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty,
+              !trimmed.contains(where: { $0.isWhitespace || $0 == "=" }) else { return nil }
+        if let colon = trimmed.lastIndex(of: ":") {
+            let host = String(trimmed[..<colon])
+            let portText = String(trimmed[trimmed.index(after: colon)...])
+            guard !host.isEmpty, !host.contains(":"),
+                  !portText.isEmpty, portText.count <= 5,
+                  portText.unicodeScalars.allSatisfy({ $0.value >= 48 && $0.value <= 57 }),
+                  let port = UInt16(portText),
+                  (1024...65535).contains(port) else { return nil }
+            return (host, port)
+        }
+        return (trimmed, defaultPort)
+    }
 
     public struct HostInfo: Sendable, Equatable {
         public let answer: String

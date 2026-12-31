@@ -472,6 +472,26 @@ final class LauncherCoreTests: XCTestCase {
         XCTAssertFalse(pw.joinable)
         XCTAssertEqual(pw.actionLabel, "Password")
 
+        let lowPort = try XCTUnwrap(LanListener.parseBeacon("DCOTELAN1|\(v)|80|1|8|coop|01_HOUSE|Bo|0|Low",
+                                                            senderIP: "192.168.1.15", now: 12))
+        XCTAssertFalse(lowPort.joinable)
+        XCTAssertEqual(lowPort.actionLabel, "Invalid port")
+        XCTAssertTrue(lowPort.summary.contains("invalid port"))
+
+        let altPort = try XCTUnwrap(LanListener.parseBeacon("DCOTELAN1|\(v)|39745|1|8|coop|01_HOUSE|Bo|0|Alt",
+                                                            senderIP: "192.168.1.16", now: 12))
+        XCTAssertTrue(altPort.joinable)
+        XCTAssertEqual(altPort.endpoint, "192.168.1.16:39745")
+        XCTAssertEqual(ten.endpoint, "192.168.1.10")
+
+        XCTAssertEqual(HostCheck.parseAddress("192.168.1.10")?.host, "192.168.1.10")
+        XCTAssertEqual(HostCheck.parseAddress("192.168.1.10")?.port, HostCheck.defaultPort)
+        XCTAssertEqual(HostCheck.parseAddress("192.168.1.10:39745")?.host, "192.168.1.10")
+        XCTAssertEqual(HostCheck.parseAddress("192.168.1.10:39745")?.port, 39745)
+        for badAddr in ["", "192.168.1.10:80", "192.168.1.10:70000", "192.168.1.10:abc", "::1", "host name"] {
+            XCTAssertNil(HostCheck.parseAddress(badAddr), badAddr)
+        }
+
         let badCases = [
             "",
             "OTHER|12|39741|1|8|coop|01_HOUSE|Ann|0",

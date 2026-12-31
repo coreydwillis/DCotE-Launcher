@@ -105,12 +105,18 @@ class LanHost(NamedTuple):
     name: str
     last_seen: float
 
+    def endpoint(self) -> str:
+        return self.address if self.port == MULTIPLAYER_PORT else f"{self.address}:{self.port}"
+
     def joinable(self) -> bool:
-        return self.version == MULTIPLAYER_PROTOCOL and not self.password and self.players < self.max_players
+        return (self.version == MULTIPLAYER_PROTOCOL and 1024 <= self.port <= 65535
+                and not self.password and self.players < self.max_players)
 
     def action(self) -> str:
         if self.version != MULTIPLAYER_PROTOCOL:
             return "Other version"
+        if not (1024 <= self.port <= 65535):
+            return "Invalid port"
         if self.password:
             return "Password"
         if self.players >= self.max_players:
@@ -122,11 +128,30 @@ class LanHost(NamedTuple):
         text = f"{self.host}: {self.players}/{self.max_players} in {self.level} ({labels.get(self.mode, self.mode)})"
         if self.version != MULTIPLAYER_PROTOCOL:
             text += ", another version of the launcher"
+        elif not (1024 <= self.port <= 65535):
+            text += ", invalid port"
         elif self.password:
             text += ", password"
         elif self.players >= self.max_players:
             text += ", full"
         return text
+
+
+def parse_host_address(text: str, default_port: int = MULTIPLAYER_PORT):
+    """Parses a direct-join "host" or "host:port" target (port in 1024..65535), or returns None."""
+    text = (text or "").strip()
+    if not text or any(c.isspace() or c == "=" for c in text):
+        return None
+    if ":" in text:
+        host, _, port_text = text.rpartition(":")
+        if (not host or ":" in host or not port_text or len(port_text) > 5
+                or not port_text.isascii() or not port_text.isdigit()):
+            return None
+        port = int(port_text)
+        if not (1024 <= port <= 65535):
+            return None
+        return host, port
+    return text, default_port
 
 
 def parse_lan_beacon(text: str, address: str, now: Optional[float] = None) -> Optional[LanHost]:
@@ -375,7 +400,8 @@ def multiplayer_session(role: str, name: str, address: str = "", difficulty: int
                         coop_enemies: bool = False, level: str = "01_HOUSE", mode: str = "coop",
                         allow_mods: bool = False, mods_active: bool = False, room: str = "", server: str = "",
                         listed: bool = False, room_name: str = "", weapon_set: str = "default",
-                        score_limit: int = 0, time_limit: int = 0, lives: int = 0) -> str:
+                        score_limit: int = 0, time_limit: int = 0, lives: int = 0,
+                        port: int = MULTIPLAYER_PORT) -> str:
     """The session file the game reads at its start (mp_game.h in DCoTE Recomp): it goes straight into the level.
     difficulty: the host's, 1 easy to 4 mythos; players who join get it from the host. allow_mods: when off,
     everyone's mods are turned off while in multiplayer."""
@@ -384,6 +410,7 @@ def multiplayer_session(role: str, name: str, address: str = "", difficulty: int
     mode = mode if mode in valid_modes else "coop"
     valid_weapons = {w[0] for w in MULTIPLAYER_WEAPONS}
     weapon_set = weapon_set if weapon_set in valid_weapons else "default"
+    safe_port = port if 1024 <= port <= 65535 else MULTIPLAYER_PORT
     level = level if re.fullmatch(r"[A-Z0-9_]{1,23}", level or "") else "01_HOUSE"
     clean_room = "".join(c for c in room_name.strip() if " " <= c <= "~" and c not in "=|")[:48]
     lines = [f"role={role}"]
@@ -394,7 +421,7 @@ def multiplayer_session(role: str, name: str, address: str = "", difficulty: int
             lines.append(f"listed={1 if listed else 0}")
     elif role == "join":
         lines.append(f"address={address}")
-    lines += [f"port={MULTIPLAYER_PORT}", f"name={name}", f"level={level}", f"mode={mode}",
+    lines += [f"port={safe_port}", f"name={name}", f"level={level}", f"mode={mode}",
               f"mods_active={1 if mods_active else 0}"]
     if role == "host":
         if clean_room:

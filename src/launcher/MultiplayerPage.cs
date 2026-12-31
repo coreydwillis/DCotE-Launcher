@@ -144,13 +144,15 @@ namespace CoCHD
             public DateTime LastSeen;
 
             public string Key { get { return Address + ":" + Port; } }
-            public bool Joinable { get { return Version == MultiplayerProtocol && !Password && Players < MaxPlayers; } }
+            public string Endpoint { get { return Port == MultiplayerPort ? Address : Address + ":" + Port; } }
+            bool ValidPort { get { return Port >= 1024 && Port <= 65535; } }
+            public bool Joinable { get { return Version == MultiplayerProtocol && ValidPort && !Password && Players < MaxPlayers; } }
 
             public string Action
             {
                 get
                 {
-                    return Version != MultiplayerProtocol ? "Other version" : Password ? "Password" : Players >= MaxPlayers ? "Full" : "Join";
+                    return Version != MultiplayerProtocol ? "Other version" : !ValidPort ? "Invalid port" : Password ? "Password" : Players >= MaxPlayers ? "Full" : "Join";
                 }
             }
 
@@ -160,12 +162,39 @@ namespace CoCHD
                 string text = Host + ": " + Players + "/" + MaxPlayers + " in " + Level + " (" + (mode >= 0 ? MpModeNames[mode] : Mode) + ")";
                 if (Version != MultiplayerProtocol)
                     text += ", another version of the launcher";
+                else if (!ValidPort)
+                    text += ", invalid port";
                 else if (Password)
                     text += ", password";
                 else if (Players >= MaxPlayers)
                     text += ", full";
                 return text;
             }
+        }
+
+        static bool ParseHostAddress(string text, out string host, out int port)
+        {
+            host = "";
+            port = MultiplayerPort;
+            text = (text ?? "").Trim();
+            if (text.Length == 0 || text.Any(ch => char.IsWhiteSpace(ch) || ch == '='))
+                return false;
+            int colon = text.LastIndexOf(':');
+            if (colon >= 0)
+            {
+                string h = text.Substring(0, colon);
+                string p = text.Substring(colon + 1);
+                int parsedPort;
+                if (h.Length == 0 || h.IndexOf(':') >= 0 || !IsAsciiDigits(p) ||
+                    !int.TryParse(p, NumberStyles.None, CultureInfo.InvariantCulture, out parsedPort) ||
+                    parsedPort < 1024 || parsedPort > 65535)
+                    return false;
+                host = h;
+                port = parsedPort;
+                return true;
+            }
+            host = text;
+            return true;
         }
 
         static bool IsAsciiDigits(string text)
@@ -1133,7 +1162,7 @@ namespace CoCHD
                 MessageDialog.Show(this, Text, "That game can't be joined: " + host + ".", Severity.Warning);
                 return;
             }
-            tbMpAddress.Box.Text = host.Address;
+            tbMpAddress.Box.Text = host.Endpoint;
             PlayMultiplayer(false);
         }
 
@@ -1271,7 +1300,7 @@ namespace CoCHD
         /// Before Join: asks the host whether it is there, with the PING of src/multiplayer/mp_net.h, for 3 seconds.
         /// Null when it answered (info: its players, level, mode and mod policy), else why not, for the player.
         /// </summary>
-        static string CheckHost(string address, out HostPingInfo info)
+        static string CheckHost(string address, int port, out HostPingInfo info)
         {
             info = null;
             IPAddress ip;
@@ -1283,7 +1312,7 @@ namespace CoCHD
                 if (ip == null)
                     return "The address " + address + " can't be found. Type the address the host's launcher shows.";
             }
-            var to = new IPEndPoint(ip, MultiplayerPort);
+            var to = new IPEndPoint(ip, port);
             byte[] ping = { (byte)'D', (byte)'C', (byte)'M', (byte)'P', MultiplayerProtocol, 7, 0xFF, 0, 0, 0, 0, 0, 1, 0, 0, 0 };
             using (var udp = new UdpClient(AddressFamily.InterNetwork))
             {
@@ -1335,7 +1364,7 @@ namespace CoCHD
                     }
                 }
             }
-            return "No answer from a host at " + address + ". Check that the host has clicked Host and its game is running, that the address is right, that everyone has this version of the launcher, and that the host's firewall lets the game use UDP port " + MultiplayerPort + ". Over the internet, the host forwards that port, or both use a VPN such as Tailscale.";
+            return "No answer from a host at " + address + ". Check that the host has clicked Host and its game is running, that the address is right, that everyone has this version of the launcher, and that the host's firewall lets the game use UDP port " + port + ". Over the internet, the host forwards that port, or both use a VPN such as Tailscale.";
         }
 
         /// <summary>Before Host: null when this computer can host, else why not.</summary>
@@ -1421,6 +1450,17 @@ namespace CoCHD
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
+            string targetHost = address;
+            int targetPort = MultiplayerPort;
+            if (!hosting && room == null)
+            {
+                if (!ParseHostAddress(address, out targetHost, out targetPort))
+                {
+                    tbMpAddress.Box.Focus();
+                    SetStatus("Enter a host address (with optional :port between 1024 and 65535) or a room code to join.", Ink.Warn);
+                    return;
+                }
+            }
             string problem;
             HostPingInfo info = null;
             if (hosting)
@@ -1431,7 +1471,7 @@ namespace CoCHD
             {
                 SetStatus("Checking the host at " + address + "...", Ink.Secondary);
                 Cursor = Cursors.WaitCursor;
-                try { problem = CheckHost(address, out info); }
+                try { problem = CheckHost(targetHost, targetPort, out info); }
                 finally { Cursor = Cursors.Default; }
             }
             if (problem != null)
@@ -1465,8 +1505,8 @@ namespace CoCHD
                     session.Append("listed=").Append(isListed ? '1' : '0').Append('\n');
             }
             else if (!hosting)
-                session.Append("address=").Append(address).Append('\n');
-            session.Append("port=").Append(MultiplayerPort).Append('\n');
+                session.Append("address=").Append(targetHost).Append('\n');
+            session.Append("port=").Append(hosting || room != null ? MultiplayerPort : targetPort).Append('\n');
             session.Append("name=").Append(name).Append('\n');
             session.Append("level=").Append(hosting ? mapId : (info != null ? info.Level : "01_HOUSE")).Append('\n');
             session.Append("mode=").Append(hosting ? modeId : MpModeIds[info != null && info.Mode < MpModeIds.Length ? info.Mode : 0]).Append('\n');

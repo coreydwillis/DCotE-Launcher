@@ -15,12 +15,21 @@ public struct LanHost: Sendable, Equatable, Identifiable {
 
     public var id: String { "\(address):\(port)" }
 
+    public var endpoint: String {
+        port == Int(HostCheck.defaultPort) ? address : "\(address):\(port)"
+    }
+
+    private var validPort: Bool {
+        (1024...65535).contains(port)
+    }
+
     public var joinable: Bool {
-        version == Int(HostCheck.protocolVersion) && !password && players < maxPlayers
+        version == Int(HostCheck.protocolVersion) && validPort && !password && players < maxPlayers
     }
 
     public var actionLabel: String {
         if version != Int(HostCheck.protocolVersion) { return "Other version" }
+        if !validPort { return "Invalid port" }
         if password { return "Password" }
         if players >= maxPlayers { return "Full" }
         return "Join"
@@ -30,6 +39,7 @@ public struct LanHost: Sendable, Equatable, Identifiable {
         let modeName = HostCheck.modes.first { $0.id == mode }?.name ?? mode
         var text = "\(host): \(players)/\(maxPlayers) in \(level) (\(modeName))"
         if version != Int(HostCheck.protocolVersion) { text += ", another version of the launcher" }
+        else if !validPort { text += ", invalid port" }
         else if password { text += ", password" }
         else if players >= maxPlayers { text += ", full" }
         return text

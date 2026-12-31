@@ -165,20 +165,20 @@ struct MultiplayerPage: View {
         }
         Section {
             if lanHosts.isEmpty {
-                Text("Listening for games on your local network (UDP \(LanListener.defaultPort))...")
+                Text("Listening for games on your local network (UDP \(String(LanListener.defaultPort)))...")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 ForEach(lanHosts) { host in
                     LabeledContent {
                         Button(host.actionLabel) {
-                            hostAddress = host.address
+                            hostAddress = host.endpoint
                             join()
                         }
                         .disabled(!model.canPlay || checking || !host.joinable)
                     } label: {
                         Text(host.name.isEmpty ? host.host : host.name)
-                        Text("\(host.summary). \(host.address).").foregroundStyle(.secondary)
+                        Text("\(host.summary). \(host.endpoint).").foregroundStyle(.secondary)
                     }
                 }
             }
@@ -220,7 +220,7 @@ struct MultiplayerPage: View {
                 Text("Host a Game")
                 let mine = Recomp.localAddresses()
                 Text((mine.isEmpty ? "" : "Your address: \(mine.joined(separator: ", ")). ") +
-                     "Hosting uses UDP port \(Recomp.multiplayerPort) (and UDP \(LanListener.defaultPort) for LAN discovery).")
+                     "Hosting uses UDP port \(String(Recomp.multiplayerPort)) (and UDP \(String(LanListener.defaultPort)) for LAN discovery).")
                     .textSelection(.enabled)
             }
         }
@@ -434,10 +434,16 @@ struct MultiplayerPage: View {
                        allowMods: false)
             return
         }
+        guard let target = HostCheck.parseAddress(address) else {
+            problem = "Enter a host address (with optional :port between 1024 and 65535) or a room code to join."
+            return
+        }
+        let targetHost = target.host
+        let targetPort = target.port
         checking = true
         note = "Checking the host at \(address)..."
         Task {
-            let result = await Task.detached { HostCheck.check(address: address) }.value
+            let result = await Task.detached { HostCheck.check(address: targetHost, port: targetPort) }.value
             checking = false
             if let why = result.problem {
                 note = nil
@@ -445,9 +451,10 @@ struct MultiplayerPage: View {
             } else if let info = result.info {
                 note = "The host answered: \(info.answer). Starting the game..."
                 let modsActive = info.allowMods && model.packs.contains(where: \.enabled)
-                let session = Recomp.multiplayerSession(role: "join", name: playerName, address: address,
+                let session = Recomp.multiplayerSession(role: "join", name: playerName, address: targetHost,
                                                         level: info.level, mode: info.mode,
-                                                        allowMods: info.allowMods, modsActive: modsActive)
+                                                        allowMods: info.allowMods, modsActive: modsActive,
+                                                        port: Int(targetPort))
                 model.play(session: session, allowMods: info.allowMods)
             }
         }

@@ -66,7 +66,11 @@ enum Recomp {
         for slot in 1...3 {
             var label = "Slot \(slot) (empty)"
             if let path = folder?.appending(path: "coop-slot\(slot).save"),
-               let text = try? String(contentsOf: path, encoding: .utf8) {
+               FileManager.default.fileExists(atPath: path.path) {
+                guard let text = try? String(contentsOf: path, encoding: .utf8) else {
+                    out.append((slot, "Slot \(slot) (unreadable)"))
+                    continue
+                }
                 let lines = text.split(whereSeparator: \.isNewline).map(String.init)
                 if lines.first == "DCOTECOOPSAVE1" {
                     var info: [String: String] = [:]
@@ -76,7 +80,7 @@ enum Recomp {
                     }
                     let lvl = info["level"] ?? ""
                     let ts = Int64(info["saved_at"] ?? "") ?? 0
-                    let when = ts > 0 ? fmt.string(from: Date(timeIntervalSince1970: TimeInterval(ts))) : ""
+                    let when = (ts > 0 && ts <= 253_402_300_799) ? fmt.string(from: Date(timeIntervalSince1970: TimeInterval(ts))) : ""
                     if !lvl.isEmpty, !when.isEmpty { label = "Slot \(slot) (\(lvl), \(when))" }
                     else if !lvl.isEmpty { label = "Slot \(slot) (\(lvl))" }
                     else { label = "Slot \(slot) (saved)" }

@@ -478,8 +478,13 @@ def coop_save_slot_labels(folder: Path) -> list:
                     lvl = info.get("level", "")
                     ts = info.get("saved_at", "")
                     when = ""
-                    if ts.isdigit() and int(ts) > 0:
-                        when = time.strftime("%Y-%m-%d", time.gmtime(int(ts)))
+                    if ts.isdigit():
+                        try:
+                            val = int(ts)
+                            if 0 < val <= 253402300799:
+                                when = time.strftime("%Y-%m-%d", time.gmtime(val))
+                        except (ValueError, OverflowError, OSError):
+                            when = ""
                     if lvl and when:
                         label = f"Slot {slot} ({lvl}, {when})"
                     elif lvl:

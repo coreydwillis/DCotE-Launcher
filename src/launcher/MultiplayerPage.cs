@@ -757,7 +757,7 @@ namespace CoCHD
                         else if (ln.StartsWith("saved_at=", StringComparison.Ordinal))
                             long.TryParse(ln.Substring(9).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out ts);
                     }
-                    string when = ts > 0 ? new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(ts).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "";
+                    string when = (ts > 0 && ts <= 253402300799L) ? new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(ts).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "";
                     if (lvl.Length > 0 && when.Length > 0)
                         labels[slot] = "Slot " + slot.ToString(CultureInfo.InvariantCulture) + " (" + lvl + ", " + when + ")";
                     else if (lvl.Length > 0)
@@ -942,7 +942,7 @@ namespace CoCHD
             cbMpCoopSlot = Options("0", slotLabels[0], "1", slotLabels[1], "2", slotLabels[2], "3", slotLabels[3]);
             cbMpCoopSlot.Width = Theme.S(260);
             Select(cbMpCoopSlot, prefs.TryGetValue("coop_slot", out value) && value.Length == 1 && value[0] >= '1' && value[0] <= '3' ? value : "0");
-            _mpCoopSlotCard = MpCard(ref iy, Theme.GlyphFolder, "Co-op Save Slot", "Optional shared world slot (1 to 3) saved by the host.", cbMpCoopSlot, _mpHostItems);
+            _mpCoopSlotCard = MpCard(ref iy, Theme.GlyphFolder, "Co-op Save Slot", "Reserves a shared world slot (1 to 3) for the host co-op save store.", cbMpCoopSlot, _mpHostItems);
 
             MpSubHead(ref iy, "Room", _mpHostItems);
             var whoPairs = new string[MpWhoIds.Length * 2];

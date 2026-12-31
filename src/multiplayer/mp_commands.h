@@ -122,6 +122,16 @@ static MpParsedCmd mp_cmd_parse(const char *raw, int is_host)
         snprintf(out.error, sizeof(out.error), "Usage: /%s <value>", out.cmd);
         return out;
     }
+    if (out.kind == MP_CMD_DIFFICULTY) {
+        if (!mp_cmd_eq_ci(out.arg, "1") && !mp_cmd_eq_ci(out.arg, "2") &&
+            !mp_cmd_eq_ci(out.arg, "3") && !mp_cmd_eq_ci(out.arg, "4") &&
+            !mp_cmd_eq_ci(out.arg, "easy") && !mp_cmd_eq_ci(out.arg, "normal") &&
+            !mp_cmd_eq_ci(out.arg, "hard") && !mp_cmd_eq_ci(out.arg, "mythos")) {
+            out.kind = MP_CMD_BAD_ARG;
+            snprintf(out.error, sizeof(out.error), "Usage: /difficulty 1-4|easy|normal|hard|mythos");
+            return out;
+        }
+    }
     if (out.kind == MP_CMD_LOCK || out.kind == MP_CMD_FF || out.kind == MP_CMD_ENEMIES) {
         if (!mp_cmd_eq_ci(out.arg, "on") && !mp_cmd_eq_ci(out.arg, "off")) {
             out.kind = MP_CMD_BAD_ARG;

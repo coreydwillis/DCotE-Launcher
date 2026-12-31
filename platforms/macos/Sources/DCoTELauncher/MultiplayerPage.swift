@@ -251,7 +251,7 @@ struct MultiplayerPage: View {
                         Text(item.label).tag(item.slot)
                     }
                 }
-                Text("Optional shared world slot (1 to 3) saved by the host.").foregroundStyle(.secondary)
+                Text("Reserves a shared world slot (1 to 3) for the host co-op save store.").foregroundStyle(.secondary)
             }
         } header: {
             Text("Game")

@@ -215,6 +215,12 @@ static void test_commands(void)
     assert(c.kind == MP_CMD_BAD_ARG);
     c = mp_cmd_parse("/lock on", 1);
     assert(c.kind == MP_CMD_LOCK && strcmp(c.arg, "on") == 0);
+    c = mp_cmd_parse("/difficulty 99", 1);
+    assert(c.kind == MP_CMD_BAD_ARG);
+    c = mp_cmd_parse("/difficulty 3", 1);
+    assert(c.kind == MP_CMD_DIFFICULTY && strcmp(c.arg, "3") == 0);
+    c = mp_cmd_parse("/difficulty mythos", 1);
+    assert(c.kind == MP_CMD_DIFFICULTY);
     c = mp_cmd_parse("/save", 1);
     assert(c.kind == MP_CMD_SAVE);
     c = mp_cmd_parse("/bogus", 1);

@@ -530,7 +530,13 @@ final class LauncherCoreTests: XCTestCase {
         }
         XCTAssertEqual(sent, packet.count)
 
-        XCTAssertEqual(listener.poll(timeout: 5, now: 100).map(\.name), ["First"])
+        var initialHosts: [LanHost] = []
+        for _ in 0..<20 {
+            initialHosts = listener.poll(timeout: 5, now: 100)
+            if !initialHosts.isEmpty { break }
+            Thread.sleep(forTimeInterval: 0.01)
+        }
+        XCTAssertEqual(initialHosts.map(\.name), ["First"])
         let older = try XCTUnwrap(LanListener.parseBeacon("DCOTELAN1|\(v)|39743|2|8|tdm|02_STREETS_ONE|Bo|0|Older",
                                                           senderIP: "127.0.0.2", now: 96))
         listener.recordForTesting(older)

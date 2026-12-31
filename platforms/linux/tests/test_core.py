@@ -1069,6 +1069,7 @@ class LanDiscoveryTests(unittest.TestCase):
 
     def test_lan_discovery_udp_order_and_expiry(self):
         import socket
+        import time
         v = tools.MULTIPLAYER_PROTOCOL
         listener = tools.LanDiscovery()
         self.assertTrue(listener.start(0))
@@ -1076,7 +1077,12 @@ class LanDiscoveryTests(unittest.TestCase):
             port = listener._sock.getsockname()[1]
             with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sender:
                 sender.sendto(f"DCOTELAN1|{v}|39741|1|8|coop|01_HOUSE|Ann|0|First".encode(), ("127.0.0.1", port))
-            hosts = listener.poll(timeout=5.0, now=100.0)
+            hosts = []
+            for _ in range(20):
+                hosts = listener.poll(timeout=5.0, now=100.0)
+                if hosts:
+                    break
+                time.sleep(0.01)
             self.assertEqual([h.name for h in hosts], ["First"])
             # Seed an older host directly and confirm newest-first ordering and 5s expiry
             older = tools.parse_lan_beacon(f"DCOTELAN1|{v}|39743|2|8|tdm|02_STREETS_ONE|Bo|0|Older", "127.0.0.2", now=96.0)

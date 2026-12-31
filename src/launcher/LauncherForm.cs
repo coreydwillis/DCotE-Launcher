@@ -924,20 +924,21 @@ namespace CoCHD
                     {
                         if (dlg.ShowDialog(this) != DialogResult.OK) return;
                         bool ok = false;
-                        Exception err = null;
                         using (var jobDlg = new JobDialog("Importing Czech dub...", job =>
                         {
-                            try { ok = CzechDub.Import(_gameDir, dlg.FileName, job); }
-                            catch (Exception ex) { err = ex; }
+                            ok = CzechDub.Import(_gameDir, dlg.FileName, job);
                         }))
                         {
                             jobDlg.ShowDialog(this);
+                            if (jobDlg.Error is OperationCanceledException)
+                                return;
+                            if (jobDlg.Error != null)
+                            {
+                                MessageDialog.Show(this, "Czech dub", jobDlg.Error.Message, Severity.Error);
+                                return;
+                            }
                         }
-                        if (err != null)
-                        {
-                            MessageDialog.Show(this, "Czech dub", err.Message, Severity.Error);
-                        }
-                        else if (!ok)
+                        if (!ok)
                         {
                             MessageDialog.Show(this, "Czech dub", "The selected archive did not contain the expected Czech voice files (Voice/GLOBAL and Voice/01_HOUSE).", Severity.Warning);
                         }

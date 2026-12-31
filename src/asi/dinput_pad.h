@@ -120,8 +120,24 @@ static void raw_input_ensure(HWND hwnd)
     }
 
     LONG_PTR cur = GetWindowLongPtrA(hwnd, GWLP_WNDPROC);
-    if (cur && cur != (LONG_PTR)Hook_RawInputWndProc) {
-        orig_game_wndproc = (WNDPROC)SetWindowLongPtrA(hwnd, GWLP_WNDPROC, (LONG_PTR)Hook_RawInputWndProc);
+    if (!cur) {
+        rid.dwFlags = RIDEV_REMOVE;
+        rid.hwndTarget = NULL;
+        RegisterRawInputDevices(&rid, 1, sizeof(rid));
+        logm("raw input: failed to read GWLP_WNDPROC (err=%lu)", (unsigned long)GetLastError());
+        return;
+    }
+    if (cur != (LONG_PTR)Hook_RawInputWndProc) {
+        SetLastError(0);
+        LONG_PTR prev = SetWindowLongPtrA(hwnd, GWLP_WNDPROC, (LONG_PTR)Hook_RawInputWndProc);
+        if (prev == 0 && GetLastError() != 0) {
+            rid.dwFlags = RIDEV_REMOVE;
+            rid.hwndTarget = NULL;
+            RegisterRawInputDevices(&rid, 1, sizeof(rid));
+            logm("raw input: failed to subclass GWLP_WNDPROC (err=%lu)", (unsigned long)GetLastError());
+            return;
+        }
+        orig_game_wndproc = (WNDPROC)prev;
     }
     raw_input_hwnd = hwnd;
     raw_input_installed = TRUE;
@@ -221,7 +237,7 @@ static void di_apply_mouse_and_pad(LONG *lx, LONG *ly, BYTE *buttons, int max_bu
     if (!di_pad_ok)
         return;
 
-    double dz = (cfg.deadzone > 0.05 && cfg.deadzone < 0.8) ? cfg.deadzone : 0.15;
+    double dz = (cfg.deadzone >= 0.05 && cfg.deadzone < 0.8) ? cfg.deadzone : 0.15;
     double rx = di_stick_norm(di_pad_state.Gamepad.sThumbRX, dz, cfg.curve);
     double ry = di_stick_norm(di_pad_state.Gamepad.sThumbRY, dz, cfg.curve);
     if (cfg.pad_invert_y)
@@ -255,7 +271,7 @@ static void di_apply_pad_keys(BYTE *keys)
         return;
 
     WORD btn = di_pad_state.Gamepad.wButtons;
-    double dz = (cfg.deadzone > 0.05 && cfg.deadzone < 0.8) ? cfg.deadzone : 0.20;
+    double dz = (cfg.deadzone >= 0.05 && cfg.deadzone < 0.8) ? cfg.deadzone : 0.20;
     double lx = (double)di_pad_state.Gamepad.sThumbLX / 32767.0;
     double ly = (double)di_pad_state.Gamepad.sThumbLY / 32767.0;
 

@@ -449,6 +449,26 @@ static BOOL is_main_backbuffer_rt(IDirect3DDevice9 *dev)
     return match;
 }
 
+static BOOL is_pillarbox_video_draw(IDirect3DDevice9 *dev, IDirect3DBaseTexture9 *base_tex)
+{
+    if (!dev || !base_tex)
+        return FALSE;
+    DWORD alpha_blend = 0, z_enable = 0;
+    if (SUCCEEDED(IDirect3DDevice9_GetRenderState(dev, D3DRS_ALPHABLENDENABLE, &alpha_blend)) && alpha_blend != 0)
+        return FALSE;
+    if (SUCCEEDED(IDirect3DDevice9_GetRenderState(dev, D3DRS_ZENABLE, &z_enable)) && z_enable != D3DZB_FALSE)
+        return FALSE;
+    if (IDirect3DBaseTexture9_GetType(base_tex) != D3DRTYPE_TEXTURE)
+        return FALSE;
+    D3DSURFACE_DESC td;
+    if (FAILED(IDirect3DTexture9_GetLevelDesc((IDirect3DTexture9 *)base_tex, 0, &td)))
+        return FALSE;
+    if (td.Width < 256 || td.Height < 192)
+        return FALSE;
+    float tex_aspect = (float)td.Width / (float)td.Height;
+    return tex_aspect >= 1.25f && tex_aspect <= 1.42f;
+}
+
 static HRESULT STDMETHODCALLTYPE Hook_DrawPrimitiveUP(
     IDirect3DDevice9 *dev, D3DPRIMITIVETYPE type, UINT prim_count, const void *data, UINT stride)
 {
@@ -470,10 +490,11 @@ static HRESULT STDMETHODCALLTYPE Hook_DrawPrimitiveUP(
             if (y > max_y) max_y = y;
         }
 
-        /* 1. Pillarbox full-screen 2D video quads into centered 4:3 band on widescreen displays. */
+        /* 1. Pillarbox opaque full-screen 4:3 video quads into centered 4:3 band on widescreen displays. */
         if (cfg.pillarbox_videos && ui_backbuffer_w * 3 > ui_backbuffer_h * 4 &&
             min_x <= 2.0f && max_x >= (float)ui_backbuffer_w - 2.0f &&
-            min_y <= 2.0f && max_y >= (float)ui_backbuffer_h - 2.0f) {
+            min_y <= 2.0f && max_y >= (float)ui_backbuffer_h - 2.0f &&
+            is_pillarbox_video_draw(dev, ui_texture0)) {
             float band_x = 0.0f, band_w = (float)ui_backbuffer_w;
             calc_43_band(ui_backbuffer_w, ui_backbuffer_h, &band_x, &band_w);
             if (band_x >= 1.0f) {

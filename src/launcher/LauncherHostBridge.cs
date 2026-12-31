@@ -66,11 +66,10 @@ namespace CoCHD
                 }
                 catch (Exception ex)
                 {
-                    if (!string.IsNullOrEmpty(mpSession))
-                    {
-                        SetStatus("Failed to write multiplayer session: " + ex.Message, Ink.Bad);
-                        return;
-                    }
+                    SetStatus((!string.IsNullOrEmpty(mpSession)
+                        ? "Failed to write multiplayer session: "
+                        : "Failed to clear previous multiplayer session: ") + ex.Message, Ink.Bad);
+                    return;
                 }
             }
             SetStatus("Launching game...", Ink.Secondary);

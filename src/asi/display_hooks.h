@@ -631,14 +631,30 @@ static UINT prim_vertex_count(D3DPRIMITIVETYPE type, UINT prims)
     return 0;
 }
 
-static BOOL is_video_surface_texture(IDirect3DBaseTexture9 *base_tex)
+static BOOL is_main_backbuffer_rt(IDirect3DDevice9 *dev)
+{
+    IDirect3DSurface9 *rt = NULL;
+    D3DSURFACE_DESC desc;
+    BOOL match = FALSE;
+    if (dev && SUCCEEDED(IDirect3DDevice9_GetRenderTarget(dev, 0, &rt)) && rt) {
+        if (SUCCEEDED(IDirect3DSurface9_GetDesc(rt, &desc)))
+            match = (desc.Width == ui_backbuffer_w && desc.Height == ui_backbuffer_h);
+        IDirect3DSurface9_Release(rt);
+    }
+    return match;
+}
+
+static BOOL is_video_surface_texture(IDirect3DDevice9 *dev, IDirect3DBaseTexture9 *base_tex)
 {
     D3DSURFACE_DESC td;
-    if (!base_tex || IDirect3DBaseTexture9_GetType(base_tex) != D3DRTYPE_TEXTURE)
+    DWORD alpha_blend = 0;
+    if (!dev || !base_tex || IDirect3DBaseTexture9_GetType(base_tex) != D3DRTYPE_TEXTURE)
+        return FALSE;
+    if (SUCCEEDED(IDirect3DDevice9_GetRenderState(dev, D3DRS_ALPHABLENDENABLE, &alpha_blend)) && alpha_blend != 0)
         return FALSE;
     if (FAILED(IDirect3DTexture9_GetLevelDesc((IDirect3DTexture9 *)base_tex, 0, &td)))
         return FALSE;
-    if (td.Usage & D3DUSAGE_RENDERTARGET)
+    if ((td.Usage & D3DUSAGE_RENDERTARGET) || td.Width < 256 || td.Height < 192)
         return FALSE;
     return (td.Usage & D3DUSAGE_DYNAMIC) != 0 || (td.Width * 3 == td.Height * 4);
 }
@@ -655,22 +671,23 @@ static void clear_pillarbox_bars(IDirect3DDevice9 *dev)
     IDirect3DDevice9_Clear(dev, 2, bars, D3DCLEAR_TARGET, D3DCOLOR_XRGB(0, 0, 0), 1.0f, 0);
 }
 
-static int remap_rhw_vertices(BYTE *verts, UINT stride, UINT vcount)
+static int remap_rhw_vertices(IDirect3DDevice9 *dev, BYTE *verts, UINT stride, UINT vcount)
 {
     if (!verts || vcount == 0 || vcount > 8 || stride < 16 || stride > 64 ||
         ui_backbuffer_w == 0 || ui_backbuffer_h == 0)
         return RHW_NONE;
 
-    float min_x = 1.0e9f, max_x = -1.0e9f, min_y = 1.0e9f;
+    float min_x = 1.0e9f, max_x = -1.0e9f, min_y = 1.0e9f, max_y = -1.0e9f;
     for (UINT i = 0; i < vcount; i++) {
         float *p = (float *)(verts + i * stride);
         if (p[0] < min_x) min_x = p[0];
         if (p[0] > max_x) max_x = p[0];
         if (p[1] < min_y) min_y = p[1];
+        if (p[1] > max_y) max_y = p[1];
     }
 
     if (max_x - min_x > ui_width * 0.5f) {
-        if (!cfg.pillarbox_videos || ui_offset <= 0.0f || !is_video_surface_texture(ui_texture0))
+        if (!cfg.pillarbox_videos || ui_offset <= 0.0f || !is_video_surface_texture(dev, ui_texture0))
             return RHW_NONE;
         for (UINT i = 0; i < vcount; i++) {
             float *p = (float *)(verts + i * stride);
@@ -678,6 +695,21 @@ static int remap_rhw_vertices(BYTE *verts, UINT stride, UINT vcount)
         }
         return RHW_VIDEO;
     }
+
+    float bw = max_x - min_x, bh = max_y - min_y;
+    BOOL is_cursor = FALSE;
+    if (game_hwnd && bw >= 8.0f && bw <= 96.0f && bh >= 8.0f && bh <= 96.0f &&
+        bw / bh >= 0.5f && bw / bh <= 2.0f) {
+        POINT pt;
+        if (GetCursorPos(&pt) && ScreenToClient(game_hwnd, &pt)) {
+            float cdx = min_x - (float)pt.x;
+            float cdy = min_y - (float)pt.y;
+            if (cdx >= -24.0f && cdx <= 24.0f && cdy >= -24.0f && cdy <= 24.0f)
+                is_cursor = TRUE;
+        }
+    }
+    if (!is_cursor)
+        return RHW_NONE;
 
     float cscale = effective_cursor_scale(cfg.cursor_scale, ui_backbuffer_h);
     if (cscale > 8.0f) cscale = 8.0f;
@@ -702,12 +734,13 @@ static HRESULT STDMETHODCALLTYPE Hook_DrawPrimitive(
     int kind = RHW_NONE;
     if (caller_in_main_exe(_ReturnAddress()) && !ui_vertex_shader && ui_stream0 &&
         ui_stream0_stride >= 16 && ui_stream0_stride <= 64 &&
-        (ui_fvf & D3DFVF_POSITION_MASK) == D3DFVF_XYZRHW && vcount > 0 && vcount <= 8) {
+        (ui_fvf & D3DFVF_POSITION_MASK) == D3DFVF_XYZRHW && vcount > 0 && vcount <= 8 &&
+        is_main_backbuffer_rt(dev)) {
         bytes = vcount * ui_stream0_stride;
         if (SUCCEEDED(IDirect3DVertexBuffer9_Lock(
                 ui_stream0, ui_stream0_offset + start * ui_stream0_stride, bytes, &locked, 0))) {
             memcpy(saved, locked, bytes);
-            kind = remap_rhw_vertices((BYTE *)locked, ui_stream0_stride, vcount);
+            kind = remap_rhw_vertices(dev, (BYTE *)locked, ui_stream0_stride, vcount);
             IDirect3DVertexBuffer9_Unlock(ui_stream0);
         }
     }
@@ -730,9 +763,10 @@ static HRESULT STDMETHODCALLTYPE Hook_DrawPrimitiveUP(
     HRESULT hr;
     if (caller_in_main_exe(_ReturnAddress()) && !ui_vertex_shader && data &&
         stride >= 16 && stride <= 64 &&
-        (ui_fvf & D3DFVF_POSITION_MASK) == D3DFVF_XYZRHW && vcount > 0 && vcount <= 8) {
+        (ui_fvf & D3DFVF_POSITION_MASK) == D3DFVF_XYZRHW && vcount > 0 && vcount <= 8 &&
+        is_main_backbuffer_rt(dev)) {
         memcpy(copy, data, vcount * stride);
-        int kind = remap_rhw_vertices(copy, stride, vcount);
+        int kind = remap_rhw_vertices(dev, copy, stride, vcount);
         if (kind != RHW_NONE) {
             if (kind == RHW_VIDEO)
                 clear_pillarbox_bars(dev);

@@ -566,6 +566,8 @@ namespace CoCHD
                 _navItems[i].Active = (i == index);
                 _navItems[i].Invalidate();
             }
+            if (index >= 0 && index < _pageKeys.Count && _pageKeys[index] == "home")
+                RefreshHomeStatus();
         }
 
         Panel NewPageShell(string heading, out FlowLayoutPanel stack)
@@ -883,11 +885,13 @@ namespace CoCHD
             }
         }
 
-        Panel BuildHomePage()
-        {
-            FlowLayoutPanel s;
-            var p = NewPageShell("Home", out s);
+        Label _homeStatusIcon;
+        Label _homeStatusTitle;
+        Label _homeStatusDesc;
 
+        void RefreshHomeStatus()
+        {
+            if (_homeStatusIcon == null || _homeStatusTitle == null || _homeStatusDesc == null) return;
             bool hasExe = !string.IsNullOrEmpty(_gameDir) && File.Exists(Path.Combine(_gameDir, Game.GameExe));
             bool hasHook = !string.IsNullOrEmpty(_gameDir) &&
                            File.Exists(Path.Combine(_gameDir, @"Engine\dinput8.dll")) &&
@@ -901,13 +905,29 @@ namespace CoCHD
                 : "Native resolution";
             string modeText = _settings.Mode == 0 ? "Fullscreen" : _settings.Mode == 1 ? "Borderless" : "Windowed";
 
-            string statusTitle = hasExe && hasHook ? "Ready to play (" + edition + ")"
+            _homeStatusIcon.Text = hasExe && hasHook ? Theme.GlyphCompleted : Theme.GlyphWarning;
+            _homeStatusTitle.Text = hasExe && hasHook ? "Ready to play (" + edition + ")"
                 : hasExe ? "Hook files missing - re-run setup to repair"
                 : "No game folder selected";
-            string statusDesc = string.IsNullOrEmpty(_gameDir)
+            _homeStatusDesc.Text = string.IsNullOrEmpty(_gameDir)
                 ? "Select your Call of Cthulhu: Dark Corners of the Earth installation folder."
                 : _gameDir + "  \u00B7  " + resText + "  \u00B7  " + modeText + "  \u00B7  " + _settings.FpsLimit + " FPS";
-            s.Controls.Add(MakeInfoCard(hasExe && hasHook ? Theme.GlyphCompleted : Theme.GlyphWarning, statusTitle, statusDesc));
+        }
+
+        Panel BuildHomePage()
+        {
+            FlowLayoutPanel s;
+            var p = NewPageShell("Home", out s);
+
+            var statusCard = MakeInfoCard(Theme.GlyphInfo, "", "");
+            if (statusCard.Controls.Count >= 3)
+            {
+                _homeStatusIcon = statusCard.Controls[0] as Label;
+                _homeStatusTitle = statusCard.Controls[1] as Label;
+                _homeStatusDesc = statusCard.Controls[2] as Label;
+            }
+            RefreshHomeStatus();
+            s.Controls.Add(statusCard);
 
             var playCard = MakeButtonCard(Theme.GlyphGame, "Launch Dark Corners of the Earth",
                 "Saves all settings and starts the game with widescreen, 4K menu, controller, and gameplay fixes.",

@@ -758,6 +758,7 @@ static void install_all_hooks(void)
     }
     if (known) {
         mp_start();
+        atexit(mp_quit);
         patch_skip_videos();
     }
     {
@@ -873,7 +874,6 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID reserved)
                            (LPCSTR)DllMain, &pinned);
         cochd_bootstrap();
     } else if (reason == DLL_PROCESS_DETACH) {
-        mp_quit();
         if (!reserved)
             rumble_frame(FALSE);
         timeEndPeriod(1);

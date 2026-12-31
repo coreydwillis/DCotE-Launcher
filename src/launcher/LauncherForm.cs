@@ -240,15 +240,29 @@ namespace CoCHD
                     return;
                 }
                 Pad.Start();
+                MessageDialog.PollController = PollDialogPad;
                 _padTimer.Start();
                 UpdateCheck.OnStart(this, _gameDir);
                 ContinueFromSteam();
             };
             FormClosing += (s, e) =>
             {
+                MessageDialog.PollController = null;
                 _padTimer.Stop();
                 Pad.Stop();
             };
+        }
+
+        static int PollDialogPad()
+        {
+            PadState st = Pad.Poll();
+            if (!st.Connected) return 0;
+            int mask = 0;
+            if ((st.Buttons & (PadButtons.Left | PadButtons.Up)) != 0 || st.LX < -0.55f || st.LY < -0.55f) mask |= 1;
+            if ((st.Buttons & (PadButtons.Right | PadButtons.Down)) != 0 || st.LX > 0.55f || st.LY > 0.55f) mask |= 2;
+            if ((st.Buttons & PadButtons.A) != 0) mask |= 4;
+            if ((st.Buttons & PadButtons.B) != 0) mask |= 8;
+            return mask;
         }
 
         void UpdatePadBanner()
@@ -885,13 +899,11 @@ namespace CoCHD
             }
         }
 
-        Label _homeStatusIcon;
-        Label _homeStatusTitle;
-        Label _homeStatusDesc;
+        HomePagePanel _homePanel;
 
         void RefreshHomeStatus()
         {
-            if (_homeStatusIcon == null || _homeStatusTitle == null || _homeStatusDesc == null) return;
+            if (_homePanel == null) return;
             bool hasExe = !string.IsNullOrEmpty(_gameDir) && File.Exists(Path.Combine(_gameDir, Game.GameExe));
             bool hasHook = !string.IsNullOrEmpty(_gameDir) &&
                            File.Exists(Path.Combine(_gameDir, @"Engine\dinput8.dll")) &&
@@ -905,57 +917,26 @@ namespace CoCHD
                 : "Native resolution";
             string modeText = _settings.Mode == 0 ? "Fullscreen" : _settings.Mode == 1 ? "Borderless" : "Windowed";
 
-            _homeStatusIcon.Text = hasExe && hasHook ? Theme.GlyphCompleted : Theme.GlyphWarning;
-            _homeStatusTitle.Text = hasExe && hasHook ? "Ready to play (" + edition + ")"
+            string title = hasExe && hasHook ? "Ready to play (" + edition + ")"
                 : hasExe ? "Hook files missing - re-run setup to repair"
                 : "No game folder selected";
-            _homeStatusDesc.Text = string.IsNullOrEmpty(_gameDir)
+            string sub = string.IsNullOrEmpty(_gameDir)
                 ? "Select your Call of Cthulhu: Dark Corners of the Earth installation folder."
                 : _gameDir + "  \u00B7  " + resText + "  \u00B7  " + modeText + "  \u00B7  " + _settings.FpsLimit + " FPS";
+            _homePanel.SetStatus(title, sub, hasExe && hasHook);
         }
 
         Panel BuildHomePage()
         {
-            FlowLayoutPanel s;
-            var p = NewPageShell("Home", out s);
-
-            var statusCard = MakeInfoCard(Theme.GlyphInfo, "", "");
-            if (statusCard.Controls.Count >= 3)
-            {
-                _homeStatusIcon = statusCard.Controls[0] as Label;
-                _homeStatusTitle = statusCard.Controls[1] as Label;
-                _homeStatusDesc = statusCard.Controls[2] as Label;
-            }
+            _homePanel = new HomePagePanel();
+            _homePanel.LaunchClicked += () => Play();
+            _homePanel.JoinClicked += () => ShowPageByKey("multiplayer");
+            _homePanel.HostClicked += () => ShowPageByKey("multiplayer");
+            _homePanel.SettingsClicked += () => ShowPageByKey("display");
+            _homePanel.ModsClicked += () => ShowPageByKey("mods");
+            _homePanel.CheckUpdatesClicked += () => UpdateCheck.Now(this, _gameDir);
             RefreshHomeStatus();
-            s.Controls.Add(statusCard);
-
-            var playCard = MakeButtonCard(Theme.GlyphGame, "Launch Dark Corners of the Earth",
-                "Saves all settings and starts the game with widescreen, 4K menu, controller, and gameplay fixes.",
-                "Play", () => Play());
-            foreach (Control c in playCard.Controls)
-            {
-                var fb = c as FluentButton;
-                if (fb != null) { fb.Primary = true; fb.Invalidate(); }
-            }
-            s.Controls.Add(playCard);
-
-            s.Controls.Add(MakeButtonCard("\uE716", "Multiplayer (Online & LAN)",
-                "Host or join Co-op, Deathmatch, and Arcade rooms over PsyNet or LAN.",
-                "Multiplayer", () => ShowPageByKey("multiplayer")));
-
-            s.Controls.Add(MakeButtonCard(Theme.GlyphBright, "Settings & Fixes",
-                "Configure resolution, FOV, lighting, controller tuning, accessibility, and startup videos.",
-                "Settings", () => ShowPageByKey("display")));
-
-            s.Controls.Add(MakeButtonCard(Theme.GlyphPuzzle, "Mods & ReShade",
-                "Manage mod packs, load order, and ReShade presets.",
-                "Mods", () => ShowPageByKey("mods")));
-
-            s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Launcher Updates",
-                "Running version " + Version.Text + ". Check GitHub Releases for newer builds.",
-                "Check now", () => UpdateCheck.Now(this, _gameDir)));
-
-            return p;
+            return _homePanel;
         }
 
         Panel BuildDisplayPage()
@@ -1393,6 +1374,7 @@ namespace CoCHD
             string exe = Path.Combine(_gameDir, Game.GameExe);
             if (!File.Exists(exe))
             {
+                SetStatus("Game executable not found", Ink.Bad);
                 MessageDialog.Show(this, Text, "Game executable not found:\n" + exe, Severity.Warning);
                 return;
             }
@@ -1400,6 +1382,7 @@ namespace CoCHD
             string asi = Path.Combine(_gameDir, @"Engine\scripts\CoCHD.asi");
             if (!File.Exists(dinput) || !File.Exists(asi))
             {
+                SetStatus("Hook files missing", Ink.Bad);
                 MessageDialog.Show(this, Text,
                     "Launcher hook files are missing from the Engine folder (" +
                     (!File.Exists(dinput) ? "Engine\\dinput8.dll" : "Engine\\scripts\\CoCHD.asi") +
@@ -1409,11 +1392,14 @@ namespace CoCHD
             }
             if (check.Steam && !FromSteam && !force)
             {
+                SetStatus("Ready", Ink.Secondary);
                 AskSteamToPlay();
                 return;
             }
             try
             {
+                if (_homePanel != null)
+                    _homePanel.SetGameState("Launching...", "Starting Dark Corners of the Earth...", true);
                 NativeMethods.AllowSetForegroundWindow(-1);
                 var log = new StringBuilder();
                 log.Append("launch exe=").Append(exe)
@@ -1430,6 +1416,9 @@ namespace CoCHD
                 {
                     log.Append(" pid=").Append(proc.Id);
                     TrackGameProcess(proc);
+                    SetStatus("Game running", Ink.Good);
+                    if (_homePanel != null)
+                        _homePanel.SetGameState("Running", "Dark Corners of the Earth is running", false);
                     bool isSteam = check.Steam;
                     Task.Factory.StartNew(() => VerifyHookLoaded(proc, exe, isSteam, log));
                 }
@@ -1437,12 +1426,27 @@ namespace CoCHD
                 {
                     log.Append(" proc=null");
                     WriteStartLog(log);
+                    SetStatus("Ready", Ink.Secondary);
+                    if (_homePanel != null) _homePanel.ClearGameState();
                 }
             }
             catch (Exception ex)
             {
+                SetStatus("Launch failed", Ink.Bad);
+                if (_homePanel != null) _homePanel.ClearGameState();
                 MessageDialog.Show(this, Text, ex.Message, Severity.Error);
             }
+        }
+
+        void OnGameExited(Process proc)
+        {
+            if (playing != proc)
+                return;
+            playing = null;
+            SetStatus("Ready", Ink.Secondary);
+            if (_homePanel != null)
+                _homePanel.ClearGameState();
+            RefreshHomeStatus();
         }
 
         void TrackGameProcess(Process proc)
@@ -1455,12 +1459,12 @@ namespace CoCHD
                 proc.Exited += (s, ev) =>
                 {
                     if (!IsDisposed && IsHandleCreated)
-                        BeginInvoke(new Action(() => { if (playing == proc) playing = null; }));
+                        BeginInvoke(new Action(() => OnGameExited(proc)));
                     else if (playing == proc)
                         playing = null;
                 };
             }
-            catch (Exception) { playing = null; }
+            catch (Exception) { OnGameExited(proc); }
             if (_settings.SingleCore)
             {
                 try { proc.ProcessorAffinity = new IntPtr(1); } catch (Exception) { }

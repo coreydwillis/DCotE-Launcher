@@ -1100,7 +1100,8 @@ namespace CoCHD
                 string scriptsDir = Path.Combine(_gameDir, @"Engine\scripts");
                 if (!Directory.Exists(scriptsDir)) scriptsDir = Path.Combine(_gameDir, "Engine");
                 if (!Directory.Exists(scriptsDir)) scriptsDir = _gameDir;
-                WindowsFiles.Explorer(scriptsDir);
+                try { Process.Start(new ProcessStartInfo(WindowsFiles.Explorer, "\"" + scriptsDir + "\"") { UseShellExecute = false }); }
+                catch (Exception) { }
             }));
             return p;
         }

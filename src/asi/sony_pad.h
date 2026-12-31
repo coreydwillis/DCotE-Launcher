@@ -499,6 +499,8 @@ static DWORD WINAPI sony_pad_reader(LPVOID param)
                 break;
             }
             SonyPadState st;
+            memset(&st, 0, sizeof(st));
+            st.dpad = 8;
             int ok = is_ds ? sony_parse_dualsense_ex(report, (int)read, is_bt, &st)
                            : sony_parse_ds4_ex(report, (int)read, is_bt, &st);
             if (!logged_first) {

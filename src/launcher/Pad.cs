@@ -135,7 +135,7 @@ namespace CoCHD
         static extern SafeFileHandle CreateFileA(string fileName, uint desiredAccess, uint shareMode, IntPtr securityAttributes, uint creationDisposition, uint flagsAndAttributes, IntPtr templateFile);
 
         [DllImport("kernel32.dll", SetLastError = true)]
-        static extern bool ReadFile(SafeFileHandle handle, byte[] buffer, uint bytesToRead, out uint bytesRead, ref NativeOverlapped overlapped);
+        static extern bool ReadFile(SafeFileHandle handle, IntPtr buffer, uint bytesToRead, out uint bytesRead, ref NativeOverlapped overlapped);
 
         [DllImport("kernel32.dll", SetLastError = true)]
         static extern bool GetOverlappedResult(SafeFileHandle handle, ref NativeOverlapped overlapped, out uint bytesTransferred, bool wait);
@@ -467,6 +467,9 @@ namespace CoCHD
         static void SonyReaderLoop()
         {
             var buf = new byte[1024];
+            IntPtr rawBuf = Marshal.AllocHGlobal(buf.Length);
+            try
+            {
             using (var ev = new ManualResetEvent(false))
             while (!_stop)
             {
@@ -495,7 +498,7 @@ namespace CoCHD
                         ev.Reset();
                         var ov = new NativeOverlapped { EventHandle = ev.SafeWaitHandle.DangerousGetHandle() };
                         uint read;
-                        bool okIo = ReadFile(handle, buf, readLen, out read, ref ov);
+                        bool okIo = ReadFile(handle, rawBuf, readLen, out read, ref ov);
                         if (!okIo)
                         {
                             int err = Marshal.GetLastWin32Error();
@@ -524,9 +527,11 @@ namespace CoCHD
                             break;
                         }
 
+                        int count = (int)Math.Min(read, (uint)buf.Length);
+                        Marshal.Copy(rawBuf, buf, 0, count);
                         PadButtons buttons;
                         float lx, ly;
-                        if (ParseSonyReport(buf, (int)read, isDs, isBt, out buttons, out lx, out ly))
+                        if (ParseSonyReport(buf, count, isDs, isBt, out buttons, out lx, out ly))
                         {
                             lastReportTick = Environment.TickCount;
                             lock (_lock)
@@ -548,6 +553,11 @@ namespace CoCHD
                     lock (_lock) { _sonyConnected = false; _sonyName = ""; _sonyButtons = PadButtons.None; _sonyLX = 0f; _sonyLY = 0f; }
                 }
                 Thread.Sleep(500);
+            }
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(rawBuf);
             }
         }
 

@@ -455,7 +455,7 @@ namespace CoCHD
             { "upd_download_failed", new[] { "Download fehlgeschlagen: {0}", "Download failed: {0}", "Error de descarga: {0}", "Échec du téléchargement : {0}", "ダウンロードに失敗しました: {0}", "Stahování selhalo: {0}" } },
             { "upd_downloading", new[] { "Wird heruntergeladen...", "Downloading...", "Descargando...", "Téléchargement...", "ダウンロード中...", "Stahování..." } },
             { "upd_install", new[] { "Installieren", "Install", "Instalar", "Installer", "インストール", "Instalovat" } },
-            { "upd_install_ask", new[] { "Update jetzt installieren?", "Install this update now?", "¿Instalar esta actualización ahora?", "Installer cette mise à jour ?", "今すぐ更新しますか？", "Nainstalovat aktualizaci nyní?" } },
+            { "upd_install_ask", new[] { "Version {0} ist verfügbar (installiert ist {1}).\n\nUpdate jetzt installieren?", "Version {0} is available (you have {1}).\n\nInstall this update now?", "La versión {0} está disponible (tienes la {1}).\n\n¿Instalar esta actualización ahora?", "La version {0} est disponible (vous avez la {1}).\n\nInstaller cette mise à jour ?", "バージョン {0} が公開されています（現在は {1}）。\n\n今すぐ更新しますか？", "Verze {0} je k dispozici (máte {1}).\n\nNainstalovat aktualizaci nyní?" } },
         };
 
         static int Index()

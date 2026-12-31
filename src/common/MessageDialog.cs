@@ -45,6 +45,14 @@ namespace CoCHD
             }
         }
 
+        /// <summary>Optional hook set by LauncherForm so modal popups respond to Xbox/PlayStation controllers.
+        /// Bits: 1=Prev (Left/Up), 2=Next (Right/Down), 4=Confirm (A/Cross), 8=Cancel (B/Circle).</summary>
+        public static Func<int> PollController;
+
+        readonly System.Collections.Generic.List<FluentButton> dialogButtons = new System.Collections.Generic.List<FluentButton>();
+        Timer padTimer;
+        int prevPadMask = -1;
+
         MessageDialog(string title, string text, Severity severity, string action, bool alone, string no = null)
         {
             message = text;
@@ -76,8 +84,8 @@ namespace CoCHD
             body.Size = new Size(textW + (y > shown ? SystemInformation.VerticalScrollBarWidth : 0), shown);
 
             var ok = AddButton(action ?? T.Get("btn_ok"), true, DialogResult.OK);
-            FluentButton cancel = action != null ? AddButton(T.Get("btn_cancel"), false, DialogResult.Cancel) : null;
             FluentButton other = no != null ? AddButton(no, false, DialogResult.No) : null;
+            FluentButton cancel = action != null ? AddButton(T.Get("btn_cancel"), false, DialogResult.Cancel) : null;
             int gap = Theme.S(8);
             int buttonsW = ok.Width + (other != null ? other.Width + gap : 0) + (cancel != null ? cancel.Width + gap : 0);
             if (buttonsW + pad * 2 > width)
@@ -90,12 +98,66 @@ namespace CoCHD
                 b.Location = new Point(right - b.Width, top);
                 right = b.Left - gap;
             }
+            foreach (var b in new[] { ok, other, cancel })
+            {
+                if (b != null) dialogButtons.Add(b);
+            }
             Controls.Add(icon);
             Controls.Add(body);
             ClientSize = new Size(width, top + ok.Height + pad);
             ok.AccessibleDescription = text;        // read out with the focused button, like a message box
             ActiveControl = ok;
-            Shown += (o, e) => Sound(severity).Play();
+            Shown += (o, e) =>
+            {
+                Sound(severity).Play();
+                if (PollController != null)
+                {
+                    prevPadMask = PollController();
+                    padTimer = new Timer { Interval = 33 };
+                    padTimer.Tick += OnPadTick;
+                    padTimer.Start();
+                }
+            };
+            FormClosed += (o, e) =>
+            {
+                if (padTimer != null) { padTimer.Stop(); padTimer.Dispose(); padTimer = null; }
+            };
+        }
+
+        void OnPadTick(object sender, EventArgs e)
+        {
+            if (PollController == null || !ContainsFocus || dialogButtons.Count == 0)
+                return;
+            int cur = PollController();
+            int pressed = (prevPadMask < 0) ? 0 : (cur & ~prevPadMask);
+            prevPadMask = cur;
+            if (pressed == 0)
+                return;
+
+            int idx = dialogButtons.IndexOf(ActiveControl as FluentButton);
+            if (idx < 0) idx = 0;
+            if ((pressed & 1) != 0 && dialogButtons.Count > 1)
+            {
+                Theme.FocusVisible = true;
+                idx = (idx - 1 + dialogButtons.Count) % dialogButtons.Count;
+                dialogButtons[idx].Focus();
+                Invalidate(true);
+            }
+            else if ((pressed & 2) != 0 && dialogButtons.Count > 1)
+            {
+                Theme.FocusVisible = true;
+                idx = (idx + 1) % dialogButtons.Count;
+                dialogButtons[idx].Focus();
+                Invalidate(true);
+            }
+            else if ((pressed & 4) != 0)
+            {
+                dialogButtons[idx].PerformClick();
+            }
+            else if ((pressed & 8) != 0)
+            {
+                DialogResult = DialogResult.Cancel;
+            }
         }
 
         static int AddText(Control body, string text, Font font, int y, int width)

@@ -229,7 +229,7 @@ static double di_stick_norm(SHORT raw, double dz, double curve)
 
 static BYTE *di_timers_obj;
 static BYTE *di_settings_getter;
-static BYTE *di_settings_obj;
+static BYTE *settings_obj;
 static BOOL di_frametime_fixed;
 
 static BYTE *di_singleton_from_getter(const BYTE *fn)
@@ -252,11 +252,11 @@ static BYTE *di_singleton_from_getter(const BYTE *fn)
 
 static BOOL game_inverts_mouse(void)
 {
-    if (!di_settings_obj && di_settings_getter)
-        di_settings_obj = di_singleton_from_getter(di_settings_getter);
-    return di_settings_obj &&
-           is_readable_range(di_settings_obj + 0x1C, sizeof(int)) &&
-           *(const int *)(di_settings_obj + 0x1C) == 1;
+    if (!settings_obj && di_settings_getter)
+        settings_obj = di_singleton_from_getter(di_settings_getter);
+    return settings_obj &&
+           is_readable_range(settings_obj + 0x1C, sizeof(int)) &&
+           *(const int *)(settings_obj + 0x1C) == 1;
 }
 
 static void patch_mouse_frametime(void)
@@ -273,7 +273,7 @@ static void patch_mouse_frametime(void)
         if (is_readable_range(q, 12) &&
             q[0] == 0x83 && q[1] == 0xEC && q[5] == 0x8B && q[6] == 0xF1 && q[7] == 0xE8) {
             di_settings_getter = rel_call_target(q + 7);
-            di_settings_obj = di_singleton_from_getter(di_settings_getter);
+            settings_obj = di_singleton_from_getter(di_settings_getter);
             break;
         }
     }
@@ -286,7 +286,7 @@ static void patch_mouse_frametime(void)
         }
     }
     logm("mouse frametime: %s (timers=%p, settings=%p)",
-         di_frametime_fixed ? "patched" : "unchanged", (void *)di_timers_obj, (void *)di_settings_obj);
+         di_frametime_fixed ? "patched" : "unchanged", (void *)di_timers_obj, (void *)settings_obj);
 }
 
 static BOOL di_is_menu_mode(void)

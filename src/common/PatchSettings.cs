@@ -142,7 +142,7 @@ namespace CoCHD
             try
             {
                 var opts = GameOptions.Load();
-                if (opts.IsValid)
+                if (opts.HasSettingsBlock)
                     s.MouseInvert = opts.InvertMouse;
             }
             catch (Exception) { }
@@ -266,7 +266,7 @@ namespace CoCHD
                 try
                 {
                     var opts = GameOptions.Load();
-                    if (opts.IsValid && opts.InvertMouse != MouseInvert)
+                    if (opts.HasSettingsBlock && opts.InvertMouse != MouseInvert)
                     {
                         opts.InvertMouse = MouseInvert;
                         opts.Save();

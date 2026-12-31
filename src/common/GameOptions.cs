@@ -89,16 +89,28 @@ namespace CoCHD
             return map;
         }
 
+        const int BlockStart = 0x24;
+        const int BlockEnd = 0x59;
+        const byte BlockMarker = 0x2A;
         const int InvertAt = 0x35;
 
         public bool IsValid { get { return _records.Count > 0; } }
 
+        public bool HasSettingsBlock
+        {
+            get
+            {
+                return IsValid && Raw != null && Raw.Length > BlockEnd &&
+                       Raw[BlockStart] == BlockMarker && Raw[BlockEnd] == BlockMarker;
+            }
+        }
+
         public bool InvertMouse
         {
-            get { return Raw != null && Raw.Length >= InvertAt + 4 && BitConverter.ToInt32(Raw, InvertAt) == 1; }
+            get { return HasSettingsBlock && BitConverter.ToInt32(Raw, InvertAt) == 1; }
             set
             {
-                if (Raw != null && Raw.Length >= InvertAt + 4)
+                if (HasSettingsBlock)
                     BitConverter.GetBytes(value ? 1 : 0).CopyTo(Raw, InvertAt);
             }
         }

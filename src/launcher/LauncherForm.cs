@@ -749,6 +749,9 @@ namespace CoCHD
             s.Controls.Add(MakeToggleCard("\uE767", "Headphone mix", "Optimizes stereo spatial balance for headphones.", _settings.Headphones, v => _settings.Headphones = v));
             s.Controls.Add(MakeToggleCard("\uE995", "Surround sound", "Enables multi-channel audio output when available.", _settings.Surround, v => _settings.Surround = v));
             s.Controls.Add(MakeToggleCard(Theme.GlyphCaptions, "Czech dub support", "Uses Czech voice-over packs when installed.", _settings.CzechDub, v => _settings.CzechDub = v));
+            bool czInstalled = !string.IsNullOrEmpty(_gameDir) && CzechDub.Available(_gameDir);
+            s.Controls.Add(MakeInfoCard(Theme.GlyphInfo, czInstalled ? "Czech dub pack installed" : "Czech dub pack not found",
+                czInstalled ? "Ready to use when Czech dub support is enabled." : "Optional community voice pack. Place imported files in Engine\\scripts or mods."));
             return p;
         }
 
@@ -837,8 +840,11 @@ namespace CoCHD
             FlowLayoutPanel s;
             var p = NewPageShell("About", out s);
             s.Controls.Add(MakeInfoCard(Theme.GlyphInfo, "Dark Corners of the Earth Launcher " + Version.Text, "Standalone clean-room MIT build. No game files are included. Supply your own legal copy of the game."));
+            s.Controls.Add(MakeToggleCard(Theme.GlyphRefresh, "Check for updates", "Checks GitHub Releases for newer versions on startup.", _settings.CheckUpdates, v => _settings.CheckUpdates = v));
             s.Controls.Add(MakeToggleCard(Theme.GlyphWarning, "Crash report", "Saves diagnostic info if the game exits unexpectedly.", _settings.CrashReport, v => _settings.CrashReport = v));
+            s.Controls.Add(MakeToggleCard(Theme.GlyphWarning, "Crash dump", "Writes a minidump file if the game crashes.", _settings.CrashDump, v => _settings.CrashDump = v));
             s.Controls.Add(MakeToggleCard(Theme.GlyphDocument, "Debug log", "Writes detailed hook startup logs to Engine\\scripts.", _settings.Log, v => _settings.Log = v));
+            s.Controls.Add(MakeToggleCard("\uE767", "Audio trace", "Logs audio device and mix initialization details.", _settings.AudioTrace, v => _settings.AudioTrace = v));
             return p;
         }
 

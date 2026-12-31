@@ -128,7 +128,13 @@ namespace CoCHD
             using (var scene = new LinearGradientBrush(ClientRectangle, Color.FromArgb(150, 158, 150), Color.FromArgb(46, 58, 60), 70f))
                 g.FillRectangle(scene, ClientRectangle);
             if (!on)
+            {
+                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+                using (var center = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                using (var ink = new SolidBrush(Color.FromArgb(190, Color.White)))
+                    g.DrawString("Subtitles are off", Theme.Body, ink, ClientRectangle, center);
                 return;
+            }
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
             using (var font = new Font(Theme.Body.FontFamily, Theme.S(TextSize) * size / 100f, GraphicsUnit.Pixel))
             using (var center = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })

@@ -215,7 +215,7 @@ static void sony_touch_update(const SonyPadState *st)
         if (sony_touch_prev_active && sony_touch_prev_id == st->touch_id) {
             int dx = st->touch_x - sony_touch_prev_x;
             int dy = st->touch_y - sony_touch_prev_y;
-            if (dx > -400 && dx < 400 && dy > -400 && dy < 400) {
+            if (dx >= -400 && dx <= 400 && dy >= -400 && dy <= 400) {
                 sony_touch_dx += dx;
                 sony_touch_dy += dy;
             }

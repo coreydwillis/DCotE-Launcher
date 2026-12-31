@@ -413,12 +413,24 @@ static void di_apply_mouse_and_pad(LONG *lx, LONG *ly, BYTE *buttons, int max_bu
     }
 
     if (cfg.mouse_mode != 0) {
-        double mult = (cfg.mouse_sens > 0.0) ? cfg.mouse_sens : 1.0;
+        double mult_x = (cfg.mouse_sens > 0.0) ? cfg.mouse_sens : 1.0;
+        if (cfg.mouse_scale > 0.0) {
+            mult_x = cfg.mouse_scale;
+        } else if (cfg.mouse_cm360 > 0.0 && cfg.mouse_dpi > 0.0) {
+            /* Match a target cm/360 at the configured DPI (baseline ~20 cm at 800 DPI = 1.0x). */
+            double counts_360 = (cfg.mouse_cm360 / 2.54) * cfg.mouse_dpi;
+            if (counts_360 > 1.0)
+                mult_x = 6300.0 / counts_360;
+        }
         if (cfg.frame_independent && !di_frametime_fixed)
-            mult *= di_frame_scale(dt, had_prev_dt);
-        if (mult != 1.0) {
-            double sx = (double)(*lx) * mult;
-            double sy = (double)(*ly) * mult;
+            mult_x *= di_frame_scale(dt, had_prev_dt);
+        double y_ratio = (cfg.mouse_y_ratio > 0.0) ? cfg.mouse_y_ratio : 1.0;
+        double mult_y = mult_x * y_ratio;
+        if (cfg.mouse_invert && !di_is_menu_mode())
+            mult_y = -mult_y;
+        if (mult_x != 1.0 || mult_y != 1.0) {
+            double sx = (double)(*lx) * mult_x;
+            double sy = (double)(*ly) * mult_y;
             *lx = (LONG)(sx >= 0.0 ? sx + 0.5 : sx - 0.5);
             *ly = (LONG)(sy >= 0.0 ? sy + 0.5 : sy - 0.5);
         }
@@ -439,7 +451,8 @@ static void di_apply_mouse_and_pad(LONG *lx, LONG *ly, BYTE *buttons, int max_bu
         double sry = di_stick_norm(di_pad_state.Gamepad.sThumbRY, dz, cfg.curve);
         double sx = fabs(slx) > fabs(srx) ? slx : srx;
         double sy = fabs(sly) > fabs(sry) ? sly : sry;
-        double speed = (ui_backbuffer_h > 0 ? (double)ui_backbuffer_h : 1080.0) * 0.9;
+        double cspd = (cfg.pad_cursor_speed > 0.0) ? cfg.pad_cursor_speed : 1.0;
+        double speed = (ui_backbuffer_h > 0 ? (double)ui_backbuffer_h : 1080.0) * 0.9 * cspd;
         di_rem_x += sx * speed * dt;
         di_rem_y -= sy * speed * dt;
         LONG dx = (LONG)di_rem_x;
@@ -613,9 +626,27 @@ static void di_apply_pad_keys(BYTE *keys)
         di_press_binding(di_weapon_pulse_tid, keys, NULL, 0);
 }
 
+typedef HRESULT (STDMETHODCALLTYPE *DI8_Acquire_t)(void *);
+static DI8_Acquire_t real_di_acquire;
+static DI8_Acquire_t real_di_alt_acquire;
+static void *di_alt_acquire_vtable;
 static DI8_GetDeviceState_t real_di_get_device_state;
 static DI8_GetDeviceState_t real_di_alt_get_device_state;
 static void *di_alt_vtable;
+
+static HRESULT STDMETHODCALLTYPE Hook_DIAcquire(void *dev)
+{
+    DI8_Acquire_t fn = real_di_acquire;
+    if (dev && di_alt_acquire_vtable && *(void **)dev == di_alt_acquire_vtable && real_di_alt_acquire)
+        fn = real_di_alt_acquire;
+    HRESULT hr = fn ? fn(dev) : E_FAIL;
+    static int logged;
+    if (FAILED(hr) && logged < 20) {
+        logged++;
+        logm("dinput8: Acquire -> 0x%08lX", (unsigned long)hr);
+    }
+    return hr;
+}
 
 static HRESULT STDMETHODCALLTYPE Hook_DIGetDeviceState(void *dev, DWORD size, void *data)
 {
@@ -644,6 +675,15 @@ static HRESULT STDMETHODCALLTYPE Hook_DICreateDevice(void *di, REFGUID guid, voi
         if (memcmp(guid, &COCHD_GUID_SysMouse, sizeof(GUID)) == 0 ||
             memcmp(guid, &COCHD_GUID_SysKeyboard, sizeof(GUID)) == 0) {
             void **vt = *(void ***)(*out_dev);
+            if (vt && vt[7] != (void *)Hook_DIAcquire) {
+                DI8_Acquire_t orig_acq = (DI8_Acquire_t)patch_vtable(*out_dev, 7, Hook_DIAcquire);
+                if (!real_di_acquire) {
+                    real_di_acquire = orig_acq;
+                } else if (orig_acq && orig_acq != real_di_acquire) {
+                    di_alt_acquire_vtable = (void *)vt;
+                    real_di_alt_acquire = orig_acq;
+                }
+            }
             if (vt && vt[9] != (void *)Hook_DIGetDeviceState) {
                 DI8_GetDeviceState_t orig = (DI8_GetDeviceState_t)patch_vtable(*out_dev, 9, Hook_DIGetDeviceState);
                 if (!real_di_get_device_state) {
@@ -652,7 +692,7 @@ static HRESULT STDMETHODCALLTYPE Hook_DICreateDevice(void *di, REFGUID guid, voi
                     di_alt_vtable = (void *)vt;
                     real_di_alt_get_device_state = orig;
                 }
-                logm("dinput8: hooked IDirectInputDevice8::GetDeviceState (mode=%d, fi=%d, sens=%.2f, pad=%d, lean=%d)",
+                logm("dinput8: hooked IDirectInputDevice8::Acquire + GetDeviceState (mode=%d, fi=%d, sens=%.2f, pad=%d, lean=%d)",
                      cfg.mouse_mode, cfg.frame_independent, cfg.mouse_sens, cfg.pad, cfg.pad_analog_lean);
             }
         }

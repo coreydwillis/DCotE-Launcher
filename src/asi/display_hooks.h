@@ -749,6 +749,47 @@ static BOOL same_present_params(const D3DPRESENT_PARAMETERS *a, const D3DPRESENT
            a->PresentationInterval == b->PresentationInterval;
 }
 
+static BOOL refresh_changed;
+static char refresh_device_name[32];
+
+static void restore_display_refresh(void)
+{
+    if (refresh_changed) {
+        ChangeDisplaySettingsExA(refresh_device_name[0] ? refresh_device_name : NULL, NULL, NULL, 0, NULL);
+        refresh_changed = FALSE;
+    }
+}
+
+static void set_display_refresh(HWND hwnd)
+{
+    if (cfg.refresh_rate <= 0 || refresh_changed)
+        return;
+    MONITORINFOEXA mi;
+    memset(&mi, 0, sizeof(mi));
+    mi.cbSize = sizeof(mi);
+    HMONITOR mon = MonitorFromWindow(hwnd ? hwnd : GetDesktopWindow(), MONITOR_DEFAULTTOPRIMARY);
+    if (!GetMonitorInfoA(mon, (MONITORINFO *)&mi))
+        return;
+    DEVMODEA cur;
+    memset(&cur, 0, sizeof(cur));
+    cur.dmSize = sizeof(cur);
+    if (!EnumDisplaySettingsA(mi.szDevice, ENUM_CURRENT_SETTINGS, &cur))
+        return;
+    if ((int)cur.dmDisplayFrequency == cfg.refresh_rate)
+        return;
+    DEVMODEA req = cur;
+    req.dmDisplayFrequency = (DWORD)cfg.refresh_rate;
+    req.dmFields = DM_PELSWIDTH | DM_PELSHEIGHT | DM_BITSPERPEL | DM_DISPLAYFREQUENCY;
+    if (ChangeDisplaySettingsExA(mi.szDevice, &req, NULL, CDS_FULLSCREEN, NULL) == DISP_CHANGE_SUCCESSFUL) {
+        lstrcpynA(refresh_device_name, mi.szDevice, sizeof(refresh_device_name));
+        refresh_changed = TRUE;
+        atexit(restore_display_refresh);
+        logm("d3d9: set_display_refresh -> %d Hz on %s", cfg.refresh_rate, mi.szDevice);
+    } else {
+        logm("d3d9: set_display_refresh(%d Hz) unsupported on %s", cfg.refresh_rate, mi.szDevice);
+    }
+}
+
 static void apply_present_params(D3DPRESENT_PARAMETERS *pp, HWND hwnd)
 {
     if (!pp)
@@ -757,6 +798,7 @@ static void apply_present_params(D3DPRESENT_PARAMETERS *pp, HWND hwnd)
         game_hwnd = hwnd;
     else if (pp->hDeviceWindow)
         game_hwnd = pp->hDeviceWindow;
+    set_display_refresh(game_hwnd);
     /* CoCMainWin32.exe resets without releasing D3DPOOL_DEFAULT resources, so
      * exclusive fullscreen crashes on Alt+Tab. Always run windowed D3D9. */
     pp->Windowed = TRUE;
@@ -821,10 +863,13 @@ static HRESULT STDMETHODCALLTYPE Hook_DevicePresent(
     if (fg)
         GetWindowThreadProcessId(fg, &fg_pid);
     BOOL focused = (fg_pid == GetCurrentProcessId());
+    if (focused)
+        debug_reload_tick();
     if (cfg.pad && cfg.pad_rumble)
         rumble_frame(focused);
     corona_frame++;
-    apply_windowed_gamma(dev);
+    if (!cfg.post_effects_off)
+        apply_windowed_gamma(dev);
     draw_mp_notice_overlay(dev);
     pace_frame();
     HRESULT hr = real_device_present ? real_device_present(dev, src, dst, override_wnd, dirty) : D3DERR_INVALIDCALL;

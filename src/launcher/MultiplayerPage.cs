@@ -78,9 +78,9 @@ namespace CoCHD
         bool _syncingMpServer;
         FluentButton _btnMpTabJoin, _btnMpTabHost;
         TextField tbMpName, tbMpAddress, tbMpRoomName, tbMpServer, tbMpHostServer;
-        FluentCombo cbMpMode, cbMpMap, cbMpDifficulty, cbMpWho, cbMpWeaponSet, cbMpScoreLimit, cbMpTimeLimit, cbMpLives;
+        FluentCombo cbMpMode, cbMpMap, cbMpDifficulty, cbMpCoopSlot, cbMpWho, cbMpWeaponSet, cbMpScoreLimit, cbMpTimeLimit, cbMpLives;
         ToggleSwitch chkMpAllowMods, chkMpFriendlyFire, chkMpCoopEnemies;
-        Control _mpHostServerCard, _mpScoreCard, _mpTimeCard, _mpLivesCard, _mpFriendlyCard, _mpEnemiesCard;
+        Control _mpCoopSlotCard, _mpHostServerCard, _mpScoreCard, _mpTimeCard, _mpLivesCard, _mpFriendlyCard, _mpEnemiesCard;
         FluentButton _btnMpHost, _btnMpJoin, _btnMpResetHost, _btnMpCatchup;
         InkLabel _lblMpLobbyDesc, _lblMpWhoDesc;
         DataGridView lobbyGrid, lanGrid;
@@ -527,6 +527,8 @@ namespace CoCHD
             string whoId = cbMpWho != null ? Value(cbMpWho) : "anyone";
             if (_lblMpWhoDesc != null && !_lblMpWhoDesc.IsDisposed)
                 _lblMpWhoDesc.Text = WhoHelpText(whoId);
+            if (_mpCoopSlotCard != null)
+                _mpCoopSlotCard.Visible = _mpIsHost && modeId == "coop";
             if (_mpHostServerCard != null)
                 _mpHostServerCard.Visible = _mpIsHost && whoId != "network";
             if (_mpScoreCard != null)
@@ -727,6 +729,48 @@ namespace CoCHD
             finally { _syncingMpServer = false; }
         }
 
+        static string[] LoadCoopSaveSlotLabels(string engineDir)
+        {
+            var labels = new[] { "New (unsaved)", "Slot 1 (empty)", "Slot 2 (empty)", "Slot 3 (empty)" };
+            if (string.IsNullOrEmpty(engineDir))
+                return labels;
+            for (int slot = 1; slot <= 3; slot++)
+            {
+                string path = Path.Combine(engineDir, "coop-slot" + slot.ToString(CultureInfo.InvariantCulture) + ".save");
+                if (!File.Exists(path))
+                    continue;
+                try
+                {
+                    string[] lines = File.ReadAllLines(path);
+                    if (lines.Length == 0 || lines[0].Trim() != "DCOTECOOPSAVE1")
+                    {
+                        labels[slot] = "Slot " + slot.ToString(CultureInfo.InvariantCulture) + " (unreadable)";
+                        continue;
+                    }
+                    string lvl = "";
+                    long ts = 0;
+                    for (int i = 1; i < lines.Length; i++)
+                    {
+                        string ln = lines[i];
+                        if (ln.StartsWith("level=", StringComparison.Ordinal))
+                            lvl = ln.Substring(6).Trim();
+                        else if (ln.StartsWith("saved_at=", StringComparison.Ordinal))
+                            long.TryParse(ln.Substring(9).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out ts);
+                    }
+                    string when = ts > 0 ? new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(ts).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "";
+                    if (lvl.Length > 0 && when.Length > 0)
+                        labels[slot] = "Slot " + slot.ToString(CultureInfo.InvariantCulture) + " (" + lvl + ", " + when + ")";
+                    else if (lvl.Length > 0)
+                        labels[slot] = "Slot " + slot.ToString(CultureInfo.InvariantCulture) + " (" + lvl + ")";
+                    else
+                        labels[slot] = "Slot " + slot.ToString(CultureInfo.InvariantCulture) + " (saved)";
+                }
+                catch (IOException) { labels[slot] = "Slot " + slot.ToString(CultureInfo.InvariantCulture) + " (unreadable)"; }
+                catch (UnauthorizedAccessException) { labels[slot] = "Slot " + slot.ToString(CultureInfo.InvariantCulture) + " (unreadable)"; }
+            }
+            return labels;
+        }
+
         static string InitialWhoCanJoin(Dictionary<string, string> prefs)
         {
             string value;
@@ -746,6 +790,7 @@ namespace CoCHD
             Select(cbMpMode, "coop");
             Select(cbMpMap, "01_HOUSE");
             Select(cbMpDifficulty, "2");
+            Select(cbMpCoopSlot, "0");
             Select(cbMpWho, "anyone");
             tbMpRoomName.Box.Text = "";
             tbMpHostServer.Box.Text = PsyNetServer;
@@ -892,6 +937,12 @@ namespace CoCHD
             cbMpDifficulty.Width = Theme.S(220);
             Select(cbMpDifficulty, prefs.TryGetValue("difficulty", out value) && value.Length == 1 && value[0] >= '1' && value[0] <= '4' ? value : "2");
             MpCard(ref iy, Theme.GlyphGame, "Difficulty", "Everyone plays at this difficulty.", cbMpDifficulty, _mpHostItems);
+
+            var slotLabels = LoadCoopSaveSlotLabels(string.IsNullOrEmpty(dir) ? null : Path.Combine(dir, "Engine"));
+            cbMpCoopSlot = Options("0", slotLabels[0], "1", slotLabels[1], "2", slotLabels[2], "3", slotLabels[3]);
+            cbMpCoopSlot.Width = Theme.S(260);
+            Select(cbMpCoopSlot, prefs.TryGetValue("coop_slot", out value) && value.Length == 1 && value[0] >= '1' && value[0] <= '3' ? value : "0");
+            _mpCoopSlotCard = MpCard(ref iy, Theme.GlyphFolder, "Co-op Save Slot", "Optional shared world slot (1 to 3) saved by the host.", cbMpCoopSlot, _mpHostItems);
 
             MpSubHead(ref iy, "Room", _mpHostItems);
             var whoPairs = new string[MpWhoIds.Length * 2];
@@ -1455,6 +1506,7 @@ namespace CoCHD
                 prefsText.Append("mode=").Append(modeId).Append("\r\n");
                 prefsText.Append("level=").Append(mapId).Append("\r\n");
                 prefsText.Append("difficulty=").Append(Value(cbMpDifficulty)).Append("\r\n");
+                prefsText.Append("coop_slot=").Append(Value(cbMpCoopSlot)).Append("\r\n");
                 prefsText.Append("who_can_join=").Append(whoId).Append("\r\n");
                 prefsText.Append("online=").Append(isOnline ? "1" : "0").Append("\r\n");
                 prefsText.Append("listed=").Append(isListed ? "1" : "0").Append("\r\n");
@@ -1541,6 +1593,9 @@ namespace CoCHD
                 session.Append("allow_mods=").Append(allowMods ? '1' : '0').Append('\n');
                 session.Append("friendly_fire=").Append(chkMpFriendlyFire.Checked ? '1' : '0').Append('\n');
                 session.Append("coop_enemies=").Append(chkMpCoopEnemies.Checked ? '1' : '0').Append('\n');
+                string coopSlot = Value(cbMpCoopSlot);
+                if (modeId == "coop" && coopSlot.Length == 1 && coopSlot[0] >= '1' && coopSlot[0] <= '3')
+                    session.Append("coop_slot=").Append(coopSlot).Append('\n');
                 if (weaponSet != "default")
                     session.Append("weapon_set=").Append(weaponSet).Append('\n');
                 if (MpScoreLimitModes.Contains(modeId) && scoreLimit > 0)

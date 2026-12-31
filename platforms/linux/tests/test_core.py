@@ -1019,6 +1019,27 @@ class PsyNetTests(unittest.TestCase):
             self.assertEqual(rooms, [])
             self.assertIn(expected, problem)
 
+    def test_coop_save_slots(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            folder = Path(td)
+            (folder / "coop-slot1.save").write_text(
+                "DCOTECOOPSAVE1\nslot=1\nsaved_at=1767225600\nlevel=04_JAIL_BREAK\n", encoding="utf-8"
+            )
+            (folder / "coop-slot3.save").write_text("CORRUPT\n", encoding="utf-8")
+            labels = tools.coop_save_slot_labels(folder)
+            self.assertEqual(labels[0], "New (unsaved)")
+            self.assertEqual(labels[1], "Slot 1 (04_JAIL_BREAK, 2026-01-01)")
+            self.assertEqual(labels[2], "Slot 2 (empty)")
+            self.assertEqual(labels[3], "Slot 3 (unreadable)")
+
+        coop_sess = tools.multiplayer_session("host", "Corey", mode="coop", coop_slot=2)
+        self.assertIn("coop_slot=2\n", coop_sess)
+        dm_sess = tools.multiplayer_session("host", "Corey", mode="deathmatch", coop_slot=2)
+        self.assertNotIn("coop_slot=", dm_sess)
+        join_sess = tools.multiplayer_session("join", "Alex", address="127.0.0.1", mode="coop", coop_slot=2)
+        self.assertNotIn("coop_slot=", join_sess)
+
 
 class LanDiscoveryTests(unittest.TestCase):
     """DCOTELAN1 beacons and live LAN discovery listener (#37)."""

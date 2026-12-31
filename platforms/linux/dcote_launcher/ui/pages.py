@@ -576,6 +576,11 @@ def _multiplayer(page: Page):
     saved_diff = prefs.get("difficulty", "2")
     difficulty.set_selected(int(saved_diff) - 1 if saved_diff in ("1", "2", "3", "4") else 1)
 
+    save_folder = win.settings.game_folder / "Engine" if getattr(win.settings, "game_folder", None) else None
+    coop_slot = combo("Co-op Save Slot", "Optional shared world slot (1 to 3) saved by the host.", tools.coop_save_slot_labels(save_folder))
+    saved_slot = prefs.get("coop_slot", "0")
+    coop_slot.set_selected(int(saved_slot) if saved_slot in ("1", "2", "3") else 0)
+
     who = combo("Who Can Join", "", [w[1] for w in who_choices])
     select_value(who, who_ids, initial_who())
     room_name = Adw.EntryRow(title="Room Name")
@@ -646,6 +651,7 @@ def _multiplayer(page: Page):
             score_limit=score_choices[score_limit.get_selected()][0],
             time_limit=time_choices[time_limit.get_selected()][0],
             lives=lives_choices[lives.get_selected()][0],
+            coop_slot=coop_slot.get_selected(),
         )
 
     def sync_host_rules(*_args):
@@ -653,6 +659,7 @@ def _multiplayer(page: Page):
         choice = current_who()
         who.set_subtitle(who_help[choice])
         host_server.set_visible(choice != "network")
+        coop_slot.set_visible(m_id == "coop")
         score_limit.set_visible(m_id in tools.SCORE_LIMIT_MODES)
         time_limit.set_visible(m_id not in ("coop", "last_stand"))
         lives.set_visible(m_id == "elimination")
@@ -675,6 +682,7 @@ def _multiplayer(page: Page):
                 mode.set_selected(0)
                 mp_map.set_selected(0)
                 difficulty.set_selected(1)
+                coop_slot.set_selected(0)
                 who.set_selected(0)
                 room_name.set_text("")
                 server.set_text(tools.PSYNET_SERVER)
@@ -826,7 +834,7 @@ def _multiplayer(page: Page):
         action("Start Hosting", "Starts the game and opens your room.", host),
         action("Reset Hosting", "Restores hosting options on this tab back to defaults.", reset_host_btn),
     )
-    host_game_group = group("Game", "", mode, mp_map, difficulty)
+    host_game_group = group("Game", "", mode, mp_map, difficulty, coop_slot)
     host_room_group = group("Room", "", who, room_name, host_server)
     host_rules_group = group("Match Rules", "", weapon_set, score_limit, time_limit, lives, allow_mods, friendly_fire, coop_enemies)
 

@@ -2094,7 +2094,7 @@ namespace CoCHD
                 if (_pageKeys[i] == "controller" && _pages[i].Controls.Count > 0 && _pages[i].Controls[0] is Panel)
                 {
                     var scroll = (Panel)_pages[i].Controls[0];
-                    scroll.AutoScrollPosition = new Point(0, Theme.S(480));
+                    scroll.AutoScrollPosition = new Point(0, Theme.S(820));
                     Application.DoEvents();
                     using (var bmp = new Bitmap(Width, Height))
                     {

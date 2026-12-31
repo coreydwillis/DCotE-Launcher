@@ -1476,56 +1476,7 @@ namespace CoCHD
                 catch (Exception) { }
             }));
 
-            var layoutCard = new CardPanel
-            {
-                Width = Theme.S(700),
-                Height = Theme.S(212),
-                Margin = new Padding(0, 0, 0, Theme.S(10)),
-            };
-            layoutCard.Controls.Add(new Label
-            {
-                Text = Theme.GlyphGamepad,
-                Font = Theme.Icon16,
-                ForeColor = Theme.Accent,
-                BackColor = Color.Transparent,
-                Left = Theme.S(16),
-                Top = Theme.S(16),
-                Width = Theme.S(28),
-                Height = Theme.S(28),
-                TextAlign = ContentAlignment.MiddleCenter,
-            });
-            layoutCard.Controls.Add(new Label
-            {
-                Text = "Controller button layout",
-                Font = Theme.Subtitle,
-                ForeColor = Theme.Text,
-                BackColor = Color.Transparent,
-                Left = Theme.S(54),
-                Top = Theme.S(16),
-                Width = Theme.S(620),
-                Height = Theme.S(24),
-            });
-            layoutCard.Controls.Add(new Label
-            {
-                Text =
-                    "Left Stick: Move / Walk (360-degree analog)     Right Stick: Look / Aim\r\n" +
-                    "LT / L2: Aim / Iron Sights                      RT / R2: Fire / Attack\r\n" +
-                    "A / Cross: Action / Interact                    B / Circle: Crouch\r\n" +
-                    "X / Square: Reload                              Y / Triangle: Jump\r\n" +
-                    "LB / L1: Quick Heal                             RB / R1: Cycle Weapons\r\n" +
-                    "L3: Toggle Analog Lean / Sneak                  R3: Sneak\r\n" +
-                    "D-Pad Left / Right: Lean   Up: Skip Cutscene    Down: Holster / Draw\r\n" +
-                    "View / Share: Inventory   Menu / Options: Pause  PS Touchpad: Mouse Cursor\r\n" +
-                    "Menus: D-Pad or Stick navigates, A / Cross confirms, B / Circle goes back.",
-                Font = Theme.Caption,
-                ForeColor = Theme.TextSecondary,
-                BackColor = Color.Transparent,
-                Left = Theme.S(54),
-                Top = Theme.S(46),
-                Width = Theme.S(630),
-                Height = Theme.S(154),
-            });
-            s.Controls.Add(layoutCard);
+            s.Controls.Add(new ControllerDiagramCard(_padIsPlayStation));
 
             s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Reset Controller defaults", "Restores Controller settings on this page back to defaults.", "Reset", () => ResetPageDefaults("Controller", () =>
             {

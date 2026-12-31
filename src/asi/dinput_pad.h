@@ -495,7 +495,7 @@ static void di_apply_mouse_and_pad(LONG *lx, LONG *ly, BYTE *buttons, int max_bu
         if ((cfg.pad_invert_y != 0) != (game_inverts_mouse() != 0))
             ry = -ry;
 
-        double rate = 520.0 * (cfg.pad_look_speed > 0.0 ? cfg.pad_look_speed : 1.0);
+        double rate = 850.0 * (cfg.pad_look_speed > 0.0 ? cfg.pad_look_speed : 1.0);
         di_rem_x += rx * rate * dt;
         di_rem_y -= ry * rate * dt;
         LONG dx = (LONG)di_rem_x;
@@ -785,8 +785,6 @@ static void di_apply_pad_keys(BYTE *keys)
                 pad_dir_on = 1;
             } else {
                 pad_dir_on = 0;
-                if (mag < 0.62)
-                    di_press_binding(DI_T_SNEAK, keys, NULL, 0);
             }
         } else {
             pad_dir_on = 0;

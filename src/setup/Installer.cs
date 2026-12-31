@@ -115,6 +115,12 @@ namespace CoCHD
                 if (progress != null) progress("Created Start menu entries");
             }
 
+            try
+            {
+                PatchSettings.Load(root).Save(root);
+            }
+            catch (Exception) { }
+
             WriteUninstallEntry(root);
         }
 
@@ -142,7 +148,8 @@ namespace CoCHD
             }
             try
             {
-                string backupGog = Path.Combine(root, Game.BackupDir, Game.GogLauncherExe);
+                string backupDir = Path.Combine(root, Game.BackupDir);
+                string backupGog = Path.Combine(backupDir, Game.GogLauncherExe);
                 string origGog = Path.Combine(root, Game.GogLauncherExe);
                 if (File.Exists(backupGog))
                 {
@@ -150,6 +157,8 @@ namespace CoCHD
                     if (progress != null) progress("Restored original " + Game.GogLauncherExe);
                 }
                 PatchSettings.SyncIntroVideos(root, 0);
+                if (Directory.Exists(backupDir))
+                    Directory.Delete(backupDir, true);
             }
             catch (Exception) { }
             try

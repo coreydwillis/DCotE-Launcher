@@ -238,7 +238,8 @@ namespace CoCHD
                     key.SetValue("ScreenWidth", w, RegistryValueKind.DWord);
                     key.SetValue("ScreenHeight", h, RegistryValueKind.DWord);
                     key.SetValue("RefreshRate", 60, RegistryValueKind.DWord);
-                    key.SetValue("MultisampleMode", 0, RegistryValueKind.DWord);
+                    if (key.GetValue("MultisampleMode") == null)
+                        key.SetValue("MultisampleMode", 4, RegistryValueKind.DWord);
                     key.SetValue("Executable", "CoCMainWin32.exe", RegistryValueKind.String);
                     if (key.GetValue("Adapter") == null)
                         key.SetValue("Adapter", 0, RegistryValueKind.DWord);

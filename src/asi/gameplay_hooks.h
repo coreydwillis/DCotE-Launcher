@@ -361,7 +361,7 @@ static void patch_legal_skip(void)
             char padded[sizeof(needle) - 1];
             memset(padded, ' ', nlen);
             memcpy(padded, repl, sizeof(repl) - 1);
-            write_code((DWORD)(uintptr_t)(base + i), padded, nlen);
+            write_code((void *)(base + i), padded, nlen);
             logm("legal_skip: made legal.xmv skippable");
             return;
         }

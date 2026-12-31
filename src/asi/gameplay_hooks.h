@@ -109,6 +109,8 @@ static void patch_default_keys(void)
         if (size < BIND_RECORD * BIND_MIN_KNOWN)
             continue;
         BYTE *start = base + sec->VirtualAddress;
+        if (!is_readable_range(start, size))
+            continue;
         DWORD end = 0;
         DWORD off = find_key_table(start, size, known_action_ids,
                                    (int)(sizeof(known_action_ids) / sizeof(known_action_ids[0])), &end);

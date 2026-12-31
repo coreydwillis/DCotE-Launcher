@@ -251,25 +251,33 @@ static void target_resolution(HWND hwnd, UINT *out_w, UINT *out_h)
     if (out_h) *out_h = h;
 }
 
+static HWND game_hwnd;
+
 static void apply_present_params(D3DPRESENT_PARAMETERS *pp, HWND hwnd)
 {
     if (!pp)
         return;
+    if (hwnd)
+        game_hwnd = hwnd;
+    else if (pp->hDeviceWindow)
+        game_hwnd = pp->hDeviceWindow;
     /* CoCMainWin32.exe resets without releasing D3DPOOL_DEFAULT resources, so
      * exclusive fullscreen crashes on Alt+Tab. Always run windowed D3D9. */
     pp->Windowed = TRUE;
     pp->FullScreen_RefreshRateInHz = 0;
+    pp->MultiSampleType = D3DMULTISAMPLE_NONE;
+    pp->MultiSampleQuality = 0;
     pp->PresentationInterval = cfg.vsync ? D3DPRESENT_INTERVAL_ONE : D3DPRESENT_INTERVAL_IMMEDIATE;
     UINT w = 0, h = 0;
-    target_resolution(hwnd, &w, &h);
+    target_resolution(game_hwnd, &w, &h);
     if (w > 0 && h > 0) {
         pp->BackBufferWidth = w;
         pp->BackBufferHeight = h;
     }
     if (pp->BackBufferWidth > 0) ui_backbuffer_w = pp->BackBufferWidth;
     if (pp->BackBufferHeight > 0) ui_backbuffer_h = pp->BackBufferHeight;
-    if ((cfg.mode == 0 || cfg.mode == 1) && hwnd)
-        apply_borderless_window(hwnd);
+    if ((cfg.mode == 0 || cfg.mode == 1) && game_hwnd)
+        apply_borderless_window(game_hwnd);
     logm("d3d9: apply_present_params -> %ux%u windowed=%d interval=0x%X mode=%d",
          pp->BackBufferWidth, pp->BackBufferHeight, pp->Windowed, pp->PresentationInterval, cfg.mode);
 }
@@ -279,6 +287,7 @@ typedef HRESULT (STDMETHODCALLTYPE *Present_t)(
 static Present_t real_device_present;
 static LARGE_INTEGER qpc_freq;
 static LARGE_INTEGER qpc_next_frame;
+static BOOL borderless_verified;
 
 static void pace_frame(void)
 {
@@ -307,6 +316,10 @@ static void pace_frame(void)
 static HRESULT STDMETHODCALLTYPE Hook_DevicePresent(
     IDirect3DDevice9 *dev, const RECT *src, const RECT *dst, HWND override_wnd, const RGNDATA *dirty)
 {
+    if (!borderless_verified && game_hwnd && (cfg.mode == 0 || cfg.mode == 1)) {
+        borderless_verified = TRUE;
+        apply_borderless_window(game_hwnd);
+    }
     HWND fg = GetForegroundWindow();
     DWORD fg_pid = 0;
     if (fg)
@@ -320,7 +333,16 @@ static HRESULT STDMETHODCALLTYPE Hook_DevicePresent(
 
 static HRESULT STDMETHODCALLTYPE Hook_DeviceReset(IDirect3DDevice9 *dev, D3DPRESENT_PARAMETERS *pp)
 {
-    apply_present_params(pp, pp ? pp->hDeviceWindow : NULL);
+    UINT prev_w = ui_backbuffer_w, prev_h = ui_backbuffer_h;
+    apply_present_params(pp, pp && pp->hDeviceWindow ? pp->hDeviceWindow : game_hwnd);
+    borderless_verified = FALSE;
+    if (dev && pp && prev_w > 0 && prev_h > 0 &&
+        pp->BackBufferWidth == prev_w && pp->BackBufferHeight == prev_h &&
+        pp->Windowed == TRUE &&
+        IDirect3DDevice9_TestCooperativeLevel(dev) == D3D_OK) {
+        logm("d3d9: skipped no-op Reset (%ux%u)", prev_w, prev_h);
+        return D3D_OK;
+    }
     return real_device_reset ? real_device_reset(dev, pp) : D3DERR_INVALIDCALL;
 }
 

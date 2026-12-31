@@ -261,6 +261,8 @@ static HRESULT STDMETHODCALLTYPE lighting_hook_ps(IDirect3DDevice9 *dev, const D
 
 static void lighting_install(IDirect3DDevice9 *dev)
 {
+    if (lighting_pixel_file == TLS_OUT_OF_INDEXES)
+        lighting_pixel_file = TlsAlloc();
     lighting_load_originals();
     if (lighting_count) {
         if (cfg.xbox_lighting)

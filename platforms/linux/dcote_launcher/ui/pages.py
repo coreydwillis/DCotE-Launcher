@@ -215,6 +215,7 @@ def controllers():
 
 
 def _controller(page: Page):
+    from ..controller import is_playstation_name
     from .controller_diagram import ControllerDiagramWidget
     win, rows = page.win, page.rows
 
@@ -223,12 +224,14 @@ def _controller(page: Page):
 
     enable = rows.switch("controller", "pad_enable")
     diagram = ControllerDiagramWidget(False)
+    last_names = [None]
 
     def status(*_):
         names = [] if win.demo else controllers()
         enable.set_subtitle(esc(", ".join(names) or t("pad_off")))
-        is_ps = any(any(k in n.lower() for k in ("dualshock", "dualsense", "playstation", "sony")) for n in names)
-        diagram.set_playstation(is_ps)
+        if names != last_names[0]:
+            last_names[0] = list(names)
+            diagram.set_playstation(any(is_playstation_name(n) for n in names))
 
     rows.on_refresh(status)
     # kept on the page: the watch ends with it

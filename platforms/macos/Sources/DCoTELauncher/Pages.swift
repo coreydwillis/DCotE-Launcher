@@ -277,10 +277,14 @@ struct ControllerPage: View {
     }
 
     private func refresh() {
-        names = GCController.controllers().map { $0.vendorName ?? $0.productCategory }
-        playStation = names.contains { name in
-            let low = name.lowercased()
-            return low.contains("dualshock") || low.contains("dualsense") || low.contains("playstation") || low.contains("sony")
+        let ctrls = GCController.controllers()
+        names = ctrls.map { $0.vendorName ?? $0.productCategory }
+        playStation = ctrls.contains { c in
+            let low = "\(c.vendorName ?? "") \(c.productCategory)".lowercased()
+            return low.contains("dualshock") || low.contains("dualsense") ||
+                low.contains("playstation") || low.contains("sony") ||
+                (c.vendorName ?? "").lowercased().hasPrefix("wireless controller") ||
+                c.productCategory.lowercased().hasPrefix("wireless controller")
         }
     }
 }

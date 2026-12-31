@@ -173,7 +173,7 @@ struct ControllerDiagramView: View {
                 callout(rtPt, edgeX: rightEdge, y: by - 4 * scale, left: false, title: playStation ? "R2" : "RT", sub: t("act_fire"))
                 callout(rbPt, edgeX: rightEdge, y: by + 26 * scale, left: false, title: playStation ? "R1" : "RB", sub: t("pad_nextweapon"))
                 callout(menuPt, edgeX: rightEdge, y: by + 56 * scale, left: false, title: playStation ? "Options" : "Menu", sub: t("pad_menu"))
-                callout(facePt, edgeX: rightEdge, y: by + 88 * scale, left: false, title: playStation ? "△ □ × ○" : "Y X A B", sub: "\(t("act_jump")) · \(t("act_reload"))")
+                callout(facePt, edgeX: rightEdge, y: by + 88 * scale, left: false, title: playStation ? "△ □ × ○" : "Y X A B", sub: "\(t("act_jump")) · \(t("act_reload")) · \(t("act_action")) · \(t("act_crouch"))")
                 callout(rsPt, edgeX: rightEdge, y: by + 122 * scale, left: false, title: t("pad_rstick"), sub: t("pad_lookaround"))
             }
             .frame(height: 220)

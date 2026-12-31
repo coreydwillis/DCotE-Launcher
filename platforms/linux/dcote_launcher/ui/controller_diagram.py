@@ -31,7 +31,8 @@ class ControllerDiagramWidget(Gtk.Box):
         header.append(Gtk.Label(label=t("pad_layout"), xalign=0, hexpand=True, css_classes=["heading"]))
         toggle_box = Gtk.Box(css_classes=["linked"])
         self._btn_xbox = Gtk.ToggleButton(label="Xbox", active=not self._playstation)
-        self._btn_ps = Gtk.ToggleButton(label="PlayStation", group=self._btn_xbox, active=self._playstation)
+        self._btn_ps = Gtk.ToggleButton(label="PlayStation", active=self._playstation)
+        self._btn_ps.set_group(self._btn_xbox)
         self._btn_xbox.connect("toggled", self._on_toggled)
         self._btn_ps.connect("toggled", self._on_toggled)
         toggle_box.append(self._btn_xbox)
@@ -202,9 +203,9 @@ class ControllerDiagramWidget(Gtk.Box):
             cr.set_source_rgb(*cap_stroke)
             cr.set_line_width(1.0 * scale)
             cr.stroke()
-            ext = cr.text_extents(glyph)
+            xb, yb, tw, th, _xa, _ya = cr.text_extents(glyph)
             cr.set_source_rgb(*text_primary)
-            cr.move_to(bx_i - ext.width * 0.5 - ext.x_bearing, by_i - ext.height * 0.5 - ext.y_bearing)
+            cr.move_to(bx_i - tw * 0.5 - xb, by_i - th * 0.5 - yb)
             cr.show_text(glyph)
 
         # Callouts
@@ -224,16 +225,16 @@ class ControllerDiagramWidget(Gtk.Box):
 
             cr.select_font_face("Sans", 0, 1)
             cr.set_font_size(max(8.5, 9 * scale))
-            ext = cr.text_extents(title)
+            _xb, _yb, tw, _th, _xa, _ya = cr.text_extents(title)
             cr.set_source_rgb(*text_primary)
-            cr.move_to(edge_x - ext.width if left else edge_x, ly - 2)
+            cr.move_to(edge_x - tw if left else edge_x, ly - 2)
             cr.show_text(title)
 
             cr.select_font_face("Sans", 0, 0)
             cr.set_font_size(max(7.5, 8 * scale))
-            ext = cr.text_extents(sub)
+            _xb, _yb, tw, _th, _xa, _ya = cr.text_extents(sub)
             cr.set_source_rgb(*text_secondary)
-            cr.move_to(edge_x - ext.width if left else edge_x, ly + 10)
+            cr.move_to(edge_x - tw if left else edge_x, ly + 10)
             cr.show_text(sub)
 
         left_edge = bx - 24 * scale
@@ -247,5 +248,9 @@ class ControllerDiagramWidget(Gtk.Box):
         callout(rt_pt, right_edge, by - 4 * scale, False, "R2" if ps else "RT", t("act_fire"))
         callout(rb_pt, right_edge, by + 26 * scale, False, "R1" if ps else "RB", t("pad_nextweapon"))
         callout(menu_pt, right_edge, by + 56 * scale, False, "Options" if ps else "Menu", t("pad_menu"))
-        callout(face_pt, right_edge, by + 88 * scale, False, "△ □ × ○" if ps else "Y X A B", f"{t('act_jump')} · {t('act_reload')}")
+        callout(
+            face_pt, right_edge, by + 88 * scale, False,
+            "△ □ × ○" if ps else "Y X A B",
+            f"{t('act_jump')} · {t('act_reload')} · {t('act_action')} · {t('act_crouch')}",
+        )
         callout(rs_pt, right_edge, by + 122 * scale, False, t("pad_rstick"), t("pad_lookaround"))

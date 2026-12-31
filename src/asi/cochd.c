@@ -65,7 +65,15 @@ static struct {
     int res_width;
     int res_height;
     int single_core;
-} cfg = { 60, 1, 1, 0, 0, 1.0, 1.0, 0.15, 1.0, 0, 1, 3, 1, 1, 1, 0, 0, 100, 0, 1, 1, 0, 0, 1, 16, 1.0, 0.0, 1, 1, 1.0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    int refresh_rate;
+    double mouse_cm360;
+    double mouse_dpi;
+    double mouse_scale;
+    double mouse_y_ratio;
+    int mouse_invert;
+    double pad_cursor_speed;
+    int post_effects_off;
+} cfg = { 60, 1, 1, 0, 0, 1.0, 1.0, 0.15, 1.0, 0, 1, 3, 1, 1, 1, 0, 0, 100, 0, 1, 1, 0, 0, 1, 16, 1.0, 0.0, 1, 1, 1.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0, 0.0, 0.0, 1.0, 0, 1.0, 0 };
 
 static int pad_index = -1;
 static HMODULE xinput_module;
@@ -108,24 +116,54 @@ static DWORD pad_get(DWORD idx, XINPUT_STATE *state)
 }
 
 typedef struct {
+    const char *name;
+    const char *root;
     DWORD start;
     DWORD range;
-    const char *lead;
-    const char *root;
+    DWORD lead;
 } ModXmlEntry;
 
-static const ModXmlEntry mod_xmls[1] = { { 0, 0, "", "" } };
+static const ModXmlEntry mod_xmls[] = {
+    { "settings", "DCoTESettings", 2369008, 19290, 0 },
+    { "LanguageRemap", "LangRemap", 2395928, 635, 0 },
+    { "Weapons", "WeaponAndDamageData", 2396568, 4011, 0 },
+    { "SoundData", "SoundData", 2400584, 1341, 0 },
+    { "PoolSizes", "PoolSizes", 2401936, 17414, 0 },
+    { "MythosRanking", "MythosRanking", 2419360, 4349, 0 },
+    { "MusicData", "SoundData", 2423720, 16560, 0 },
+    { "MemoryLayout", "MemoryLayout", 2440288, 26121, 0 },
+    { "Materials", "Materials", 2466416, 16939, 0 },
+    { "Levels", "LevelSettings", 2483360, 34233, 0 },
+    { "Journal", "Journal", 2517600, 501, 0 },
+    { "Inventory", "Inventory", 2518112, 11938, 0 },
+    { "DebugUser", "DebugSettings", 2530056, 75, 0 },
+    { "DebugScripts", "DebugScripts", 2530136, 7462, 0 },
+    { "DebugCulling", "DebugCulling", 2537608, 223, 0 },
+    { "Cinematics", "Cinematics", 2537840, 669, 0 },
+    { "Category0", "Category", 2538520, 4814, 0 },
+    { "Category1", "Category", 2543344, 18968, 0 },
+    { "Category2", "Category", 2562320, 14614, 0 },
+    { "BonusItem", "BonusItems", 2576944, 1280, 0 },
+    { "BloodSettings", "BloodData", 2578232, 109, 0 },
+    { "AnimSettings", "Anim_Settings", 2578352, 17246, 0 },
+    { "AITacticsSettings", "Tactics_Settings", 2595608, 4880, 0 },
+    { "AISpeedSettings", "AI_Speed_Settings", 2600496, 18476, 0 },
+    { "AICharacterTypeSettings", "AI_Settings", 2620320, 40721, 1344 },
+};
 
-static DWORD xml_length(const BYTE *data, DWORD range, const char *lead)
+static DWORD xml_length(const BYTE *data, DWORD range, DWORD lead)
 {
-    (void)lead;
     if (!data || range == 0)
         return 0;
-    for (DWORD i = 0; i < range; i++) {
-        if (data[i] == 0)
-            return i;
+    DWORD z = 0;
+    while (z < range + 8 && data[z])
+        z++;
+    for (DWORD l = z + 1; l-- > 0 && l + 4 >= z;) {
+        DWORD aligned = ((l + lead + 3u) & ~3u) - lead;
+        if (*(const DWORD *)(data + aligned) == l + lead)
+            return l;
     }
-    return range;
+    return 0;
 }
 
 static BOOL xml_root_is(const char *data, DWORD size, const char *root)
@@ -141,6 +179,46 @@ static BOOL xml_root_is(const char *data, DWORD size, const char *root)
     return FALSE;
 }
 
+/* Reject XML that would trigger CoCMainWin32.exe's fixed parser limits
+ * (>1022 chars per line or >=128 non-comment chars between tags). */
+static BOOL xml_safe(const char *data, DWORD size)
+{
+    DWORD line_len = 0, text_run = 0;
+    BOOL in_tag = FALSE, in_comment = FALSE;
+    for (DWORD i = 0; i < size; i++) {
+        char c = data[i];
+        if (c == '\0')
+            return FALSE;
+        if (c == '\n') {
+            line_len = 0;
+        } else if (c != '\r') {
+            if (++line_len > 1022)
+                return FALSE;
+        }
+        if (in_comment) {
+            if (c == '>' && i >= 2 && data[i - 1] == '-' && data[i - 2] == '-')
+                in_comment = FALSE;
+            continue;
+        }
+        if (!in_tag && c == '<') {
+            if (i + 3 < size && data[i + 1] == '!' && data[i + 2] == '-' && data[i + 3] == '-') {
+                in_comment = TRUE;
+                i += 3;
+            } else {
+                in_tag = TRUE;
+            }
+            text_run = 0;
+        } else if (in_tag) {
+            if (c == '>')
+                in_tag = FALSE;
+        } else {
+            if (++text_run >= 128)
+                return FALSE;
+        }
+    }
+    return !in_tag && !in_comment;
+}
+
 static double ini_double(const char *section, const char *key, double def)
 {
     char buf[64];
@@ -150,6 +228,9 @@ static double ini_double(const char *section, const char *key, double def)
     double v = strtod(buf, &end);
     return (end && end != buf) ? v : def;
 }
+
+static void load_ini_settings(void);
+static void debug_reload_tick(void);
 
 static void init_paths(HMODULE mod)
 {
@@ -173,9 +254,7 @@ static void init_paths(HMODULE mod)
     if (s3) *s3 = '\0';
     snprintf(mods_dir, sizeof(mods_dir), "%s\\mods", root);
 
-    log_enabled = GetPrivateProfileIntA("Debug", "Log", 0, ini_path) != 0;
-    pad_log_enabled = GetPrivateProfileIntA("Debug", "ControllerLog", 0, ini_path) != 0;
-    pad_log_start_ms = GetTickCount();
+    load_ini_settings();
     if (pad_log_enabled && pad_log_path[0]) {
         FILE *pf = fopen(pad_log_path, "wb");
         if (pf) {
@@ -183,6 +262,14 @@ static void init_paths(HMODULE mod)
             fclose(pf);
         }
     }
+}
+
+static void load_ini_settings(void)
+{
+    log_enabled = GetPrivateProfileIntA("Debug", "Log", 0, ini_path) != 0;
+    pad_log_enabled = GetPrivateProfileIntA("Debug", "ControllerLog", 0, ini_path) != 0;
+    if (!pad_log_start_ms)
+        pad_log_start_ms = GetTickCount();
     {
         char buf[64];
         int rw = 0, rh = 0;
@@ -207,6 +294,7 @@ static void init_paths(HMODULE mod)
 
         cfg.vsync = GetPrivateProfileIntA("Display", "VSync", 1, ini_path) != 0;
         cfg.fps = GetPrivateProfileIntA("Display", "FPSLimit", 60, ini_path);
+        cfg.refresh_rate = GetPrivateProfileIntA("Display", "RefreshRate", 0, ini_path);
         cfg.anisotropy = GetPrivateProfileIntA("Display", "Anisotropy", 16, ini_path);
         cfg.film_grain = GetPrivateProfileIntA("Display", "FilmGrain", 1, ini_path) != 0;
         cfg.pillarbox_videos = GetPrivateProfileIntA("Display", "PillarboxVideos", 1, ini_path) != 0;
@@ -239,6 +327,12 @@ static void init_paths(HMODULE mod)
     cfg.frame_independent = GetPrivateProfileIntA("Mouse", "FrameIndependent", 1, ini_path) != 0;
     cfg.mouse_sens = ini_double("Mouse", "Sens", 1.0);
     if (cfg.mouse_sens <= 0.0) cfg.mouse_sens = 1.0;
+    cfg.mouse_cm360 = ini_double("Mouse", "Cm360", 0.0);
+    cfg.mouse_dpi = ini_double("Mouse", "DPI", 0.0);
+    cfg.mouse_scale = ini_double("Mouse", "Scale", 0.0);
+    cfg.mouse_y_ratio = ini_double("Mouse", "YRatio", 1.0);
+    if (cfg.mouse_y_ratio <= 0.0) cfg.mouse_y_ratio = 1.0;
+    cfg.mouse_invert = GetPrivateProfileIntA("Mouse", "Invert", 0, ini_path) != 0;
 
     cfg.pad = GetPrivateProfileIntA("Pad", "Enabled", 1, ini_path) != 0;
     cfg.pad_rumble = GetPrivateProfileIntA("Pad", "Rumble", 1, ini_path) != 0;
@@ -248,6 +342,9 @@ static void init_paths(HMODULE mod)
     if (cfg.pad_look_speed > 10.0) cfg.pad_look_speed /= 200.0;
     if (cfg.pad_look_speed < 0.2) cfg.pad_look_speed = 0.2;
     if (cfg.pad_look_speed > 5.0) cfg.pad_look_speed = 5.0;
+    cfg.pad_cursor_speed = ini_double("Pad", "CursorSpeed", 1.0);
+    if (cfg.pad_cursor_speed < 0.2) cfg.pad_cursor_speed = 0.2;
+    if (cfg.pad_cursor_speed > 5.0) cfg.pad_cursor_speed = 5.0;
     cfg.rumble_strength = ini_double("Pad", "RumbleStrength", 1.0);
     if (cfg.rumble_strength < 0.0) cfg.rumble_strength = 0.0;
     if (cfg.rumble_strength > 2.0) cfg.rumble_strength = 2.0;
@@ -267,6 +364,7 @@ static void init_paths(HMODULE mod)
     cfg.surround = GetPrivateProfileIntA("Audio", "Surround", 0, ini_path) != 0;
     cfg.czech_dub = GetPrivateProfileIntA("Audio", "CzechDub", 0, ini_path) != 0;
     cfg.audio_trace = GetPrivateProfileIntA("Debug", "AudioTrace", 0, ini_path) != 0;
+    cfg.post_effects_off = GetPrivateProfileIntA("Debug", "PostEffectsOff", 0, ini_path) != 0;
 }
 
 static void logm(const char *fmt, ...)
@@ -769,6 +867,153 @@ static void WINAPI Hook_OutputDebugStringA(LPCSTR text)
         real_output_debug_string_a(text);
 }
 
+static void import_mod_xmls(BYTE *base, IMAGE_NT_HEADERS *nt)
+{
+    if (!base || !nt || !mods_dir[0])
+        return;
+    DWORD image_size = nt->OptionalHeader.SizeOfImage;
+    for (size_t i = 0; i < sizeof(mod_xmls) / sizeof(mod_xmls[0]); i++) {
+        char path[MAX_PATH];
+        snprintf(path, sizeof(path), "%s\\Settings\\%s.xml", mods_dir, mod_xmls[i].name);
+        HANDLE hf = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (hf == INVALID_HANDLE_VALUE)
+            continue;
+        DWORD fsize = GetFileSize(hf, NULL);
+        if (fsize == INVALID_FILE_SIZE || fsize == 0 || fsize > 1024 * 1024) {
+            CloseHandle(hf);
+            continue;
+        }
+        BYTE *at = base + mod_xmls[i].start;
+        DWORD len = 0;
+        if (mod_xmls[i].start + mod_xmls[i].range + 8 > image_size ||
+            !(len = xml_length(at, mod_xmls[i].range, mod_xmls[i].lead)) ||
+            !xml_root_is((const char *)at, len, mod_xmls[i].root)) {
+            logm("mods: %s.xml skipped (executable layout mismatch)", mod_xmls[i].name);
+            CloseHandle(hf);
+            continue;
+        }
+        if (fsize > len) {
+            logm("mods: %s.xml skipped (%lu bytes > %lu byte slot)", mod_xmls[i].name, (unsigned long)fsize, (unsigned long)len);
+            CloseHandle(hf);
+            continue;
+        }
+        char *buf = (char *)malloc(fsize + 1);
+        if (!buf) {
+            CloseHandle(hf);
+            continue;
+        }
+        DWORD read = 0;
+        BOOL ok = ReadFile(hf, buf, fsize, &read, NULL) && read == fsize;
+        CloseHandle(hf);
+        if (!ok) {
+            free(buf);
+            continue;
+        }
+        buf[fsize] = '\0';
+        if (!xml_root_is(buf, fsize, mod_xmls[i].root)) {
+            logm("mods: %s.xml skipped (root tag is not <%s>)", mod_xmls[i].name, mod_xmls[i].root);
+            free(buf);
+            continue;
+        }
+        if (!xml_safe(buf, fsize)) {
+            logm("mods: %s.xml skipped (exceeds engine XML line or text-run limit)", mod_xmls[i].name);
+            free(buf);
+            continue;
+        }
+        DWORD old = 0;
+        if (VirtualProtect(at, len, PAGE_READWRITE, &old)) {
+            memcpy(at, buf, fsize);
+            if (fsize < len)
+                memset(at + fsize, '\0', len - fsize);
+            VirtualProtect(at, len, old, &old);
+            logm("mods: %s.xml loaded (%lu of %lu bytes)", mod_xmls[i].name, (unsigned long)fsize, (unsigned long)len);
+        }
+        free(buf);
+    }
+}
+
+typedef BOOL (WINAPI *PathOpA_t)(LPCSTR);
+typedef BOOL (WINAPI *CreateDirA_t)(LPCSTR, LPSECURITY_ATTRIBUTES);
+static PathOpA_t real_remove_dir_a;
+static PathOpA_t real_delete_file_a;
+static CreateDirA_t real_create_dir_a;
+
+static void log_save_op(const char *op, LPCSTR path, BOOL ok)
+{
+    if (!log_enabled || !path)
+        return;
+    if (strstr(path, "Save") || strstr(path, "save") || strstr(path, "Call of Cthulhu"))
+        logm("save-op: %s(\"%s\") -> %d (err=%lu)", op, path, ok ? 1 : 0, ok ? 0UL : (unsigned long)GetLastError());
+}
+
+static BOOL WINAPI Hook_RemoveDirectoryA(LPCSTR path)
+{
+    BOOL ok = real_remove_dir_a ? real_remove_dir_a(path) : FALSE;
+    log_save_op("RemoveDirectoryA", path, ok);
+    return ok;
+}
+
+static BOOL WINAPI Hook_DeleteFileA(LPCSTR path)
+{
+    BOOL ok = real_delete_file_a ? real_delete_file_a(path) : FALSE;
+    log_save_op("DeleteFileA", path, ok);
+    return ok;
+}
+
+static BOOL WINAPI Hook_CreateDirectoryA(LPCSTR path, LPSECURITY_ATTRIBUTES sa)
+{
+    BOOL ok = real_create_dir_a ? real_create_dir_a(path, sa) : FALSE;
+    log_save_op("CreateDirectoryA", path, ok);
+    return ok;
+}
+
+typedef int (WINAPI *FMOD_CreateSound_t)(void *, const char *, unsigned int, void *, void **);
+typedef int (WINAPI *FMOD_PlaySound_t)(void *, int, void *, int, void **);
+typedef int (WINAPI *FMOD_Channel_Stop_t)(void *);
+static FMOD_CreateSound_t real_fmod_create_sound;
+static FMOD_PlaySound_t real_fmod_play_sound;
+static FMOD_Channel_Stop_t real_fmod_channel_stop;
+
+static int WINAPI Hook_FMOD_CreateSound(void *sys, const char *name, unsigned int mode, void *info, void **sound)
+{
+    int res = real_fmod_create_sound ? real_fmod_create_sound(sys, name, mode, info, sound) : -1;
+    if (cfg.audio_trace && log_enabled) {
+        const char *label = (name && !(mode & 0x00000800u)) ? name : "<memory>";
+        logm("audio: CreateSound(\"%s\", mode=0x%X) -> %d (snd=%p)", label, mode, res, sound ? *sound : NULL);
+    }
+    return res;
+}
+
+static int WINAPI Hook_FMOD_PlaySound(void *sys, int channelid, void *sound, int paused, void **channel)
+{
+    int res = real_fmod_play_sound ? real_fmod_play_sound(sys, channelid, sound, paused, channel) : -1;
+    if (cfg.audio_trace && log_enabled)
+        logm("audio: PlaySound(ch=%d, snd=%p, paused=%d) -> %d (out=%p)", channelid, sound, paused, res, channel ? *channel : NULL);
+    return res;
+}
+
+static int WINAPI Hook_FMOD_Channel_Stop(void *channel)
+{
+    int res = real_fmod_channel_stop ? real_fmod_channel_stop(channel) : -1;
+    if (cfg.audio_trace && log_enabled)
+        logm("audio: Channel_Stop(%p) -> %d", channel, res);
+    return res;
+}
+
+static void debug_reload_tick(void)
+{
+    static BOOL prev_down;
+    BOOL down = (GetAsyncKeyState(VK_F5) & 0x8000) != 0 &&
+                (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0 &&
+                (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
+    if (down && !prev_down) {
+        load_ini_settings();
+        logm("debug_reload: reloaded CoCHD.ini (fps=%d, fov=%.2f, pad=%d, post_off=%d)",
+             cfg.fps, cfg.fov_scale, cfg.pad, cfg.post_effects_off);
+    }
+    prev_down = down;
+}
+
 static void install_all_hooks(void)
 {
     BYTE *base = (BYTE *)GetModuleHandleA(NULL);
@@ -786,10 +1031,20 @@ static void install_all_hooks(void)
          ini_path, known, same_code, cfg.resolution, cfg.res_width, cfg.res_height, cfg.mode, cfg.vsync, cfg.fps);
     init_crash_handler();
     real_set_uef = (SetUEF_t)patch_iat("kernel32.dll", "SetUnhandledExceptionFilter", Hook_SetUnhandledExceptionFilter);
-    if (log_enabled)
+    if (log_enabled) {
         real_output_debug_string_a = (OutputDebugStringA_t)patch_iat("kernel32.dll", "OutputDebugStringA", Hook_OutputDebugStringA);
+        real_remove_dir_a = (PathOpA_t)patch_iat("kernel32.dll", "RemoveDirectoryA", Hook_RemoveDirectoryA);
+        real_delete_file_a = (PathOpA_t)patch_iat("kernel32.dll", "DeleteFileA", Hook_DeleteFileA);
+        real_create_dir_a = (CreateDirA_t)patch_iat("kernel32.dll", "CreateDirectoryA", Hook_CreateDirectoryA);
+    }
+    if (cfg.audio_trace) {
+        real_fmod_create_sound = (FMOD_CreateSound_t)patch_iat("fmodex.dll", "FMOD_System_CreateSound", Hook_FMOD_CreateSound);
+        real_fmod_play_sound = (FMOD_PlaySound_t)patch_iat("fmodex.dll", "FMOD_System_PlaySound", Hook_FMOD_PlaySound);
+        real_fmod_channel_stop = (FMOD_Channel_Stop_t)patch_iat("fmodex.dll", "FMOD_Channel_Stop", Hook_FMOD_Channel_Stop);
+    }
     load_accessibility();
     if (known) {
+        import_mod_xmls(base, nt);
         patch_accessibility();
         init_frame_rate();
         init_body_fade();

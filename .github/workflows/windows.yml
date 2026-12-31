@@ -58,6 +58,27 @@ jobs:
             if (-not (Test-Path $f)) { throw "Missing build output: $f" }
             Get-FileHash $f -Algorithm SHA256
           }
+      - name: Run CoCHD.asi smoke and unit tests
+        run: |
+          $vswhere = 'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe'
+          $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Select-Object -First 1
+          $vcvars = Join-Path $vsPath 'VC\Auxiliary\Build\vcvars32.bat'
+          $tdir = Join-Path $env:RUNNER_TEMP 'asi-smoke'
+          $eng = Join-Path $tdir 'Engine'
+          $scr = Join-Path $eng 'scripts'
+          New-Item -ItemType Directory -Force $scr | Out-Null
+          Copy-Item 'out\obj\CoCHD.asi' $scr -Force
+          cmd /c "call `"$vcvars`" >nul 2>nul && dumpbin /nologo /dependents `"$scr\CoCHD.asi`" && dumpbin /nologo /exports `"$scr\CoCHD.asi`""
+          cmd /c "call `"$vcvars`" >nul 2>nul && cd /d `"$eng`" && cl /nologo /W3 /O1 /MT /D_CRT_SECURE_NO_WARNINGS `"$PWD\tests\asi_smoke_test.c`" /Fe:asi_smoke_test.exe"
+          if ($LASTEXITCODE -ne 0) { throw "asi_smoke_test compile failed" }
+          & "$eng\asi_smoke_test.exe" nomods
+          if ($LASTEXITCODE -ne 0) { throw "asi_smoke_test (nomods) failed" }
+          & "$eng\asi_smoke_test.exe" int
+          if ($LASTEXITCODE -ne 0) { throw "asi_smoke_test (int) failed" }
+          & "$eng\asi_smoke_test.exe" legacy
+          if ($LASTEXITCODE -ne 0) { throw "asi_smoke_test (legacy) failed" }
+          cmd /c "call `"$vcvars`" >nul 2>nul && cd /d `"$tdir`" && cl /nologo /W3 /O1 /MT /D_CRT_SECURE_NO_WARNINGS `"$PWD\tests\key_bindings_test.c`" /Fe:key_bindings_test.exe && key_bindings_test.exe"
+          if ($LASTEXITCODE -ne 0) { throw "key_bindings_test failed" }
       - name: Open the setup and the launcher
         run: |
           python platforms\tools\make_demo_game.py "$env:RUNNER_TEMP\game"

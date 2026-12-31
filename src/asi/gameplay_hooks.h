@@ -109,6 +109,8 @@ static void patch_default_keys(void)
         if (size < BIND_RECORD * BIND_MIN_KNOWN)
             continue;
         BYTE *start = base + sec->VirtualAddress;
+        if (!is_readable_range(start, size))
+            continue;
         DWORD end = 0;
         DWORD off = find_key_table(start, size, known_action_ids,
                                    (int)(sizeof(known_action_ids) / sizeof(known_action_ids[0])), &end);
@@ -174,13 +176,26 @@ static HANDLE WINAPI Hook_CreateFileA(
     LPCSTR name, DWORD access, DWORD share, LPSECURITY_ATTRIBUTES sa,
     DWORD creation, DWORD flags, HANDLE tmpl)
 {
+    BOOL redirected = FALSE;
+    HANDLE h = INVALID_HANDLE_VALUE;
     if (real_create_file_a && name && access == GENERIC_READ && creation == OPEN_EXISTING) {
         char alt[MAX_PATH];
         if (resolve_mod_override(name, alt, sizeof(alt))) {
+            redirected = TRUE;
             logm("mod redirect: %s -> %s", name, alt);
-            return real_create_file_a(alt, access, share, sa, creation, flags, tmpl);
+            h = real_create_file_a(alt, access, share, sa, creation, flags, tmpl);
         }
     }
+    if (name && (cfg.xbox_lighting || cfg.character_lighting > 0)) {
+        size_t nlen = strlen(name);
+        if (nlen >= 4 && _stricmp(name + nlen - 4, ".pso") == 0) {
+            wchar_t wpath[MAX_PATH];
+            if (MultiByteToWideChar(CP_ACP, 0, name, -1, wpath, MAX_PATH) > 0)
+                lighting_note_file(wpath, !redirected);
+        }
+    }
+    if (redirected)
+        return h;
     return real_create_file_a ? real_create_file_a(name, access, share, sa, creation, flags, tmpl) : INVALID_HANDLE_VALUE;
 }
 
@@ -218,13 +233,17 @@ static HRESULT WINAPI Hook_D3DXCreateTextureFromFileExA(
 static void patch_mod_redirection(void)
 {
     init_game_root_dir();
-    if (!mods_dir[0] || !game_root_dir[0])
+    if (!game_root_dir[0])
         return;
-    if (GetFileAttributesA(mods_dir) == INVALID_FILE_ATTRIBUTES)
+    BOOL has_mods = mods_dir[0] && GetFileAttributesA(mods_dir) != INVALID_FILE_ATTRIBUTES;
+    if (!has_mods && !cfg.czech_dub && !cfg.xbox_lighting && cfg.character_lighting <= 0)
         return;
     real_create_file_a = (CreateFileA_t)patch_iat("kernel32.dll", "CreateFileA", Hook_CreateFileA);
     if (real_create_file_a)
-        logm("mod redirect: hooked kernel32!CreateFileA (mods=%s, czech_dub=%d)", mods_dir, cfg.czech_dub);
+        logm("mod redirect: hooked kernel32!CreateFileA (mods=%d, czech_dub=%d, lighting=%d/%d)",
+             has_mods, cfg.czech_dub, cfg.xbox_lighting, cfg.character_lighting);
+    if (!has_mods)
+        return;
 
     static const char *const d3dx_dlls[] = {
         "d3dx9_43.dll", "d3dx9_36.dll", "d3dx9_30.dll", "d3dx9_29.dll", "d3dx9_28.dll", "d3dx9_27.dll", "d3dx9_26.dll"

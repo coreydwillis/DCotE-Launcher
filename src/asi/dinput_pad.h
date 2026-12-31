@@ -31,8 +31,6 @@ typedef HRESULT (STDMETHODCALLTYPE *DI8_GetDeviceState_t)(void *, DWORD, void *)
 
 static DirectInput8Create_t real_dinput8_create;
 static DI8_CreateDevice_t real_di_create_device;
-static DI8_GetDeviceState_t real_di_get_mouse_state;
-static DI8_GetDeviceState_t real_di_get_kbd_state;
 
 static XINPUT_STATE di_pad_state;
 static BOOL di_pad_ok;
@@ -153,9 +151,11 @@ static void di_apply_pad_keys(BYTE *keys)
     if (btn & XINPUT_GAMEPAD_DPAD_RIGHT)     keys[0x12] |= 0x80; /* E: Lean right */
 }
 
-static HRESULT STDMETHODCALLTYPE Hook_DIGetMouseState(void *dev, DWORD size, void *data)
+static DI8_GetDeviceState_t real_di_get_device_state;
+
+static HRESULT STDMETHODCALLTYPE Hook_DIGetDeviceState(void *dev, DWORD size, void *data)
 {
-    HRESULT hr = real_di_get_mouse_state ? real_di_get_mouse_state(dev, size, data) : E_FAIL;
+    HRESULT hr = real_di_get_device_state ? real_di_get_device_state(dev, size, data) : E_FAIL;
     if (FAILED(hr) || !data)
         return hr;
     if (size == sizeof(CoCHD_DIMOUSESTATE)) {
@@ -164,29 +164,20 @@ static HRESULT STDMETHODCALLTYPE Hook_DIGetMouseState(void *dev, DWORD size, voi
     } else if (size == sizeof(CoCHD_DIMOUSESTATE2)) {
         CoCHD_DIMOUSESTATE2 *ms = (CoCHD_DIMOUSESTATE2 *)data;
         di_apply_mouse_and_pad(&ms->lX, &ms->lY, ms->rgbButtons, 8);
+    } else if (size == 256) {
+        di_apply_pad_keys((BYTE *)data);
     }
-    return hr;
-}
-
-static HRESULT STDMETHODCALLTYPE Hook_DIGetKbdState(void *dev, DWORD size, void *data)
-{
-    HRESULT hr = real_di_get_kbd_state ? real_di_get_kbd_state(dev, size, data) : E_FAIL;
-    if (FAILED(hr) || !data || size != 256)
-        return hr;
-    di_apply_pad_keys((BYTE *)data);
     return hr;
 }
 
 static HRESULT STDMETHODCALLTYPE Hook_DICreateDevice(void *di, REFGUID guid, void **out_dev, void *unk)
 {
     HRESULT hr = real_di_create_device ? real_di_create_device(di, guid, out_dev, unk) : E_FAIL;
-    if (SUCCEEDED(hr) && guid && out_dev && *out_dev) {
-        if (memcmp(guid, &COCHD_GUID_SysMouse, sizeof(GUID)) == 0 && !real_di_get_mouse_state) {
-            real_di_get_mouse_state = (DI8_GetDeviceState_t)patch_vtable(*out_dev, 9, Hook_DIGetMouseState);
-            logm("dinput8: hooked mouse GetDeviceState (sens=%.2f, pad=%d)", cfg.mouse_sens, cfg.pad);
-        } else if (memcmp(guid, &COCHD_GUID_SysKeyboard, sizeof(GUID)) == 0 && !real_di_get_kbd_state) {
-            real_di_get_kbd_state = (DI8_GetDeviceState_t)patch_vtable(*out_dev, 9, Hook_DIGetKbdState);
-            logm("dinput8: hooked keyboard GetDeviceState (pad=%d)", cfg.pad);
+    if (SUCCEEDED(hr) && guid && out_dev && *out_dev && !real_di_get_device_state) {
+        if (memcmp(guid, &COCHD_GUID_SysMouse, sizeof(GUID)) == 0 ||
+            memcmp(guid, &COCHD_GUID_SysKeyboard, sizeof(GUID)) == 0) {
+            real_di_get_device_state = (DI8_GetDeviceState_t)patch_vtable(*out_dev, 9, Hook_DIGetDeviceState);
+            logm("dinput8: hooked IDirectInputDevice8::GetDeviceState (sens=%.2f, pad=%d)", cfg.mouse_sens, cfg.pad);
         }
     }
     return hr;

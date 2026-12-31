@@ -301,11 +301,35 @@ static BOOL put_call(BYTE *site, void *hook, SIZE_T nops)
     return write_code(site, patch, total);
 }
 
+static BOOL is_readable_range(const void *ptr, SIZE_T len)
+{
+    if (!ptr || len == 0)
+        return FALSE;
+    const BYTE *p = (const BYTE *)ptr;
+    const BYTE *end = p + len;
+    if (end < p)
+        return FALSE;
+    while (p < end) {
+        MEMORY_BASIC_INFORMATION mbi;
+        if (!VirtualQuery(p, &mbi, sizeof(mbi)))
+            return FALSE;
+        if (mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)))
+            return FALSE;
+        const BYTE *region_end = (const BYTE *)mbi.BaseAddress + mbi.RegionSize;
+        if (region_end <= p)
+            return FALSE;
+        p = region_end;
+    }
+    return TRUE;
+}
+
 static void *install_detour(DWORD addr, const BYTE *expected, SIZE_T len, void *hook)
 {
     if (!addr || !hook || len < 5)
         return NULL;
     BYTE *target = (BYTE *)(uintptr_t)addr;
+    if (!is_readable_range(target, len))
+        return NULL;
     if (expected && memcmp(target, expected, len) != 0)
         return NULL;
 
@@ -523,6 +547,10 @@ static HRESULT STDMETHODCALLTYPE Hook_CreateDevice(
         hr = real_create_device(d3d, adapter, devtype, hwnd, flags, pp, out_dev);
     }
     if (SUCCEEDED(hr) && out_dev && *out_dev) {
+        if (pp) {
+            last_pp = *pp;
+            have_last_pp = TRUE;
+        }
         display_install_device(*out_dev);
         logm("d3d9: CreateDevice hooked (res=%ux%u, vsync=%d, mode=%d, aniso=%d, xbox_lighting=%d)",
              ui_backbuffer_w, ui_backbuffer_h, cfg.vsync, cfg.mode, cfg.anisotropy, cfg.xbox_lighting);
@@ -624,31 +652,35 @@ static void install_all_hooks(void)
          ini_path, known, same_code, cfg.resolution, cfg.res_width, cfg.res_height, cfg.mode, cfg.vsync, cfg.fps);
     init_crash_handler();
     load_accessibility();
-    patch_accessibility();
-    init_frame_rate();
-    init_body_fade();
-    init_cheats();
-    patch_loading_screens();
-    init_script_fixes();
-    patch_camera_aspect();
-    patch_player_fov();
+    if (known) {
+        patch_accessibility();
+        init_frame_rate();
+        init_body_fade();
+        init_cheats();
+        patch_loading_screens();
+        init_script_fixes();
+        patch_camera_aspect();
+        patch_player_fov();
+        patch_save_notice();
+        if (cfg.lamp_glow)
+            patch_lamp_glow();
+    } else {
+        logm("known_game=0: skipping hardcoded 1.0(A) RVA hooks (IAT/D3D9/DInput8/mods hooks remain active)");
+    }
     patch_film_grain();
     patch_shgetvalue();
     patch_save_time_24h();
-    patch_save_notice();
     patch_legal_skip();
     patch_default_keys();
     patch_audio_profile();
     patch_mod_redirection();
     patch_d3d9_hooks();
     patch_dinput8_hooks();
-    if (cfg.lamp_glow)
-        patch_lamp_glow();
     if (cfg.pad) {
         pad_index = 0;
         sony_pad_init();
         patch_xinput_proxy();
-        if (cfg.pad_rumble) {
+        if (known && cfg.pad_rumble) {
             HMODULE xi = GetModuleHandleA("xinput1_4.dll");
             if (!xi) xi = GetModuleHandleA("xinput1_3.dll");
             if (!xi) xi = GetModuleHandleA("xinput9_1_0.dll");
@@ -658,8 +690,10 @@ static void install_all_hooks(void)
             }
         }
     }
-    mp_start();
-    patch_skip_videos();
+    if (known) {
+        mp_start();
+        patch_skip_videos();
+    }
     {
         char status[256];
         snprintf(status, sizeof(status),

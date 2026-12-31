@@ -321,12 +321,30 @@ namespace CoCHD
             }
         }
 
+        Control GetFocusedLeafControl()
+        {
+            Control ac = ActiveControl;
+            while (ac is ContainerControl)
+            {
+                Control inner = ((ContainerControl)ac).ActiveControl;
+                if (inner == null || inner == ac) break;
+                ac = inner;
+            }
+            if (ac == null)
+            {
+                var items = GetPageFocusables(page);
+                for (int i = 0; i < items.Count; i++)
+                    if (items[i].Focused || items[i].ContainsFocus) return items[i];
+            }
+            return ac;
+        }
+
         void MovePageFocus(int delta)
         {
             var items = GetPageFocusables(page);
             if (items.Count == 0) return;
             Theme.FocusVisible = true;
-            Control cur = ActiveControl;
+            Control cur = GetFocusedLeafControl();
             int idx = items.IndexOf(cur);
             if (idx < 0)
             {
@@ -415,10 +433,11 @@ namespace CoCHD
                 if (SaveIfDirty()) LaunchGame();
                 return;
             }
+            Control leaf = GetFocusedLeafControl();
             if ((navPress & (PadButtons.Left | PadButtons.Right)) != 0)
             {
                 int delta = (navPress & PadButtons.Right) != 0 ? 1 : -1;
-                var sl = ActiveControl as FluentSlider;
+                var sl = leaf as FluentSlider;
                 if (sl != null)
                 {
                     Theme.FocusVisible = true;
@@ -426,18 +445,23 @@ namespace CoCHD
                     sl.Value = Math.Max(sl.Minimum, Math.Min(sl.Maximum, sl.Value + delta * step));
                     return;
                 }
-                var fc = ActiveControl as FluentCombo;
+                var fc = leaf as FluentCombo;
                 if (fc != null)
                 {
                     Theme.FocusVisible = true;
                     fc.Step(delta);
                     return;
                 }
-                var sw = ActiveControl as ToggleSwitch;
+                var sw = leaf as ToggleSwitch;
                 if (sw != null)
                 {
                     Theme.FocusVisible = true;
                     sw.Checked = delta > 0;
+                    return;
+                }
+                if (delta > 0 && leaf is NavItem)
+                {
+                    FocusFirstInPage(page);
                     return;
                 }
                 // Never jump tabs or move vertically when pressing Left/Right on a non-adjustable control.
@@ -456,21 +480,20 @@ namespace CoCHD
             if ((pressed & PadButtons.A) != 0)
             {
                 Theme.FocusVisible = true;
-                Control ac = ActiveControl;
-                if (ac is Button) ((Button)ac).PerformClick();
-                else if (ac is ToggleSwitch) ((ToggleSwitch)ac).Checked = !((ToggleSwitch)ac).Checked;
-                else if (ac is FluentCheckBox) ((FluentCheckBox)ac).Checked = !((FluentCheckBox)ac).Checked;
-                else if (ac is FluentCombo) ((FluentCombo)ac).DroppedDown = !((FluentCombo)ac).DroppedDown;
+                if (leaf is Button) ((Button)leaf).PerformClick();
+                else if (leaf is ToggleSwitch) ((ToggleSwitch)leaf).Checked = !((ToggleSwitch)leaf).Checked;
+                else if (leaf is FluentCheckBox) ((FluentCheckBox)leaf).Checked = !((FluentCheckBox)leaf).Checked;
+                else if (leaf is FluentCombo) ((FluentCombo)leaf).DroppedDown = !((FluentCombo)leaf).DroppedDown;
+                else if (leaf is NavItem) FocusFirstInPage(page);
                 else FocusFirstInPage(page);
                 return;
             }
             if ((pressed & PadButtons.B) != 0)
             {
-                Control ac = ActiveControl;
-                if (ac is FluentCombo && ((FluentCombo)ac).DroppedDown)
-                    ((FluentCombo)ac).DroppedDown = false;
-                else
-                    FocusFirstInPage(page);
+                if (leaf is FluentCombo && ((FluentCombo)leaf).DroppedDown)
+                    ((FluentCombo)leaf).DroppedDown = false;
+                else if (page >= 0 && page < _navItems.Count)
+                    _navItems[page].Focus();
             }
         }
 

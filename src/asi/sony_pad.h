@@ -233,13 +233,15 @@ static HANDLE sony_open_first(char *out_path, size_t out_path_sz, int *out_duals
     static SonyDestroyDevInfo_t destroy_devs;
     if (!resolved) {
         HMODULE hid = LoadLibraryA("hid.dll");
+        HMODULE hidparse = LoadLibraryA("hidparse.dll");
         HMODULE setup = LoadLibraryA("setupapi.dll");
         if (hid) {
             get_guid = (SonyHidGuid_t)GetProcAddress(hid, "HidD_GetHidGuid");
             get_preparsed = (SonyGetPreparsed_t)GetProcAddress(hid, "HidD_GetPreparsedData");
             free_preparsed = (SonyFreePreparsed_t)GetProcAddress(hid, "HidD_FreePreparsedData");
-            get_caps = (SonyGetCaps_t)GetProcAddress(hid, "HidP_GetCaps");
         }
+        if (hidparse)
+            get_caps = (SonyGetCaps_t)GetProcAddress(hidparse, "HidP_GetCaps");
         if (setup) {
             get_devs = (SonyGetClassDevsA_t)GetProcAddress(setup, "SetupDiGetClassDevsA");
             enum_if = (SonyEnumInterfaces_t)GetProcAddress(setup, "SetupDiEnumDeviceInterfaces");

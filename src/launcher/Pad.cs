@@ -99,7 +99,7 @@ namespace CoCHD
         [DllImport("hid.dll")]
         static extern bool HidD_FreePreparsedData(IntPtr preparsedData);
 
-        [DllImport("hid.dll")]
+        [DllImport("hidparse.dll")]
         static extern int HidP_GetCaps(IntPtr preparsedData, out HIDP_CAPS capabilities);
 
         [DllImport("setupapi.dll", CharSet = CharSet.Ansi, SetLastError = true)]

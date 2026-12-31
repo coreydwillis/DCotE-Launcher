@@ -1440,8 +1440,9 @@ namespace CoCHD
 
         void OnGameExited(Process proc)
         {
-            if (playing == proc)
-                playing = null;
+            if (playing != proc)
+                return;
+            playing = null;
             SetStatus("Ready", Ink.Secondary);
             if (_homePanel != null)
                 _homePanel.ClearGameState();

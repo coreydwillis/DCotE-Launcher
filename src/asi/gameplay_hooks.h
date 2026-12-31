@@ -20,6 +20,22 @@ static SHORT apply_stick_deadzone(SHORT raw, double dz)
     return (SHORT)(n < 0.0 ? -scaled * 32767.0 : scaled * 32767.0);
 }
 
+static SHORT apply_stick_curve_and_speed(SHORT raw, double dz, double curve, double speed)
+{
+    double n = (double)raw / 32767.0;
+    double a = n < 0.0 ? -n : n;
+    if (a < dz)
+        return 0;
+    double scaled = (a - dz) / (1.0 - dz);
+    if (scaled > 1.0) scaled = 1.0;
+    if (curve > 0.0 && curve != 1.0)
+        scaled = pow(scaled, curve);
+    if (speed > 0.0 && speed != 1.0)
+        scaled *= speed;
+    if (scaled > 1.0) scaled = 1.0;
+    return (SHORT)(n < 0.0 ? -scaled * 32767.0 : scaled * 32767.0);
+}
+
 static DWORD WINAPI Hook_XInputGetState(DWORD idx, XINPUT_STATE *state)
 {
     if (!state)
@@ -28,11 +44,16 @@ static DWORD WINAPI Hook_XInputGetState(DWORD idx, XINPUT_STATE *state)
     if (res != ERROR_SUCCESS && idx == 0 && cfg.pad)
         res = sony_pad_poll(state);
     if (res == ERROR_SUCCESS && cfg.pad) {
-        if (cfg.deadzone > 0.0 && cfg.deadzone < 0.8) {
-            state->Gamepad.sThumbLX = apply_stick_deadzone(state->Gamepad.sThumbLX, cfg.deadzone);
-            state->Gamepad.sThumbLY = apply_stick_deadzone(state->Gamepad.sThumbLY, cfg.deadzone);
-            state->Gamepad.sThumbRX = apply_stick_deadzone(state->Gamepad.sThumbRX, cfg.deadzone);
-            state->Gamepad.sThumbRY = apply_stick_deadzone(state->Gamepad.sThumbRY, cfg.deadzone);
+        if (idx == 0)
+            pad_index = 0;
+        double dz = (cfg.deadzone > 0.0 && cfg.deadzone < 0.8) ? cfg.deadzone : 0.0;
+        if (dz > 0.0) {
+            state->Gamepad.sThumbLX = apply_stick_deadzone(state->Gamepad.sThumbLX, dz);
+            state->Gamepad.sThumbLY = apply_stick_deadzone(state->Gamepad.sThumbLY, dz);
+        }
+        if (dz > 0.0 || cfg.curve != 1.0 || cfg.pad_look_speed != 1.0) {
+            state->Gamepad.sThumbRX = apply_stick_curve_and_speed(state->Gamepad.sThumbRX, dz, cfg.curve, cfg.pad_look_speed);
+            state->Gamepad.sThumbRY = apply_stick_curve_and_speed(state->Gamepad.sThumbRY, dz, cfg.curve, cfg.pad_look_speed);
         }
         if (cfg.pad_invert_y) {
             int ry = -(int)state->Gamepad.sThumbRY;
@@ -59,6 +80,47 @@ static void patch_xinput_proxy(void)
     }
 }
 
+/* ---- #55: Default Modern key layout patching via key_bindings.h ---- */
+
+static void patch_default_keys(void)
+{
+    if (!cfg.modern_keys)
+        return;
+    BYTE *base = (BYTE *)GetModuleHandleA(NULL);
+    if (!base)
+        return;
+    IMAGE_DOS_HEADER *dos = (IMAGE_DOS_HEADER *)base;
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE)
+        return;
+    IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(base + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE)
+        return;
+    const IMAGE_SECTION_HEADER *sec = IMAGE_FIRST_SECTION(nt);
+    for (WORD i = 0; i < nt->FileHeader.NumberOfSections; i++, sec++) {
+        if (strncmp((const char *)sec->Name, ".data", 5) != 0 &&
+            strncmp((const char *)sec->Name, ".rdata", 6) != 0)
+            continue;
+        DWORD size = sec->Misc.VirtualSize;
+        if (size < BIND_RECORD * MODERN_KEYS)
+            continue;
+        BYTE *start = base + sec->VirtualAddress;
+        DWORD end = 0;
+        DWORD off = find_key_table(start, size, modern_keys, MODERN_KEYS, &end);
+        if (off && end > off) {
+            DWORD old_prot = 0;
+            BOOL ok = FALSE;
+            if (VirtualProtect(start + off, end - off, PAGE_READWRITE, &old_prot)) {
+                ok = make_modern_defaults(start + off, end - off) != 0;
+                VirtualProtect(start + off, end - off, old_prot, &old_prot);
+            }
+            if (ok) {
+                logm("keys: applied modern defaults in %.8s+0x%lX", sec->Name, (unsigned long)off);
+                return;
+            }
+        }
+    }
+}
+
 /* ---- #58: Mod / Czech dub file redirection (read-only) ---- */
 
 typedef HANDLE (WINAPI *CreateFileA_t)(
@@ -79,26 +141,72 @@ static void init_game_root_dir(void)
     snprintf(game_root_dir, sizeof(game_root_dir), "%s\\", exe);
 }
 
+static BOOL resolve_mod_override(const char *path, char *out, SIZE_T out_sz)
+{
+    if (!path || !out || out_sz == 0 || !mods_dir[0] || !game_root_dir[0])
+        return FALSE;
+    size_t root_len = strlen(game_root_dir);
+    if (_strnicmp(path, game_root_dir, root_len) != 0)
+        return FALSE;
+    const char *rel = path + root_len;
+    if (!rel[0] || strstr(rel, "..") != NULL)
+        return FALSE;
+    if (_strnicmp(rel, "mods\\", 5) == 0 || _strnicmp(rel, "Engine\\", 7) == 0)
+        return FALSE;
+    if (cfg.czech_dub && _strnicmp(rel, "Pc Sound\\", 9) == 0) {
+        int cz_len = snprintf(out, out_sz, "%s\\.VoicePacks\\Czech\\%s", mods_dir, rel);
+        if (cz_len > 0 && (size_t)cz_len < out_sz && GetFileAttributesA(out) != INVALID_FILE_ATTRIBUTES)
+            return TRUE;
+    }
+    int len = snprintf(out, out_sz, "%s\\%s", mods_dir, rel);
+    if (len > 0 && (size_t)len < out_sz && GetFileAttributesA(out) != INVALID_FILE_ATTRIBUTES)
+        return TRUE;
+    return FALSE;
+}
+
 static HANDLE WINAPI Hook_CreateFileA(
     LPCSTR name, DWORD access, DWORD share, LPSECURITY_ATTRIBUTES sa,
     DWORD creation, DWORD flags, HANDLE tmpl)
 {
-    if (real_create_file_a && name && mods_dir[0] && game_root_dir[0] &&
-        access == GENERIC_READ && creation == OPEN_EXISTING) {
-        size_t root_len = strlen(game_root_dir);
-        if (_strnicmp(name, game_root_dir, root_len) == 0) {
-            const char *rel = name + root_len;
-            if (rel[0] && _strnicmp(rel, "mods\\", 5) != 0 && _strnicmp(rel, "Engine\\", 7) != 0) {
-                char alt[MAX_PATH];
-                int len = snprintf(alt, sizeof(alt), "%s\\%s", mods_dir, rel);
-                if (len > 0 && (size_t)len < sizeof(alt) && GetFileAttributesA(alt) != INVALID_FILE_ATTRIBUTES) {
-                    logm("mod redirect: %s -> %s", rel, alt);
-                    return real_create_file_a(alt, access, share, sa, creation, flags, tmpl);
-                }
-            }
+    if (real_create_file_a && name && access == GENERIC_READ && creation == OPEN_EXISTING) {
+        char alt[MAX_PATH];
+        if (resolve_mod_override(name, alt, sizeof(alt))) {
+            logm("mod redirect: %s -> %s", name, alt);
+            return real_create_file_a(alt, access, share, sa, creation, flags, tmpl);
         }
     }
     return real_create_file_a ? real_create_file_a(name, access, share, sa, creation, flags, tmpl) : INVALID_HANDLE_VALUE;
+}
+
+typedef HRESULT (WINAPI *D3DXCreateTextureFromFileA_t)(IDirect3DDevice9 *, LPCSTR, IDirect3DTexture9 **);
+typedef HRESULT (WINAPI *D3DXCreateTextureFromFileExA_t)(
+    IDirect3DDevice9 *, LPCSTR, UINT, UINT, UINT, DWORD, D3DFORMAT, D3DPOOL,
+    DWORD, DWORD, D3DCOLOR, void *, PALETTEENTRY *, IDirect3DTexture9 **);
+static D3DXCreateTextureFromFileA_t real_d3dx_tex_a;
+static D3DXCreateTextureFromFileExA_t real_d3dx_tex_ex_a;
+
+static HRESULT WINAPI Hook_D3DXCreateTextureFromFileA(
+    IDirect3DDevice9 *dev, LPCSTR file, IDirect3DTexture9 **out_tex)
+{
+    char alt[MAX_PATH];
+    if (file && resolve_mod_override(file, alt, sizeof(alt))) {
+        logm("d3dx redirect: %s -> %s", file, alt);
+        return real_d3dx_tex_a(dev, alt, out_tex);
+    }
+    return real_d3dx_tex_a(dev, file, out_tex);
+}
+
+static HRESULT WINAPI Hook_D3DXCreateTextureFromFileExA(
+    IDirect3DDevice9 *dev, LPCSTR file, UINT w, UINT h, UINT mips, DWORD usage,
+    D3DFORMAT fmt, D3DPOOL pool, DWORD filter, DWORD mip_filter, D3DCOLOR key,
+    void *info, PALETTEENTRY *pal, IDirect3DTexture9 **out_tex)
+{
+    char alt[MAX_PATH];
+    if (file && resolve_mod_override(file, alt, sizeof(alt))) {
+        logm("d3dx ex redirect: %s -> %s", file, alt);
+        return real_d3dx_tex_ex_a(dev, alt, w, h, mips, usage, fmt, pool, filter, mip_filter, key, info, pal, out_tex);
+    }
+    return real_d3dx_tex_ex_a(dev, file, w, h, mips, usage, fmt, pool, filter, mip_filter, key, info, pal, out_tex);
 }
 
 static void patch_mod_redirection(void)
@@ -110,7 +218,27 @@ static void patch_mod_redirection(void)
         return;
     real_create_file_a = (CreateFileA_t)patch_iat("kernel32.dll", "CreateFileA", Hook_CreateFileA);
     if (real_create_file_a)
-        logm("mod redirect: hooked kernel32!CreateFileA (mods=%s)", mods_dir);
+        logm("mod redirect: hooked kernel32!CreateFileA (mods=%s, czech_dub=%d)", mods_dir, cfg.czech_dub);
+
+    static const char *const d3dx_dlls[] = {
+        "d3dx9_43.dll", "d3dx9_36.dll", "d3dx9_30.dll", "d3dx9_29.dll", "d3dx9_28.dll", "d3dx9_27.dll", "d3dx9_26.dll"
+    };
+    for (size_t i = 0; i < sizeof(d3dx_dlls) / sizeof(d3dx_dlls[0]); i++) {
+        if (!real_d3dx_tex_a) {
+            void *orig = patch_iat(d3dx_dlls[i], "D3DXCreateTextureFromFileA", Hook_D3DXCreateTextureFromFileA);
+            if (orig) {
+                real_d3dx_tex_a = (D3DXCreateTextureFromFileA_t)orig;
+                logm("mod redirect: hooked %s!D3DXCreateTextureFromFileA", d3dx_dlls[i]);
+            }
+        }
+        if (!real_d3dx_tex_ex_a) {
+            void *orig = patch_iat(d3dx_dlls[i], "D3DXCreateTextureFromFileExA", Hook_D3DXCreateTextureFromFileExA);
+            if (orig) {
+                real_d3dx_tex_ex_a = (D3DXCreateTextureFromFileExA_t)orig;
+                logm("mod redirect: hooked %s!D3DXCreateTextureFromFileExA", d3dx_dlls[i]);
+            }
+        }
+    }
 }
 
 /* ---- #58: Minimal crash report / minidump registration ---- */
@@ -252,23 +380,29 @@ static FMOD_System_Init_t real_fmod_init;
 static int WINAPI Hook_FMOD_System_Init(void *sys, int channels, unsigned flags, void *extra)
 {
     HMODULE fm = GetModuleHandleA("fmodex.dll");
+    FMOD_GetSoftwareFormat_t get_fmt = fm ? (FMOD_GetSoftwareFormat_t)GetProcAddress(fm, "FMOD_System_GetSoftwareFormat") : NULL;
+    FMOD_GetVersion_t get_ver = fm ? (FMOD_GetVersion_t)GetProcAddress(fm, "FMOD_System_GetVersion") : NULL;
+    unsigned ver = 0;
+    if (get_ver && sys)
+        get_ver(sys, &ver);
+    if (cfg.audio_trace)
+        logm("audio trace: FMOD_System_Init(channels=%d, flags=0x%X, ver=0x%08X, headphones=%d, surround=%d)",
+             channels, flags, ver, cfg.headphones, cfg.surround);
     if (fm && sys && (cfg.headphones || cfg.surround)) {
         FMOD_SetSpeakerMode_t set_mode = (FMOD_SetSpeakerMode_t)GetProcAddress(fm, "FMOD_System_SetSpeakerMode");
-        FMOD_GetVersion_t get_ver = (FMOD_GetVersion_t)GetProcAddress(fm, "FMOD_System_GetVersion");
         FMOD_Close_t close_audio = (FMOD_Close_t)GetProcAddress(fm, "FMOD_System_Close");
-        FMOD_GetSoftwareFormat_t get_fmt = (FMOD_GetSoftwareFormat_t)GetProcAddress(fm, "FMOD_System_GetSoftwareFormat");
-        unsigned ver = 0;
-        if (set_mode && get_ver && get_ver(sys, &ver) == 0 && ver == 0x00040105) {
+        if (set_mode && ver == 0x00040105) {
             if (cfg.headphones) {
                 set_mode(sys, 2); /* FMOD_SPEAKERMODE_STEREO */
-                logm("audio: requested headphone stereo mode");
-                return real_fmod_init(sys, channels, flags, extra);
+                int rc = real_fmod_init(sys, channels, flags, extra);
+                logm("audio: requested headphone stereo mode (rc=%d)", rc);
+                return rc;
             }
             if (cfg.surround && set_mode(sys, 4) == 0) { /* FMOD_SPEAKERMODE_5POINT1 */
                 int rc = real_fmod_init(sys, channels, flags, extra);
-                int out_ch = 0;
-                if (rc == 0 && get_fmt && get_fmt(sys, NULL, NULL, &out_ch, NULL, NULL, NULL) == 0 && out_ch == 6) {
-                    logm("audio: 5.1 surround active");
+                int out_ch = 0, out_rate = 0;
+                if (rc == 0 && get_fmt && get_fmt(sys, &out_rate, NULL, &out_ch, NULL, NULL, NULL) == 0 && out_ch == 6) {
+                    logm("audio: 5.1 surround active (rate=%d, channels=%d)", out_rate, out_ch);
                     return 0;
                 }
                 if (rc == 0 && close_audio)
@@ -278,16 +412,23 @@ static int WINAPI Hook_FMOD_System_Init(void *sys, int channels, unsigned flags,
             }
         }
     }
-    return real_fmod_init ? real_fmod_init(sys, channels, flags, extra) : -1;
+    int rc = real_fmod_init ? real_fmod_init(sys, channels, flags, extra) : -1;
+    if (cfg.audio_trace && rc == 0 && get_fmt && sys) {
+        int out_rate = 0, out_ch = 0, out_max = 0;
+        if (get_fmt(sys, &out_rate, NULL, &out_ch, &out_max, NULL, NULL) == 0)
+            logm("audio trace: active format rate=%d out_channels=%d max_input=%d", out_rate, out_ch, out_max);
+    }
+    return rc;
 }
 
 static void patch_audio_profile(void)
 {
-    if (!cfg.headphones && !cfg.surround)
+    if (!cfg.headphones && !cfg.surround && !cfg.audio_trace)
         return;
     void *orig = patch_iat("fmodex.dll", "FMOD_System_Init", Hook_FMOD_System_Init);
     if (orig) {
         real_fmod_init = (FMOD_System_Init_t)orig;
-        logm("audio: hooked fmodex!FMOD_System_Init (headphones=%d, surround=%d)", cfg.headphones, cfg.surround);
+        logm("audio: hooked fmodex!FMOD_System_Init (headphones=%d, surround=%d, trace=%d)",
+             cfg.headphones, cfg.surround, cfg.audio_trace);
     }
 }

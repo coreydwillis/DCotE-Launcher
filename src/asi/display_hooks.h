@@ -231,16 +231,46 @@ static void apply_present_params(D3DPRESENT_PARAMETERS *pp, HWND hwnd)
         return;
     if (!cfg.vsync)
         pp->PresentationInterval = D3DPRESENT_INTERVAL_IMMEDIATE;
-    if (cfg.mode == 1 || cfg.mode == 2)
+    if (cfg.mode == 1 || cfg.mode == 2) {
         pp->Windowed = TRUE;
+        pp->FullScreen_RefreshRateInHz = 0;
+    }
     if (cfg.resolution == 1280) { pp->BackBufferWidth = 1280; pp->BackBufferHeight = 720; }
     else if (cfg.resolution == 1920) { pp->BackBufferWidth = 1920; pp->BackBufferHeight = 1080; }
     else if (cfg.resolution == 2560) { pp->BackBufferWidth = 2560; pp->BackBufferHeight = 1440; }
     else if (cfg.resolution == 3840) { pp->BackBufferWidth = 3840; pp->BackBufferHeight = 2160; }
+    else if (cfg.mode == 1) {
+        HMONITOR mon = MonitorFromWindow(hwnd ? hwnd : GetDesktopWindow(), MONITOR_DEFAULTTOPRIMARY);
+        MONITORINFO mi;
+        mi.cbSize = sizeof(mi);
+        if (GetMonitorInfoA(mon, &mi)) {
+            pp->BackBufferWidth = (UINT)(mi.rcMonitor.right - mi.rcMonitor.left);
+            pp->BackBufferHeight = (UINT)(mi.rcMonitor.bottom - mi.rcMonitor.top);
+        }
+    }
     if (pp->BackBufferWidth > 0) ui_backbuffer_w = pp->BackBufferWidth;
     if (pp->BackBufferHeight > 0) ui_backbuffer_h = pp->BackBufferHeight;
     if (cfg.mode == 1 && hwnd)
         apply_borderless_window(hwnd);
+    logm("d3d9: apply_present_params -> %ux%u windowed=%d interval=0x%X mode=%d",
+         pp->BackBufferWidth, pp->BackBufferHeight, pp->Windowed, pp->PresentationInterval, cfg.mode);
+}
+
+typedef HRESULT (STDMETHODCALLTYPE *Present_t)(
+    IDirect3DDevice9 *, const RECT *, const RECT *, HWND, const RGNDATA *);
+static Present_t real_device_present;
+
+static HRESULT STDMETHODCALLTYPE Hook_DevicePresent(
+    IDirect3DDevice9 *dev, const RECT *src, const RECT *dst, HWND override_wnd, const RGNDATA *dirty)
+{
+    HWND fg = GetForegroundWindow();
+    DWORD fg_pid = 0;
+    if (fg)
+        GetWindowThreadProcessId(fg, &fg_pid);
+    BOOL focused = (fg_pid == GetCurrentProcessId());
+    if (cfg.pad && cfg.pad_rumble)
+        rumble_frame(focused);
+    return real_device_present ? real_device_present(dev, src, dst, override_wnd, dirty) : D3DERR_INVALIDCALL;
 }
 
 static HRESULT STDMETHODCALLTYPE Hook_DeviceReset(IDirect3DDevice9 *dev, D3DPRESENT_PARAMETERS *pp)
@@ -258,6 +288,8 @@ static void display_install_device(IDirect3DDevice9 *dev)
         max_device_aniso = caps.MaxAnisotropy;
     if (!real_device_reset)
         real_device_reset = (Reset_t)patch_vtable(dev, 16, Hook_DeviceReset);
+    if (!real_device_present)
+        real_device_present = (Present_t)patch_vtable(dev, 17, Hook_DevicePresent);
     if (cfg.xbox_brightness && !real_set_gamma_ramp)
         real_set_gamma_ramp = (SetGammaRamp_t)patch_vtable(dev, 21, Hook_SetGammaRamp);
     if (cfg.anisotropy > 1 && !real_set_sampler_state)

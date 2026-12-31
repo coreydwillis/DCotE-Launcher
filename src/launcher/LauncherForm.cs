@@ -65,6 +65,12 @@ namespace CoCHD
             };
             check.Steam = Game.IsSteamDir(_gameDir);
             topBar.Controls.Add(this.hero);
+            BuildEditionChoice();
+            this.hero.Resize += (s, e) =>
+            {
+                if (editionChoice != null)
+                    editionChoice.Left = this.hero.Width - Theme.S(24) - editionChoice.Width;
+            };
 
             var bottom = new Panel
             {
@@ -895,10 +901,60 @@ namespace CoCHD
             var p = NewPageShell("Sound", out s);
             s.Controls.Add(MakeToggleCard("\uE767", "Headphone mix", "Optimizes stereo spatial balance for headphones.", _settings.Headphones, v => _settings.Headphones = v));
             s.Controls.Add(MakeToggleCard("\uE995", "Surround sound", "Enables multi-channel audio output when available.", _settings.Surround, v => _settings.Surround = v));
-            s.Controls.Add(MakeToggleCard(Theme.GlyphCaptions, "Czech dub support", "Uses Czech voice-over packs when installed.", _settings.CzechDub, v => _settings.CzechDub = v));
+            CardPanel czToggleCard = MakeToggleCard(Theme.GlyphCaptions, "Czech dub support", "Uses Czech voice-over packs when installed.", _settings.CzechDub, v => _settings.CzechDub = v);
+            s.Controls.Add(czToggleCard);
             bool czInstalled = !string.IsNullOrEmpty(_gameDir) && CzechDub.Available(_gameDir);
-            s.Controls.Add(MakeInfoCard(Theme.GlyphInfo, czInstalled ? "Czech dub pack installed" : "Czech dub pack not found",
-                czInstalled ? "Ready to use when Czech dub support is enabled." : "Optional community voice pack. Place imported files in Engine\\scripts or mods."));
+            s.Controls.Add(MakeButtonCard(Theme.GlyphImport,
+                czInstalled ? "Czech dub pack installed" : "Import Czech dub pack",
+                czInstalled ? "Ready to use when Czech dub support is enabled. Select a new ZIP to replace it." : "Optional community voice pack. Select the downloaded ZIP archive to import it.",
+                "Import ZIP...",
+                () =>
+                {
+                    if (string.IsNullOrWhiteSpace(_gameDir))
+                    {
+                        MessageDialog.Show(this, "Czech dub", "No game folder is selected.", Severity.Warning);
+                        return;
+                    }
+                    using (var dlg = new OpenFileDialog
+                    {
+                        Title = "Import Czech dub pack",
+                        Filter = "ZIP archives (*.zip)|*.zip|All files (*.*)|*.*",
+                        CheckFileExists = true,
+                    })
+                    {
+                        if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                        bool ok = false;
+                        using (var jobDlg = new JobDialog("Importing Czech dub...", job =>
+                        {
+                            ok = CzechDub.Import(_gameDir, dlg.FileName, job);
+                        }))
+                        {
+                            jobDlg.ShowDialog(this);
+                            if (jobDlg.Error is OperationCanceledException)
+                                return;
+                            if (jobDlg.Error != null)
+                            {
+                                MessageDialog.Show(this, "Czech dub", jobDlg.Error.Message, Severity.Error);
+                                return;
+                            }
+                        }
+                        if (!ok)
+                        {
+                            MessageDialog.Show(this, "Czech dub", "The selected archive did not contain the expected Czech voice files (Voice/GLOBAL and Voice/01_HOUSE).", Severity.Warning);
+                        }
+                        else
+                        {
+                            _settings.CzechDub = true;
+                            foreach (Control c in czToggleCard.Controls)
+                            {
+                                var sw = c as ToggleSwitch;
+                                if (sw != null) sw.Checked = true;
+                            }
+                            MarkDirty();
+                            SetStatus("Czech dub pack imported successfully.", Ink.Good);
+                        }
+                    }
+                }));
             return p;
         }
 
@@ -912,6 +968,20 @@ namespace CoCHD
             s.Controls.Add(MakeSliderCard(Theme.GlyphSwap, "Mouse sensitivity", "Scales camera turning speed with the mouse.", 10, 300, sensPct, v => (v / 100.0).ToString("0.00") + "x", v => _settings.MouseSens = v / 100.0));
             int curPct = Math.Max(0, Math.Min(300, (int)Math.Round(_settings.CursorScale * 100.0)));
             s.Controls.Add(MakeSliderCard(Theme.GlyphEye, "Cursor size", "Adjusts menu pointer scaling (0% = Auto).", 0, 300, curPct, v => v == 0 ? "Auto" : v + "%", v => _settings.CursorScale = v / 100.0));
+            s.Controls.Add(MakeButtonCard("\uE765", T.Get("keys_title"), "Rebind game keys or switch between Modern (WASD) and Original layouts.", "Edit bindings...", () =>
+            {
+                var opts = GameOptions.Load();
+                if (!opts.IsValid)
+                {
+                    MessageDialog.Show(this, T.Get("keys_title"), T.Get("keys_nofile"), Severity.Info);
+                    return;
+                }
+                using (var dlg = new KeyBindingsEditorDialog(opts))
+                {
+                    if (dlg.ShowDialog(this) == DialogResult.OK)
+                        SetStatus("Key bindings saved to Configuration.Data.", Ink.Good);
+                }
+            }));
             return p;
         }
 
@@ -922,9 +992,15 @@ namespace CoCHD
             s.Controls.Add(MakeToggleCard(Theme.GlyphGamepad, "Controller support", "Enables XInput and PlayStation controllers (USB and Bluetooth).", _settings.PadEnabled, v => _settings.PadEnabled = v));
             int lookPct = Math.Max(60, Math.Min(400, (int)Math.Round(_settings.PadLookSpeed * 100.0)));
             s.Controls.Add(MakeSliderCard(Theme.GlyphSwap, "Look speed", "Scales right-stick camera turning speed.", 60, 400, lookPct, v => (v / 100.0).ToString("0.00") + "x", v => _settings.PadLookSpeed = v / 100.0));
+            int dzPct = Math.Max(5, Math.Min(60, (int)Math.Round(_settings.PadDeadzone * 100.0)));
+            s.Controls.Add(MakeSliderCard(Theme.GlyphFilter, "Stick deadzone", "Ignores small stick drift near center.", 5, 60, dzPct, v => v + "%", v => _settings.PadDeadzone = v / 100.0));
+            int curveVal = Math.Max(100, Math.Min(300, (int)Math.Round(_settings.PadCurve * 100.0)));
+            s.Controls.Add(MakeSliderCard(Theme.GlyphColor, "Response curve", "Higher values give finer precision near center.", 100, 300, curveVal, v => (v / 100.0).ToString("0.00"), v => _settings.PadCurve = v / 100.0));
             s.Controls.Add(MakeToggleCard(Theme.GlyphSwap, "Invert Y axis", "Inverts vertical right-stick look on controllers only.", _settings.PadInvertY, v => _settings.PadInvertY = v));
             s.Controls.Add(MakeToggleCard(Theme.GlyphShake, "Rumble", "Enables vibration feedback on supported controllers.", _settings.PadRumble, v => _settings.PadRumble = v));
-            s.Controls.Add(MakeToggleCard(Theme.GlyphOpen, "Analog lean", "Uses analog triggers for smooth corner leaning.", _settings.PadAnalogLean, v => _settings.PadAnalogLean = v));
+            int rumblePct = Math.Max(0, Math.Min(200, (int)Math.Round(_settings.PadRumbleStrength * 100.0)));
+            s.Controls.Add(MakeSliderCard(Theme.GlyphShake, "Rumble strength", "Scales controller vibration intensity.", 0, 200, rumblePct, v => v + "%", v => _settings.PadRumbleStrength = v / 100.0));
+            s.Controls.Add(MakeToggleCard(Theme.GlyphOpen, "Analog lean", "Hold left stick click (L3) and tilt left or right for smooth corner leaning.", _settings.PadAnalogLean, v => _settings.PadAnalogLean = v));
             return p;
         }
 

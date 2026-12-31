@@ -118,10 +118,10 @@ int main(int argc, char **argv)
 
     if (legacy_mode) {
         write_file(ini_path,
-            "[Display]\r\nResolution=1280x720\r\nMode=borderless\r\nVSync=0\r\nFPSLimit=60\r\n"
-            "[Enhancements]\r\nLighting=Xbox\r\nCharacterLighting=Xbox\r\nBrightness=Xbox\r\n"
-            "[Mouse]\r\nMode=sens\r\nSens=2.0\r\n"
-            "[Pad]\r\nEnabled=1\r\nRumble=0\r\n"
+            "[Display]\r\nResolution=1280x720\r\nMode=borderless\r\nVSync=0\r\nFPSLimit=60\r\nPillarboxVideos=0\r\n"
+            "[Enhancements]\r\nLighting=Xbox\r\nCharacterLighting=Xbox\r\nBrightness=Xbox\r\nCursorScale=1.50\r\n"
+            "[Mouse]\r\nMode=sens\r\nSens=2.0\r\nFrameIndependent=0\r\n"
+            "[Pad]\r\nEnabled=1\r\nRumble=0\r\nAnalogLean=1\r\n"
             "[Game]\r\nSaveTime24h=1\r\n"
             "[Audio]\r\nCzechDub=1\r\n"
             "[Debug]\r\nLog=1\r\n");
@@ -133,10 +133,10 @@ int main(int argc, char **argv)
             "[Debug]\r\nLog=1\r\n");
     } else {
         write_file(ini_path,
-            "[Display]\r\nResolution=1920\r\nMode=1\r\nVSync=0\r\nFPSLimit=60\r\n"
-            "[Enhancements]\r\nLighting=1\r\nCharacterLighting=2\r\nBrightness=1\r\n"
-            "[Mouse]\r\nMode=1\r\nSens=2.0\r\n"
-            "[Pad]\r\nEnabled=1\r\nRumble=0\r\n"
+            "[Display]\r\nResolution=1920\r\nMode=1\r\nVSync=0\r\nFPSLimit=60\r\nPillarboxVideos=1\r\n"
+            "[Enhancements]\r\nLighting=1\r\nCharacterLighting=2\r\nBrightness=1\r\nCursorScale=2.00\r\n"
+            "[Mouse]\r\nMode=1\r\nSens=2.0\r\nFrameIndependent=1\r\n"
+            "[Pad]\r\nEnabled=1\r\nRumble=0\r\nAnalogLean=1\r\n"
             "[Game]\r\nSaveTime24h=1\r\n"
             "[Audio]\r\nCzechDub=1\r\n"
             "[Debug]\r\nLog=1\r\n");
@@ -164,6 +164,13 @@ int main(int argc, char **argv)
     check(strstr(status, "shget=1") != NULL, "SHLWAPI!SHGetValueA hooked");
     check(strstr(status, "di8=1") != NULL, "DINPUT8!DirectInput8Create hooked");
     check(strstr(status, "d3d9=iat") != NULL || strstr(status, "d3d9=detour") != NULL, "d3d9!Direct3DCreate9 hooked");
+    if (!nomods_mode) {
+        check(strstr(status, "lean=1") != NULL, "AnalogLean parsed and active");
+        check(strstr(status, "mm=1") != NULL, "Mouse.Mode parsed and active");
+        check(strstr(status, legacy_mode ? "fi=0" : "fi=1") != NULL, "FrameIndependent parsed");
+        check(strstr(status, legacy_mode ? "pb=0" : "pb=1") != NULL, "PillarboxVideos parsed");
+        check(strstr(status, legacy_mode ? "cur=1.50" : "cur=2.00") != NULL, "CursorScale parsed");
+    }
 
     if (nomods_mode) {
         char lbuf[4096] = "";

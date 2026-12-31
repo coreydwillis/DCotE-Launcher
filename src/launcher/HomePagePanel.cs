@@ -169,7 +169,7 @@ namespace CoCHD
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
 
-            DrawRoundedSurface(g, _rectStatus, Theme.S(8), Theme.Card, Theme.CardStroke);
+            DrawRoundedSurface(g, _rectStatus, Theme.S(8), Theme.CardLit, Theme.ControlStroke);
 
             int dotSize = Theme.S(10);
             int dotX = _rectStatus.X + Theme.S(18);
@@ -187,10 +187,27 @@ namespace CoCHD
             TextRenderer.DrawText(g, _statusSubtitle, Theme.Caption, new Rectangle(textX, y + titleH + Theme.S(2), textW, subH), Theme.TextSecondary, flags);
         }
 
+        static GraphicsPath RoundedRectPath(Rectangle r, int radius)
+        {
+            var path = new GraphicsPath();
+            int d = Math.Min(radius * 2, Math.Min(r.Width, r.Height));
+            if (d <= 0)
+            {
+                path.AddRectangle(r);
+                return path;
+            }
+            path.AddArc(r.X, r.Y, d, d, 180, 90);
+            path.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+            path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            path.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+            path.CloseFigure();
+            return path;
+        }
+
         internal static void DrawRoundedSurface(Graphics g, Rectangle rect, int radius, Color fill, Color? stroke)
         {
             var r = new Rectangle(rect.X, rect.Y, Math.Max(1, rect.Width - 1), Math.Max(1, rect.Height - 1));
-            using (var path = Theme.Rounded(r, radius))
+            using (var path = RoundedRectPath(r, radius))
             using (var brush = new SolidBrush(fill))
             {
                 g.FillPath(brush, path);
@@ -243,8 +260,8 @@ namespace CoCHD
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 g.Clear(Theme.Window);
 
-                Color fill = Enabled && (_hover || _down) ? Theme.CardLit : Theme.Card;
-                DrawRoundedSurface(g, ClientRectangle, Theme.S(8), fill, Focused ? Theme.Accent : Theme.CardStroke);
+                Color fill = Enabled && (_hover || _down) ? Theme.Control : Theme.CardLit;
+                DrawRoundedSurface(g, ClientRectangle, Theme.S(8), fill, Focused ? Theme.Accent : Theme.ControlStroke);
 
                 Color ink = Enabled ? Theme.Text : Theme.TextSecondary;
                 Color soft = Theme.TextSecondary;

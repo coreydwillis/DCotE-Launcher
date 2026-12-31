@@ -67,6 +67,11 @@
   </requires>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.7.8" date="2026-12-31">
+      <description>
+        <p>Fixes Windows runtime projection hooks, Steam and GOG launcher forwarding, registry and intro video sync, hook verification with Explorer fallback, and cross-OS update error reporting.</p>
+      </description>
+    </release>
     <release version="0.7.7" date="2026-12-30">
       <description>
         <p>Complete Windows hook parity, DualShock 4/DualSense trackpad mouse support, and cross-OS controller UX release: seamless control surfaces, in-app update checking and automatic updater, DllMain pinning and Steam .bind deferral, SHLWAPI SHGetValueA resolution hook, DirectInput 8 mouse/controller proxy with WM_INPUT Raw Input, frame-independent look, L3+stick analog lean, Sony DS4/DualSense trackpad mouse and click support (USB and Bluetooth), safe windowed borderless with QPC frame limiter, Xbox brightness gamma, 4:3 video pillarboxing, cursor scaling, FMOD audio profiles, Czech dub ZIP import and overlay, 18-action key bindings editor, edition switcher, controller tuning sliders, Startup Intro videos Custom checklist matching macOS and Linux, and tab-scoped controller navigation across Windows, macOS, and Linux.</p>

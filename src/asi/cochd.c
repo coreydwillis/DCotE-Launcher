@@ -246,7 +246,7 @@ static void init_paths(HMODULE mod)
     cfg.skip_videos = GetPrivateProfileIntA("Game", "SkipVideos", 3, ini_path);
     cfg.loading_time = GetPrivateProfileIntA("Game", "LoadingScreenTime", 0, ini_path);
     cfg.save_notice_placement = GetPrivateProfileIntA("Game", "SaveNoticePlacement", 1, ini_path);
-    cfg.modern_keys = GetPrivateProfileIntA("Game", "ModernKeys", 0, ini_path) != 0;
+    cfg.modern_keys = GetPrivateProfileIntA("Game", "ModernKeys", 1, ini_path) != 0;
 
     cfg.headphones = GetPrivateProfileIntA("Audio", "Headphones", 0, ini_path) != 0;
     cfg.surround = GetPrivateProfileIntA("Audio", "Surround", 0, ini_path) != 0;
@@ -747,6 +747,9 @@ static void cochd_bootstrap(void)
                     return;
                 }
                 code_waiting = 0;
+                write_status_marker("error steam .bind imports missing");
+                logm("steam: code locked (.bind) and GetVersionExA/GetStartupInfoA imports not found; skipping hooks");
+                return;
             }
         }
     }

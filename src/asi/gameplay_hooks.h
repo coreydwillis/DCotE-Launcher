@@ -84,6 +84,11 @@ static void patch_xinput_proxy(void)
 
 static void patch_default_keys(void)
 {
+    static const int known_action_ids[][3] = {
+        { 400 }, { 401 }, { 402 }, { 403 }, { 410 }, { 408 }, { 526 }, { 596 },
+        { 416 }, { 417 }, { 595 }, { 418 }, { 586 }, { 585 }, { 566 }, { 411 },
+        { 412 }, { 413 }, { 510 }, { 424 }, { 605 }
+    };
     if (!cfg.modern_keys)
         return;
     BYTE *base = (BYTE *)GetModuleHandleA(NULL);
@@ -101,11 +106,12 @@ static void patch_default_keys(void)
             strncmp((const char *)sec->Name, ".rdata", 6) != 0)
             continue;
         DWORD size = sec->Misc.VirtualSize;
-        if (size < BIND_RECORD * MODERN_KEYS)
+        if (size < BIND_RECORD * BIND_MIN_KNOWN)
             continue;
         BYTE *start = base + sec->VirtualAddress;
         DWORD end = 0;
-        DWORD off = find_key_table(start, size, modern_keys, MODERN_KEYS, &end);
+        DWORD off = find_key_table(start, size, known_action_ids,
+                                   (int)(sizeof(known_action_ids) / sizeof(known_action_ids[0])), &end);
         if (off && end > off) {
             DWORD old_prot = 0;
             BOOL ok = FALSE;

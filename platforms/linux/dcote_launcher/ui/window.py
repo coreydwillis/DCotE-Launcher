@@ -335,11 +335,11 @@ class LauncherWindow(Adw.ApplicationWindow):
         body.append(self.home_play_button)
 
         nav_list = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
-        for icon, title, subtitle, target, is_join in (
-            ("network-workgroup-symbolic", t("home_join"), t("home_join_sub"), "multiplayer", True),
-            ("system-users-symbolic", t("home_host"), t("home_host_sub"), "multiplayer", False),
-            ("emblem-system-symbolic", t("home_settings"), t("home_settings_sub"), "display", False),
-            ("application-x-addon-symbolic", t("nav_mods"), t("home_mods_sub"), "mods", False),
+        for icon, title, subtitle, target, is_join, mp_tab in (
+            ("network-workgroup-symbolic", t("home_join"), t("home_join_sub"), "multiplayer", True, "join"),
+            ("system-users-symbolic", t("home_host"), t("home_host_sub"), "multiplayer", False, "host"),
+            ("emblem-system-symbolic", t("home_settings"), t("home_settings_sub"), "display", False, None),
+            ("application-x-addon-symbolic", t("nav_mods"), t("home_mods_sub"), "mods", False, None),
         ):
             row = Adw.ActionRow(title=title, subtitle=subtitle, activatable=True)
             row.set_use_markup(False)
@@ -352,7 +352,10 @@ class LauncherWindow(Adw.ApplicationWindow):
                 )
                 row.add_suffix(self.home_join_badge)
             row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
-            row.connect("activated", lambda _r, target=target: self.open_settings(target))
+            if mp_tab is not None:
+                row.connect("activated", lambda _r, tab=mp_tab: self.open_multiplayer(tab))
+            else:
+                row.connect("activated", lambda _r, target=target: self.open_settings(target))
             nav_list.append(row)
         body.append(nav_list)
 
@@ -378,6 +381,12 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.show_page(page)
         self.root.set_visible_child_name("main")
 
+    def open_multiplayer(self, tab: str = "join") -> None:
+        self.open_settings("multiplayer")
+        setter = getattr(self, "set_multiplayer_tab", None)
+        if setter is not None:
+            setter(tab)
+
     def show_home(self) -> None:
         if self.ready:
             self.root.set_visible_child_name("home")
@@ -399,7 +408,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.nav.connect("row-selected", self._page_selected)
         self.nav.connect("row-activated", lambda *_: self.split.set_show_content(True))
         side = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=self.nav, hscrollbar_policy=Gtk.PolicyType.NEVER))
-        header = Adw.HeaderBar(title_widget=Adw.WindowTitle(title=t("app_title")))
+        header = Adw.HeaderBar(title_widget=Adw.WindowTitle(title="DCoTE Launcher"))
         header.pack_end(self._menu())
         side.add_top_bar(header)
         self.split.set_sidebar(Adw.NavigationPage(child=side, title=t("app_title")))
@@ -787,20 +796,24 @@ class LauncherWindow(Adw.ApplicationWindow):
     def start_multiplayer(self, role: str, name: str, address: str, difficulty: int = 2, friendly_fire: bool = False,
                           coop_enemies: bool = False, mode: str = "coop", level: str = "01_HOUSE",
                           allow_mods: bool = False, online: bool = False, listed: bool = True, room_name: str = "",
-                          server: str = "") -> None:
+                          server: str = "", who_can_join: str = "", weapon_set: str = "default",
+                          score_limit: int = 0, time_limit: int = 0, lives: int = 0) -> None:
         """Host or Join from the Multiplayer page: start the game as Play does, with a session file. online: host a
         room on the PsyNet server (#244); Join takes a room code or an invite there as well as an address."""
         if not self.can_play:
             return
         address = address.strip()
         server = server.strip() or tools.PSYNET_SERVER
+        if not who_can_join:
+            who_can_join = ("anyone" if listed else "friends") if online else "network"
         # the room's own server: an invite can name another one than the PsyNet Server field
         room_server = server if role == "host" and online else ""
         if role == "join":
             target = tools.parse_join_target(address, server)
             room_server = target[2] if target[0] == "room" else ""
         self._save_multiplayer_prefs(name.strip(), address, difficulty, friendly_fire, coop_enemies, mode, level, allow_mods,
-                                     online, listed, room_name.strip(), server, room_server)
+                                     online, listed, room_name.strip(), server, room_server, who_can_join,
+                                     weapon_set, score_limit, time_limit, lives)
         if room_server:
             if not tools.parse_server(room_server):
                 self._multiplayer_problem(f"The PsyNet server {room_server} isn't an address. Use host:port, such as "
@@ -823,7 +836,8 @@ class LauncherWindow(Adw.ApplicationWindow):
             session = tools.multiplayer_session("host", name, "", difficulty, friendly_fire, coop_enemies,
                                                 level=level, mode=mode, allow_mods=allow_mods, mods_active=mods_active,
                                                 room=room, server=server if online else "", listed=listed,
-                                                room_name=room_name)
+                                                room_name=room_name, weapon_set=weapon_set, score_limit=score_limit,
+                                                time_limit=time_limit, lives=lives)
             if online:
                 self._multiplayer_note(f"Your room: {room}. Friends join with {tools.invite(room, server)}.")
             self._multiplayer_checked(session, tools.check_host_port(), None, allow_mods)
@@ -907,16 +921,22 @@ class LauncherWindow(Adw.ApplicationWindow):
     def _save_multiplayer_prefs(self, name: str, address: str, difficulty: int = 2, friendly_fire: bool = False,
                                 coop_enemies: bool = False, mode: str = "coop", level: str = "01_HOUSE",
                                 allow_mods: bool = False, online: bool = False, listed: bool = True, room_name: str = "",
-                                server: str = "", room_server: str = "") -> None:
+                                server: str = "", room_server: str = "", who_can_join: str = "anyone",
+                                weapon_set: str = "default", score_limit: int = 0, time_limit: int = 0,
+                                lives: int = 0) -> None:
         try:
             tools.data_folder().mkdir(parents=True, exist_ok=True)
-            (tools.data_folder() / "multiplayer.txt").write_text(f"name={name}\naddress={address}\nmode={mode}\nlevel={level}\n"
-                                                                  f"difficulty={difficulty}\nallow_mods={1 if allow_mods else 0}\n"
-                                                                  f"friendly_fire={1 if friendly_fire else 0}\n"
-                                                                  f"coop_enemies={1 if coop_enemies else 0}\n"
-                                                                  f"online={1 if online else 0}\nlisted={1 if listed else 0}\n"
-                                                                  f"room_name={room_name}\nserver={server}\n"
-                                                                  f"room_server={room_server}\n")
+            (tools.data_folder() / "multiplayer.txt").write_text(
+                f"name={name}\naddress={address}\nmode={mode}\nlevel={level}\n"
+                f"difficulty={difficulty}\nallow_mods={1 if allow_mods else 0}\n"
+                f"friendly_fire={1 if friendly_fire else 0}\n"
+                f"coop_enemies={1 if coop_enemies else 0}\n"
+                f"who_can_join={who_can_join}\n"
+                f"online={1 if online else 0}\nlisted={1 if listed else 0}\n"
+                f"room_name={room_name}\nserver={server}\n"
+                f"room_server={room_server}\n"
+                f"weapon_set={weapon_set}\nscore_limit={score_limit}\n"
+                f"time_limit={time_limit}\nlives={lives}\n")
         except OSError:
             pass
 

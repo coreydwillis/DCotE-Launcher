@@ -441,4 +441,81 @@ final class LauncherCoreTests: XCTestCase {
         XCTAssertEqual(restoredText, original)
         XCTAssertFalse(ModPackReader.restore(dir))
     }
+
+    func testLanDiscovery() throws {
+        let v = Int(HostCheck.protocolVersion)
+        let ten = try XCTUnwrap(LanListener.parseBeacon("DCOTELAN1|\(v)|39741|2|8|deathmatch|02_STREETS_ONE|Ann|0|Friday Room",
+                                                        senderIP: "192.168.1.10", now: 10))
+        XCTAssertTrue(ten.joinable)
+        XCTAssertEqual(ten.actionLabel, "Join")
+        XCTAssertEqual(ten.name, "Friday Room")
+        XCTAssertEqual(ten.address, "192.168.1.10")
+        XCTAssertEqual(ten.port, 39741)
+
+        let nine = try XCTUnwrap(LanListener.parseBeacon("DCOTELAN1|\(v)|39741|1|8|coop|01_HOUSE|Bo|0",
+                                                         senderIP: "192.168.1.11", now: 11))
+        XCTAssertEqual(nine.name, "")
+        XCTAssertTrue(nine.joinable)
+
+        let oldVer = try XCTUnwrap(LanListener.parseBeacon("DCOTELAN1|\(v - 1)|39741|1|8|coop|01_HOUSE|Bo|0|Old",
+                                                           senderIP: "192.168.1.12", now: 12))
+        XCTAssertFalse(oldVer.joinable)
+        XCTAssertEqual(oldVer.actionLabel, "Other version")
+
+        let full = try XCTUnwrap(LanListener.parseBeacon("DCOTELAN1|\(v)|39741|8|8|coop|01_HOUSE|Bo|0|Full",
+                                                         senderIP: "192.168.1.13", now: 12))
+        XCTAssertFalse(full.joinable)
+        XCTAssertEqual(full.actionLabel, "Full")
+
+        let pw = try XCTUnwrap(LanListener.parseBeacon("DCOTELAN1|\(v)|39741|1|8|coop|01_HOUSE|Bo|1|Private",
+                                                       senderIP: "192.168.1.14", now: 12))
+        XCTAssertFalse(pw.joinable)
+        XCTAssertEqual(pw.actionLabel, "Password")
+
+        let badCases = [
+            "",
+            "OTHER|12|39741|1|8|coop|01_HOUSE|Ann|0",
+            "DCOTELAN1|\(v)|39741|1|8|coop|01_HOUSE|Ann",
+            "DCOTELAN1|\(v)|39741|1|8|coop|01_HOUSE|Ann|0|Name|Extra",
+            "DCOTELAN1|abc|39741|1|8|coop|01_HOUSE|Ann|0",
+            "DCOTELAN1|\(v)|0|1|8|coop|01_HOUSE|Ann|0",
+            "DCOTELAN1|\(v)|70000|1|8|coop|01_HOUSE|Ann|0",
+            "DCOTELAN1|\(v)|39741|9|8|coop|01_HOUSE|Ann|0",
+            "DCOTELAN1|\(v)|39741|1|0|coop|01_HOUSE|Ann|0",
+            "DCOTELAN1|\(v)|39741|1|8|coop|01_HOUSE||0",
+            "DCOTELAN1|\(v)|39741|1|8|coop|01_HOUSE|Ann|2",
+            "DCOTELAN1|\(v)|39741|1|8|coop|01_HOUSE|Ann|0|Bad\nName",
+            "DCOTELAN1|\(v)|39741|1|8|coop|01_HOUSE|Ann|0|" + String(repeating: "x", count: 49),
+        ]
+        for bad in badCases {
+            XCTAssertNil(LanListener.parseBeacon(bad, senderIP: "192.168.1.20", now: 10), bad)
+        }
+
+        let listener = LanListener()
+        XCTAssertTrue(listener.start(port: 0))
+        defer { listener.stop() }
+        let port = listener.boundPort
+        XCTAssertGreaterThan(port, 0)
+
+        let sender = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
+        XCTAssertGreaterThanOrEqual(sender, 0)
+        defer { close(sender) }
+        var to = sockaddr_in()
+        to.sin_family = sa_family_t(AF_INET)
+        to.sin_port = port.bigEndian
+        to.sin_addr.s_addr = inet_addr("127.0.0.1")
+        let packet = Array("DCOTELAN1|\(v)|39741|1|8|coop|01_HOUSE|Ann|0|First".utf8)
+        let sent = withUnsafePointer(to: &to) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sendto(sender, packet, packet.count, 0, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
+        }
+        XCTAssertEqual(sent, packet.count)
+
+        XCTAssertEqual(listener.poll(timeout: 5, now: 100).map(\.name), ["First"])
+        let older = try XCTUnwrap(LanListener.parseBeacon("DCOTELAN1|\(v)|39743|2|8|tdm|02_STREETS_ONE|Bo|0|Older",
+                                                          senderIP: "127.0.0.2", now: 96))
+        listener.recordForTesting(older)
+        XCTAssertEqual(listener.poll(timeout: 5, now: 100).map(\.name), ["First", "Older"])
+        XCTAssertEqual(listener.poll(timeout: 5, now: 102).map(\.name), ["First"])
+        XCTAssertTrue(listener.poll(timeout: 5, now: 106).isEmpty)
+    }
 }

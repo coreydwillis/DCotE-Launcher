@@ -50,6 +50,24 @@ public enum HostCheck {
         ("10_AIR_FILLED_TUNNELS", "10 Air-Filled Tunnels"),
     ]
 
+    public static let weaponSets: [(id: String, name: String)] = [
+        ("default", "Level Default"),
+        ("pistols", "Pistols"),
+        ("shotguns", "Shotguns"),
+        ("rifles", "Rifles"),
+        ("thompsons", "Tommy Guns"),
+        ("melee", "Melee Only"),
+        ("all", "All Weapons"),
+    ]
+
+    public static let scoreLimitModes: Set<String> = [
+        "deathmatch", "tdm", "relic_hunt", "relic_keeper", "zones", "hunted", "tribute", "bloodthirst", "raid",
+    ]
+    public static let friendlyFireModes: Set<String> = [
+        "coop", "tdm", "relic_hunt", "zones", "raid", "last_stand", "escape",
+    ]
+    public static let coopEnemiesModes: Set<String> = ["coop", "last_stand", "escape"]
+
     /// (nil, HostInfo) when the host answered, else (why not, nil), for the player.
     public static func check(address: String, port: UInt16 = 39741, seconds: Double = 3) -> (problem: String?, info: HostInfo?) {
         var hints = addrinfo()

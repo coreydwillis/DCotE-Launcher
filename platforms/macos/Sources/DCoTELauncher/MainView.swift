@@ -111,9 +111,11 @@ struct HomeView: View {
                         subtitle: t("home_join_sub"),
                         badge: model.onlinePlayers.map(PsyNet.onlinePlayersLabel) ?? t("home_join_badge")
                     ) {
+                        model.multiplayerTab = "join"
                         open(.multiplayer)
                     }
                     homeRow(icon: "person.2.fill", title: t("home_host"), subtitle: t("home_host_sub")) {
+                        model.multiplayerTab = "host"
                         open(.multiplayer)
                     }
                     homeRow(icon: "gearshape.fill", title: t("home_settings"), subtitle: t("home_settings_sub")) {

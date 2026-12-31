@@ -2758,12 +2758,68 @@ static void test_modes(void)
     }
 }
 
+static void test_beacon(void)
+{
+    MpBeacon b;
+    MpNet n;
+    char text[256];
+    int k;
+
+    CHECK(mp_beacon_parse("DCOTELAN1|12|39741|2|8|deathmatch|02_STREETS_ONE|Ann|0|Night Arena", &b),
+          "parses a valid 10-field LAN beacon");
+    CHECK(b.version == 12 && b.port == 39741 && b.players == 2 && b.max_players == 8 &&
+          !strcmp(b.mode, "deathmatch") && !strcmp(b.level, "02_STREETS_ONE") &&
+          !strcmp(b.host, "Ann") && b.password == 0 && !strcmp(b.name, "Night Arena"),
+          "extracts every field from a 10-field LAN beacon");
+
+    CHECK(mp_beacon_parse("DCOTELAN1|12|39741|1|8|coop|01_HOUSE|Bo|1", &b),
+          "parses a valid 9-field LAN beacon without room name");
+    CHECK(b.password == 1 && b.name[0] == 0, "sets password flag and leaves empty room name");
+
+    memset(&n, 0, sizeof n);
+    n.cfg.role = MP_HOST;
+    n.cfg.port = MP_PORT;
+    n.cfg.mode = MP_MODE_TDM;
+    snprintf(n.cfg.name, sizeof n.cfg.name, "Corey");
+    snprintf(n.cfg.level, sizeof n.cfg.level, "06_REFINERY");
+    snprintf(n.cfg.server_name, sizeof n.cfg.server_name, "Harbor Fight");
+    n.peers[0].used = 1;
+    k = mp_beacon_text(&n, text, sizeof text);
+    CHECK(k > 0 && (size_t)k < sizeof text && mp_beacon_parse(text, &b),
+          "mp_beacon_text round-trips through mp_beacon_parse");
+    CHECK(b.version == MP_VERSION && b.port == MP_PORT && !strcmp(b.mode, "tdm") &&
+          !strcmp(b.level, "06_REFINERY") && !strcmp(b.host, "Corey") && !strcmp(b.name, "Harbor Fight"),
+          "round-tripped LAN beacon keeps host fields");
+
+    CHECK(!mp_beacon_parse("PSYNET1|12|39741|1|8|coop|01_HOUSE|Ann|0|Room", &b), "rejects wrong beacon prefix");
+    CHECK(!mp_beacon_parse("DCOTELAN1|12|39741|1|8|coop|01_HOUSE|Ann", &b), "rejects too few fields");
+    CHECK(!mp_beacon_parse("DCOTELAN1|xx|39741|1|8|coop|01_HOUSE|Ann|0|Room", &b), "rejects non-numeric version");
+    CHECK(!mp_beacon_parse("DCOTELAN1|12|0|1|8|coop|01_HOUSE|Ann|0|Room", &b), "rejects port 0");
+    CHECK(!mp_beacon_parse("DCOTELAN1|12|65536|1|8|coop|01_HOUSE|Ann|0|Room", &b), "rejects port > 65535");
+    CHECK(!mp_beacon_parse("DCOTELAN1|12|39741|1|0|coop|01_HOUSE|Ann|0|Room", &b), "rejects max_players 0");
+    CHECK(!mp_beacon_parse("DCOTELAN1|12|39741|9|8|coop|01_HOUSE|Ann|0|Room", &b), "rejects players > max_players");
+    CHECK(!mp_beacon_parse("DCOTELAN1|12|39741|1|8|coop|01_HOUSE||0|Room", &b), "rejects empty host name");
+    CHECK(!mp_beacon_parse("DCOTELAN1|12|39741|1|8|coop|01_HOUSE|Ann|2|Room", &b), "rejects bad password flag");
+    CHECK(!mp_beacon_parse("DCOTELAN1|12|39741|1|8|mode_name_that_is_way_too_long_here|01_HOUSE|Ann|0|Room", &b),
+          "rejects overlong mode");
+    CHECK(!mp_beacon_parse("DCOTELAN1|12|39741|1|8|coop|level_name_that_is_way_too_long_here|Ann|0|Room", &b),
+          "rejects overlong level");
+    CHECK(!mp_beacon_parse("DCOTELAN1|12|39741|1|8|coop|01_HOUSE|host_name_that_is_way_too_long_here|0|Room", &b),
+          "rejects overlong host name");
+    CHECK(!mp_beacon_parse("DCOTELAN1|12|39741|1|8|coop|01_HOUSE|Ann|0|this_room_name_is_far_longer_than_forty_eight_characters", &b),
+          "rejects overlong room name");
+    CHECK(!mp_beacon_parse("DCOTELAN1|12|39741|1|8|coop|01_HOUSE|Ann\n|0|Room", &b), "rejects newline control char");
+    CHECK(!mp_beacon_parse("DCOTELAN1|12|39741|1|8|coop|01_HOUSE|Ann|0|Room\x01", &b), "rejects low control char");
+    CHECK(!mp_beacon_parse("DCOTELAN1|12|39741|1|8|coop|01_HOUSE|Ann|0|Room\x7f", &b), "rejects DEL control char");
+}
+
 int main(void)
 {
     test_session_file();
     test_smoothing();
     test_network();
     test_psynet();
+    test_beacon();
     test_mods_policy();
     test_world();
     test_world_rejoin();

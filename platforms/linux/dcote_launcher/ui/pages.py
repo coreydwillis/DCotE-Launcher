@@ -13,7 +13,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 from ..core import data, dub, options, settings, tools  # noqa: E402
 from ..core.i18n import t  # noqa: E402
 from .keys import KeyDialog, typed  # noqa: E402
-from .widgets import Rows, action, button, esc, group  # noqa: E402
+from .widgets import Rows, action, button, esc, group, whole_value  # noqa: E402
 
 # name, title, icon, and whether the simple view hides it (as on Windows)
 PAGES = [
@@ -488,77 +488,240 @@ def _pack_row(win, index: int, pack) -> Adw.ExpanderRow:
 
 def _multiplayer(page: Page):
     """Host or Join start the game as Play does, with a session file that takes it straight to the chosen map
-    (docs/multiplayer.md). The same page, with the same fields, is in the Windows and macOS launchers."""
+    (docs/multiplayer.md). The same layout, with the same fields, is in the Windows and macOS launchers."""
     win = page.win
     prefs = win.multiplayer_prefs()
     mine = tools.local_addresses()
+
+    who_choices = [
+        ("anyone", "Anyone Online (Public)"),
+        ("friends", "Friends I Invite (Room Code)"),
+        ("network", "My Network Only (LAN)"),
+    ]
+    who_ids = [w[0] for w in who_choices]
+    who_help = {
+        "anyone": "Your room is listed in Public Games on PsyNet, and anyone can join.",
+        "friends": "Online via PsyNet, not in Public Games. Friends join with your room code or invite.",
+        "network": "People on the same local network find your game automatically in Join a Game, Local Network (LAN).",
+    }
+    weapon_ids = [w[0] for w in tools.MULTIPLAYER_WEAPONS]
+    score_choices = [(0, "Mode Default"), (3, "3"), (5, "5"), (10, "10"), (15, "15"), (20, "20"),
+                     (30, "30"), (50, "50"), (60, "60"), (100, "100"), (150, "150"), (200, "200")]
+    time_choices = [(0, "Mode Default"), (180, "3 minutes"), (300, "5 minutes"), (600, "10 minutes"),
+                    (900, "15 minutes"), (1200, "20 minutes")]
+    lives_choices = [(0, "Mode Default (3)"), (1, "1"), (2, "2"), (3, "3"), (5, "5"), (10, "10")]
+
+    def combo(title: str, subtitle: str, labels) -> Adw.ComboRow:
+        row = Adw.ComboRow(title=title, subtitle=subtitle, model=Gtk.StringList.new(list(labels)))
+        row.set_use_markup(False)
+        whole_value(row)
+        return row
+
+    def select_value(row: Adw.ComboRow, values, value, fallback_idx=0):
+        row.set_selected(values.index(value) if value in values else fallback_idx)
+
+    def saved_int(key: str, choices):
+        raw = prefs.get(key, "0")
+        try:
+            val = int(raw)
+        except ValueError:
+            val = 0
+        allowed = [c[0] for c in choices]
+        return allowed.index(val) if val in allowed else 0
+
+    def initial_who() -> str:
+        saved_who = prefs.get("who_can_join", "")
+        if saved_who in who_ids:
+            return saved_who
+        on = prefs.get("online", "1") == "1"
+        pub = prefs.get("listed", "1") == "1"
+        if not on:
+            return "network"
+        return "anyone" if pub else "friends"
+
+    # Join / Host switcher at top
+    switcher = Gtk.Box(css_classes=["linked"], halign=Gtk.Align.CENTER)
+    btn_tab_join = Gtk.ToggleButton(label="Join a Game", active=True)
+    btn_tab_host = Gtk.ToggleButton(label="Host a Game", group=btn_tab_join)
+    switcher.append(btn_tab_join)
+    switcher.append(btn_tab_host)
+    switch_group = group()
+    switch_row = Adw.PreferencesRow(activatable=False, selectable=False, child=switcher)
+    switcher.set_margin_top(6)
+    switcher.set_margin_bottom(6)
+    switch_group.add(switch_row)
+
+    # Shared player name
     name = Adw.EntryRow(title="Player Name")
+    name.set_use_markup(False)
     name.set_text(prefs.get("name") or "Player")   # not the user's account name: a listed room shows it to everyone
+    name_group = group("", "", name)
+
+    # Join controls
     address = Adw.EntryRow(title="Host Address or Room Code")
+    address.set_use_markup(False)
     address.set_text(prefs.get("address", ""))
-    mode_ids = [m[0] for m in tools.MULTIPLAYER_MODES]
-    mode = Adw.ComboRow(title="Mode",
-                        subtitle="When you host: Co-op, Deathmatch, Team Deathmatch, Last Stand (Horde), Escape from Innsmouth and other arcade modes.",
-                        model=Gtk.StringList.new([m[1] for m in tools.MULTIPLAYER_MODES]))
-    mode.set_selected(mode_ids.index(prefs["mode"]) if prefs.get("mode") in mode_ids else 0)
-    map_ids = [m[0] for m in tools.MULTIPLAYER_MAPS]
-    mp_map = Adw.ComboRow(title="Map",
-                          subtitle="When you host: the level everyone starts in. Players who join load the host's map.",
-                          model=Gtk.StringList.new([m[1] for m in tools.MULTIPLAYER_MAPS]))
-    mp_map.set_selected(map_ids.index(prefs["level"]) if prefs.get("level") in map_ids else 0)
-    difficulty = Adw.ComboRow(title="Difficulty", subtitle="When you host: everyone plays at this difficulty. Players who join get the host's.",
-                              model=Gtk.StringList.new(["Easy", "Normal", "Hard", "Mythos"]))
-    saved = prefs.get("difficulty", "2")
-    difficulty.set_selected(int(saved) - 1 if saved in ("1", "2", "3", "4") else 1)
-    allow_mods = Adw.SwitchRow(title="Allow Mods",
-                               subtitle="When you host: off turns off everyone's mod packs while in multiplayer. On lets players keep their own mods.")
-    allow_mods.set_active(prefs.get("allow_mods") == "1")
-    friendly_fire = Adw.SwitchRow(title="Friendly Fire",
-                                  subtitle="When you host: players' shots hurt each other. Off: shooting another player does nothing in co-op and on the same team.")
-    friendly_fire.set_active(prefs.get("friendly_fire") == "1")
-    coop_enemies = Adw.SwitchRow(title="Twice the Enemies", subtitle="When you host: each enemy a level adds comes twice, in every player's game.")
-    coop_enemies.set_active(prefs.get("coop_enemies") == "1")
-    online = Adw.SwitchRow(title="Online Room (PsyNet)",
-                           subtitle="When you host: players join with a room code through the PsyNet server, with no port forwarding. "
-                                    "Off: they type your address, on your network or a VPN.")
-    online.set_active(prefs.get("online", "1") == "1")
-    listed = Adw.SwitchRow(title="List Publicly", subtitle="When you host online: your room and player name show in Public Games, and anyone can join. "
-                                    "Off: only players with the room code.")
-    listed.set_active(prefs.get("listed", "1") == "1")
-    room_name = Adw.EntryRow(title="Room Name")
-    room_name.set_text(prefs.get("room_name", ""))
     server = Adw.EntryRow(title="PsyNet Server")
+    server.set_use_markup(False)
     server.set_text(prefs.get("server") or tools.PSYNET_SERVER)
 
-    def sync_online(*_args):
-        listed.set_sensitive(online.get_active())
-        room_name.set_sensitive(online.get_active())
+    # Host controls
+    mode_ids = [m[0] for m in tools.MULTIPLAYER_MODES]
+    mode = combo("Mode", "Game mode when you host.", [m[1] for m in tools.MULTIPLAYER_MODES])
+    select_value(mode, mode_ids, prefs.get("mode", "coop"))
+    map_ids = [m[0] for m in tools.MULTIPLAYER_MAPS]
+    mp_map = combo("Map", "Starting level. Players who join load the host's map.", [m[1] for m in tools.MULTIPLAYER_MAPS])
+    select_value(mp_map, map_ids, prefs.get("level", "01_HOUSE"))
+    difficulty = combo("Difficulty", "Everyone plays at this difficulty.", ["Easy", "Normal", "Hard", "Mythos"])
+    saved_diff = prefs.get("difficulty", "2")
+    difficulty.set_selected(int(saved_diff) - 1 if saved_diff in ("1", "2", "3", "4") else 1)
 
-    online.connect("notify::active", sync_online)
-    sync_online()
-    host = button("Host", lambda: win.start_multiplayer("host", name.get_text(), address.get_text(), difficulty.get_selected() + 1,
-                                                        friendly_fire.get_active(), coop_enemies.get_active(),
-                                                        mode_ids[mode.get_selected()], map_ids[mp_map.get_selected()],
-                                                        allow_mods.get_active(), online.get_active(), listed.get_active(),
-                                                        room_name.get_text(), server.get_text()),
-                  style="suggested-action")
-    join = button("Join", lambda: win.start_multiplayer("join", name.get_text(), address.get_text(), difficulty.get_selected() + 1,
-                                                        friendly_fire.get_active(), coop_enemies.get_active(),
-                                                        mode_ids[mode.get_selected()], map_ids[mp_map.get_selected()],
-                                                        allow_mods.get_active(), online.get_active(), listed.get_active(),
-                                                        room_name.get_text(), server.get_text()))
-    # PsyNet's public list (#244): the DCotE rooms on the server, each with its own Join. It updates while the page shows:
-    # every 5 seconds, or 15 while another window is in front, and never while the game runs
-    public_note = Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"], label="Checking PsyNet server...")
-    public_group = group("Public Games", "Rooms that hosts listed on the PsyNet server. Joining one needs no address. The list updates by itself.")
+    who = combo("Who Can Join", "", [w[1] for w in who_choices])
+    select_value(who, who_ids, initial_who())
+    room_name = Adw.EntryRow(title="Room Name")
+    room_name.set_use_markup(False)
+    room_name.set_text(prefs.get("room_name", ""))
+    host_server = Adw.EntryRow(title="PsyNet Server")
+    host_server.set_use_markup(False)
+    host_server.set_text(prefs.get("server") or tools.PSYNET_SERVER)
+
+    def sync_server_fields(src, dst):
+        if dst.get_text() != src.get_text():
+            dst.set_text(src.get_text())
+
+    server.connect("changed", lambda *_: sync_server_fields(server, host_server))
+    host_server.connect("changed", lambda *_: sync_server_fields(host_server, server))
+
+    weapon_set = combo("Weapon Set", "Starting weapons granted each round or match.", [w[1] for w in tools.MULTIPLAYER_WEAPONS])
+    select_value(weapon_set, weapon_ids, prefs.get("weapon_set", "default"))
+    score_limit = combo("Score Limit", "Target score to win the match.", [c[1] for c in score_choices])
+    score_limit.set_selected(saved_int("score_limit", score_choices))
+    time_limit = combo("Time Limit", "Maximum match length.", [c[1] for c in time_choices])
+    time_limit.set_selected(saved_int("time_limit", time_choices))
+    lives = combo("Lives", "Lives per player in Elimination.", [c[1] for c in lives_choices])
+    lives.set_selected(saved_int("lives", lives_choices))
+
+    allow_mods = Adw.SwitchRow(title="Allow Mods",
+                               subtitle="Off turns off everyone's mod packs while in multiplayer. On lets players keep their own mods.")
+    allow_mods.set_use_markup(False)
+    allow_mods.set_active(prefs.get("allow_mods") == "1")
+    friendly_fire = Adw.SwitchRow(title="Friendly Fire",
+                                  subtitle="Players' shots hurt each other. Off disables team damage.")
+    friendly_fire.set_use_markup(False)
+    friendly_fire.set_active(prefs.get("friendly_fire") == "1")
+    coop_enemies = Adw.SwitchRow(title="Twice the Enemies", subtitle="Each enemy a level adds comes twice in every player's game.")
+    coop_enemies.set_use_markup(False)
+    coop_enemies.set_active(prefs.get("coop_enemies") == "1")
+
+    def current_who() -> str:
+        return who_ids[who.get_selected()]
+
+    def current_online_listed():
+        choice = current_who()
+        if choice == "anyone":
+            return True, True
+        if choice == "friends":
+            return True, False
+        return False, False
+
+    def launch_mp(role: str, override_address=None) -> None:
+        on, pub = current_online_listed()
+        m_id = mode_ids[mode.get_selected()]
+        win.start_multiplayer(
+            role,
+            name.get_text(),
+            address.get_text() if override_address is None else override_address,
+            difficulty.get_selected() + 1,
+            friendly_fire.get_active(),
+            coop_enemies.get_active(),
+            m_id,
+            map_ids[mp_map.get_selected()],
+            allow_mods.get_active(),
+            on,
+            pub,
+            room_name.get_text(),
+            server.get_text(),
+            who_can_join=current_who(),
+            weapon_set=weapon_ids[weapon_set.get_selected()],
+            score_limit=score_choices[score_limit.get_selected()][0],
+            time_limit=time_choices[time_limit.get_selected()][0],
+            lives=lives_choices[lives.get_selected()][0],
+        )
+
+    def sync_host_rules(*_args):
+        m_id = mode_ids[mode.get_selected()]
+        choice = current_who()
+        who.set_subtitle(who_help[choice])
+        host_server.set_visible(choice != "network")
+        score_limit.set_visible(m_id in tools.SCORE_LIMIT_MODES)
+        time_limit.set_visible(m_id not in ("coop", "last_stand"))
+        lives.set_visible(m_id == "elimination")
+        friendly_fire.set_visible(m_id in tools.FRIENDLY_FIRE_MODES)
+        coop_enemies.set_visible(m_id in tools.COOP_ENEMIES_MODES)
+
+    mode.connect("notify::selected", sync_host_rules)
+    who.connect("notify::selected", sync_host_rules)
+    sync_host_rules()
+
+    def reset_hosting():
+        dialog = Adw.AlertDialog(heading="Reset Hosting?", body="This puts every hosting setting back to defaults while keeping your player name.")
+        dialog.add_response("cancel", t("btn_cancel"))
+        dialog.add_response("reset", "Reset")
+        dialog.set_response_appearance("reset", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_close_response("cancel")
+
+        def answered(_dialog, response: str):
+            if response == "reset":
+                mode.set_selected(0)
+                mp_map.set_selected(0)
+                difficulty.set_selected(1)
+                who.set_selected(0)
+                room_name.set_text("")
+                server.set_text(tools.PSYNET_SERVER)
+                weapon_set.set_selected(0)
+                score_limit.set_selected(0)
+                time_limit.set_selected(0)
+                lives.set_selected(0)
+                allow_mods.set_active(False)
+                friendly_fire.set_active(False)
+                coop_enemies.set_active(False)
+                sync_host_rules()
+
+        dialog.connect("response", answered)
+        dialog.present(win)
+
+    host = button("Start Hosting", lambda: launch_mp("host"), style="suggested-action")
+    reset_host_btn = button("Reset Hosting", reset_hosting)
+    join = button("Join", lambda: launch_mp("join"), style="suggested-action")
+
+    # Full-width PsyNet public rooms group
+    public_note = Gtk.Label(
+        xalign=0, wrap=True, css_classes=["dim-label"], label="Checking PsyNet server...",
+        margin_top=10, margin_bottom=10, margin_start=12, margin_end=12,
+    )
+    note_row = Adw.PreferencesRow(activatable=False, selectable=False, child=public_note)
+    public_group = group("Public Games", "Rooms listed on the PsyNet server. Joining one needs no address.")
+    public_group.add(note_row)
     public_rows = []
     lobby = {"asking": False, "asked": 0.0, "misses": 0, "shown": None, "server": "", "timer": 0}
+
+    # Local network (LAN) discovery group (UDP 39742)
+    lan_note = Gtk.Label(
+        xalign=0, wrap=True, css_classes=["dim-label"],
+        label=f"Listening for games on your local network (UDP {tools.MULTIPLAYER_LAN_PORT})...",
+        margin_top=10, margin_bottom=10, margin_start=12, margin_end=12,
+    )
+    lan_note_row = Adw.PreferencesRow(activatable=False, selectable=False, child=lan_note)
+    lan_group = group("Local Network (LAN)", "Games found automatically on your network. Click Join to check and enter.")
+    lan_group.add(lan_note_row)
+    lan_rows = []
+    lan_state = {"listener": tools.LanDiscovery(), "shown": None, "timer": 0}
 
     def show_rooms(where, by_button, rooms, problem) -> bool:
         lobby["asking"] = False
         lobby["misses"] = lobby["misses"] + 1 if problem else 0
         if problem and not by_button and lobby["misses"] < 2 and public_rows and where == lobby["server"]:
-            return False                      # one lost answer doesn't empty the list
+            return False
         lobby["server"] = where
         total_players = sum(max(0, r.players) for r in rooms)
         room_word = "public game" if len(rooms) == 1 else "public games"
@@ -570,17 +733,13 @@ def _multiplayer(page: Page):
         win._show_online_players(None if problem else total_players)
         rooms = sorted(rooms, key=lambda r: (not r.joinable(), r.code))
         if (where, rooms, win.can_play) == lobby["shown"]:
-            return False                      # leave the rows, and the focus in them, alone
+            return False
         lobby["shown"] = (where, rooms, win.can_play)
         for row in public_rows:
             public_group.remove(row)
         public_rows.clear()
         for room in rooms:
-            join_room = button("Join", lambda r=room: win.start_multiplayer(
-                "join", name.get_text(), tools.invite(r.code, where),
-                difficulty.get_selected() + 1, friendly_fire.get_active(), coop_enemies.get_active(),
-                mode_ids[mode.get_selected()], map_ids[mp_map.get_selected()], allow_mods.get_active(),
-                online.get_active(), listed.get_active(), room_name.get_text(), server.get_text()))
+            join_room = button("Join", lambda r=room: launch_mp("join", tools.invite(r.code, where)))
             join_room.set_sensitive(room.joinable() and win.can_play)
             row = action(room.name or room.code, f"{room.summary()}. Room {room.code}.", join_room)
             public_group.add(row)
@@ -596,7 +755,7 @@ def _multiplayer(page: Page):
         def ask():
             try:
                 rooms, problem = tools.query_public_rooms(where)
-            except Exception as error:        # an error must not end the updates
+            except Exception as error:
                 rooms, problem = [], f"Can't list public games: {error}"
             GLib.idle_add(show_rooms, where, by_button, rooms, problem)
 
@@ -609,21 +768,66 @@ def _multiplayer(page: Page):
             refresh_rooms(False)
         return GLib.SOURCE_CONTINUE
 
+    def poll_lan() -> bool:
+        if win.demo or win.playing:
+            return GLib.SOURCE_CONTINUE
+        hosts = lan_state["listener"].poll(timeout=5.0)
+        key = (tuple((h.address, h.port, h.version, h.players, h.max_players, h.mode, h.level, h.host, h.password, h.name) for h in hosts), win.can_play)
+        if key == lan_state["shown"]:
+            return GLib.SOURCE_CONTINUE
+        lan_state["shown"] = key
+        lan_note_row.set_visible(not hosts)
+        for row in lan_rows:
+            lan_group.remove(row)
+        lan_rows.clear()
+        for host_info in hosts:
+            label = host_info.action()
+            btn = button(label, lambda h=host_info: (address.set_text(h.address), launch_mp("join", h.address)))
+            btn.set_sensitive(host_info.joinable() and win.can_play)
+            title = host_info.name or host_info.host
+            row = action(title, f"{host_info.summary()}. {host_info.address}.", btn)
+            lan_group.add(row)
+            lan_rows.append(row)
+        return GLib.SOURCE_CONTINUE
+
     def page_shown(*_args):
         if not lobby["timer"]:
             update_rooms()
             lobby["timer"] = GLib.timeout_add(500, update_rooms)
+        if not win.demo and not lan_state["timer"]:
+            lan_state["listener"].start()
+            poll_lan()
+            lan_state["timer"] = GLib.timeout_add(500, poll_lan)
 
     def page_hidden(*_args):
         if lobby["timer"]:
             GLib.source_remove(lobby["timer"])
             lobby["timer"] = 0
+        if lan_state["timer"]:
+            GLib.source_remove(lan_state["timer"])
+            lan_state["timer"] = 0
+        lan_state["listener"].stop()
 
     public_group.connect("map", page_shown)
     public_group.connect("unmap", page_hidden)
     public_group.set_header_suffix(button("Refresh", refresh_rooms, icon="view-refresh-symbolic"))
-    note_row = action("", "", public_note)
-    public_group.add(note_row)
+
+    direct_join_group = group(
+        "Join by Address or Room Code",
+        "Enter a host address, a room code, or an invite (CODE@server).",
+        address, server, action("Join Game", "Checks the host before launching the game.", join),
+    )
+
+    host_top_group = group(
+        "Host a Game",
+        (f"Your address: {', '.join(mine)}. " if mine else "") +
+        f"Hosting uses UDP port {tools.MULTIPLAYER_PORT} (and UDP {tools.MULTIPLAYER_LAN_PORT} for LAN discovery).",
+        action("Start Hosting", "Starts the game and opens your room.", host),
+        action("Reset Hosting", "Restores hosting options on this tab back to defaults.", reset_host_btn),
+    )
+    host_game_group = group("Game", "", mode, mp_map, difficulty)
+    host_room_group = group("Room", "", who, room_name, host_server)
+    host_rules_group = group("Match Rules", "", weapon_set, score_limit, time_limit, lives, allow_mods, friendly_fire, coop_enemies)
 
     def catch_up():
         try:
@@ -632,21 +836,49 @@ def _multiplayer(page: Page):
             show(str(error))
 
     catchup = button("Teleport to Player", catch_up)
+    catchup_group = group(
+        "", "",
+        action("Catch Up", "Go to where another player is, such as past a door that closed behind you. Or press F10 in the game.", catchup),
+    )
     note = Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"])
-    page.add(group("", "Up to 8 players across Windows, macOS and Linux. Host chooses the mode, map and whether mod packs are allowed."
-                       " After Host, the game waits at its main menu until another player joins, then everyone starts together: don't choose anything in the menu."),
-             group("", "", name),
-             public_group,
-             group("", "", address, mode, mp_map, difficulty, allow_mods, friendly_fire, coop_enemies),
-             group("Online", "Host a room on the PsyNet server, the community server DCotE shares with Psychonauts, and friends join with its code "
-                             "from anywhere, with no port forwarding. Join takes a room code, an invite (CODE@server) or an address.",
-                   online, listed, room_name, server),
-             group("", "", action("Play Together", (f"Your address: {', '.join(mine)}. " if mine else "")
-                                  + f"Hosting by address uses UDP port {tools.MULTIPLAYER_PORT}: a firewall must let it in.", join, host),
-                   action("Catch Up", "Go to where another player is, such as past a door that closed behind you. Or press F10 "
-                                      "in the game. With more players, each use goes on to the next one.", catchup)))
-    last_group = group("", "", note)
-    page.add(last_group)
+    last_group = group("", "", Adw.PreferencesRow(activatable=False, selectable=False, child=note))
+    note.set_margin_top(10)
+    note.set_margin_bottom(10)
+    note.set_margin_start(12)
+    note.set_margin_end(12)
+
+    join_groups = (public_group, lan_group, direct_join_group)
+    host_groups = (host_top_group, host_game_group, host_room_group, host_rules_group)
+
+    def set_tab(tab: str):
+        is_host = tab == "host"
+        btn_tab_join.set_active(not is_host)
+        btn_tab_host.set_active(is_host)
+        if is_host:
+            btn_tab_host.add_css_class("suggested-action")
+            btn_tab_join.remove_css_class("suggested-action")
+        else:
+            btn_tab_join.add_css_class("suggested-action")
+            btn_tab_host.remove_css_class("suggested-action")
+        for g in join_groups:
+            g.set_visible(not is_host)
+        for g in host_groups:
+            g.set_visible(is_host)
+
+    btn_tab_join.connect("toggled", lambda b: set_tab("join") if b.get_active() else None)
+    btn_tab_host.connect("toggled", lambda b: set_tab("host") if b.get_active() else None)
+    win.set_multiplayer_tab = set_tab
+    set_tab("join")
+
+    page.add(
+        group("", "Up to 8 players across Windows, macOS and Linux. After Start Hosting, wait at the main menu until another player joins."),
+        switch_group,
+        name_group,
+        *join_groups,
+        *host_groups,
+        catchup_group,
+        last_group,
+    )
 
     def show(text: str) -> None:
         note.set_label(text)
@@ -657,6 +889,7 @@ def _multiplayer(page: Page):
     def refresh():
         host.set_sensitive(win.can_play)
         join.set_sensitive(win.can_play)
+        catchup.set_sensitive(win.playing)
         last = win.last_multiplayer_start()
         note.set_label(last or "")
         last_group.set_visible(bool(last))

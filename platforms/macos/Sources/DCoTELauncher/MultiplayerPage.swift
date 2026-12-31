@@ -2,15 +2,36 @@ import AppKit
 import LauncherCore
 import SwiftUI
 
-/// The Multiplayer (Preview) page: Host or Join start the game as Play does, with a session file that takes it
-/// straight to 01 House (docs/multiplayer.md). The same page, with the same fields, is in the Windows and Linux
-/// launchers.
+/// The Multiplayer (Preview) page: Join/Host switcher with live PsyNet Public Games,
+/// local network (LAN) discovery on UDP 39742, and Brain Tumbler-style hosting rules.
 struct MultiplayerPage: View {
-    /// a host address to join: a name or an IP address, with nothing the session file can't hold
+    /// A host address to join: a name or an IP address, with nothing the session file can't hold.
     static func usable(_ address: String) -> Bool {
         let target = address.trimmingCharacters(in: .whitespaces)
         return !target.isEmpty && !target.contains { $0.isWhitespace || $0 == "=" }
     }
+
+    private static let whoChoices: [(id: String, label: String)] = [
+        ("anyone", "Anyone Online (Public)"),
+        ("friends", "Friends I Invite (Room Code)"),
+        ("network", "My Network Only (LAN)"),
+    ]
+    private static let whoHelp: [String: String] = [
+        "anyone": "Your room is listed in Public Games on PsyNet, and anyone can join.",
+        "friends": "Online via PsyNet, not in Public Games. Friends join with your room code or invite.",
+        "network": "People on the same local network find your game automatically in Join a Game, Local Network (LAN).",
+    ]
+    private static let scoreChoices: [(value: Int, label: String)] = [
+        (0, "Mode Default"), (3, "3"), (5, "5"), (10, "10"), (15, "15"), (20, "20"),
+        (30, "30"), (50, "50"), (60, "60"), (100, "100"), (150, "150"), (200, "200"),
+    ]
+    private static let timeChoices: [(value: Int, label: String)] = [
+        (0, "Mode Default"), (180, "3 minutes"), (300, "5 minutes"),
+        (600, "10 minutes"), (900, "15 minutes"), (1200, "20 minutes"),
+    ]
+    private static let livesChoices: [(value: Int, label: String)] = [
+        (0, "Mode Default (3)"), (1, "1"), (2, "2"), (3, "3"), (5, "5"), (10, "10"),
+    ]
 
     @Environment(LauncherModel.self) private var model
     @AppStorage("multiplayerName") private var playerName = "Player"   // not the account's name: a listed room shows it to everyone
@@ -21,28 +42,59 @@ struct MultiplayerPage: View {
     @AppStorage("multiplayerAllowMods") private var allowMods = false
     @AppStorage("multiplayerFriendlyFire") private var friendlyFire = false
     @AppStorage("multiplayerCoopEnemies") private var coopEnemies = false
+    @AppStorage("multiplayerWhoCanJoin") private var whoCanJoin = ""
     @AppStorage("multiplayerOnline") private var online = true
     @AppStorage("multiplayerListed") private var listed = true
     @AppStorage("multiplayerRoomName") private var roomName = ""
     @AppStorage("multiplayerServer") private var server = PsyNet.defaultServer
     @AppStorage("multiplayerRoomServer") private var roomServer = ""   // the last room's: an invite can name another one
+    @AppStorage("multiplayerWeaponSet") private var weaponSet = "default"
+    @AppStorage("multiplayerScoreLimit") private var scoreLimit = 0
+    @AppStorage("multiplayerTimeLimit") private var timeLimit = 0
+    @AppStorage("multiplayerLives") private var lives = 0
+
     @State private var publicRooms: [PsyNet.Room] = []
     @State private var publicNote: String? = "Checking PsyNet server (\(PsyNet.defaultServer))..."
     @State private var publicServer = PsyNet.defaultServer   // the server the list came from
     @State private var publicMisses = 0                      // questions in a row with no answer
     @State private var listing = false
+    @State private var lanHosts: [LanHost] = []
     @FocusState private var editingServer: Bool
     @State private var checking = false
+    @State private var confirmingReset = false
     @State private var note: String?
     @State private var problem: String?
 
+    private var effectiveWho: String {
+        if Self.whoChoices.contains(where: { $0.id == whoCanJoin }) { return whoCanJoin }
+        if !online { return "network" }
+        return listed ? "anyone" : "friends"
+    }
+
+    private var whoBinding: Binding<String> {
+        Binding(
+            get: { effectiveWho },
+            set: { next in
+                whoCanJoin = next
+                online = next != "network"
+                listed = next == "anyone"
+            }
+        )
+    }
+
     var body: some View {
+        @Bindable var model = model
         Form {
             Section {
-                Text("Up to 8 players across Windows, macOS and Linux. Host chooses the mode, map and whether mod packs are allowed." +
-                     " After Host, the game waits at its main menu until another player joins, then everyone starts together: don't choose anything in the menu.")
+                Text("Up to 8 players across Windows, macOS and Linux. After Start Hosting, wait at the main menu until another player joins.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                Picker("Multiplayer Mode", selection: $model.multiplayerTab) {
+                    Text("Join a Game").tag("join")
+                    Text("Host a Game").tag("host")
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
                 if let note {
                     Text(note).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
@@ -53,109 +105,212 @@ struct MultiplayerPage: View {
             Section {
                 TextField("Player Name", text: $playerName)
             }
-            Section {
-                if let publicNote {
-                    Text(publicNote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                }
-                ForEach(publicRooms) { room in
-                    LabeledContent {
-                        Button("Join") {
-                            hostAddress = PsyNet.invite(room: room.code, server: publicServer)
-                            join()
-                        }
-                        .disabled(!model.canPlay || checking || !room.joinable)
-                    } label: {
-                        Text(room.summary)
-                    }
-                }
-                Button("Refresh") { Task { await listPublic(asked: true) } }
-                    .disabled(listing)
-            } header: {
-                Text("Public Games")
-            } footer: {
-                Text("Rooms that hosts listed on the PsyNet server. Joining one needs no address. The list updates by itself.")
-            }
-            Section {
-                TextField("Host Address or Room Code", text: $hostAddress,
-                          prompt: Text("To join: an address, a room code, or an invite (CODE@server)"))
-                Picker("Mode", selection: $mode) {
-                    ForEach(HostCheck.modes, id: \.id) { entry in
-                        Text(entry.name).tag(entry.id)
-                    }
-                }
-                Text("When you host: Co-op, Deathmatch, Team Deathmatch, Last Stand (Horde), Escape from Innsmouth and other arcade modes.")
-                    .foregroundStyle(.secondary)
-                Picker("Map", selection: $mapLevel) {
-                    ForEach(HostCheck.maps, id: \.id) { entry in
-                        Text(entry.name).tag(entry.id)
-                    }
-                }
-                Text("When you host: the level everyone starts in. Players who join load the host's map.")
-                    .foregroundStyle(.secondary)
-                Picker("Difficulty", selection: $difficulty) {
-                    Text("Easy").tag(1)
-                    Text("Normal").tag(2)
-                    Text("Hard").tag(3)
-                    Text("Mythos").tag(4)
-                }
-                Text("When you host: everyone plays at this difficulty. Players who join get the host's.")
-                    .foregroundStyle(.secondary)
-                Toggle("Allow Mods", isOn: $allowMods)
-                Text("When you host: off turns off everyone's mod packs while in multiplayer. On lets players keep their own mods.")
-                    .foregroundStyle(.secondary)
-                Toggle("Friendly Fire", isOn: $friendlyFire)
-                Text("When you host: players' shots hurt each other. Off: shooting another player does nothing in co-op and on the same team.")
-                    .foregroundStyle(.secondary)
-                Toggle("Twice the Enemies", isOn: $coopEnemies)
-                Text("When you host: each enemy a level adds comes twice, in every player's game.")
-                    .foregroundStyle(.secondary)
-            }
-            Section {
-                Toggle("Online Room (PsyNet)", isOn: $online)
-                Text("When you host: players join with a room code through the PsyNet server, the community server DCotE shares " +
-                     "with Psychonauts, with no port forwarding. The game's traffic through it is encrypted.")
-                    .foregroundStyle(.secondary)
-                Toggle("List Publicly", isOn: $listed)
-                    .disabled(!online)
-                Text("When you host online: your room and player name show in Public Games, and anyone can join. Off: only players with the room code.")
-                    .foregroundStyle(.secondary)
-                TextField("Room Name", text: $roomName, prompt: Text("The name in Public Games"))
-                    .disabled(!online || !listed)
-                TextField("PsyNet Server", text: $server, prompt: Text(PsyNet.defaultServer))
-                    .focused($editingServer)
-            } header: {
-                Text("Online")
+            if model.multiplayerTab == "host" {
+                hostSections
+            } else {
+                joinSections
             }
             Section {
                 LabeledContent {
-                    HStack {
-                        Button("Join") { join() }
-                            .disabled(!model.canPlay || checking || !Self.usable(hostAddress))
-                        Button("Host") { host() }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(!model.canPlay || checking)
-                    }
+                    Button("Teleport to Player") { catchUp() }
+                        .disabled(!model.playing)
                 } label: {
-                    Text("Play Together")
-                    let mine = Recomp.localAddresses()
-                    Text((mine.isEmpty ? "" : "Your address: \(mine.joined(separator: ", ")). ") +
-                         "Hosting uses UDP port \(Recomp.multiplayerPort): when macOS asks, allow incoming connections.")
-                        .textSelection(.enabled)
+                    Text("Catch Up")
+                    Text("Go to where another player is, such as past a door that closed behind you. Or press F10 in the game.")
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-            }
-            Section {
-                Button("Teleport to Player") { catchUp() }
-                    .disabled(!model.playing)
-                Text("Go to where another player is, such as past a door that closed behind you. Or press F10 in the game. With more players, each use goes on to the next one.")
-                    .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
         .task { await updatePublic() }
+        .task(id: model.multiplayerTab == "join") { await updateLan() }
         .alert("Multiplayer", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             Button("OK") { problem = nil }
         } message: {
             Text(problem ?? "")
+        }
+        .alert("Reset Hosting", isPresented: $confirmingReset) {
+            Button("Reset", role: .destructive) { resetHosting() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Restore hosting options on this tab back to defaults? Your Player Name will be kept.")
+        }
+    }
+
+    @ViewBuilder
+    private var joinSections: some View {
+        Section {
+            if let publicNote {
+                Text(publicNote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach(publicRooms) { room in
+                LabeledContent {
+                    Button("Join") {
+                        hostAddress = PsyNet.invite(room: room.code, server: publicServer)
+                        join()
+                    }
+                    .disabled(!model.canPlay || checking || !room.joinable)
+                } label: {
+                    Text(room.name.isEmpty ? room.code : room.name)
+                    Text(room.summary).foregroundStyle(.secondary)
+                }
+            }
+            Button("Refresh") { Task { await listPublic(asked: true) } }
+                .disabled(listing)
+        } header: {
+            Text("Public Games")
+        } footer: {
+            Text("Rooms that hosts listed on the PsyNet server. Joining one needs no address. The list updates by itself.")
+        }
+        Section {
+            if lanHosts.isEmpty {
+                Text("Listening for games on your local network (UDP \(LanListener.defaultPort))...")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                ForEach(lanHosts) { host in
+                    LabeledContent {
+                        Button(host.actionLabel) {
+                            hostAddress = host.address
+                            join()
+                        }
+                        .disabled(!model.canPlay || checking || !host.joinable)
+                    } label: {
+                        Text(host.name.isEmpty ? host.host : host.name)
+                        Text("\(host.summary). \(host.address).").foregroundStyle(.secondary)
+                    }
+                }
+            }
+        } header: {
+            Text("Local Network (LAN)")
+        } footer: {
+            Text("Games hosted on your local network appear here automatically while this tab is open.")
+        }
+        Section {
+            TextField("Host Address or Room Code", text: $hostAddress,
+                      prompt: Text("An address, a room code, or an invite (CODE@server)"))
+            TextField("PsyNet Server", text: $server, prompt: Text(PsyNet.defaultServer))
+                .focused($editingServer)
+            LabeledContent {
+                Button("Join Game") { join() }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!model.canPlay || checking || !Self.usable(hostAddress))
+            } label: {
+                Text("Direct Join")
+                Text("Checks that the host answers before starting the game.")
+                    .foregroundStyle(.secondary)
+            }
+        } header: {
+            Text("Join by Address or Room Code")
+        }
+    }
+
+    @ViewBuilder
+    private var hostSections: some View {
+        Section {
+            LabeledContent {
+                HStack {
+                    Button("Reset Hosting") { confirmingReset = true }
+                    Button("Start Hosting") { host() }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(!model.canPlay || checking)
+                }
+            } label: {
+                Text("Host a Game")
+                let mine = Recomp.localAddresses()
+                Text((mine.isEmpty ? "" : "Your address: \(mine.joined(separator: ", ")). ") +
+                     "Hosting uses UDP port \(Recomp.multiplayerPort) (and UDP \(LanListener.defaultPort) for LAN discovery).")
+                    .textSelection(.enabled)
+            }
+        }
+        Section {
+            Picker("Mode", selection: $mode) {
+                ForEach(HostCheck.modes, id: \.id) { entry in
+                    Text(entry.name).tag(entry.id)
+                }
+            }
+            Text("Game mode when you host.").foregroundStyle(.secondary)
+            Picker("Map", selection: $mapLevel) {
+                ForEach(HostCheck.maps, id: \.id) { entry in
+                    Text(entry.name).tag(entry.id)
+                }
+            }
+            Text("Starting level. Players who join load the host's map.").foregroundStyle(.secondary)
+            Picker("Difficulty", selection: $difficulty) {
+                Text("Easy").tag(1)
+                Text("Normal").tag(2)
+                Text("Hard").tag(3)
+                Text("Mythos").tag(4)
+            }
+            Text("Everyone plays at this difficulty.").foregroundStyle(.secondary)
+        } header: {
+            Text("Game")
+        }
+        Section {
+            Picker("Who Can Join", selection: whoBinding) {
+                ForEach(Self.whoChoices, id: \.id) { choice in
+                    Text(choice.label).tag(choice.id)
+                }
+            }
+            if let help = Self.whoHelp[effectiveWho] {
+                Text(help).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            TextField("Room Name", text: $roomName, prompt: Text("Shown in Public Games and LAN discovery"))
+            if effectiveWho != "network" {
+                TextField("PsyNet Server", text: $server, prompt: Text(PsyNet.defaultServer))
+                    .focused($editingServer)
+            }
+        } header: {
+            Text("Room")
+        }
+        Section {
+            Picker("Weapon Set", selection: $weaponSet) {
+                ForEach(HostCheck.weaponSets, id: \.id) { entry in
+                    Text(entry.name).tag(entry.id)
+                }
+            }
+            Text("Starting weapons granted each round or match.").foregroundStyle(.secondary)
+            if HostCheck.scoreLimitModes.contains(mode) {
+                Picker("Score Limit", selection: $scoreLimit) {
+                    ForEach(Self.scoreChoices, id: \.value) { choice in
+                        Text(choice.label).tag(choice.value)
+                    }
+                }
+                Text("Target score to win the match.").foregroundStyle(.secondary)
+            }
+            if mode != "coop", mode != "last_stand" {
+                Picker("Time Limit", selection: $timeLimit) {
+                    ForEach(Self.timeChoices, id: \.value) { choice in
+                        Text(choice.label).tag(choice.value)
+                    }
+                }
+                Text("Maximum match length.").foregroundStyle(.secondary)
+            }
+            if mode == "elimination" {
+                Picker("Lives", selection: $lives) {
+                    ForEach(Self.livesChoices, id: \.value) { choice in
+                        Text(choice.label).tag(choice.value)
+                    }
+                }
+                Text("Lives per player in Elimination.").foregroundStyle(.secondary)
+            }
+            Toggle("Allow Mods", isOn: $allowMods)
+            Text("Off turns off everyone's mod packs while in multiplayer. On lets players keep their own mods.")
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if HostCheck.friendlyFireModes.contains(mode) {
+                Toggle("Friendly Fire", isOn: $friendlyFire)
+                Text("Players' shots hurt each other. Off disables team damage.")
+                    .foregroundStyle(.secondary)
+            }
+            if HostCheck.coopEnemiesModes.contains(mode) {
+                Toggle("Twice the Enemies", isOn: $coopEnemies)
+                Text("Each enemy a level adds comes twice in every player's game.")
+                    .foregroundStyle(.secondary)
+            }
+        } header: {
+            Text("Match Rules")
         }
     }
 
@@ -164,33 +319,80 @@ struct MultiplayerPage: View {
         return text.isEmpty ? PsyNet.defaultServer : text
     }
 
+    private func resetHosting() {
+        mode = "coop"
+        mapLevel = "01_HOUSE"
+        difficulty = 2
+        whoCanJoin = "anyone"
+        online = true
+        listed = true
+        roomName = ""
+        server = PsyNet.defaultServer
+        weaponSet = "default"
+        scoreLimit = 0
+        timeLimit = 0
+        lives = 0
+        allowMods = false
+        friendlyFire = false
+        coopEnemies = false
+    }
+
     private func host() {
         if let why = HostCheck.checkPort() { problem = why; return }
-        // PsyNet (#244): an online host gets a new room code each time; the game says when it had to change it
-        let room = online ? PsyNet.newRoomCode() : ""
-        if online, PsyNet.parseServer(serverText) == nil {
+        let isOnline = effectiveWho != "network"
+        let isListed = effectiveWho == "anyone"
+        let room = isOnline ? PsyNet.newRoomCode() : ""
+        if isOnline, PsyNet.parseServer(serverText) == nil {
             problem = "The PsyNet server \(serverText) isn't an address. Use host:port, such as \(PsyNet.defaultServer)."
             return
         }
-        roomServer = online ? serverText : ""
-        if online { note = "Your room: \(room). Friends join with \(PsyNet.invite(room: room, server: serverText))." }
+        online = isOnline
+        listed = isListed
+        whoCanJoin = effectiveWho
+        roomServer = isOnline ? serverText : ""
+        if isOnline { note = "Your room: \(room). Friends join with \(PsyNet.invite(room: room, server: serverText))." }
+        else { note = "Hosting on your local network. Friends can find you in Join a Game, Local Network (LAN)." }
         let modsActive = allowMods && model.packs.contains(where: \.enabled)
         model.play(session: Recomp.multiplayerSession(role: "host", name: playerName, address: "", difficulty: difficulty,
                                                       friendlyFire: friendlyFire, coopEnemies: coopEnemies,
                                                       level: mapLevel, mode: mode, allowMods: allowMods,
-                                                      modsActive: modsActive, room: room, server: online ? serverText : "",
-                                                      listed: listed, roomName: roomName),
+                                                      modsActive: modsActive, room: room, server: isOnline ? serverText : "",
+                                                      listed: isListed, roomName: roomName,
+                                                      weaponSet: weaponSet, scoreLimit: scoreLimit,
+                                                      timeLimit: timeLimit, lives: lives),
                    allowMods: allowMods)
     }
 
-    /// Keeps Public Games current while the page shows: every 5 seconds, or 15 while another app is in front, and never
-    /// while the game runs or the server is being typed.
+    /// Keeps Public Games current while Join a Game shows: every 5 seconds, or 15 while another app is in front,
+    /// and never while the game runs or the server is being typed.
     private func updatePublic() async {
+        guard model.options.snapshot == nil else { return }
         var asked = Date.distantPast
         while !Task.isCancelled {
-            if !model.playing, !editingServer, Date().timeIntervalSince(asked) >= (NSApp.isActive ? 5 : 15) {
+            if model.multiplayerTab == "join", !model.playing, !editingServer,
+               Date().timeIntervalSince(asked) >= (NSApp.isActive ? 5 : 15) {
                 asked = Date()
                 await listPublic(asked: false)
+            }
+            try? await Task.sleep(for: .milliseconds(500))
+        }
+    }
+
+    /// Listens for DCOTELAN1 broadcasts on UDP 39742 while Join a Game is open.
+    private func updateLan() async {
+        guard model.multiplayerTab == "join", model.demo == nil, model.options.snapshot == nil else {
+            lanHosts = []
+            return
+        }
+        let listener = LanListener()
+        defer { listener.stop() }
+        guard listener.start() else { return }
+        while !Task.isCancelled {
+            if !model.playing {
+                let hosts = listener.poll(timeout: 5.0)
+                if hosts.map(\.id) != lanHosts.map(\.id) || hosts.map(\.summary) != lanHosts.map(\.summary) || hosts.map(\.name) != lanHosts.map(\.name) {
+                    lanHosts = hosts
+                }
             }
             try? await Task.sleep(for: .milliseconds(500))
         }

@@ -49,6 +49,8 @@ def dcotemod() -> Path:
 
 
 MULTIPLAYER_PORT = 39741
+MULTIPLAYER_LAN_PORT = 39742   # MP_LAN_PORT in mp_net.h
+MULTIPLAYER_LAN_BEACON = "DCOTELAN1"
 MULTIPLAYER_PROTOCOL = 12   # MP_VERSION in DCoTE Recomp's mp_net.h
 MULTIPLAYER_MODES = [
     ("coop", "Co-op"),
@@ -76,6 +78,126 @@ MULTIPLAYER_MAPS = [
     ("08_BOAT", "08 Urania Boat"),
     ("10_AIR_FILLED_TUNNELS", "10 Air-Filled Tunnels"),
 ]
+MULTIPLAYER_WEAPONS = [
+    ("default", "Level Default"),
+    ("pistols", "Pistols"),
+    ("shotguns", "Shotguns"),
+    ("rifles", "Rifles"),
+    ("thompsons", "Tommy Guns"),
+    ("melee", "Melee Only"),
+    ("all", "All Weapons"),
+]
+SCORE_LIMIT_MODES = {"deathmatch", "tdm", "relic_hunt", "relic_keeper", "zones", "hunted", "tribute", "bloodthirst", "raid"}
+FRIENDLY_FIRE_MODES = {"coop", "tdm", "relic_hunt", "zones", "raid", "last_stand", "escape"}
+COOP_ENEMIES_MODES = {"coop", "last_stand", "escape"}
+
+
+class LanHost(NamedTuple):
+    address: str
+    port: int
+    version: int
+    players: int
+    max_players: int
+    mode: str
+    level: str
+    host: str
+    password: bool
+    name: str
+    last_seen: float
+
+    def joinable(self) -> bool:
+        return self.version == MULTIPLAYER_PROTOCOL and not self.password and self.players < self.max_players
+
+    def action(self) -> str:
+        if self.version != MULTIPLAYER_PROTOCOL:
+            return "Other version"
+        if self.password:
+            return "Password"
+        if self.players >= self.max_players:
+            return "Full"
+        return "Join"
+
+    def summary(self) -> str:
+        labels = dict(MULTIPLAYER_MODES)
+        text = f"{self.host}: {self.players}/{self.max_players} in {self.level} ({labels.get(self.mode, self.mode)})"
+        if self.version != MULTIPLAYER_PROTOCOL:
+            text += ", another version of the launcher"
+        elif self.password:
+            text += ", password"
+        elif self.players >= self.max_players:
+            text += ", full"
+        return text
+
+
+def parse_lan_beacon(text: str, address: str, now: Optional[float] = None) -> Optional[LanHost]:
+    """Parses one DCOTELAN1 beacon line, or returns None when malformed."""
+    parts = text.split("|")
+    if len(parts) < 9 or len(parts) > 10 or parts[0] != MULTIPLAYER_LAN_BEACON:
+        return None
+    for field in parts[1:5]:
+        if not field or len(field) > 5 or not field.isascii() or not field.isdigit():
+            return None
+    version, port, players, max_players = int(parts[1]), int(parts[2]), int(parts[3]), int(parts[4])
+    if port < 1 or port > 65535 or max_players < 1 or players > max_players:
+        return None
+    mode, level, host, pw = parts[5], parts[6], parts[7], parts[8]
+    name = parts[9] if len(parts) == 10 else ""
+    if len(mode) >= 24 or len(level) >= 24 or not host or len(host) >= 24 or pw not in ("0", "1") or len(name) >= 49:
+        return None
+    for field in parts[5:]:
+        if any(ord(c) < 32 or ord(c) == 127 for c in field):
+            return None
+    return LanHost(address, port, version, players, max_players, mode, level, host, pw == "1", name,
+                   time.monotonic() if now is None else now)
+
+
+class LanDiscovery:
+    """Listens for DCOTELAN1 broadcasts on UDP port 39742 while Join is open."""
+
+    def __init__(self):
+        self._sock = None
+        self._hosts = {}
+
+    def start(self, port: int = MULTIPLAYER_LAN_PORT) -> bool:
+        import socket
+        self.stop()
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            if hasattr(socket, "SO_REUSEPORT"):
+                try:
+                    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+                except OSError:
+                    pass
+            s.setblocking(False)
+            s.bind(("", port))
+            self._sock = s
+            return True
+        except OSError:
+            return False
+
+    def stop(self) -> None:
+        if self._sock is not None:
+            try:
+                self._sock.close()
+            except OSError:
+                pass
+            self._sock = None
+
+    def poll(self, timeout: float = 5.0, now: Optional[float] = None) -> List[LanHost]:
+        stamp = time.monotonic() if now is None else now
+        if self._sock is not None:
+            while True:
+                try:
+                    data, frm = self._sock.recvfrom(512)
+                except (BlockingIOError, OSError):
+                    break
+                text = data.decode("utf-8", "ignore")
+                host = parse_lan_beacon(text, frm[0], now=stamp)
+                if host is not None:
+                    self._hosts[f"{host.address}:{host.port}"] = host
+        self._hosts = {k: v for k, v in self._hosts.items() if stamp - v.last_seen <= timeout}
+        return sorted(self._hosts.values(), key=lambda h: (-h.last_seen, h.address))
 
 
 class HostInfo(NamedTuple):
@@ -252,32 +374,43 @@ def query_public_rooms(server: str = PSYNET_SERVER, seconds: float = 2.0):
 def multiplayer_session(role: str, name: str, address: str = "", difficulty: int = 2, friendly_fire: bool = False,
                         coop_enemies: bool = False, level: str = "01_HOUSE", mode: str = "coop",
                         allow_mods: bool = False, mods_active: bool = False, room: str = "", server: str = "",
-                        listed: bool = False, room_name: str = "") -> str:
+                        listed: bool = False, room_name: str = "", weapon_set: str = "default",
+                        score_limit: int = 0, time_limit: int = 0, lives: int = 0) -> str:
     """The session file the game reads at its start (mp_game.h in DCoTE Recomp): it goes straight into the level.
     difficulty: the host's, 1 easy to 4 mythos; players who join get it from the host. allow_mods: when off,
     everyone's mods are turned off while in multiplayer."""
     name = "".join(c for c in name.strip() if " " <= c <= "~" and c != "=")[:23] or "Player"
     valid_modes = {m[0] for m in MULTIPLAYER_MODES}
     mode = mode if mode in valid_modes else "coop"
+    valid_weapons = {w[0] for w in MULTIPLAYER_WEAPONS}
+    weapon_set = weapon_set if weapon_set in valid_weapons else "default"
     level = level if re.fullmatch(r"[A-Z0-9_]{1,23}", level or "") else "01_HOUSE"
+    clean_room = "".join(c for c in room_name.strip() if " " <= c <= "~" and c not in "=|")[:48]
     lines = [f"role={role}"]
     if room and server:
         # PsyNet (#244): the room code on the server, in place of an address
         lines += [f"relay={server}", f"room={room}"]
         if role == "host":
-            room_name = "".join(c for c in room_name.strip() if " " <= c <= "~" and c not in "=|")[:48]
             lines.append(f"listed={1 if listed else 0}")
-            if room_name:
-                lines.append(f"server_name={room_name}")
     elif role == "join":
         lines.append(f"address={address}")
     lines += [f"port={MULTIPLAYER_PORT}", f"name={name}", f"level={level}", f"mode={mode}",
               f"mods_active={1 if mods_active else 0}"]
     if role == "host":
+        if clean_room:
+            lines.append(f"server_name={clean_room}")
         lines.append(f"difficulty={difficulty if difficulty in (1, 2, 3, 4) else 2}")
         lines.append(f"allow_mods={1 if allow_mods else 0}")
         lines.append(f"friendly_fire={1 if friendly_fire else 0}")
         lines.append(f"coop_enemies={1 if coop_enemies else 0}")
+        if weapon_set != "default":
+            lines.append(f"weapon_set={weapon_set}")
+        if mode in SCORE_LIMIT_MODES and score_limit > 0:
+            lines.append(f"score_limit={score_limit}")
+        if mode not in ("coop", "last_stand") and time_limit > 0:
+            lines.append(f"time_limit={time_limit}")
+        if mode == "elimination" and lives > 0:
+            lines.append(f"lives={lives}")
     lines.append(f"created={int(time.time())}")
     return "\n".join(lines) + "\n"
 

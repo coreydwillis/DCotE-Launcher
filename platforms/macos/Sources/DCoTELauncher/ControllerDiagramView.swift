@@ -1,3 +1,4 @@
+import LauncherCore
 import SwiftUI
 
 /// Clean-room vector controller button mapping preview for Xbox and PlayStation layouts.

@@ -281,6 +281,7 @@ struct ControllerPage: View {
         names = ctrls.map { $0.vendorName ?? $0.productCategory }
         playStation = ctrls.contains { c in
             let low = "\(c.vendorName ?? "") \(c.productCategory)".lowercased()
+            if low.contains("xbox") || low.contains("microsoft") { return false }
             return low.contains("dualshock") || low.contains("dualsense") ||
                 low.contains("playstation") || low.contains("sony") ||
                 (c.vendorName ?? "").lowercased().hasPrefix("wireless controller") ||

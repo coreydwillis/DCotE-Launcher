@@ -245,7 +245,7 @@ def _controller(page: Page):
         rows.shown_when(rows.enabled_when(rows.slider("controller_deadzone_percent", "pad_deadzone", step=1, shown=lambda v: f"{v}%"), used), lambda: not win.simple),
         rows.shown_when(rows.enabled_when(rows.slider("controller_curve_percent", "pad_curve", step=5, shown=lambda v: f"{v / 100:.2f}"), used), lambda: not win.simple),
         rows.shown_when(rows.enabled_when(rows.switch("controller_analog_lean", "pad_lean", "pad_lean_desc"), used), lambda: not win.simple)))
-    page.add(group("", "", diagram))
+    page.add(group("", "", Adw.PreferencesRow(child=diagram, activatable=False)))
     # as pad_buttons in DCoTE Recomp's pad.c
     layout = [("pad_lstick", "pad_move"), ("pad_rstick", "pad_lookaround"), ("pad_r3", "act_sneak"), ("LT / L2", "act_aim"),
               ("RT / R2", "act_fire"), ("LB / L1", "act_heal"), ("RB / R1", "pad_nextweapon"), ("pad_a", "act_action"), ("pad_b", "act_crouch"),

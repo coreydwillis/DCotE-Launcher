@@ -535,8 +535,20 @@ namespace CoCHD
             return !_dirty || SaveSettings();
         }
 
+        TextBox _customResBox;
+
         bool SaveSettings()
         {
+            if (_customResBox != null)
+            {
+                string raw = (_customResBox.Text ?? "").Trim();
+                int cw, ch;
+                if (!string.IsNullOrEmpty(raw) && !PatchSettings.TryParseCustom(raw, out cw, out ch))
+                {
+                    SetStatus("Invalid custom resolution. Enter WxH (640x480 to 7680x4320) or leave blank.", Ink.Warn);
+                    return false;
+                }
+            }
             try
             {
                 TakeAccessibility();
@@ -946,7 +958,8 @@ namespace CoCHD
             if (!MessageDialog.Ask(this, Text, "Reset " + pageName + " settings back to defaults?", Severity.Warning, "Reset"))
                 return;
             resetAction();
-            SaveSettings();
+            if (!SaveSettings())
+                return;
             RefreshHomeStatus();
             SetStatus(pageName + " settings reset to defaults. Reopen the launcher to refresh controls.", Ink.Good);
         }
@@ -1042,6 +1055,7 @@ namespace CoCHD
                 Height = Theme.S(28),
                 Anchor = AnchorStyles.Top | AnchorStyles.Right,
             };
+            _customResBox = customBox;
             customBox.TextChanged += (sender, e) =>
             {
                 if (syncingRes) return;
@@ -1065,6 +1079,8 @@ namespace CoCHD
                 }
                 else
                 {
+                    _settings.CustomResolution = "";
+                    _settings.Resolution = ResolutionWidths[selectedPresetIdx];
                     cDesc.ForeColor = Theme.Warn;
                     cDesc.Text = "Enter width x height (for example 2560x1080, between 640x480 and 7680x4320).";
                 }
@@ -1083,6 +1099,14 @@ namespace CoCHD
                 var d = new PatchSettings();
                 _settings.Resolution = d.Resolution;
                 _settings.CustomResolution = d.CustomResolution;
+                if (customBox != null)
+                {
+                    syncingRes = true;
+                    customBox.Text = "";
+                    cDesc.ForeColor = Theme.TextSecondary;
+                    cDesc.Text = "Optional override such as 2560x1080 or 3440x1440. Leave blank to use the preset above.";
+                    syncingRes = false;
+                }
                 _settings.Mode = d.Mode;
                 _settings.VSync = d.VSync;
                 _settings.FpsLimit = d.FpsLimit;
@@ -1270,7 +1294,10 @@ namespace CoCHD
                 if (!MessageDialog.Ask(this, Text, "Reset all launcher settings back to defaults?", Severity.Warning, "Reset"))
                     return;
                 _settings = new PatchSettings();
-                SaveSettings();
+                if (_customResBox != null) _customResBox.Text = "";
+                LoadAccessibility();
+                if (!SaveSettings())
+                    return;
                 RefreshHomeStatus();
                 SetStatus("Settings reset to defaults. Restart the launcher to refresh all controls.", Ink.Good);
             }));

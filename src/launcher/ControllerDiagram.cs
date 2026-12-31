@@ -142,125 +142,186 @@ namespace CoCHD
             float w = Width;
             float h = Height;
             float cx = w * 0.5f;
-            float cy = h * 0.45f;
-            float scale = Math.Min(w / 660f, h / 276f);
+            float cy = h * 0.44f;
+            float scale = Math.Min(w / 660f, h / 270f);
             if (scale < 0.55f) scale = 0.55f;
 
-            // Controller body dimensions
-            float bw = 228f * scale;
-            float bh = 128f * scale;
-            float bx = cx - bw * 0.5f;
-            float by = cy - bh * 0.5f;
+            Func<float, float, PointF> P = (x, y) => new PointF(cx + x * scale, cy + y * scale);
 
-            Color bodyFill = Theme.Dark ? Color.FromArgb(46, 46, 54) : Color.FromArgb(236, 238, 244);
-            Color bodyStroke = Theme.Dark ? Color.FromArgb(94, 94, 110) : Color.FromArgb(170, 174, 186);
-            Color wellFill = Theme.Dark ? Color.FromArgb(30, 30, 36) : Color.FromArgb(214, 218, 226);
-            Color capFill = Theme.Dark ? Color.FromArgb(72, 72, 84) : Color.FromArgb(248, 249, 252);
-            Color capStroke = Theme.Dark ? Color.FromArgb(124, 124, 142) : Color.FromArgb(148, 152, 164);
-            Color lineCol = Theme.Dark ? Color.FromArgb(115, 115, 134) : Color.FromArgb(156, 160, 174);
+            Color bodyTop = Theme.Dark ? Color.FromArgb(62, 62, 74) : Color.FromArgb(246, 247, 251);
+            Color bodyBot = Theme.Dark ? Color.FromArgb(36, 36, 44) : Color.FromArgb(218, 222, 232);
+            Color bodyStroke = Theme.Dark ? Color.FromArgb(108, 108, 126) : Color.FromArgb(156, 162, 178);
+            Color trimFill = Theme.Dark ? Color.FromArgb(28, 28, 34) : Color.FromArgb(46, 48, 58);
+            Color wellFill = Theme.Dark ? Color.FromArgb(24, 24, 30) : Color.FromArgb(202, 207, 218);
+            Color capTop = Theme.Dark ? Color.FromArgb(84, 84, 98) : Color.FromArgb(250, 251, 254);
+            Color capBot = Theme.Dark ? Color.FromArgb(52, 52, 62) : Color.FromArgb(222, 226, 236);
+            Color capStroke = Theme.Dark ? Color.FromArgb(132, 132, 152) : Color.FromArgb(142, 148, 164);
+            Color lineCol = Theme.Dark ? Color.FromArgb(115, 115, 134) : Color.FromArgb(150, 156, 172);
+            Color shadowCol = Theme.Dark ? Color.FromArgb(60, 0, 0, 0) : Color.FromArgb(28, 20, 25, 40);
 
-            // Bumpers and triggers
-            using (var trigBrush = new SolidBrush(wellFill))
-            using (var trigPen = new Pen(bodyStroke, 1.2f * scale))
+            // Triggers and bumpers behind the shoulders
+            using (var trigPath = BuildShoulderPath(P, -78f, -44f, -66f, -54f))
+            using (var trigPathR = BuildShoulderPath(P, 44f, 78f, -66f, -54f))
+            using (var bumpPath = BuildShoulderPath(P, -86f, -38f, -58f, -44f))
+            using (var bumpPathR = BuildShoulderPath(P, 38f, 86f, -58f, -44f))
+            using (var tb = new SolidBrush(wellFill))
+            using (var bb = new SolidBrush(Theme.Dark ? Color.FromArgb(50, 50, 62) : Color.FromArgb(212, 216, 228)))
+            using (var sp = new Pen(bodyStroke, 1.2f * scale))
             {
-                DrawRoundRect(g, trigBrush, trigPen, bx + 28f * scale, by - 14f * scale, 48f * scale, 16f * scale, 5f * scale);
-                DrawRoundRect(g, trigBrush, trigPen, bx + bw - 76f * scale, by - 14f * scale, 48f * scale, 16f * scale, 5f * scale);
-                DrawRoundRect(g, trigBrush, trigPen, bx + 22f * scale, by - 4f * scale, 58f * scale, 12f * scale, 4f * scale);
-                DrawRoundRect(g, trigBrush, trigPen, bx + bw - 80f * scale, by - 4f * scale, 58f * scale, 12f * scale, 4f * scale);
+                g.FillPath(tb, trigPath); g.DrawPath(sp, trigPath);
+                g.FillPath(tb, trigPathR); g.DrawPath(sp, trigPathR);
+                g.FillPath(bb, bumpPath); g.DrawPath(sp, bumpPath);
+                g.FillPath(bb, bumpPathR); g.DrawPath(sp, bumpPathR);
             }
 
-            // Main controller silhouette (clean geometric handles + bridge)
-            using (var body = new GraphicsPath())
+            // Contoured controller silhouette
+            using (var body = PlayStation ? BuildPlayStationBody(P) : BuildXboxBody(P))
             {
-                float r = 26f * scale;
-                // Left grip
-                body.AddEllipse(bx - 16f * scale, by + 26f * scale, 74f * scale, 108f * scale);
-                // Right grip
-                body.AddEllipse(bx + bw - 58f * scale, by + 26f * scale, 74f * scale, 108f * scale);
-                // Center shell
-                using (var shell = RoundRectPath(bx + 10f * scale, by + 4f * scale, bw - 20f * scale, 88f * scale, r))
+                // Subtle drop shadow
+                using (var shift = new Matrix())
                 {
-                    body.AddPath(shell, false);
+                    shift.Translate(0f, 3.5f * scale);
+                    using (var shadow = (GraphicsPath)body.Clone())
+                    {
+                        shadow.Transform(shift);
+                        using (var sb = new SolidBrush(shadowCol))
+                            g.FillPath(sb, shadow);
+                    }
                 }
-                using (var fb = new SolidBrush(bodyFill))
-                    g.FillPath(fb, body);
+
+                RectangleF bounds = body.GetBounds();
+                using (var gb = new LinearGradientBrush(bounds, bodyTop, bodyBot, LinearGradientMode.Vertical))
+                    g.FillPath(gb, body);
+
+                // Inner PlayStation lower black accent trim around twin sticks (DualSense style)
+                if (PlayStation)
+                {
+                    using (var trim = new GraphicsPath())
+                    {
+                        trim.StartFigure();
+                        trim.AddBezier(P(-44f, -10f), P(-24f, -6f), P(24f, -6f), P(44f, -10f));
+                        trim.AddBezier(P(44f, -10f), P(62f, -4f), P(72f, 20f), P(64f, 38f));
+                        trim.AddBezier(P(64f, 38f), P(48f, 32f), P(24f, 32f), P(0f, 32f));
+                        trim.AddBezier(P(0f, 32f), P(-24f, 32f), P(-48f, 32f), P(-64f, 38f));
+                        trim.AddBezier(P(-64f, 38f), P(-72f, 20f), P(-62f, -4f), P(-44f, -10f));
+                        trim.CloseFigure();
+                        using (var fb = new SolidBrush(Color.FromArgb(Theme.Dark ? 120 : 210, trimFill)))
+                            g.FillPath(fb, trim);
+                    }
+                }
+
                 using (var sp = new Pen(bodyStroke, 1.6f * scale))
                     g.DrawPath(sp, body);
             }
-            // Smooth inner fill to cover overlapping ellipse seams
-            using (var inner = RoundRectPath(bx + 12f * scale, by + 6f * scale, bw - 24f * scale, 84f * scale, 24f * scale))
-            using (var fb = new SolidBrush(bodyFill))
-                g.FillPath(fb, inner);
 
-            // Key control positions depend on Xbox vs PlayStation layout
-            PointF ltPt = new PointF(bx + 52f * scale, by - 8f * scale);
-            PointF lbPt = new PointF(bx + 51f * scale, by + 2f * scale);
-            PointF rtPt = new PointF(bx + bw - 52f * scale, by - 8f * scale);
-            PointF rbPt = new PointF(bx + bw - 51f * scale, by + 2f * scale);
+            PointF ltPt = P(-60f, -60f);
+            PointF lbPt = P(-62f, -50f);
+            PointF rtPt = P(60f, -60f);
+            PointF rbPt = P(62f, -50f);
 
-            PointF viewPt = new PointF(cx - 24f * scale, by + (PlayStation ? 22f : 34f) * scale);
-            PointF menuPt = new PointF(cx + 24f * scale, by + (PlayStation ? 22f : 34f) * scale);
+            PointF viewPt = PlayStation ? P(-43f, -34f) : P(-18f, -18f);
+            PointF menuPt = PlayStation ? P(43f, -34f) : P(18f, -18f);
+            PointF lsPt = PlayStation ? P(-36f, 12f) : P(-54f, -14f);
+            PointF dpadPt = PlayStation ? P(-66f, -16f) : P(-30f, 18f);
+            PointF facePt = PlayStation ? P(66f, -16f) : P(54f, -14f);
+            PointF rsPt = PlayStation ? P(36f, 12f) : P(30f, 18f);
 
-            PointF lsPt = PlayStation
-                ? new PointF(cx - 38f * scale, by + 70f * scale)
-                : new PointF(bx + 52f * scale, by + 38f * scale);
-            PointF dpadPt = PlayStation
-                ? new PointF(bx + 44f * scale, by + 38f * scale)
-                : new PointF(cx - 38f * scale, by + 70f * scale);
-            PointF facePt = new PointF(bx + bw - 48f * scale, by + 38f * scale);
-            PointF rsPt = new PointF(cx + 38f * scale, by + 70f * scale);
-
-            // Touchpad on PlayStation
-            RectangleF touchRect = new RectangleF(cx - 28f * scale, by + 12f * scale, 56f * scale, 24f * scale);
             if (PlayStation)
             {
-                using (var tb = new SolidBrush(wellFill))
-                using (var tp = new Pen(Theme.Accent, 1.3f * scale))
-                    DrawRoundRect(g, tb, tp, touchRect.X, touchRect.Y, touchRect.Width, touchRect.Height, 5f * scale);
-                // Share / Options pills beside touchpad
-                using (var sb = new SolidBrush(capFill))
-                using (var sp = new Pen(capStroke, 1f * scale))
+                // Trapezoid touchpad with subtle accent lightbar border
+                using (var tp = new GraphicsPath())
                 {
-                    DrawRoundRect(g, sb, sp, cx - 38f * scale, by + 18f * scale, 6f * scale, 10f * scale, 3f * scale);
-                    DrawRoundRect(g, sb, sp, cx + 32f * scale, by + 18f * scale, 6f * scale, 10f * scale, 3f * scale);
+                    tp.AddPolygon(new[]
+                    {
+                        P(-34f, -52f), P(34f, -52f),
+                        P(29f, -18f), P(-29f, -18f),
+                    });
+                    using (var tb = new SolidBrush(wellFill))
+                    using (var tpen = new Pen(Theme.Accent, 1.5f * scale))
+                    {
+                        g.FillPath(tb, tp);
+                        g.DrawPath(tpen, tp);
+                    }
+                }
+                // Angled Create / Options pills
+                DrawPill(g, viewPt, 5f * scale, 10f * scale, -14f, capTop, capStroke, scale);
+                DrawPill(g, menuPt, 5f * scale, 10f * scale, 14f, capTop, capStroke, scale);
+                // Small PS home button
+                using (var fb = new SolidBrush(capTop))
+                using (var sp = new Pen(capStroke, 1.0f * scale))
+                {
+                    var psb = P(0f, 12f);
+                    float r = 6f * scale;
+                    g.FillEllipse(fb, psb.X - r, psb.Y - r, r * 2f, r * 2f);
+                    g.DrawEllipse(sp, psb.X - r, psb.Y - r, r * 2f, r * 2f);
+                }
+                // Subtle speaker grille dots
+                using (var db = new SolidBrush(bodyStroke))
+                {
+                    for (int row = 0; row < 2; row++)
+                    {
+                        for (int col = -2; col <= 2; col++)
+                        {
+                            var dp = P(col * 3.8f, -6f + row * 3.5f);
+                            g.FillEllipse(db, dp.X - 0.9f * scale, dp.Y - 0.9f * scale, 1.8f * scale, 1.8f * scale);
+                        }
+                    }
                 }
             }
             else
             {
-                // Xbox Guide button
-                using (var gb = new SolidBrush(capFill))
-                using (var gp = new Pen(Theme.Accent, 1.4f * scale))
+                // Xbox guide button with ring glow
+                var guide = P(0f, -38f);
+                float gr = 10f * scale;
+                using (var gb = new SolidBrush(Theme.Dark ? Color.FromArgb(40, 40, 48) : Color.FromArgb(248, 250, 254)))
+                using (var gp = new Pen(Theme.Accent, 1.8f * scale))
                 {
-                    g.FillEllipse(gb, cx - 9f * scale, by + 14f * scale, 18f * scale, 18f * scale);
-                    g.DrawEllipse(gp, cx - 9f * scale, by + 14f * scale, 18f * scale, 18f * scale);
+                    g.FillEllipse(gb, guide.X - gr, guide.Y - gr, gr * 2f, gr * 2f);
+                    g.DrawEllipse(gp, guide.X - gr, guide.Y - gr, gr * 2f, gr * 2f);
                 }
-                using (var sb = new SolidBrush(capFill))
-                using (var sp = new Pen(capStroke, 1f * scale))
+                // View & Menu circles + Share pill
+                using (var fb = new SolidBrush(capTop))
+                using (var sp = new Pen(capStroke, 1.0f * scale))
                 {
-                    g.FillEllipse(sb, viewPt.X - 5f * scale, viewPt.Y - 5f * scale, 10f * scale, 10f * scale);
-                    g.DrawEllipse(sp, viewPt.X - 5f * scale, viewPt.Y - 5f * scale, 10f * scale, 10f * scale);
-                    g.FillEllipse(sb, menuPt.X - 5f * scale, menuPt.Y - 5f * scale, 10f * scale, 10f * scale);
-                    g.DrawEllipse(sp, menuPt.X - 5f * scale, menuPt.Y - 5f * scale, 10f * scale, 10f * scale);
+                    float sr = 5.2f * scale;
+                    g.FillEllipse(fb, viewPt.X - sr, viewPt.Y - sr, sr * 2f, sr * 2f);
+                    g.DrawEllipse(sp, viewPt.X - sr, viewPt.Y - sr, sr * 2f, sr * 2f);
+                    g.FillEllipse(fb, menuPt.X - sr, menuPt.Y - sr, sr * 2f, sr * 2f);
+                    g.DrawEllipse(sp, menuPt.X - sr, menuPt.Y - sr, sr * 2f, sr * 2f);
                 }
+                DrawPill(g, P(0f, -6f), 9f * scale, 4.5f * scale, 0f, capTop, capStroke, scale);
             }
 
-            // Sticks
-            DrawStick(g, lsPt, scale, wellFill, capFill, capStroke);
-            DrawStick(g, rsPt, scale, wellFill, capFill, capStroke);
+            // Analog sticks
+            DrawStick(g, lsPt, scale, wellFill, capTop, capBot, capStroke);
+            DrawStick(g, rsPt, scale, wellFill, capTop, capBot, capStroke);
 
-            // D-Pad
-            DrawDPad(g, dpadPt, scale, capFill, capStroke);
+            // D-pad (PlayStation 4-piece split vs Xbox rounded dish cross)
+            if (PlayStation)
+                DrawSplitDPad(g, dpadPt, scale, wellFill, capTop, capStroke);
+            else
+                DrawXboxDPad(g, dpadPt, scale, wellFill, capTop, capStroke);
 
-            // Face buttons
-            float fd = 13f * scale;
-            DrawFaceButton(g, facePt.X, facePt.Y - fd, scale, PlayStation ? "△" : "Y", capFill, capStroke);
-            DrawFaceButton(g, facePt.X - fd, facePt.Y, scale, PlayStation ? "□" : "X", capFill, capStroke);
-            DrawFaceButton(g, facePt.X + fd, facePt.Y, scale, PlayStation ? "○" : "B", capFill, capStroke);
-            DrawFaceButton(g, facePt.X, facePt.Y + fd, scale, PlayStation ? "×" : "A", capFill, capStroke);
+            // Face buttons with subtle iconic color rings
+            float fd = 13.5f * scale;
+            if (PlayStation)
+            {
+                DrawFaceButton(g, facePt.X, facePt.Y - fd, scale, "△", wellFill, Color.FromArgb(64, 214, 178));
+                DrawFaceButton(g, facePt.X - fd, facePt.Y, scale, "□", wellFill, Color.FromArgb(228, 128, 210));
+                DrawFaceButton(g, facePt.X + fd, facePt.Y, scale, "○", wellFill, Color.FromArgb(238, 108, 118));
+                DrawFaceButton(g, facePt.X, facePt.Y + fd, scale, "×", wellFill, Color.FromArgb(116, 168, 246));
+            }
+            else
+            {
+                DrawFaceButton(g, facePt.X, facePt.Y - fd, scale, "Y", wellFill, Color.FromArgb(240, 200, 72));
+                DrawFaceButton(g, facePt.X - fd, facePt.Y, scale, "X", wellFill, Color.FromArgb(90, 165, 245));
+                DrawFaceButton(g, facePt.X + fd, facePt.Y, scale, "B", wellFill, Color.FromArgb(235, 95, 105));
+                DrawFaceButton(g, facePt.X, facePt.Y + fd, scale, "A", wellFill, Color.FromArgb(92, 205, 118));
+            }
 
             // Callout labels on left and right sides
-            float leftTextRight = bx - 28f * scale;
-            float rightTextLeft = bx + bw + 28f * scale;
+            float leftTextRight = cx - 138f * scale;
+            float rightTextLeft = cx + 138f * scale;
 
             using (var linePen = new Pen(lineCol, 1f))
             using (var dotBrush = new SolidBrush(Theme.Accent))
@@ -271,36 +332,36 @@ namespace CoCHD
             {
                 // Left column
                 DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
-                    ltPt, leftTextRight, by - 4f * scale, true,
+                    ltPt, leftTextRight, cy - 64f * scale, true,
                     PlayStation ? "L2" : "LT", "Aim / Iron Sights");
                 DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
-                    lbPt, leftTextRight, by + 26f * scale, true,
+                    lbPt, leftTextRight, cy - 32f * scale, true,
                     PlayStation ? "L1" : "LB", "Quick Heal");
                 DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
-                    viewPt, leftTextRight, by + 56f * scale, true,
+                    viewPt, leftTextRight, cy + 2f * scale, true,
                     PlayStation ? "Share / Create" : "View", "Inventory");
                 DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
-                    lsPt, leftTextRight, by + 88f * scale, true,
+                    lsPt, leftTextRight, cy + 36f * scale, true,
                     "Left Stick / L3", "Move (360°) · L3 Lean / Sneak");
                 DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
-                    dpadPt, leftTextRight, by + 122f * scale, true,
+                    dpadPt, leftTextRight, cy + 70f * scale, true,
                     "D-Pad", "L/R Lean · Up Skip · Down Holster");
 
                 // Right column
                 DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
-                    rtPt, rightTextLeft, by - 4f * scale, false,
+                    rtPt, rightTextLeft, cy - 64f * scale, false,
                     PlayStation ? "R2" : "RT", "Fire / Attack");
                 DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
-                    rbPt, rightTextLeft, by + 26f * scale, false,
+                    rbPt, rightTextLeft, cy - 32f * scale, false,
                     PlayStation ? "R1" : "RB", "Cycle Weapons");
                 DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
-                    menuPt, rightTextLeft, by + 56f * scale, false,
+                    menuPt, rightTextLeft, cy + 2f * scale, false,
                     PlayStation ? "Options" : "Menu", "Pause / Menu");
                 DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
-                    facePt, rightTextLeft, by + 88f * scale, false,
+                    facePt, rightTextLeft, cy + 36f * scale, false,
                     PlayStation ? "△ □ × ○" : "Y X A B", "Jump · Reload · Action · Crouch");
                 DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
-                    rsPt, rightTextLeft, by + 122f * scale, false,
+                    rsPt, rightTextLeft, cy + 70f * scale, false,
                     "Right Stick / R3", "Look / Aim · Hold R3 Sneak");
             }
 
@@ -313,6 +374,87 @@ namespace CoCHD
             {
                 g.DrawString(hint, Theme.Caption, hb, new RectangleF(4f, h - Theme.S(24), w - 8f, Theme.S(22)), sf);
             }
+        }
+
+        static GraphicsPath BuildShoulderPath(Func<float, float, PointF> P, float x0, float x1, float y0, float y1)
+        {
+            var path = new GraphicsPath();
+            float xm = (x0 + x1) * 0.5f;
+            path.AddBezier(P(x0, y1), P(x0 + 2f, y0), P(x1 - 2f, y0), P(x1, y1));
+            path.AddLine(P(x1, y1), P(xm, y1));
+            path.CloseFigure();
+            return path;
+        }
+
+        static GraphicsPath BuildXboxBody(Func<float, float, PointF> P)
+        {
+            var path = new GraphicsPath();
+            path.StartFigure();
+            // Top center bridge
+            path.AddBezier(P(-42f, -54f), P(-16f, -58f), P(16f, -58f), P(42f, -54f));
+            // Right shoulder
+            path.AddBezier(P(42f, -54f), P(68f, -52f), P(90f, -44f), P(98f, -20f));
+            // Right outer grip
+            path.AddBezier(P(98f, -20f), P(112f, 16f), P(122f, 52f), P(108f, 70f));
+            // Right bottom tip
+            path.AddBezier(P(108f, 70f), P(98f, 80f), P(80f, 76f), P(68f, 58f));
+            // Right inner grip
+            path.AddBezier(P(68f, 58f), P(58f, 44f), P(50f, 34f), P(38f, 30f));
+            // Bottom center arch
+            path.AddBezier(P(38f, 30f), P(16f, 26f), P(-16f, 26f), P(-38f, 30f));
+            // Left inner grip
+            path.AddBezier(P(-38f, 30f), P(-50f, 34f), P(-58f, 44f), P(-68f, 58f));
+            // Left bottom tip
+            path.AddBezier(P(-68f, 58f), P(-80f, 76f), P(-98f, 80f), P(-108f, 70f));
+            // Left outer grip
+            path.AddBezier(P(-108f, 70f), P(-122f, 52f), P(-112f, 16f), P(-98f, -20f));
+            // Left shoulder back to top
+            path.AddBezier(P(-98f, -20f), P(-90f, -44f), P(-68f, -52f), P(-42f, -54f));
+            path.CloseFigure();
+            return path;
+        }
+
+        static GraphicsPath BuildPlayStationBody(Func<float, float, PointF> P)
+        {
+            var path = new GraphicsPath();
+            path.StartFigure();
+            // Top center bridge
+            path.AddBezier(P(-44f, -54f), P(-18f, -54f), P(18f, -54f), P(44f, -54f));
+            // Right shoulder
+            path.AddBezier(P(44f, -54f), P(72f, -52f), P(96f, -44f), P(102f, -18f));
+            // Right outer flared grip
+            path.AddBezier(P(102f, -18f), P(116f, 20f), P(124f, 56f), P(108f, 74f));
+            // Right bottom tip
+            path.AddBezier(P(108f, 74f), P(96f, 82f), P(78f, 76f), P(66f, 52f));
+            // Right inner grip curving into lower bridge
+            path.AddBezier(P(66f, 52f), P(58f, 36f), P(44f, 32f), P(28f, 32f));
+            // Flat bottom arch
+            path.AddBezier(P(28f, 32f), P(10f, 32f), P(-10f, 32f), P(-28f, 32f));
+            // Left inner grip
+            path.AddBezier(P(-28f, 32f), P(-44f, 32f), P(-58f, 36f), P(-66f, 52f));
+            // Left bottom tip
+            path.AddBezier(P(-66f, 52f), P(-78f, 76f), P(-96f, 82f), P(-108f, 74f));
+            // Left outer flared grip
+            path.AddBezier(P(-108f, 74f), P(-124f, 56f), P(-116f, 20f), P(-102f, -18f));
+            // Left shoulder back to top
+            path.AddBezier(P(-102f, -18f), P(-96f, -44f), P(-72f, -52f), P(-44f, -54f));
+            path.CloseFigure();
+            return path;
+        }
+
+        static void DrawPill(Graphics g, PointF c, float pw, float ph, float angle, Color fill, Color stroke, float scale)
+        {
+            var state = g.Save();
+            g.TranslateTransform(c.X, c.Y);
+            if (angle != 0f) g.RotateTransform(angle);
+            using (var p = RoundRectPath(-pw * 0.5f, -ph * 0.5f, pw, ph, Math.Min(pw, ph) * 0.5f))
+            using (var fb = new SolidBrush(fill))
+            using (var sp = new Pen(stroke, 1.0f * scale))
+            {
+                g.FillPath(fb, p);
+                g.DrawPath(sp, p);
+            }
+            g.Restore(state);
         }
 
         static void DrawCallout(Graphics g, float canvasW, float scale, Pen pen, Brush dot, Font titleFont, Font subFont, Brush titleBrush, Brush subBrush,
@@ -341,24 +483,36 @@ namespace CoCHD
             }
         }
 
-        static void DrawStick(Graphics g, PointF c, float scale, Color well, Color cap, Color stroke)
+        static void DrawStick(Graphics g, PointF c, float scale, Color well, Color capTop, Color capBot, Color stroke)
         {
-            float ro = 16f * scale;
-            float ri = 11f * scale;
+            float ro = 16.5f * scale;
+            float ri = 11.2f * scale;
+            float rr = 7.4f * scale;
             using (var wb = new SolidBrush(well))
-            using (var cb = new SolidBrush(cap))
             using (var sp = new Pen(stroke, 1.2f * scale))
+            using (var rp = new Pen(Color.FromArgb(90, stroke), 1.0f * scale))
             {
                 g.FillEllipse(wb, c.X - ro, c.Y - ro, ro * 2f, ro * 2f);
-                g.FillEllipse(cb, c.X - ri, c.Y - ri, ri * 2f, ri * 2f);
-                g.DrawEllipse(sp, c.X - ri, c.Y - ri, ri * 2f, ri * 2f);
+                g.DrawEllipse(rp, c.X - ro, c.Y - ro, ro * 2f, ro * 2f);
+                var capRect = new RectangleF(c.X - ri, c.Y - ri, ri * 2f, ri * 2f);
+                using (var cb = new LinearGradientBrush(capRect, capTop, capBot, LinearGradientMode.Vertical))
+                    g.FillEllipse(cb, capRect);
+                g.DrawEllipse(sp, capRect);
+                g.DrawEllipse(rp, c.X - rr, c.Y - rr, rr * 2f, rr * 2f);
             }
         }
 
-        static void DrawDPad(Graphics g, PointF c, float scale, Color fill, Color stroke)
+        static void DrawXboxDPad(Graphics g, PointF c, float scale, Color well, Color fill, Color stroke)
         {
-            float a = 5f * scale;
-            float b = 13f * scale;
+            float dish = 15.5f * scale;
+            using (var wb = new SolidBrush(well))
+            using (var wp = new Pen(Color.FromArgb(100, stroke), 1.0f * scale))
+            {
+                g.FillEllipse(wb, c.X - dish, c.Y - dish, dish * 2f, dish * 2f);
+                g.DrawEllipse(wp, c.X - dish, c.Y - dish, dish * 2f, dish * 2f);
+            }
+            float a = 4.6f * scale;
+            float b = 12.2f * scale;
             using (var p = new GraphicsPath())
             {
                 p.AddPolygon(new[]
@@ -371,7 +525,7 @@ namespace CoCHD
                     new PointF(c.X - b, c.Y - a), new PointF(c.X - a, c.Y - a),
                 });
                 using (var fb = new SolidBrush(fill))
-                using (var sp = new Pen(stroke, 1.1f * scale))
+                using (var sp = new Pen(stroke, 1.0f * scale))
                 {
                     g.FillPath(fb, p);
                     g.DrawPath(sp, p);
@@ -379,13 +533,73 @@ namespace CoCHD
             }
         }
 
-        static void DrawFaceButton(Graphics g, float x, float y, float scale, string glyph, Color fill, Color stroke)
+        static void DrawSplitDPad(Graphics g, PointF c, float scale, Color well, Color fill, Color stroke)
         {
-            float r = 6.8f * scale;
             using (var fb = new SolidBrush(fill))
             using (var sp = new Pen(stroke, 1.0f * scale))
-            using (var f = new Font(Theme.Caption.FontFamily, Math.Max(7.5f, 8.6f * scale), FontStyle.Bold, GraphicsUnit.Pixel))
-            using (var tb = new SolidBrush(Theme.Text))
+            {
+                // Up
+                using (var p = new GraphicsPath())
+                {
+                    p.AddPolygon(new[]
+                    {
+                        new PointF(c.X - 4.5f * scale, c.Y - 14f * scale),
+                        new PointF(c.X + 4.5f * scale, c.Y - 14f * scale),
+                        new PointF(c.X + 4.5f * scale, c.Y - 6.5f * scale),
+                        new PointF(c.X, c.Y - 2.5f * scale),
+                        new PointF(c.X - 4.5f * scale, c.Y - 6.5f * scale),
+                    });
+                    g.FillPath(fb, p); g.DrawPath(sp, p);
+                }
+                // Down
+                using (var p = new GraphicsPath())
+                {
+                    p.AddPolygon(new[]
+                    {
+                        new PointF(c.X - 4.5f * scale, c.Y + 14f * scale),
+                        new PointF(c.X + 4.5f * scale, c.Y + 14f * scale),
+                        new PointF(c.X + 4.5f * scale, c.Y + 6.5f * scale),
+                        new PointF(c.X, c.Y + 2.5f * scale),
+                        new PointF(c.X - 4.5f * scale, c.Y + 6.5f * scale),
+                    });
+                    g.FillPath(fb, p); g.DrawPath(sp, p);
+                }
+                // Left
+                using (var p = new GraphicsPath())
+                {
+                    p.AddPolygon(new[]
+                    {
+                        new PointF(c.X - 14f * scale, c.Y - 4.5f * scale),
+                        new PointF(c.X - 14f * scale, c.Y + 4.5f * scale),
+                        new PointF(c.X - 6.5f * scale, c.Y + 4.5f * scale),
+                        new PointF(c.X - 2.5f * scale, c.Y),
+                        new PointF(c.X - 6.5f * scale, c.Y - 4.5f * scale),
+                    });
+                    g.FillPath(fb, p); g.DrawPath(sp, p);
+                }
+                // Right
+                using (var p = new GraphicsPath())
+                {
+                    p.AddPolygon(new[]
+                    {
+                        new PointF(c.X + 14f * scale, c.Y - 4.5f * scale),
+                        new PointF(c.X + 14f * scale, c.Y + 4.5f * scale),
+                        new PointF(c.X + 6.5f * scale, c.Y + 4.5f * scale),
+                        new PointF(c.X + 2.5f * scale, c.Y),
+                        new PointF(c.X + 6.5f * scale, c.Y - 4.5f * scale),
+                    });
+                    g.FillPath(fb, p); g.DrawPath(sp, p);
+                }
+            }
+        }
+
+        static void DrawFaceButton(Graphics g, float x, float y, float scale, string glyph, Color fill, Color ring)
+        {
+            float r = 7.2f * scale;
+            using (var fb = new SolidBrush(fill))
+            using (var sp = new Pen(Color.FromArgb(190, ring), 1.3f * scale))
+            using (var f = new Font(Theme.Caption.FontFamily, Math.Max(7.5f, 8.8f * scale), FontStyle.Bold, GraphicsUnit.Pixel))
+            using (var tb = new SolidBrush(ring))
             using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
             {
                 g.FillEllipse(fb, x - r, y - r, r * 2f, r * 2f);
@@ -404,15 +618,6 @@ namespace CoCHD
             path.AddArc(x, y + h - d, d, d, 90, 90);
             path.CloseFigure();
             return path;
-        }
-
-        static void DrawRoundRect(Graphics g, Brush fill, Pen stroke, float x, float y, float w, float h, float r)
-        {
-            using (var path = RoundRectPath(x, y, w, h, r))
-            {
-                g.FillPath(fill, path);
-                g.DrawPath(stroke, path);
-            }
         }
     }
 }

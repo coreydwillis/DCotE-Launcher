@@ -1,7 +1,7 @@
 import LauncherCore
 import SwiftUI
 
-/// Clean-room vector controller button mapping preview for Xbox and PlayStation layouts.
+/// Clean-room contoured vector controller button mapping preview for Xbox and PlayStation layouts.
 struct ControllerDiagramView: View {
     @Binding var playStation: Bool
     @Environment(\.colorScheme) private var scheme
@@ -26,155 +26,247 @@ struct ControllerDiagramView: View {
                 let w = size.width
                 let h = size.height
                 let cx = w * 0.5
-                let cy = h * 0.48
-                let scale = max(0.55, min(w / 620.0, h / 215.0))
+                let cy = h * 0.45
+                let s = max(0.55, min(w / 620.0, h / 215.0))
 
-                let bw = 228.0 * scale
-                let bh = 128.0 * scale
-                let bx = cx - bw * 0.5
-                let by = cy - bh * 0.5
+                func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+                    CGPoint(x: cx + x * s, y: cy + y * s)
+                }
 
-                let bodyFill = dark ? Color(red: 0.18, green: 0.18, blue: 0.21) : Color(red: 0.92, green: 0.93, blue: 0.96)
-                let bodyStroke = dark ? Color(red: 0.37, green: 0.37, blue: 0.43) : Color(red: 0.67, green: 0.68, blue: 0.73)
-                let wellFill = dark ? Color(red: 0.12, green: 0.12, blue: 0.14) : Color(red: 0.84, green: 0.85, blue: 0.89)
-                let capFill = dark ? Color(red: 0.28, green: 0.28, blue: 0.33) : Color(red: 0.97, green: 0.98, blue: 0.99)
-                let capStroke = dark ? Color(red: 0.49, green: 0.49, blue: 0.56) : Color(red: 0.58, green: 0.60, blue: 0.64)
-                let lineCol = dark ? Color(red: 0.45, green: 0.45, blue: 0.53) : Color(red: 0.61, green: 0.63, blue: 0.68)
+                let bodyTop = dark ? Color(red: 0.24, green: 0.24, blue: 0.29) : Color(red: 0.96, green: 0.97, blue: 0.98)
+                let bodyBot = dark ? Color(red: 0.14, green: 0.14, blue: 0.17) : Color(red: 0.85, green: 0.87, blue: 0.91)
+                let bodyStroke = dark ? Color(red: 0.42, green: 0.42, blue: 0.49) : Color(red: 0.61, green: 0.64, blue: 0.70)
+                let wellFill = dark ? Color(red: 0.09, green: 0.09, blue: 0.12) : Color(red: 0.79, green: 0.81, blue: 0.86)
+                let capTop = dark ? Color(red: 0.33, green: 0.33, blue: 0.38) : Color(red: 0.98, green: 0.98, blue: 0.99)
+                let capBot = dark ? Color(red: 0.20, green: 0.20, blue: 0.24) : Color(red: 0.87, green: 0.89, blue: 0.93)
+                let capStroke = dark ? Color(red: 0.52, green: 0.52, blue: 0.60) : Color(red: 0.56, green: 0.58, blue: 0.64)
+                let lineCol = dark ? Color(red: 0.45, green: 0.45, blue: 0.53) : Color(red: 0.59, green: 0.61, blue: 0.67)
                 let textPrimary = dark ? Color.white : Color.primary
                 let textSecondary = dark ? Color.white.opacity(0.68) : Color.secondary
 
-                // Triggers and bumpers
-                for rect in [
-                    CGRect(x: bx + 28 * scale, y: by - 14 * scale, width: 48 * scale, height: 16 * scale),
-                    CGRect(x: bx + bw - 76 * scale, y: by - 14 * scale, width: 48 * scale, height: 16 * scale),
-                    CGRect(x: bx + 22 * scale, y: by - 4 * scale, width: 58 * scale, height: 12 * scale),
-                    CGRect(x: bx + bw - 80 * scale, y: by - 4 * scale, width: 58 * scale, height: 12 * scale),
-                ] {
-                    let p = Path(roundedRect: rect, cornerRadius: 4 * scale)
-                    ctx.fill(p, with: .color(wellFill))
-                    ctx.stroke(p, with: .color(bodyStroke), lineWidth: 1.2 * scale)
+                func shoulder(_ x0: CGFloat, _ x1: CGFloat, _ y0: CGFloat, _ y1: CGFloat) -> Path {
+                    var path = Path()
+                    path.move(to: p(x0, y1))
+                    path.addCurve(to: p(x1, y1), control1: p(x0 + 2, y0), control2: p(x1 - 2, y0))
+                    path.closeSubpath()
+                    return path
                 }
 
-                // Grips + shell
-                let leftGrip = Path(ellipseIn: CGRect(x: bx - 16 * scale, y: by + 26 * scale, width: 74 * scale, height: 108 * scale))
-                let rightGrip = Path(ellipseIn: CGRect(x: bx + bw - 58 * scale, y: by + 26 * scale, width: 74 * scale, height: 108 * scale))
-                let shell = Path(roundedRect: CGRect(x: bx + 10 * scale, y: by + 4 * scale, width: bw - 20 * scale, height: 88 * scale), cornerRadius: 26 * scale)
-                ctx.fill(leftGrip, with: .color(bodyFill))
-                ctx.stroke(leftGrip, with: .color(bodyStroke), lineWidth: 1.5 * scale)
-                ctx.fill(rightGrip, with: .color(bodyFill))
-                ctx.stroke(rightGrip, with: .color(bodyStroke), lineWidth: 1.5 * scale)
-                ctx.fill(shell, with: .color(bodyFill))
-                ctx.stroke(shell, with: .color(bodyStroke), lineWidth: 1.5 * scale)
-                let inner = Path(roundedRect: CGRect(x: bx + 12 * scale, y: by + 6 * scale, width: bw - 24 * scale, height: 84 * scale), cornerRadius: 24 * scale)
-                ctx.fill(inner, with: .color(bodyFill))
+                // Triggers and bumpers
+                for trig in [shoulder(-78, -44, -66, -54), shoulder(44, 78, -66, -54)] {
+                    ctx.fill(trig, with: .color(wellFill))
+                    ctx.stroke(trig, with: .color(bodyStroke), lineWidth: 1.2 * s)
+                }
+                let bumpColor = dark ? Color(red: 0.20, green: 0.20, blue: 0.24) : Color(red: 0.83, green: 0.85, blue: 0.89)
+                for bump in [shoulder(-86, -38, -58, -44), shoulder(38, 86, -58, -44)] {
+                    ctx.fill(bump, with: .color(bumpColor))
+                    ctx.stroke(bump, with: .color(bodyStroke), lineWidth: 1.2 * s)
+                }
 
-                let ltPt = CGPoint(x: bx + 52 * scale, y: by - 8 * scale)
-                let lbPt = CGPoint(x: bx + 51 * scale, y: by + 2 * scale)
-                let rtPt = CGPoint(x: bx + bw - 52 * scale, y: by - 8 * scale)
-                let rbPt = CGPoint(x: bx + bw - 51 * scale, y: by + 2 * scale)
-                let viewPt = CGPoint(x: cx - 24 * scale, y: by + (playStation ? 22 : 34) * scale)
-                let menuPt = CGPoint(x: cx + 24 * scale, y: by + (playStation ? 22 : 34) * scale)
-                let lsPt = playStation
-                    ? CGPoint(x: cx - 38 * scale, y: by + 70 * scale)
-                    : CGPoint(x: bx + 52 * scale, y: by + 38 * scale)
-                let dpadPt = playStation
-                    ? CGPoint(x: bx + 44 * scale, y: by + 38 * scale)
-                    : CGPoint(x: cx - 38 * scale, y: by + 70 * scale)
-                let facePt = CGPoint(x: bx + bw - 48 * scale, y: by + 38 * scale)
-                let rsPt = CGPoint(x: cx + 38 * scale, y: by + 70 * scale)
+                // Contoured Bezier body
+                var body = Path()
+                if playStation {
+                    body.move(to: p(-44, -54))
+                    body.addCurve(to: p(44, -54), control1: p(-18, -54), control2: p(18, -54))
+                    body.addCurve(to: p(102, -18), control1: p(72, -52), control2: p(96, -44))
+                    body.addCurve(to: p(108, 74), control1: p(116, 20), control2: p(124, 56))
+                    body.addCurve(to: p(66, 52), control1: p(96, 82), control2: p(78, 76))
+                    body.addCurve(to: p(28, 32), control1: p(58, 36), control2: p(44, 32))
+                    body.addCurve(to: p(-28, 32), control1: p(10, 32), control2: p(-10, 32))
+                    body.addCurve(to: p(-66, 52), control1: p(-44, 32), control2: p(-58, 36))
+                    body.addCurve(to: p(-108, 74), control1: p(-78, 76), control2: p(-96, 82))
+                    body.addCurve(to: p(-102, -18), control1: p(-124, 56), control2: p(-116, 20))
+                    body.addCurve(to: p(-44, -54), control1: p(-96, -44), control2: p(-72, -52))
+                } else {
+                    body.move(to: p(-42, -54))
+                    body.addCurve(to: p(42, -54), control1: p(-16, -58), control2: p(16, -58))
+                    body.addCurve(to: p(98, -20), control1: p(68, -52), control2: p(90, -44))
+                    body.addCurve(to: p(108, 70), control1: p(112, 16), control2: p(122, 52))
+                    body.addCurve(to: p(68, 58), control1: p(98, 80), control2: p(80, 76))
+                    body.addCurve(to: p(38, 30), control1: p(58, 44), control2: p(50, 34))
+                    body.addCurve(to: p(-38, 30), control1: p(16, 26), control2: p(-16, 26))
+                    body.addCurve(to: p(-68, 58), control1: p(-50, 34), control2: p(-58, 44))
+                    body.addCurve(to: p(-108, 70), control1: p(-80, 76), control2: p(-98, 80))
+                    body.addCurve(to: p(-98, -20), control1: p(-122, 52), control2: p(-112, 16))
+                    body.addCurve(to: p(-42, -54), control1: p(-90, -44), control2: p(-68, -52))
+                }
+                body.closeSubpath()
+
+                let grad = Gradient(colors: [bodyTop, bodyBot])
+                ctx.fill(body, with: .linearGradient(grad, startPoint: p(0, -56), endPoint: p(0, 78)))
 
                 if playStation {
-                    let tp = Path(roundedRect: CGRect(x: cx - 28 * scale, y: by + 12 * scale, width: 56 * scale, height: 24 * scale), cornerRadius: 5 * scale)
+                    var trim = Path()
+                    trim.move(to: p(-44, -10))
+                    trim.addCurve(to: p(44, -10), control1: p(-24, -6), control2: p(24, -6))
+                    trim.addCurve(to: p(64, 38), control1: p(62, -4), control2: p(72, 20))
+                    trim.addCurve(to: p(0, 32), control1: p(48, 32), control2: p(24, 32))
+                    trim.addCurve(to: p(-64, 38), control1: p(-24, 32), control2: p(-48, 32))
+                    trim.addCurve(to: p(-44, -10), control1: p(-72, 20), control2: p(-62, -4))
+                    trim.closeSubpath()
+                    ctx.fill(trim, with: .color(dark ? Color.black.opacity(0.42) : Color(red: 0.18, green: 0.19, blue: 0.23).opacity(0.82)))
+                }
+                ctx.stroke(body, with: .color(bodyStroke), lineWidth: 1.6 * s)
+
+                let ltPt = p(-60, -60)
+                let lbPt = p(-62, -50)
+                let rtPt = p(60, -60)
+                let rbPt = p(62, -50)
+                let viewPt = playStation ? p(-43, -34) : p(-18, -18)
+                let menuPt = playStation ? p(43, -34) : p(18, -18)
+                let lsPt = playStation ? p(-36, 12) : p(-54, -14)
+                let dpadPt = playStation ? p(-66, -16) : p(-30, 18)
+                let facePt = playStation ? p(66, -16) : p(54, -14)
+                let rsPt = playStation ? p(36, 12) : p(30, 18)
+
+                if playStation {
+                    var tp = Path()
+                    tp.addLines([p(-34, -52), p(34, -52), p(29, -18), p(-29, -18)])
+                    tp.closeSubpath()
                     ctx.fill(tp, with: .color(wellFill))
-                    ctx.stroke(tp, with: .color(.accentColor), lineWidth: 1.3 * scale)
-                    for sx in [cx - 38 * scale, cx + 32 * scale] {
-                        let b = Path(roundedRect: CGRect(x: sx, y: by + 18 * scale, width: 6 * scale, height: 10 * scale), cornerRadius: 3 * scale)
-                        ctx.fill(b, with: .color(capFill))
-                        ctx.stroke(b, with: .color(capStroke), lineWidth: 1.0 * scale)
+                    ctx.stroke(tp, with: .color(.accentColor), lineWidth: 1.5 * s)
+
+                    // Angled Create / Options pills
+                    for (pt, deg) in [(viewPt, -14.0), (menuPt, 14.0)] {
+                        var pillCtx = ctx
+                        pillCtx.translateBy(x: pt.x, y: pt.y)
+                        pillCtx.rotate(by: .degrees(deg))
+                        let r = Path(roundedRect: CGRect(x: -2.5 * s, y: -5 * s, width: 5 * s, height: 10 * s), cornerRadius: 2.5 * s)
+                        pillCtx.fill(r, with: .color(capTop))
+                        pillCtx.stroke(r, with: .color(capStroke), lineWidth: 1.0 * s)
+                    }
+                    // PS home button
+                    let psb = p(0, 12)
+                    let psr = 6 * s
+                    let psCircle = Path(ellipseIn: CGRect(x: psb.x - psr, y: psb.y - psr, width: psr * 2, height: psr * 2))
+                    ctx.fill(psCircle, with: .color(capTop))
+                    ctx.stroke(psCircle, with: .color(capStroke), lineWidth: 1.0 * s)
+                    // Speaker dots
+                    for row in 0..<2 {
+                        for col in -2...2 {
+                            let dp = p(CGFloat(col) * 3.8, -6 + CGFloat(row) * 3.5)
+                            ctx.fill(Path(ellipseIn: CGRect(x: dp.x - 0.9 * s, y: dp.y - 0.9 * s, width: 1.8 * s, height: 1.8 * s)), with: .color(bodyStroke))
+                        }
                     }
                 } else {
-                    let guide = Path(ellipseIn: CGRect(x: cx - 9 * scale, y: by + 14 * scale, width: 18 * scale, height: 18 * scale))
-                    ctx.fill(guide, with: .color(capFill))
-                    ctx.stroke(guide, with: .color(.accentColor), lineWidth: 1.4 * scale)
+                    let gPt = p(0, -38)
+                    let gr = 10 * s
+                    let guide = Path(ellipseIn: CGRect(x: gPt.x - gr, y: gPt.y - gr, width: gr * 2, height: gr * 2))
+                    ctx.fill(guide, with: .color(dark ? Color(red: 0.16, green: 0.16, blue: 0.19) : Color.white))
+                    ctx.stroke(guide, with: .color(.accentColor), lineWidth: 1.8 * s)
                     for pt in [viewPt, menuPt] {
-                        let b = Path(ellipseIn: CGRect(x: pt.x - 5 * scale, y: pt.y - 5 * scale, width: 10 * scale, height: 10 * scale))
-                        ctx.fill(b, with: .color(capFill))
-                        ctx.stroke(b, with: .color(capStroke), lineWidth: 1.0 * scale)
+                        let sr = 5.2 * s
+                        let c = Path(ellipseIn: CGRect(x: pt.x - sr, y: pt.y - sr, width: sr * 2, height: sr * 2))
+                        ctx.fill(c, with: .color(capTop))
+                        ctx.stroke(c, with: .color(capStroke), lineWidth: 1.0 * s)
                     }
+                    let sh = p(0, -6)
+                    let share = Path(roundedRect: CGRect(x: sh.x - 4.5 * s, y: sh.y - 2.2 * s, width: 9 * s, height: 4.4 * s), cornerRadius: 2.2 * s)
+                    ctx.fill(share, with: .color(capTop))
+                    ctx.stroke(share, with: .color(capStroke), lineWidth: 1.0 * s)
                 }
 
-                // Sticks
+                // Sculpted thumbsticks
+                let stickGrad = Gradient(colors: [capTop, capBot])
                 for pt in [lsPt, rsPt] {
-                    let outer = Path(ellipseIn: CGRect(x: pt.x - 16 * scale, y: pt.y - 16 * scale, width: 32 * scale, height: 32 * scale))
-                    let cap = Path(ellipseIn: CGRect(x: pt.x - 11 * scale, y: pt.y - 11 * scale, width: 22 * scale, height: 22 * scale))
+                    let ro = 16.5 * s, ri = 11.2 * s, rr = 7.4 * s
+                    let outer = Path(ellipseIn: CGRect(x: pt.x - ro, y: pt.y - ro, width: ro * 2, height: ro * 2))
+                    let cap = Path(ellipseIn: CGRect(x: pt.x - ri, y: pt.y - ri, width: ri * 2, height: ri * 2))
+                    let rim = Path(ellipseIn: CGRect(x: pt.x - rr, y: pt.y - rr, width: rr * 2, height: rr * 2))
                     ctx.fill(outer, with: .color(wellFill))
-                    ctx.fill(cap, with: .color(capFill))
-                    ctx.stroke(cap, with: .color(capStroke), lineWidth: 1.2 * scale)
+                    ctx.stroke(outer, with: .color(capStroke.opacity(0.35)), lineWidth: 1.0 * s)
+                    ctx.fill(cap, with: .linearGradient(stickGrad, startPoint: CGPoint(x: pt.x, y: pt.y - ri), endPoint: CGPoint(x: pt.x, y: pt.y + ri)))
+                    ctx.stroke(cap, with: .color(capStroke), lineWidth: 1.2 * s)
+                    ctx.stroke(rim, with: .color(capStroke.opacity(0.45)), lineWidth: 1.0 * s)
                 }
 
                 // D-pad
-                let a = 5 * scale, b = 13 * scale
-                var dpad = Path()
-                let pts = [
-                    CGPoint(x: dpadPt.x - a, y: dpadPt.y - b), CGPoint(x: dpadPt.x + a, y: dpadPt.y - b),
-                    CGPoint(x: dpadPt.x + a, y: dpadPt.y - a), CGPoint(x: dpadPt.x + b, y: dpadPt.y - a),
-                    CGPoint(x: dpadPt.x + b, y: dpadPt.y + a), CGPoint(x: dpadPt.x + a, y: dpadPt.y + a),
-                    CGPoint(x: dpadPt.x + a, y: dpadPt.y + b), CGPoint(x: dpadPt.x - a, y: dpadPt.y + b),
-                    CGPoint(x: dpadPt.x - a, y: dpadPt.y + a), CGPoint(x: dpadPt.x - b, y: dpadPt.y + a),
-                    CGPoint(x: dpadPt.x - b, y: dpadPt.y - a), CGPoint(x: dpadPt.x - a, y: dpadPt.y - a),
-                ]
-                dpad.addLines(pts)
-                dpad.closeSubpath()
-                ctx.fill(dpad, with: .color(capFill))
-                ctx.stroke(dpad, with: .color(capStroke), lineWidth: 1.1 * scale)
+                if playStation {
+                    let parts: [[CGPoint]] = [
+                        [CGPoint(x: dpadPt.x - 4.5 * s, y: dpadPt.y - 14 * s), CGPoint(x: dpadPt.x + 4.5 * s, y: dpadPt.y - 14 * s), CGPoint(x: dpadPt.x + 4.5 * s, y: dpadPt.y - 6.5 * s), CGPoint(x: dpadPt.x, y: dpadPt.y - 2.5 * s), CGPoint(x: dpadPt.x - 4.5 * s, y: dpadPt.y - 6.5 * s)],
+                        [CGPoint(x: dpadPt.x - 4.5 * s, y: dpadPt.y + 14 * s), CGPoint(x: dpadPt.x + 4.5 * s, y: dpadPt.y + 14 * s), CGPoint(x: dpadPt.x + 4.5 * s, y: dpadPt.y + 6.5 * s), CGPoint(x: dpadPt.x, y: dpadPt.y + 2.5 * s), CGPoint(x: dpadPt.x - 4.5 * s, y: dpadPt.y + 6.5 * s)],
+                        [CGPoint(x: dpadPt.x - 14 * s, y: dpadPt.y - 4.5 * s), CGPoint(x: dpadPt.x - 14 * s, y: dpadPt.y + 4.5 * s), CGPoint(x: dpadPt.x - 6.5 * s, y: dpadPt.y + 4.5 * s), CGPoint(x: dpadPt.x - 2.5 * s, y: dpadPt.y), CGPoint(x: dpadPt.x - 6.5 * s, y: dpadPt.y - 4.5 * s)],
+                        [CGPoint(x: dpadPt.x + 14 * s, y: dpadPt.y - 4.5 * s), CGPoint(x: dpadPt.x + 14 * s, y: dpadPt.y + 4.5 * s), CGPoint(x: dpadPt.x + 6.5 * s, y: dpadPt.y + 4.5 * s), CGPoint(x: dpadPt.x + 2.5 * s, y: dpadPt.y), CGPoint(x: dpadPt.x + 6.5 * s, y: dpadPt.y - 4.5 * s)],
+                    ]
+                    for pts in parts {
+                        var dp = Path()
+                        dp.addLines(pts)
+                        dp.closeSubpath()
+                        ctx.fill(dp, with: .color(capTop))
+                        ctx.stroke(dp, with: .color(capStroke), lineWidth: 1.0 * s)
+                    }
+                } else {
+                    let dr = 15.5 * s
+                    let dish = Path(ellipseIn: CGRect(x: dpadPt.x - dr, y: dpadPt.y - dr, width: dr * 2, height: dr * 2))
+                    ctx.fill(dish, with: .color(wellFill))
+                    ctx.stroke(dish, with: .color(capStroke.opacity(0.45)), lineWidth: 1.0 * s)
+                    let a = 4.6 * s, b = 12.2 * s
+                    var dpad = Path()
+                    dpad.addLines([
+                        CGPoint(x: dpadPt.x - a, y: dpadPt.y - b), CGPoint(x: dpadPt.x + a, y: dpadPt.y - b),
+                        CGPoint(x: dpadPt.x + a, y: dpadPt.y - a), CGPoint(x: dpadPt.x + b, y: dpadPt.y - a),
+                        CGPoint(x: dpadPt.x + b, y: dpadPt.y + a), CGPoint(x: dpadPt.x + a, y: dpadPt.y + a),
+                        CGPoint(x: dpadPt.x + a, y: dpadPt.y + b), CGPoint(x: dpadPt.x - a, y: dpadPt.y + b),
+                        CGPoint(x: dpadPt.x - a, y: dpadPt.y + a), CGPoint(x: dpadPt.x - b, y: dpadPt.y + a),
+                        CGPoint(x: dpadPt.x - b, y: dpadPt.y - a), CGPoint(x: dpadPt.x - a, y: dpadPt.y - a),
+                    ])
+                    dpad.closeSubpath()
+                    ctx.fill(dpad, with: .color(capTop))
+                    ctx.stroke(dpad, with: .color(capStroke), lineWidth: 1.0 * s)
+                }
 
-                // Face buttons
-                let fd = 13 * scale
-                let faces: [(CGFloat, CGFloat, String)] = [
-                    (facePt.x, facePt.y - fd, playStation ? "△" : "Y"),
-                    (facePt.x - fd, facePt.y, playStation ? "□" : "X"),
-                    (facePt.x + fd, facePt.y, playStation ? "○" : "B"),
-                    (facePt.x, facePt.y + fd, playStation ? "×" : "A"),
+                // Tinted face buttons
+                let fd = 13.5 * s
+                let faces: [(CGFloat, CGFloat, String, Color)] = playStation ? [
+                    (facePt.x, facePt.y - fd, "△", Color(red: 0.25, green: 0.84, blue: 0.70)),
+                    (facePt.x - fd, facePt.y, "□", Color(red: 0.89, green: 0.50, blue: 0.82)),
+                    (facePt.x + fd, facePt.y, "○", Color(red: 0.93, green: 0.42, blue: 0.46)),
+                    (facePt.x, facePt.y + fd, "×", Color(red: 0.45, green: 0.66, blue: 0.96)),
+                ] : [
+                    (facePt.x, facePt.y - fd, "Y", Color(red: 0.94, green: 0.78, blue: 0.28)),
+                    (facePt.x - fd, facePt.y, "X", Color(red: 0.35, green: 0.65, blue: 0.96)),
+                    (facePt.x + fd, facePt.y, "B", Color(red: 0.92, green: 0.37, blue: 0.41)),
+                    (facePt.x, facePt.y + fd, "A", Color(red: 0.36, green: 0.80, blue: 0.46)),
                 ]
-                for (fx, fy, glyph) in faces {
-                    let r = 6.5 * scale
+                for (fx, fy, glyph, ring) in faces {
+                    let r = 7.2 * s
                     let fc = Path(ellipseIn: CGRect(x: fx - r, y: fy - r, width: r * 2, height: r * 2))
-                    ctx.fill(fc, with: .color(capFill))
-                    ctx.stroke(fc, with: .color(capStroke), lineWidth: 1.0 * scale)
-                    ctx.draw(Text(glyph).font(.system(size: max(6.5, 7 * scale), weight: .bold)).foregroundStyle(textPrimary), at: CGPoint(x: fx, y: fy))
+                    ctx.fill(fc, with: .color(wellFill))
+                    ctx.stroke(fc, with: .color(ring.opacity(0.8)), lineWidth: 1.3 * s)
+                    ctx.draw(Text(glyph).font(.system(size: max(7.5, 8.8 * s), weight: .bold)).foregroundStyle(ring), at: CGPoint(x: fx, y: fy))
                 }
 
                 // Callouts
                 func callout(_ anchor: CGPoint, edgeX: CGFloat, y: CGFloat, left: Bool, title: String, sub: String) {
-                    let elbowX = left ? anchor.x - 10 : anchor.x + 10
-                    let endX = left ? edgeX + 6 : edgeX - 6
+                    let elbowX = left ? anchor.x - 10 * s : anchor.x + 10 * s
+                    let endX = left ? edgeX + 6 * s : edgeX - 6 * s
                     var line = Path()
                     line.move(to: anchor)
                     line.addLine(to: CGPoint(x: elbowX, y: y))
                     line.addLine(to: CGPoint(x: endX, y: y))
                     ctx.stroke(line, with: .color(lineCol), lineWidth: 1.0)
-                    let dot = Path(ellipseIn: CGRect(x: anchor.x - 2.5, y: anchor.y - 2.5, width: 5, height: 5))
+                    let dot = Path(ellipseIn: CGRect(x: anchor.x - 2.5 * s, y: anchor.y - 2.5 * s, width: 5 * s, height: 5 * s))
                     ctx.fill(dot, with: .color(.accentColor))
                     let anchorPt: UnitPoint = left ? .trailing : .leading
-                    ctx.draw(Text(title).font(.system(size: max(8.5, 9 * scale), weight: .semibold)).foregroundStyle(textPrimary),
-                             at: CGPoint(x: edgeX, y: y - 5), anchor: anchorPt)
-                    ctx.draw(Text(sub).font(.system(size: max(7.5, 8 * scale))).foregroundStyle(textSecondary),
-                             at: CGPoint(x: edgeX, y: y + 6), anchor: anchorPt)
+                    ctx.draw(Text(title).font(.system(size: max(8.5, 9.5 * s), weight: .semibold)).foregroundStyle(textPrimary),
+                             at: CGPoint(x: edgeX, y: y - 5 * s), anchor: anchorPt)
+                    ctx.draw(Text(sub).font(.system(size: max(7.5, 8.5 * s))).foregroundStyle(textSecondary),
+                             at: CGPoint(x: edgeX, y: y + 6 * s), anchor: anchorPt)
                 }
 
-                let leftEdge = bx - 24 * scale
-                let rightEdge = bx + bw + 24 * scale
-                callout(ltPt, edgeX: leftEdge, y: by - 4 * scale, left: true, title: playStation ? "L2" : "LT", sub: t("act_aim"))
-                callout(lbPt, edgeX: leftEdge, y: by + 26 * scale, left: true, title: playStation ? "L1" : "LB", sub: t("act_heal"))
-                callout(viewPt, edgeX: leftEdge, y: by + 56 * scale, left: true, title: playStation ? "Share" : "View", sub: t("act_inv"))
-                callout(lsPt, edgeX: leftEdge, y: by + 88 * scale, left: true, title: t("pad_lstick"), sub: t("pad_move"))
-                callout(dpadPt, edgeX: leftEdge, y: by + 122 * scale, left: true, title: "D-Pad", sub: "\(t("act_leanl")) / \(t("act_leanr"))")
+                let leftEdge = cx - 138 * s
+                let rightEdge = cx + 138 * s
+                callout(ltPt, edgeX: leftEdge, y: cy - 64 * s, left: true, title: playStation ? "L2" : "LT", sub: t("act_aim"))
+                callout(lbPt, edgeX: leftEdge, y: cy - 32 * s, left: true, title: playStation ? "L1" : "LB", sub: t("act_heal"))
+                callout(viewPt, edgeX: leftEdge, y: cy + 2 * s, left: true, title: playStation ? "Share" : "View", sub: t("act_inv"))
+                callout(lsPt, edgeX: leftEdge, y: cy + 36 * s, left: true, title: t("pad_lstick"), sub: t("pad_move"))
+                callout(dpadPt, edgeX: leftEdge, y: cy + 70 * s, left: true, title: "D-Pad", sub: "\(t("act_leanl")) / \(t("act_leanr"))")
 
-                callout(rtPt, edgeX: rightEdge, y: by - 4 * scale, left: false, title: playStation ? "R2" : "RT", sub: t("act_fire"))
-                callout(rbPt, edgeX: rightEdge, y: by + 26 * scale, left: false, title: playStation ? "R1" : "RB", sub: t("pad_nextweapon"))
-                callout(menuPt, edgeX: rightEdge, y: by + 56 * scale, left: false, title: playStation ? "Options" : "Menu", sub: t("pad_menu"))
-                callout(facePt, edgeX: rightEdge, y: by + 88 * scale, left: false, title: playStation ? "△ □ × ○" : "Y X A B", sub: "\(t("act_jump")) · \(t("act_reload")) · \(t("act_action")) · \(t("act_crouch"))")
-                callout(rsPt, edgeX: rightEdge, y: by + 122 * scale, left: false, title: t("pad_rstick"), sub: t("pad_lookaround"))
+                callout(rtPt, edgeX: rightEdge, y: cy - 64 * s, left: false, title: playStation ? "R2" : "RT", sub: t("act_fire"))
+                callout(rbPt, edgeX: rightEdge, y: cy - 32 * s, left: false, title: playStation ? "R1" : "RB", sub: t("pad_nextweapon"))
+                callout(menuPt, edgeX: rightEdge, y: cy + 2 * s, left: false, title: playStation ? "Options" : "Menu", sub: t("pad_menu"))
+                callout(facePt, edgeX: rightEdge, y: cy + 36 * s, left: false, title: playStation ? "△ □ × ○" : "Y X A B", sub: "\(t("act_jump")) · \(t("act_reload")) · \(t("act_action")) · \(t("act_crouch"))")
+                callout(rsPt, edgeX: rightEdge, y: cy + 70 * s, left: false, title: t("pad_rstick"), sub: t("pad_lookaround"))
             }
             .frame(height: 220)
 

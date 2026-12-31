@@ -132,6 +132,16 @@ int main(int argc, char **argv)
     }
 
     HMODULE asi = LoadLibraryA(asi_path);
+    if (!asi) {
+        DWORD err = GetLastError();
+        char lbuf[4096] = "";
+        printf("  LoadLibraryA(%s) failed: GetLastError=%lu (0x%lX)\n", asi_path, (unsigned long)err, (unsigned long)err);
+        snprintf(tmp, sizeof(tmp), "%s\\CoCHD.log", scripts_dir);
+        if (read_file(tmp, lbuf, sizeof(lbuf)))
+            printf("  CoCHD.log:\n%s\n", lbuf);
+        if (read_file(loaded_path, lbuf, sizeof(lbuf)))
+            printf("  CoCHD.loaded:\n%s\n", lbuf);
+    }
     check(asi != NULL, "CoCHD.asi loaded via LoadLibraryA");
     if (!asi)
         return 1;

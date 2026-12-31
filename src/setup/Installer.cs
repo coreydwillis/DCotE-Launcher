@@ -148,17 +148,24 @@ namespace CoCHD
             }
             try
             {
-                string backupDir = Path.Combine(root, Game.BackupDir);
-                string backupGog = Path.Combine(backupDir, Game.GogLauncherExe);
-                string origGog = Path.Combine(root, Game.GogLauncherExe);
-                if (File.Exists(backupGog))
-                {
-                    File.Copy(backupGog, origGog, true);
-                    if (progress != null) progress("Restored original " + Game.GogLauncherExe);
-                }
                 PatchSettings.SyncIntroVideos(root, 0);
+                string backupDir = Path.Combine(root, Game.BackupDir);
                 if (Directory.Exists(backupDir))
+                {
+                    string backupPrefix = backupDir.TrimEnd('\\') + "\\";
+                    foreach (string src in Directory.GetFiles(backupDir, "*", SearchOption.AllDirectories))
+                    {
+                        if (!src.StartsWith(backupPrefix, StringComparison.OrdinalIgnoreCase)) continue;
+                        string rel = src.Substring(backupPrefix.Length);
+                        if (rel.StartsWith("pcvideo\\", StringComparison.OrdinalIgnoreCase)) continue;
+                        string dst = Path.GetFullPath(Path.Combine(root, rel));
+                        if (!dst.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase)) continue;
+                        Directory.CreateDirectory(Path.GetDirectoryName(dst));
+                        File.Copy(src, dst, true);
+                        if (progress != null) progress("Restored original " + rel);
+                    }
                     Directory.Delete(backupDir, true);
+                }
             }
             catch (Exception) { }
             try

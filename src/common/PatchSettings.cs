@@ -231,7 +231,8 @@ namespace CoCHD
                     w = bounds.Width > 0 ? bounds.Width : 1920;
                     h = bounds.Height > 0 ? bounds.Height : 1080;
                 }
-                using (var key = Registry.CurrentUser.CreateSubKey(Game.RegSettings))
+                using (var baseKey = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry32))
+                using (var key = baseKey.CreateSubKey(Game.RegSettings))
                 {
                     if (key == null) return;
                     key.SetValue("VideoModeSet", 1, RegistryValueKind.DWord);

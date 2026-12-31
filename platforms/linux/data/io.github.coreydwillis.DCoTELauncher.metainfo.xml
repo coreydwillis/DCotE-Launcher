@@ -67,6 +67,11 @@
   </requires>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.7.14" date="2026-12-31">
+      <description>
+        <p>Fix phantom D-pad Up and stuck Backspace cutscene skip on Windows, auto-clear disconnected controllers, add Controller debug log, show version numbers and enable controller navigation in popups, align Home page with Brain Tumbler, and clear stale Launching game status.</p>
+      </description>
+    </release>
     <release version="0.7.13" date="2026-12-31">
       <description>
         <p>Fix startup crash (0x00421C06) when skipping intro videos on Windows and fix DualShock 4 v2 over Windows 11 Bluetooth by sizing the HID read buffer to InputReportByteLength (547 bytes).</p>

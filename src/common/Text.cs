@@ -7,7 +7,7 @@ namespace CoCHD
 {
     public static class Version
     {
-        public const string Text = "0.7.13";
+        public const string Text = "0.7.14";
     }
 
     public static class T

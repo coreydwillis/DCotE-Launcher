@@ -39,6 +39,8 @@ namespace CoCHD
         ControllerDiagramCard _controllerDiagram;
         Label _lblPadStatusDesc;
         readonly FluentButton _btnPlay;
+        readonly FluentButton _btnApply;
+        readonly FluentButton _btnClose;
         readonly FluentButton _btnHome;
         readonly Label _lblQuote;
         readonly System.Windows.Forms.Timer _onlineTimer = new System.Windows.Forms.Timer { Interval = 10000 };
@@ -85,6 +87,7 @@ namespace CoCHD
             _btnHome.Backdrop = g => { this.hero.PaintBackdrop(g, _btnHome); return true; };
             _btnHome.Visible = false;
             _btnHome.Click += (s, e) => ShowPageByKey("home");
+            _btnHome.Enter += (s, e) => { _padFocusedTitle = "Home"; UpdatePadBanner(); };
             this.hero.Controls.Add(_btnHome);
             this.hero.Resize += (s, e) => PositionHeroControls();
 
@@ -104,26 +107,29 @@ namespace CoCHD
                 Dock = DockStyle.Right,
             };
             _btnPlay.Click += (s, e) => Play();
+            _btnPlay.Enter += (s, e) => { _padFocusedTitle = "Play"; UpdatePadBanner(); };
 
             var gap1 = new Panel { Dock = DockStyle.Right, Width = Theme.S(10), BackColor = Color.Transparent };
-            var btnApply = new FluentButton
+            _btnApply = new FluentButton
             {
                 Text = "Apply",
                 Width = Theme.S(124),
                 Height = Theme.S(38),
                 Dock = DockStyle.Right,
             };
-            btnApply.Click += (s, e) => SaveSettings();
+            _btnApply.Click += (s, e) => SaveSettings();
+            _btnApply.Enter += (s, e) => { _padFocusedTitle = "Apply"; UpdatePadBanner(); };
 
             var gap2 = new Panel { Dock = DockStyle.Right, Width = Theme.S(10), BackColor = Color.Transparent };
-            var btnClose = new FluentButton
+            _btnClose = new FluentButton
             {
                 Text = "Close",
                 Width = Theme.S(120),
                 Height = Theme.S(38),
                 Dock = DockStyle.Right,
             };
-            btnClose.Click += (s, e) => Close();
+            _btnClose.Click += (s, e) => Close();
+            _btnClose.Enter += (s, e) => { _padFocusedTitle = "Close"; UpdatePadBanner(); };
 
             _lblStatus = new Label
             {
@@ -137,9 +143,9 @@ namespace CoCHD
                 UseMnemonic = false,
             };
             bottom.Controls.Add(_lblStatus);
-            bottom.Controls.Add(btnClose);
+            bottom.Controls.Add(_btnClose);
             bottom.Controls.Add(gap2);
-            bottom.Controls.Add(btnApply);
+            bottom.Controls.Add(_btnApply);
             bottom.Controls.Add(gap1);
             bottom.Controls.Add(_btnPlay);
 
@@ -415,11 +421,11 @@ namespace CoCHD
         void UpdatePadBanner()
         {
             if (!_padWasConnected || _padLabel == null) return;
-            string tabs = _padIsPlayStation ? "L1/R1" : "LB/RB";
-            string sel = _padIsPlayStation ? "Cross" : "A";
-            string play = _padIsPlayStation ? "Options" : "Start";
             string focusPart = string.IsNullOrEmpty(_padFocusedTitle) ? "" : "  \u00B7  Selected: " + _padFocusedTitle;
-            _padLabel.Text = _padLastName + focusPart + "  (" + tabs + " tabs, \u2191/\u2193 move, \u2190/\u2192 adjust, " + sel + " select, " + play + " play)";
+            if (_padIsPlayStation)
+                _padLabel.Text = _padLastName + focusPart + "  (L1/R1 tabs, \u2191\u2193 move, \u2190\u2192 adjust, \u00D7 select, \u25A1 apply, \u25B3 KISS, \u25CB back/close, Options play)";
+            else
+                _padLabel.Text = _padLastName + focusPart + "  (LB/RB tabs, \u2191\u2193 move, \u2190\u2192 adjust, A select, X apply, Y KISS, B back/close, Start play)";
         }
 
         static void CollectPageControls(Control parent, List<Control> result)
@@ -440,6 +446,25 @@ namespace CoCHD
             var list = new List<Control>();
             if (pageIdx < 0 || pageIdx >= _pages.Count) return list;
             CollectPageControls(_pages[pageIdx], list);
+            return list;
+        }
+
+        List<Control> GetFooterFocusables()
+        {
+            var list = new List<Control>();
+            if (_btnClose != null && _btnClose.Visible && _btnClose.Enabled) list.Add(_btnClose);
+            if (_btnApply != null && _btnApply.Visible && _btnApply.Enabled) list.Add(_btnApply);
+            if (_btnPlay != null && _btnPlay.Visible && _btnPlay.Enabled) list.Add(_btnPlay);
+            return list;
+        }
+
+        List<Control> GetNavFocusables(int pageIdx)
+        {
+            var list = new List<Control>();
+            if (_btnHome != null && _btnHome.Visible && _btnHome.Enabled) list.Add(_btnHome);
+            if (chkSimple != null && chkSimple.Visible && chkSimple.Enabled) list.Add(chkSimple);
+            list.AddRange(GetPageFocusables(pageIdx));
+            list.AddRange(GetFooterFocusables());
             return list;
         }
 
@@ -504,7 +529,7 @@ namespace CoCHD
             }
             if (ac == null)
             {
-                var items = GetPageFocusables(page);
+                var items = GetNavFocusables(page);
                 for (int i = 0; i < items.Count; i++)
                     if (items[i].Focused || items[i].ContainsFocus) return items[i];
             }
@@ -513,7 +538,7 @@ namespace CoCHD
 
         void MovePageFocus(int delta)
         {
-            var items = GetPageFocusables(page);
+            var items = GetNavFocusables(page);
             if (items.Count == 0) return;
             Theme.FocusVisible = true;
             Control cur = GetFocusedLeafControl();
@@ -555,7 +580,9 @@ namespace CoCHD
                     _padBanner.Visible = false;
                 }
             }
-            if (!st.Connected || !ContainsFocus || (playing != null && !playing.HasExited))
+            FluentCombo openCombo = FluentCombo.ActiveDropDown;
+            bool dropHere = openCombo != null && !openCombo.IsDisposed && openCombo.FindForm() == this;
+            if (!st.Connected || !(ContainsFocus || dropHere) || (playing != null && !playing.HasExited))
             {
                 _prevPadButtons = st.Buttons;
                 _repeatDir = PadButtons.None;
@@ -592,6 +619,19 @@ namespace CoCHD
                 _repeatDir = PadButtons.None;
             }
 
+            if (dropHere)
+            {
+                if ((navPress & (PadButtons.Down | PadButtons.Right)) != 0)
+                    openCombo.MoveDropSelection(1);
+                else if ((navPress & (PadButtons.Up | PadButtons.Left)) != 0)
+                    openCombo.MoveDropSelection(-1);
+                else if ((pressed & PadButtons.A) != 0)
+                    openCombo.ConfirmDropSelection();
+                else if ((pressed & PadButtons.B) != 0)
+                    openCombo.Close();
+                return;
+            }
+
             bool onHome = page >= 0 && page < _pageKeys.Count && _pageKeys[page] == "home";
             if (!onHome && (pressed & PadButtons.LB) != 0)
             {
@@ -611,6 +651,24 @@ namespace CoCHD
                 return;
             }
             Control leaf = GetFocusedLeafControl();
+            if (!(leaf is TextBox))
+            {
+                if ((pressed & PadButtons.X) != 0)
+                {
+                    Theme.FocusVisible = true;
+                    SaveSettings();
+                    return;
+                }
+                if ((pressed & PadButtons.Y) != 0)
+                {
+                    if (!onHome && chkSimple != null && chkSimple.Visible)
+                    {
+                        Theme.FocusVisible = true;
+                        chkSimple.Checked = !chkSimple.Checked;
+                    }
+                    return;
+                }
+            }
             if ((navPress & (PadButtons.Left | PadButtons.Right)) != 0)
             {
                 int delta = (navPress & PadButtons.Right) != 0 ? 1 : -1;
@@ -634,6 +692,15 @@ namespace CoCHD
                 {
                     Theme.FocusVisible = true;
                     sw.Checked = delta > 0;
+                    return;
+                }
+                var footer = GetFooterFocusables();
+                int fi = footer.IndexOf(leaf);
+                if (fi >= 0)
+                {
+                    Theme.FocusVisible = true;
+                    int fnext = Math.Max(0, Math.Min(footer.Count - 1, fi + delta));
+                    footer[fnext].Focus();
                     return;
                 }
                 if (delta > 0 && leaf is NavItem)
@@ -671,6 +738,8 @@ namespace CoCHD
                     ((FluentCombo)leaf).DroppedDown = false;
                 else if (!onHome)
                     ShowPageByKey("home");
+                else
+                    Close();
             }
         }
 
@@ -1735,7 +1804,7 @@ namespace CoCHD
             int rumblePct = Math.Max(0, Math.Min(200, (int)Math.Round(_settings.PadRumbleStrength * 100.0)));
             cardRumbleStrength = MakeSliderCard(Theme.GlyphShake, "Rumble strength", "Scales controller vibration intensity.", 0, 200, rumblePct, v => v + "%", v => _settings.PadRumbleStrength = v / 100.0);
             s.Controls.Add(cardRumbleStrength);
-            cardAnalogLean = MakeToggleCard(Theme.GlyphOpen, "Analog lean", "Press left stick click (L3) and tilt left or right for smooth corner leaning.", _settings.PadAnalogLean, v => _settings.PadAnalogLean = v);
+            cardAnalogLean = MakeToggleCard(Theme.GlyphOpen, "Analog lean", "Hold left stick click (L3) and tilt left or right for smooth corner leaning.", _settings.PadAnalogLean, v => _settings.PadAnalogLean = v);
             s.Controls.Add(cardAnalogLean);
             syncPadEnabled();
 

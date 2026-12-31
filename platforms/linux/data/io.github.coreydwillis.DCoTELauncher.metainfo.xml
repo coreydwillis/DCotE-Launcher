@@ -67,6 +67,11 @@
   </requires>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.7.18" date="2026-12-31">
+      <description>
+        <p>Add back-to-Home navigation, live PsyNet online player counts, Brain Tumbler-style Join/Host Multiplayer UI with UDP 39742 LAN discovery across Windows, macOS, and Linux, restore Windows spoken game quotes, fix controller dropdown menu navigation, add gamepad shortcuts and D-pad access for Apply, Close, Play, Home, and KISS, fix pause menu D-pad/X detection and L3 hold-to-lean behavior, and clarify L3/R3 controller diagram labels.</p>
+      </description>
+    </release>
     <release version="0.7.17" date="2026-12-31">
       <description>
         <p>Add clean-room vector Xbox / PlayStation controller button previews on macOS and Linux (matching Windows), fix Windows controller diagram text clipping and oversized face-button glyphs on high-DPI displays, eliminate wobbly diagonal left-stick movement with axial deadzone filtering, raise default right-stick look speed baseline to 2000 counts/sec, and improve pause menu D-pad/X key focus.</p>

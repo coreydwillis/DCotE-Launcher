@@ -677,9 +677,12 @@ namespace CoCHD
 
     public class FluentCombo : FluentControl
     {
+        public static FluentCombo ActiveDropDown { get; private set; }
         public readonly System.Collections.Generic.List<object> Items = new System.Collections.Generic.List<object>();
         int _index = -1;
         ToolStripDropDown _openDrop;
+        ListBox _openList;
+        int _openHot = -1;
         public event EventHandler SelectedIndexChanged;
 
         public FluentCombo()
@@ -770,7 +773,9 @@ namespace CoCHD
             foreach (var item in Items)
                 list.Items.Add(item);
             list.SelectedIndex = _index;
-            int hot = _index;
+            _openList = list;
+            _openHot = _index >= 0 ? _index : 0;
+            ActiveDropDown = this;
             list.Size = new Size(Width, Math.Min(Items.Count, 10) * itemH);
             list.DrawItem += (o, e) =>
             {
@@ -779,7 +784,7 @@ namespace CoCHD
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 using (var b = new SolidBrush(flyout))
                     g.FillRectangle(b, e.Bounds);
-                bool sel = e.Index == _index, isHot = e.Index == hot;
+                bool sel = e.Index == _index, isHot = e.Index == _openHot;
                 var cell = new Rectangle(e.Bounds.X + pad, e.Bounds.Y + Theme.S(2), e.Bounds.Width - 2 * pad, e.Bounds.Height - Theme.S(4));
                 if (sel || isHot)
                     Theme.Surface(g, cell, Theme.S(5), isHot && !sel ? Theme.Control : Theme.Blend(Theme.Control, Theme.Accent, 0.24), null);
@@ -810,7 +815,7 @@ namespace CoCHD
             list.MouseMove += (o, e) =>
             {
                 int i = list.IndexFromPoint(e.Location);
-                if (i >= 0 && i != hot) { hot = i; list.Invalidate(); }
+                if (i >= 0 && i != _openHot) { _openHot = i; list.Invalidate(); }
             };
             list.MouseClick += (o, e) =>
             {
@@ -822,15 +827,16 @@ namespace CoCHD
             {
                 if (e.KeyCode == Keys.Up || e.KeyCode == Keys.Down)
                 {
-                    hot = Math.Max(0, Math.Min(Items.Count - 1, hot + (e.KeyCode == Keys.Down ? 1 : -1)));
-                    list.SelectedIndex = hot;
+                    _openHot = Math.Max(0, Math.Min(Items.Count - 1, _openHot + (e.KeyCode == Keys.Down ? 1 : -1)));
+                    list.SelectedIndex = _openHot;
                     list.Invalidate();
                     e.Handled = true;
                 }
                 else if (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space)
                 {
+                    int pick = _openHot;
                     drop.Close();
-                    if (hot >= 0) SelectedIndex = hot;
+                    if (pick >= 0) SelectedIndex = pick;
                     e.Handled = true;
                 }
                 else if (e.KeyCode == Keys.Escape)
@@ -842,11 +848,32 @@ namespace CoCHD
             drop.Closed += (o, e) =>
             {
                 _openDrop = null;
+                _openList = null;
+                _openHot = -1;
+                if (ActiveDropDown == this) ActiveDropDown = null;
                 if (!IsDisposed && IsHandleCreated)
                     BeginInvoke(new Action(() => { if (!drop.IsDisposed) drop.Dispose(); if (!IsDisposed) Focus(); }));
             };
             drop.Show(this, new Point(0, Height + Theme.S(2)));
             list.Focus();
+        }
+
+        public void MoveDropSelection(int delta)
+        {
+            if (_openList == null || _openList.IsDisposed || Items.Count == 0) return;
+            int baseIdx = _openHot >= 0 ? _openHot : Math.Max(0, _index);
+            _openHot = Math.Max(0, Math.Min(Items.Count - 1, baseIdx + delta));
+            Theme.FocusVisible = true;
+            _openList.SelectedIndex = _openHot;
+            _openList.Invalidate();
+        }
+
+        public void ConfirmDropSelection()
+        {
+            int pick = _openHot >= 0 ? _openHot : _index;
+            Close();
+            if (pick >= 0 && pick < Items.Count)
+                SelectedIndex = pick;
         }
 
         protected override void OnPaint(PaintEventArgs e)

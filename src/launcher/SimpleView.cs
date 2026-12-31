@@ -61,6 +61,7 @@ namespace CoCHD
                 ArrangeView();
                 SetStatus(T.Get(simple ? "kiss_on" : "kiss_off"), Ink.Secondary);
             };
+            chkSimple.Enter += (o, e) => { _padFocusedTitle = "KISS mode"; UpdatePadBanner(); };
             hero.Controls.Add(chkSimple);
             kissTooltip = new ToolTip();
             kissTooltip.SetToolTip(chkSimple, KissTooltipText);

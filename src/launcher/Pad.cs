@@ -19,6 +19,9 @@ namespace CoCHD
         LB    = 1 << 6,
         RB    = 1 << 7,
         Start = 1 << 8,
+        X     = 1 << 9,
+        Y     = 1 << 10,
+        Back  = 1 << 11,
     }
 
     public struct PadState
@@ -225,10 +228,13 @@ namespace CoCHD
                 if ((xi.wButtons & 0x0004) != 0) b |= PadButtons.Left;
                 if ((xi.wButtons & 0x0008) != 0) b |= PadButtons.Right;
                 if ((xi.wButtons & 0x0010) != 0) b |= PadButtons.Start;
+                if ((xi.wButtons & 0x0020) != 0) b |= PadButtons.Back;
                 if ((xi.wButtons & 0x0100) != 0) b |= PadButtons.LB;
                 if ((xi.wButtons & 0x0200) != 0) b |= PadButtons.RB;
                 if ((xi.wButtons & 0x1000) != 0) b |= PadButtons.A;
                 if ((xi.wButtons & 0x2000) != 0) b |= PadButtons.B;
+                if ((xi.wButtons & 0x4000) != 0) b |= PadButtons.X;
+                if ((xi.wButtons & 0x8000) != 0) b |= PadButtons.Y;
                 return new PadState
                 {
                     Connected = true,
@@ -611,10 +617,13 @@ namespace CoCHD
             if (hat == 3 || hat == 4 || hat == 5) b |= PadButtons.Down;
             if (hat == 5 || hat == 6 || hat == 7) b |= PadButtons.Left;
             if (hat == 1 || hat == 2 || hat == 3) b |= PadButtons.Right;
+            if ((b0 & 0x10) != 0) b |= PadButtons.X;      // Square
             if ((b0 & 0x20) != 0) b |= PadButtons.A;      // Cross
             if ((b0 & 0x40) != 0) b |= PadButtons.B;      // Circle
+            if ((b0 & 0x80) != 0) b |= PadButtons.Y;      // Triangle
             if ((b1 & 0x01) != 0) b |= PadButtons.LB;     // L1
             if ((b1 & 0x02) != 0) b |= PadButtons.RB;     // R1
+            if ((b1 & 0x10) != 0) b |= PadButtons.Back;   // Share / Create
             if ((b1 & 0x20) != 0) b |= PadButtons.Start;  // Options
             return b;
         }

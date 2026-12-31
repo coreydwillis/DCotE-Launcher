@@ -131,6 +131,7 @@ final class LauncherModel {
     private(set) var playing = false
     var onlinePlayers: Int?
     var showingHome = true
+    var multiplayerTab = "join"
     var page: Page? = .display
     /// The game's own options, once the game has saved them
     private(set) var bindings: GameOptions?

@@ -823,6 +823,30 @@ class SessionTests(unittest.TestCase):
         self.assertIn("mode=tdm", guest.splitlines())
         self.assertIn("mods_active=1", guest.splitlines())
 
+    def test_match_rules_and_lan_name(self):
+        dm = tools.multiplayer_session("host", "Ann", mode="deathmatch", room_name="Friday Fight",
+                                       weapon_set="shotguns", score_limit=20, time_limit=600, lives=5).splitlines()
+        self.assertIn("server_name=Friday Fight", dm)
+        self.assertIn("weapon_set=shotguns", dm)
+        self.assertIn("score_limit=20", dm)
+        self.assertIn("time_limit=600", dm)
+        self.assertFalse(any(line.startswith("lives=") for line in dm))
+
+        elim = tools.multiplayer_session("host", "Ann", mode="elimination",
+                                         weapon_set="default", score_limit=20, time_limit=300, lives=3).splitlines()
+        self.assertFalse(any(line.startswith("weapon_set=") for line in elim))
+        self.assertFalse(any(line.startswith("score_limit=") for line in elim))
+        self.assertIn("time_limit=300", elim)
+        self.assertIn("lives=3", elim)
+
+        coop = tools.multiplayer_session("host", "Ann", mode="coop", score_limit=10, time_limit=300, lives=2).splitlines()
+        self.assertFalse(any(line.startswith(("score_limit=", "time_limit=", "lives=")) for line in coop))
+
+        guest = tools.multiplayer_session("join", "Bo", "10.0.0.2", mode="deathmatch", room_name="Ignored",
+                                          weapon_set="all", score_limit=50, time_limit=600, lives=3).splitlines()
+        self.assertFalse(any(line.startswith(("server_name=", "weapon_set=", "score_limit=", "time_limit=", "lives="))
+                             for line in guest))
+
     def test_suspend_and_restore_mods(self):
         tmp = Path(tempfile.mkdtemp())
         try:
@@ -971,6 +995,106 @@ class PsyNetTests(unittest.TestCase):
             rooms, problem = tools.query_public_rooms(f"127.0.0.1:{port}", seconds=2)
         self.assertEqual(rooms, [])
         self.assertIn("doesn't take DCotE games", problem)
+
+
+class LanDiscoveryTests(unittest.TestCase):
+    """DCOTELAN1 beacons and live LAN discovery listener (#37)."""
+
+    def test_parse_lan_beacon(self):
+        v = tools.MULTIPLAYER_PROTOCOL
+        ten = tools.parse_lan_beacon(f"DCOTELAN1|{v}|39741|2|8|deathmatch|02_STREETS_ONE|Ann|0|Friday Room", "192.168.1.10", now=10.0)
+        self.assertIsNotNone(ten)
+        self.assertTrue(ten.joinable())
+        self.assertEqual(ten.action(), "Join")
+        self.assertEqual(ten.name, "Friday Room")
+        self.assertEqual(ten.address, "192.168.1.10")
+        self.assertEqual(ten.port, 39741)
+
+        nine = tools.parse_lan_beacon(f"DCOTELAN1|{v}|39741|1|8|coop|01_HOUSE|Bo|0", "192.168.1.11", now=11.0)
+        self.assertIsNotNone(nine)
+        self.assertEqual(nine.name, "")
+        self.assertTrue(nine.joinable())
+
+        old_ver = tools.parse_lan_beacon(f"DCOTELAN1|{v - 1}|39741|1|8|coop|01_HOUSE|Bo|0|Old", "192.168.1.12", now=12.0)
+        self.assertIsNotNone(old_ver)
+        self.assertFalse(old_ver.joinable())
+        self.assertEqual(old_ver.action(), "Other version")
+
+        full = tools.parse_lan_beacon(f"DCOTELAN1|{v}|39741|8|8|coop|01_HOUSE|Bo|0|Full", "192.168.1.13", now=12.0)
+        self.assertFalse(full.joinable())
+        self.assertEqual(full.action(), "Full")
+
+        pw = tools.parse_lan_beacon(f"DCOTELAN1|{v}|39741|1|8|coop|01_HOUSE|Bo|1|Private", "192.168.1.14", now=12.0)
+        self.assertFalse(pw.joinable())
+        self.assertEqual(pw.action(), "Password")
+
+        low_port = tools.parse_lan_beacon(f"DCOTELAN1|{v}|80|1|8|coop|01_HOUSE|Bo|0|Low", "192.168.1.15", now=12.0)
+        self.assertIsNotNone(low_port)
+        self.assertFalse(low_port.joinable())
+        self.assertEqual(low_port.action(), "Invalid port")
+        self.assertIn("invalid port", low_port.summary())
+
+        alt_port = tools.parse_lan_beacon(f"DCOTELAN1|{v}|39745|1|8|coop|01_HOUSE|Bo|0|Alt", "192.168.1.16", now=12.0)
+        self.assertIsNotNone(alt_port)
+        self.assertTrue(alt_port.joinable())
+        self.assertEqual(alt_port.endpoint(), "192.168.1.16:39745")
+        self.assertEqual(ten.endpoint(), "192.168.1.10")
+
+        self.assertEqual(tools.parse_host_address("192.168.1.10"), ("192.168.1.10", tools.MULTIPLAYER_PORT))
+        self.assertEqual(tools.parse_host_address("my-host"), ("my-host", tools.MULTIPLAYER_PORT))
+        self.assertEqual(tools.parse_host_address("192.168.1.10:39745"), ("192.168.1.10", 39745))
+        for bad_addr in ("", "192.168.1.10:80", "192.168.1.10:70000", "192.168.1.10:abc", "::1", "host name"):
+            self.assertIsNone(tools.parse_host_address(bad_addr), bad_addr)
+
+        custom_port_session = tools.multiplayer_session("join", "Bo", "192.168.1.10", port=39745).splitlines()
+        self.assertIn("address=192.168.1.10", custom_port_session)
+        self.assertIn("port=39745", custom_port_session)
+
+        for bad in (
+            "",
+            "OTHER|12|39741|1|8|coop|01_HOUSE|Ann|0",
+            f"DCOTELAN1|{v}|39741|1|8|coop|01_HOUSE|Ann",
+            f"DCOTELAN1|{v}|39741|1|8|coop|01_HOUSE|Ann|0|Name|Extra",
+            f"DCOTELAN1|abc|39741|1|8|coop|01_HOUSE|Ann|0",
+            f"DCOTELAN1|{v}|0|1|8|coop|01_HOUSE|Ann|0",
+            f"DCOTELAN1|{v}|70000|1|8|coop|01_HOUSE|Ann|0",
+            f"DCOTELAN1|{v}|39741|9|8|coop|01_HOUSE|Ann|0",
+            f"DCOTELAN1|{v}|39741|1|0|coop|01_HOUSE|Ann|0",
+            f"DCOTELAN1|{v}|39741|1|8|coop|01_HOUSE||0",
+            f"DCOTELAN1|{v}|39741|1|8|coop|01_HOUSE|Ann|2",
+            f"DCOTELAN1|{v}|39741|1|8|coop|01_HOUSE|Ann|0|Bad\nName",
+            f"DCOTELAN1|{v}|39741|1|8|coop|01_HOUSE|Ann|0|" + ("x" * 49),
+        ):
+            self.assertIsNone(tools.parse_lan_beacon(bad, "192.168.1.20", now=10.0), bad)
+
+    def test_lan_discovery_udp_order_and_expiry(self):
+        import socket
+        import time
+        v = tools.MULTIPLAYER_PROTOCOL
+        listener = tools.LanDiscovery()
+        self.assertTrue(listener.start(0))
+        try:
+            port = listener._sock.getsockname()[1]
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sender:
+                sender.sendto(f"DCOTELAN1|{v}|39741|1|8|coop|01_HOUSE|Ann|0|First".encode(), ("127.0.0.1", port))
+            hosts = []
+            for _ in range(20):
+                hosts = listener.poll(timeout=5.0, now=100.0)
+                if hosts:
+                    break
+                time.sleep(0.01)
+            self.assertEqual([h.name for h in hosts], ["First"])
+            # Seed an older host directly and confirm newest-first ordering and 5s expiry
+            older = tools.parse_lan_beacon(f"DCOTELAN1|{v}|39743|2|8|tdm|02_STREETS_ONE|Bo|0|Older", "127.0.0.2", now=96.0)
+            listener._hosts[f"{older.address}:{older.port}"] = older
+            hosts = listener.poll(timeout=5.0, now=100.0)
+            self.assertEqual([h.name for h in hosts], ["First", "Older"])
+            hosts = listener.poll(timeout=5.0, now=102.0)
+            self.assertEqual([h.name for h in hosts], ["First"])
+            hosts = listener.poll(timeout=5.0, now=106.0)
+            self.assertEqual(hosts, [])
+        finally:
+            listener.stop()
 
 
 class CatchUpTests(unittest.TestCase):

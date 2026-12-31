@@ -14,14 +14,16 @@ using DCoTEMods.Packs;
 
 namespace CoCHD
 {
-    // The Multiplayer (Preview) page: Host or Join start the game the way Play does, with the player's settings, fixes
-    // and mods. The same page, with the same fields, is in the macOS and Linux launchers.
+    // The Multiplayer (Preview) page: Join/Host switcher with live PsyNet Public Games,
+    // local network (LAN) discovery on UDP 39742, and Brain Tumbler-style hosting rules.
     // The launcher writes Engine\multiplayer-session.txt first; the game hook reads and deletes it, goes straight to
     // the level and writes Engine\multiplayer-status.txt. See docs/multiplayer.md.
     partial class LauncherForm
     {
         const int MultiplayerPort = 39741;
-        const byte MultiplayerProtocol = 12;   // MP_VERSION in src/multiplayer/mp_net.h
+        const int MultiplayerLanPort = 39742;   // MP_LAN_PORT in src/multiplayer/mp_net.h
+        const string MultiplayerLanBeacon = "DCOTELAN1";
+        const byte MultiplayerProtocol = 12;    // MP_VERSION in src/multiplayer/mp_net.h
         static readonly string[] MpModeIds = {
             "coop", "deathmatch", "tdm", "elimination", "relic_hunt", "relic_keeper", "zones",
             "contagion", "hunted", "tribute", "bloodthirst", "raid", "last_stand", "escape"
@@ -38,25 +40,60 @@ namespace CoCHD
             "01 House", "02 Innsmouth Streets", "04 Jail Break", "05 Streets Three",
             "06 Refinery", "07 Esoteric Order", "08 Urania Boat", "10 Air-Filled Tunnels"
         };
+        static readonly string[] MpWeaponIds = {
+            "default", "pistols", "shotguns", "rifles", "thompsons", "melee", "all"
+        };
+        static readonly string[] MpWeaponNames = {
+            "Level Default", "Pistols", "Shotguns", "Rifles", "Tommy Guns", "Melee Only", "All Weapons"
+        };
+        static readonly HashSet<string> MpScoreLimitModes = new HashSet<string>(StringComparer.Ordinal) {
+            "deathmatch", "tdm", "relic_hunt", "relic_keeper", "zones", "hunted", "tribute", "bloodthirst", "raid"
+        };
+        static readonly HashSet<string> MpFriendlyFireModes = new HashSet<string>(StringComparer.Ordinal) {
+            "coop", "tdm", "relic_hunt", "zones", "raid", "last_stand", "escape"
+        };
+        static readonly HashSet<string> MpCoopEnemiesModes = new HashSet<string>(StringComparer.Ordinal) {
+            "coop", "last_stand", "escape"
+        };
+        static readonly string[] MpWhoIds = { "anyone", "friends", "network" };
+        static readonly string[] MpWhoNames = {
+            "Anyone Online (Public)", "Friends I Invite (Room Code)", "My Network Only (LAN)"
+        };
+        static readonly int[] MpScoreValues = { 0, 3, 5, 10, 15, 20, 30, 50, 60, 100, 150, 200 };
+        static readonly int[] MpTimeValues = { 0, 180, 300, 600, 900, 1200 };
+        static readonly int[] MpLivesValues = { 0, 1, 2, 3, 5, 10 };
+
         // PsyNet (#244): room codes and the public list on psynet-server (github.com/coreydwillis/psynet-server)
         const string PsyNetServer = "2.31.227.157:27779";   // the community PsyNet server, shared with Psychonauts
         const string PsyNetGame = "dcote";                  // this game's ID on psynet-server (MP_GAME in mp_net.h)
         const int PsyNetPort = 27779;
         static readonly string[] RoomWords = { "HOUSE", "DAGON", "REEF", "MARSH", "CRYPT", "ELDER", "YITH", "HYDRA", "DEVIL", "SHOAL", "ABYSS", "DEPTHS" };
         static readonly System.Text.RegularExpressions.Regex RoomCode = new System.Text.RegularExpressions.Regex(@"^[A-Z]+-[0-9]{3}(-[0-9]{3})?$");
-        TextField tbMpName, tbMpAddress, tbMpRoomName, tbMpServer;
-        FluentCombo cbMpMode, cbMpMap, cbMpDifficulty;
-        CheckBox chkMpAllowMods, chkMpOnline, chkMpListed;
-        CheckBox chkMpFriendlyFire;
-        CheckBox chkMpCoopEnemies;
-        FluentButton _btnMpHost, _btnMpJoin;
-        InkLabel _lblMpLobbyDesc;
-        DataGridView lobbyGrid;
-        readonly Timer lobbyTimer = new Timer { Interval = 500 };
+
+        Panel _mpPagePanel, _mpContent, _mpSwitcher;
+        readonly List<Control> _mpItems = new List<Control>();
+        readonly List<Control> _mpJoinItems = new List<Control>();
+        readonly List<Control> _mpHostItems = new List<Control>();
+        bool _mpIsHost;
+        bool _syncingMpServer;
+        FluentButton _btnMpTabJoin, _btnMpTabHost;
+        TextField tbMpName, tbMpAddress, tbMpRoomName, tbMpServer, tbMpHostServer;
+        FluentCombo cbMpMode, cbMpMap, cbMpDifficulty, cbMpWho, cbMpWeaponSet, cbMpScoreLimit, cbMpTimeLimit, cbMpLives;
+        ToggleSwitch chkMpAllowMods, chkMpFriendlyFire, chkMpCoopEnemies;
+        Control _mpHostServerCard, _mpScoreCard, _mpTimeCard, _mpLivesCard, _mpFriendlyCard, _mpEnemiesCard;
+        FluentButton _btnMpHost, _btnMpJoin, _btnMpResetHost, _btnMpCatchup;
+        InkLabel _lblMpLobbyDesc, _lblMpWhoDesc;
+        DataGridView lobbyGrid, lanGrid;
+        Timer lobbyTimer, _lanTimer;
         readonly Stopwatch lobbyAsked = new Stopwatch();        // since the last question to the server
         bool lobbyAsking;
         int lobbyMisses;                                        // questions in a row with no answer
         string lobbyServer = PsyNetServer, lobbyShown = "", lobbyText = "Checking PsyNet server (" + PsyNetServer + ")...";
+
+        UdpClient _lanClient;
+        bool _lanBindFailed;
+        readonly Dictionary<string, LanHost> _lanHosts = new Dictionary<string, LanHost>(StringComparer.Ordinal);
+        string _lanShown = "";
 
         sealed class HostPingInfo
         {
@@ -99,7 +136,145 @@ namespace CoCHD
             }
         }
 
+        sealed class LanHost
+        {
+            public string Address, Mode, Level, Host, Name;
+            public int Port, Version, Players, MaxPlayers;
+            public bool Password;
+            public DateTime LastSeen;
+
+            public string Key { get { return Address + ":" + Port; } }
+            public string Endpoint { get { return Port == MultiplayerPort ? Address : Address + ":" + Port; } }
+            bool ValidPort { get { return Port >= 1024 && Port <= 65535; } }
+            public bool Joinable { get { return Version == MultiplayerProtocol && ValidPort && !Password && Players < MaxPlayers; } }
+
+            public string Action
+            {
+                get
+                {
+                    return Version != MultiplayerProtocol ? "Other version" : !ValidPort ? "Invalid port" : Password ? "Password" : Players >= MaxPlayers ? "Full" : "Join";
+                }
+            }
+
+            public override string ToString()
+            {
+                int mode = Array.IndexOf(MpModeIds, Mode);
+                string text = Host + ": " + Players + "/" + MaxPlayers + " in " + Level + " (" + (mode >= 0 ? MpModeNames[mode] : Mode) + ")";
+                if (Version != MultiplayerProtocol)
+                    text += ", another version of the launcher";
+                else if (!ValidPort)
+                    text += ", invalid port";
+                else if (Password)
+                    text += ", password";
+                else if (Players >= MaxPlayers)
+                    text += ", full";
+                return text;
+            }
+        }
+
+        static bool ParseHostAddress(string text, out string host, out int port)
+        {
+            host = "";
+            port = MultiplayerPort;
+            text = (text ?? "").Trim();
+            if (text.Length == 0 || text.Any(ch => char.IsWhiteSpace(ch) || ch == '='))
+                return false;
+            int colon = text.LastIndexOf(':');
+            if (colon >= 0)
+            {
+                string h = text.Substring(0, colon);
+                string p = text.Substring(colon + 1);
+                int parsedPort;
+                if (h.Length == 0 || h.IndexOf(':') >= 0 || !IsAsciiDigits(p) ||
+                    !int.TryParse(p, NumberStyles.None, CultureInfo.InvariantCulture, out parsedPort) ||
+                    parsedPort < 1024 || parsedPort > 65535)
+                    return false;
+                host = h;
+                port = parsedPort;
+                return true;
+            }
+            host = text;
+            return true;
+        }
+
+        static bool IsAsciiDigits(string text)
+        {
+            if (string.IsNullOrEmpty(text) || text.Length > 5)
+                return false;
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (text[i] < '0' || text[i] > '9')
+                    return false;
+            }
+            return true;
+        }
+
+        static bool HasControlChar(string text)
+        {
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (text[i] < 32 || text[i] == 127)
+                    return true;
+            }
+            return false;
+        }
+
+        static LanHost ParseLanBeacon(string text, string address, DateTime now)
+        {
+            if (string.IsNullOrEmpty(text))
+                return null;
+            var parts = text.Split('|');
+            if ((parts.Length != 9 && parts.Length != 10) || parts[0] != MultiplayerLanBeacon)
+                return null;
+            for (int i = 1; i <= 4; i++)
+            {
+                if (!IsAsciiDigits(parts[i]))
+                    return null;
+            }
+            int version, port, players, maxPlayers;
+            if (!int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out version) ||
+                !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out port) ||
+                !int.TryParse(parts[3], NumberStyles.None, CultureInfo.InvariantCulture, out players) ||
+                !int.TryParse(parts[4], NumberStyles.None, CultureInfo.InvariantCulture, out maxPlayers))
+                return null;
+            if (port < 1 || port > 65535 || maxPlayers < 1 || players > maxPlayers)
+                return null;
+            string mode = parts[5], level = parts[6], host = parts[7], pw = parts[8];
+            string name = parts.Length == 10 ? parts[9] : "";
+            if (mode.Length >= 24 || level.Length >= 24 || host.Length == 0 || host.Length >= 24 ||
+                (pw != "0" && pw != "1") || name.Length >= 49)
+                return null;
+            for (int i = 5; i < parts.Length; i++)
+            {
+                if (HasControlChar(parts[i]))
+                    return null;
+            }
+            return new LanHost
+            {
+                Address = address,
+                Port = port,
+                Version = version,
+                Players = players,
+                MaxPlayers = maxPlayers,
+                Mode = mode,
+                Level = level,
+                Host = host,
+                Password = pw == "1",
+                Name = name,
+                LastSeen = now
+            };
+        }
+
         string MultiplayerPrefs { get { return Path.Combine(dir, Game.PatchDir, "multiplayer.txt"); } }
+
+        static string WhoHelpText(string who)
+        {
+            if (who == "friends")
+                return "Online via PsyNet, not in Public Games. Friends join with your room code or invite.";
+            if (who == "network")
+                return "People on the same local network find your game automatically in Join a Game, Local Network (LAN).";
+            return "Your room is listed in Public Games on PsyNet, and anyone can join.";
+        }
 
         static string NewRoomCode()
         {
@@ -189,7 +364,7 @@ namespace CoCHD
             bool answered = false, unsupported = false;
             using (var udp = new UdpClient(AddressFamily.InterNetwork))
             {
-                udp.Client.IOControl(-1744830452, new byte[] { 0 }, null);
+                udp.Client.IOControl(-1744830452, new byte[] { 0, 0, 0, 0 }, null);
                 for (int attempt = 0; attempt < 2; attempt++)
                 {
                     var ask = Encoding.ASCII.GetBytes("PSYRELAY1|LIST3|" + PsyNetGame);
@@ -301,74 +476,499 @@ namespace CoCHD
             return list.Distinct().ToList();
         }
 
+        void ShowMultiplayerSection(bool host)
+        {
+            if (_mpContent != null && !_mpContent.IsDisposed)
+                SetMultiplayerTab(host);
+            else
+                _mpIsHost = host;
+            ShowPageByKey("multiplayer");
+        }
+
+        void TrackMpItem(Control c, List<Control> bucket)
+        {
+            _mpItems.Add(c);
+            if (bucket != null)
+                bucket.Add(c);
+        }
+
+        void SetMultiplayerTab(bool host)
+        {
+            _mpIsHost = host;
+            if (_btnMpTabJoin != null && !_btnMpTabJoin.IsDisposed)
+            {
+                _btnMpTabJoin.Primary = !host;
+                _btnMpTabJoin.Invalidate();
+            }
+            if (_btnMpTabHost != null && !_btnMpTabHost.IsDisposed)
+            {
+                _btnMpTabHost.Primary = host;
+                _btnMpTabHost.Invalidate();
+            }
+            UpdateMultiplayerRuleVisibility();
+            UpdateMultiplayerTimers();
+            LayoutMultiplayerPage();
+        }
+
+        void UpdateMultiplayerRuleVisibility()
+        {
+            string modeId = cbMpMode != null ? Value(cbMpMode) : "coop";
+            string whoId = cbMpWho != null ? Value(cbMpWho) : "anyone";
+            if (_lblMpWhoDesc != null && !_lblMpWhoDesc.IsDisposed)
+                _lblMpWhoDesc.Text = WhoHelpText(whoId);
+            if (_mpHostServerCard != null)
+                _mpHostServerCard.Visible = _mpIsHost && whoId != "network";
+            if (_mpScoreCard != null)
+                _mpScoreCard.Visible = _mpIsHost && MpScoreLimitModes.Contains(modeId);
+            if (_mpTimeCard != null)
+                _mpTimeCard.Visible = _mpIsHost && modeId != "coop" && modeId != "last_stand";
+            if (_mpLivesCard != null)
+                _mpLivesCard.Visible = _mpIsHost && modeId == "elimination";
+            if (_mpFriendlyCard != null)
+                _mpFriendlyCard.Visible = _mpIsHost && MpFriendlyFireModes.Contains(modeId);
+            if (_mpEnemiesCard != null)
+                _mpEnemiesCard.Visible = _mpIsHost && MpCoopEnemiesModes.Contains(modeId);
+        }
+
+        void LayoutMultiplayerPage()
+        {
+            if (_mpPagePanel == null || _mpPagePanel.IsDisposed || _mpContent == null || _mpContent.IsDisposed)
+                return;
+            int w = Math.Max(Theme.S(480), _mpPagePanel.ClientSize.Width - Theme.S(18));
+            _mpPagePanel.SuspendLayout();
+            _mpContent.SuspendLayout();
+            _mpContent.Width = w;
+            int y = 0;
+            for (int i = 0; i < _mpItems.Count; i++)
+            {
+                Control c = _mpItems[i];
+                bool isJoin = _mpJoinItems.Contains(c);
+                bool isHost = _mpHostItems.Contains(c);
+                bool isConditional = c == _mpHostServerCard || c == _mpScoreCard || c == _mpTimeCard ||
+                                     c == _mpLivesCard || c == _mpFriendlyCard || c == _mpEnemiesCard;
+                if (isJoin)
+                    c.Visible = !_mpIsHost;
+                else if (isHost && !isConditional)
+                    c.Visible = _mpIsHost;
+                if (!c.Visible)
+                    continue;
+                c.Left = 0;
+                c.Top = y;
+                c.Width = w;
+                if (c == _mpSwitcher && _btnMpTabJoin != null && _btnMpTabHost != null)
+                {
+                    int gap = Theme.S(8);
+                    int totalW = _btnMpTabJoin.Width + gap + _btnMpTabHost.Width;
+                    int sx = Math.Max(0, (w - totalW) / 2);
+                    _btnMpTabJoin.Left = sx;
+                    _btnMpTabHost.Left = _btnMpTabJoin.Right + gap;
+                }
+                else if (c is Label && c.Font == Theme.Caption && !string.IsNullOrEmpty(c.Text))
+                {
+                    c.Height = Math.Max(Theme.S(22),
+                        TextRenderer.MeasureText(c.Text, Theme.Caption, new Size(w, 0),
+                            TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl | TextFormatFlags.NoPrefix).Height + Theme.S(8));
+                }
+                else if (c is Surface && c.Tag is Action<int>)
+                {
+                    ((Action<int>)c.Tag)(w);
+                }
+                int spacing = (c is Label && c.Font == Theme.Subtitle) ? Theme.S(4) : Theme.S(CardGap);
+                y = c.Bottom + spacing;
+            }
+            _mpContent.Height = y + Theme.S(8);
+            _mpContent.ResumeLayout();
+            _mpPagePanel.ResumeLayout();
+        }
+
+        void UpdateMultiplayerTimers()
+        {
+            bool active = _mpPagePanel != null && !_mpPagePanel.IsDisposed && _mpPagePanel.Visible && !_mpIsHost && !snapshot;
+            if (lobbyTimer != null)
+                lobbyTimer.Enabled = active;
+            if (_lanTimer != null)
+                _lanTimer.Enabled = active;
+            if (active)
+                StartLanDiscovery();
+            else
+                StopLanDiscovery();
+        }
+
+        void StartLanDiscovery()
+        {
+            if (_lanClient != null || snapshot)
+                return;
+            UdpClient client = null;
+            try
+            {
+                client = new UdpClient();
+                client.ExclusiveAddressUse = false;
+                client.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+                client.Client.IOControl(-1744830452, new byte[] { 0, 0, 0, 0 }, null);
+                client.Client.Bind(new IPEndPoint(IPAddress.Any, MultiplayerLanPort));
+                _lanClient = client;
+                _lanBindFailed = false;
+            }
+            catch (SocketException)
+            {
+                if (client != null)
+                {
+                    try { client.Close(); }
+                    catch (Exception) { }
+                }
+                _lanBindFailed = true;
+                _lanClient = null;
+            }
+            catch (ObjectDisposedException)
+            {
+                if (client != null)
+                {
+                    try { client.Close(); }
+                    catch (Exception) { }
+                }
+                _lanBindFailed = true;
+                _lanClient = null;
+            }
+            if (lanGrid != null && !lanGrid.IsDisposed)
+                lanGrid.Invalidate();
+        }
+
+        void StopLanDiscovery()
+        {
+            if (_lanClient != null)
+            {
+                try { _lanClient.Close(); }
+                catch (Exception) { }
+                _lanClient = null;
+            }
+        }
+
+        void PollLanDiscovery()
+        {
+            if (snapshot || playing != null || _lanClient == null || lanGrid == null || lanGrid.IsDisposed)
+                return;
+            DateTime now = DateTime.UtcNow;
+            try
+            {
+                while (_lanClient.Available > 0)
+                {
+                    var from = new IPEndPoint(IPAddress.Any, 0);
+                    byte[] data = _lanClient.Receive(ref from);
+                    string text = Encoding.UTF8.GetString(data);
+                    LanHost host = ParseLanBeacon(text, from.Address.ToString(), now);
+                    if (host != null)
+                        _lanHosts[host.Key] = host;
+                }
+            }
+            catch (SocketException) { }
+            catch (ObjectDisposedException) { return; }
+
+            var expired = new List<string>();
+            foreach (var kv in _lanHosts)
+            {
+                if ((now - kv.Value.LastSeen).TotalSeconds > 5.0)
+                    expired.Add(kv.Key);
+            }
+            for (int i = 0; i < expired.Count; i++)
+                _lanHosts.Remove(expired[i]);
+
+            var sorted = _lanHosts.Values
+                .OrderByDescending(h => h.LastSeen)
+                .ThenBy(h => h.Address, StringComparer.Ordinal)
+                .ToList();
+            string shown = string.Join("\n", sorted.Select(h => h.Key + "|" + h.Name + "|" + h).ToArray());
+            if (shown != _lanShown)
+            {
+                _lanShown = shown;
+                var current = lanGrid.CurrentRow != null ? lanGrid.CurrentRow.Tag as LanHost : null;
+                int top = lanGrid.FirstDisplayedScrollingRowIndex;
+                lanGrid.Rows.Clear();
+                foreach (var host in sorted)
+                {
+                    int mode = Array.IndexOf(MpModeIds, host.Mode), map = Array.IndexOf(MpMapIds, host.Level);
+                    string title = host.Name.Length > 0 ? host.Name : host.Host;
+                    int row = lanGrid.Rows.Add(title, host.Host,
+                                               (map >= 0 ? MpMapNames[map] : host.Level) + ", " + (mode >= 0 ? MpModeNames[mode] : host.Mode),
+                                               host.Players + "/" + host.MaxPlayers, host.Action);
+                    lanGrid.Rows[row].Tag = host;
+                    if (host.Joinable)
+                        lanGrid.Rows[row].Cells[4] = new DataGridViewButtonCell { Value = host.Action, FlatStyle = FlatStyle.Flat };
+                    lanGrid.Rows[row].Cells[0].ToolTipText = host.Address + ":" + host.Port;
+                    if (current != null && current.Key == host.Key)
+                        lanGrid.CurrentCell = lanGrid.Rows[row].Cells[0];
+                }
+                if (top > 0 && top < lanGrid.RowCount)
+                    lanGrid.FirstDisplayedScrollingRowIndex = top;
+                lanGrid.Invalidate();
+            }
+        }
+
+        void SyncServerField(TextField src, TextField dst)
+        {
+            if (_syncingMpServer || src == null || dst == null)
+                return;
+            _syncingMpServer = true;
+            try
+            {
+                if (dst.Box.Text != src.Box.Text)
+                    dst.Box.Text = src.Box.Text;
+            }
+            finally { _syncingMpServer = false; }
+        }
+
+        static string InitialWhoCanJoin(Dictionary<string, string> prefs)
+        {
+            string value;
+            if (prefs.TryGetValue("who_can_join", out value) && MpWhoIds.Contains(value))
+                return value;
+            bool isOnline = !prefs.TryGetValue("online", out value) || value != "0";
+            bool isListed = !prefs.TryGetValue("listed", out value) || value != "0";
+            if (!isOnline)
+                return "network";
+            return isListed ? "anyone" : "friends";
+        }
+
+        void ResetHostingPrefs()
+        {
+            if (!MessageDialog.Ask(this, Text, "Restore hosting options on this tab back to defaults? Your Player Name will be kept.", Severity.Warning, "Reset"))
+                return;
+            Select(cbMpMode, "coop");
+            Select(cbMpMap, "01_HOUSE");
+            Select(cbMpDifficulty, "2");
+            Select(cbMpWho, "anyone");
+            tbMpRoomName.Box.Text = "";
+            tbMpHostServer.Box.Text = PsyNetServer;
+            Select(cbMpWeaponSet, "default");
+            Select(cbMpScoreLimit, "0");
+            Select(cbMpTimeLimit, "0");
+            Select(cbMpLives, "0");
+            chkMpAllowMods.Checked = false;
+            chkMpFriendlyFire.Checked = false;
+            chkMpCoopEnemies.Checked = false;
+            UpdateMultiplayerRuleVisibility();
+            LayoutMultiplayerPage();
+        }
+
+        Label MpNote(ref int y, string text, List<Control> bucket)
+        {
+            var lbl = Note(_mpContent, ref y, text);
+            lbl.UseMnemonic = false;
+            TrackMpItem(lbl, bucket);
+            return lbl;
+        }
+
+        Label MpSubHead(ref int y, string text, List<Control> bucket)
+        {
+            var lbl = SubHead(_mpContent, ref y, text);
+            lbl.UseMnemonic = false;
+            TrackMpItem(lbl, bucket);
+            return lbl;
+        }
+
+        Surface MpCard(ref int y, string glyph, string title, string description, Control right, List<Control> bucket)
+        {
+            InkLabel ignored;
+            return MpCard(ref y, glyph, title, description, right, bucket, out ignored);
+        }
+
+        Surface MpCard(ref int y, string glyph, string title, string description, Control right, List<Control> bucket, out InkLabel descLabel)
+        {
+            var card = Card(_mpContent, ref y, glyph, title, description, right, out descLabel);
+            TrackMpItem(card, bucket);
+            return card;
+        }
+
         Control BuildMultiplayerPage()
         {
             int y;
-            var p = NewPage(T.Get("nav_multiplayer"), out y);
+            _mpPagePanel = NewPage(T.Get("nav_multiplayer"), out y);
+            _mpItems.Clear();
+            _mpJoinItems.Clear();
+            _mpHostItems.Clear();
+            _mpContent = new Panel { BackColor = Color.Transparent, Left = 0, Top = y, Width = CardWidth() };
+            _mpPagePanel.Controls.Add(_mpContent);
+
             var prefs = ReadKeyValues(MultiplayerPrefs);
             string value;
             var addresses = LocalAddresses();
-            Note(p, ref y, "Up to 8 players across Windows, macOS and Linux. Host chooses the mode, map and whether mod packs are allowed. After Host, wait at the game's main menu for someone to join.");
+            int iy = 0;
+
+            MpNote(ref iy, "Up to 8 players across Windows, macOS and Linux. After Start Hosting, wait at the main menu until another player joins.", null);
             string last = LastMultiplayerStart();
             if (last != null)
-                Note(p, ref y, last);
+                MpNote(ref iy, last, null);
+
+            // Join / Host switcher
+            _btnMpTabJoin = Theme.Button("Join a Game", true, null).Fit(132);
+            _btnMpTabHost = Theme.Button("Host a Game", false, null).Fit(132);
+            _mpSwitcher = new Panel
+            {
+                BackColor = Color.Transparent,
+                Height = Math.Max(_btnMpTabJoin.Height, _btnMpTabHost.Height) + Theme.S(6),
+                Width = CardWidth()
+            };
+            _btnMpTabJoin.Top = Theme.S(2);
+            _btnMpTabHost.Top = Theme.S(2);
+            _btnMpTabJoin.Click += (o, e) => SetMultiplayerTab(false);
+            _btnMpTabHost.Click += (o, e) => SetMultiplayerTab(true);
+            _mpSwitcher.Controls.Add(_btnMpTabJoin);
+            _mpSwitcher.Controls.Add(_btnMpTabHost);
+            _mpContent.Controls.Add(_mpSwitcher);
+            TrackMpItem(_mpSwitcher, null);
+            iy = _mpSwitcher.Bottom + Theme.S(CardGap);
+
+            // Shared Player Name
             tbMpName = new TextField { Width = Theme.S(220) };
             tbMpName.Box.MaxLength = 23;
-            tbMpName.Box.Text = prefs.TryGetValue("name", out value) && value.Length > 0 ? value : "Player";   // not the Windows user name: a listed room shows it to everyone
-            Card(p, ref y, Theme.GlyphPerson, "Player Name", "How the other players see you.", tbMpName);
-            BuildPublicGames(p, ref y);
+            tbMpName.Box.Text = prefs.TryGetValue("name", out value) && value.Length > 0 ? value : "Player";
+            MpCard(ref iy, Theme.GlyphPerson, "Player Name", "How the other players see you.", tbMpName, null);
+
+            // --- Join tab ---
+            BuildPublicGames(_mpContent, ref iy);
+            BuildLanGames(_mpContent, ref iy);
+
+            MpSubHead(ref iy, "Join by Address or Room Code", _mpJoinItems);
             tbMpAddress = new TextField { Width = Theme.S(220) };
             tbMpAddress.Box.MaxLength = 63;
             tbMpAddress.Box.Text = prefs.TryGetValue("address", out value) ? value : "";
-            Card(p, ref y, Theme.GlyphGame, "Host Address or Room Code", "To join: the address the host's launcher shows, a room code, or an invite (CODE@server).", tbMpAddress);
+            MpCard(ref iy, Theme.GlyphGame, "Host Address or Room Code", "An address, a room code, or an invite (CODE@server).", tbMpAddress, _mpJoinItems);
+
+            string savedServer = prefs.TryGetValue("server", out value) && value.Length > 0 ? value : PsyNetServer;
+            tbMpServer = new TextField { Width = Theme.S(220) };
+            tbMpServer.Box.MaxLength = 63;
+            tbMpServer.Box.Text = savedServer;
+            MpCard(ref iy, Theme.GlyphGame, "PsyNet Server", "The server for online rooms and Public Games, as host:port.", tbMpServer, _mpJoinItems);
+
+            _btnMpJoin = Theme.Button("Join Game", true, null).Fit(116);
+            _btnMpJoin.Click += (o, e) => PlayMultiplayer(false);
+            MpCard(ref iy, Theme.GlyphGamepad, "Direct Join", "Checks that the host answers before starting the game.", _btnMpJoin, _mpJoinItems);
+
+            // --- Host tab ---
+            _btnMpHost = Theme.Button("Start Hosting", true, null).Fit(126);
+            _btnMpResetHost = Theme.Button("Reset Hosting", false, null).Fit(120);
+            var hostPair = new Panel
+            {
+                BackColor = Color.Transparent,
+                Size = new Size(_btnMpResetHost.Width + Theme.S(8) + _btnMpHost.Width, Math.Max(_btnMpResetHost.Height, _btnMpHost.Height))
+            };
+            _btnMpHost.Location = new Point(_btnMpResetHost.Width + Theme.S(8), 0);
+            hostPair.Controls.Add(_btnMpResetHost);
+            hostPair.Controls.Add(_btnMpHost);
+            _btnMpHost.Click += (o, e) => PlayMultiplayer(true);
+            _btnMpResetHost.Click += (o, e) => ResetHostingPrefs();
+            MpCard(ref iy, Theme.GlyphGamepad, "Host a Game",
+                   (addresses.Count > 0 ? "Your address: " + string.Join(", ", addresses.ToArray()) + ". " : "") +
+                   "Hosting uses UDP port " + MultiplayerPort + " (and UDP " + MultiplayerLanPort + " for LAN discovery).",
+                   hostPair, _mpHostItems);
+
+            MpSubHead(ref iy, "Game", _mpHostItems);
             var modePairs = new string[MpModeIds.Length * 2];
             for (int i = 0; i < MpModeIds.Length; i++) { modePairs[i * 2] = MpModeIds[i]; modePairs[i * 2 + 1] = MpModeNames[i]; }
             cbMpMode = Options(modePairs);
             cbMpMode.Width = Theme.S(220);
             Select(cbMpMode, prefs.TryGetValue("mode", out value) && MpModeIds.Contains(value) ? value : "coop");
-            Card(p, ref y, Theme.GlyphGamepad, "Mode", "When you host: Co-op, Deathmatch, Team Deathmatch, Last Stand (Horde), Escape from Innsmouth and other arcade modes.", cbMpMode);
+            cbMpMode.SelectedIndexChanged += (o, e) => { UpdateMultiplayerRuleVisibility(); LayoutMultiplayerPage(); };
+            MpCard(ref iy, Theme.GlyphGamepad, "Mode", "Game mode when you host.", cbMpMode, _mpHostItems);
+
             var mapPairs = new string[MpMapIds.Length * 2];
             for (int i = 0; i < MpMapIds.Length; i++) { mapPairs[i * 2] = MpMapIds[i]; mapPairs[i * 2 + 1] = MpMapNames[i]; }
             cbMpMap = Options(mapPairs);
             cbMpMap.Width = Theme.S(220);
             Select(cbMpMap, prefs.TryGetValue("level", out value) && MpMapIds.Contains(value) ? value : "01_HOUSE");
-            Card(p, ref y, Theme.GlyphGame, "Map", "When you host: the level everyone starts in. Players who join load the host's map.", cbMpMap);
+            MpCard(ref iy, Theme.GlyphGame, "Map", "Starting level. Players who join load the host's map.", cbMpMap, _mpHostItems);
+
             cbMpDifficulty = Options("1", "Easy", "2", "Normal", "3", "Hard", "4", "Mythos");
             cbMpDifficulty.Width = Theme.S(220);
             Select(cbMpDifficulty, prefs.TryGetValue("difficulty", out value) && value.Length == 1 && value[0] >= '1' && value[0] <= '4' ? value : "2");
-            Card(p, ref y, Theme.GlyphGame, "Difficulty", "When you host: everyone plays at this difficulty. Players who join get the host's.", cbMpDifficulty);
-            chkMpAllowMods = Toggle(p, ref y, Theme.GlyphPuzzle, "Allow Mods", "When you host: off turns off everyone's mod packs while in multiplayer. On lets players keep their own mods.");
-            chkMpAllowMods.Checked = prefs.TryGetValue("allow_mods", out value) && value == "1";
-            chkMpFriendlyFire = Toggle(p, ref y, Theme.GlyphGame, "Friendly Fire", "When you host: players' shots hurt each other. Off: shooting another player does nothing in co-op and on the same team.");
-            chkMpFriendlyFire.Checked = prefs.TryGetValue("friendly_fire", out value) && value == "1";
-            chkMpCoopEnemies = Toggle(p, ref y, Theme.GlyphGame, "Twice the Enemies", "When you host: each enemy a level adds comes twice, in every player's game.");
-            chkMpCoopEnemies.Checked = prefs.TryGetValue("coop_enemies", out value) && value == "1";
-            // PsyNet (#244): host a room on the PsyNet server, and friends join with its code from anywhere
-            chkMpOnline = Toggle(p, ref y, Theme.GlyphGame, "Online Room (PsyNet)", "When you host: players join with a room code through the PsyNet server, the community server DCotE shares with Psychonauts, with no port forwarding. The game's traffic through it is encrypted.");
-            chkMpOnline.Checked = !prefs.TryGetValue("online", out value) || value != "0";
-            chkMpListed = Toggle(p, ref y, Theme.GlyphGame, "List Publicly", "When you host online: your room and player name show in Public Games, and anyone can join. Off: only players with the room code.");
-            chkMpListed.Checked = !prefs.TryGetValue("listed", out value) || value != "0";
+            MpCard(ref iy, Theme.GlyphGame, "Difficulty", "Everyone plays at this difficulty.", cbMpDifficulty, _mpHostItems);
+
+            MpSubHead(ref iy, "Room", _mpHostItems);
+            var whoPairs = new string[MpWhoIds.Length * 2];
+            for (int i = 0; i < MpWhoIds.Length; i++) { whoPairs[i * 2] = MpWhoIds[i]; whoPairs[i * 2 + 1] = MpWhoNames[i]; }
+            cbMpWho = Options(whoPairs);
+            cbMpWho.Width = Theme.S(240);
+            string initWho = InitialWhoCanJoin(prefs);
+            Select(cbMpWho, initWho);
+            cbMpWho.SelectedIndexChanged += (o, e) => { UpdateMultiplayerRuleVisibility(); LayoutMultiplayerPage(); };
+            MpCard(ref iy, Theme.GlyphGame, "Who Can Join", WhoHelpText(initWho), cbMpWho, _mpHostItems, out _lblMpWhoDesc);
+
             tbMpRoomName = new TextField { Width = Theme.S(220) };
             tbMpRoomName.Box.MaxLength = 48;
             tbMpRoomName.Box.Text = prefs.TryGetValue("room_name", out value) ? value : "";
-            Card(p, ref y, Theme.GlyphGame, "Room Name", "When you host a listed room: the name in Public Games.", tbMpRoomName);
-            tbMpServer = new TextField { Width = Theme.S(220) };
-            tbMpServer.Box.MaxLength = 63;
-            tbMpServer.Box.Text = prefs.TryGetValue("server", out value) && value.Length > 0 ? value : PsyNetServer;
-            Card(p, ref y, Theme.GlyphGame, "PsyNet Server", "The server for online rooms and Public Games, as host:port.", tbMpServer);
-            _btnMpHost = Theme.Button("Host", true, null).Fit(96);
-            _btnMpJoin = Theme.Button("Join", false, null).Fit(96);
-            var pair = new Panel { BackColor = Color.Transparent, Size = new Size(_btnMpHost.Width + Theme.S(8) + _btnMpJoin.Width, Math.Max(_btnMpHost.Height, _btnMpJoin.Height)) };
-            _btnMpJoin.Location = new Point(_btnMpHost.Width + Theme.S(8), 0);
-            pair.Controls.Add(_btnMpHost);
-            pair.Controls.Add(_btnMpJoin);
-            _btnMpHost.Click += (o, e) => PlayMultiplayer(true);
-            _btnMpJoin.Click += (o, e) => PlayMultiplayer(false);
-            Card(p, ref y, Theme.GlyphGamepad, "Play Together",
-                 (addresses.Count > 0 ? "Your address: " + string.Join(", ", addresses.ToArray()) + ". " : "") +
-                 "Hosting uses UDP port " + MultiplayerPort + ": when Windows asks, let the game through its firewall.", pair);
-            var catchup = Theme.Button("Teleport to Player", false, null).Fit(170);
-            catchup.Click += (o, e) =>
+            MpCard(ref iy, Theme.GlyphGame, "Room Name", "Shown in Public Games and LAN discovery.", tbMpRoomName, _mpHostItems);
+
+            tbMpHostServer = new TextField { Width = Theme.S(220) };
+            tbMpHostServer.Box.MaxLength = 63;
+            tbMpHostServer.Box.Text = savedServer;
+            tbMpServer.Box.TextChanged += (o, e) => SyncServerField(tbMpServer, tbMpHostServer);
+            tbMpHostServer.Box.TextChanged += (o, e) => SyncServerField(tbMpHostServer, tbMpServer);
+            _mpHostServerCard = MpCard(ref iy, Theme.GlyphGame, "PsyNet Server", "The server for online rooms and Public Games, as host:port.", tbMpHostServer, _mpHostItems);
+
+            MpSubHead(ref iy, "Match Rules", _mpHostItems);
+            var weaponPairs = new string[MpWeaponIds.Length * 2];
+            for (int i = 0; i < MpWeaponIds.Length; i++) { weaponPairs[i * 2] = MpWeaponIds[i]; weaponPairs[i * 2 + 1] = MpWeaponNames[i]; }
+            cbMpWeaponSet = Options(weaponPairs);
+            cbMpWeaponSet.Width = Theme.S(220);
+            Select(cbMpWeaponSet, prefs.TryGetValue("weapon_set", out value) && MpWeaponIds.Contains(value) ? value : "default");
+            MpCard(ref iy, Theme.GlyphGamepad, "Weapon Set", "Starting weapons granted each round or match.", cbMpWeaponSet, _mpHostItems);
+
+            var scorePairs = new string[MpScoreValues.Length * 2];
+            for (int i = 0; i < MpScoreValues.Length; i++)
+            {
+                scorePairs[i * 2] = MpScoreValues[i].ToString(CultureInfo.InvariantCulture);
+                scorePairs[i * 2 + 1] = MpScoreValues[i] == 0 ? "Mode Default" : MpScoreValues[i].ToString(CultureInfo.InvariantCulture);
+            }
+            cbMpScoreLimit = Options(scorePairs);
+            cbMpScoreLimit.Width = Theme.S(180);
+            int parsedScore;
+            if (prefs.TryGetValue("score_limit", out value) && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out parsedScore) && MpScoreValues.Contains(parsedScore))
+                Select(cbMpScoreLimit, parsedScore.ToString(CultureInfo.InvariantCulture));
+            _mpScoreCard = MpCard(ref iy, Theme.GlyphGame, "Score Limit", "Target score to win the match.", cbMpScoreLimit, _mpHostItems);
+
+            var timePairs = new string[MpTimeValues.Length * 2];
+            for (int i = 0; i < MpTimeValues.Length; i++)
+            {
+                timePairs[i * 2] = MpTimeValues[i].ToString(CultureInfo.InvariantCulture);
+                timePairs[i * 2 + 1] = MpTimeValues[i] == 0 ? "Mode Default" : (MpTimeValues[i] / 60) + " minutes";
+            }
+            cbMpTimeLimit = Options(timePairs);
+            cbMpTimeLimit.Width = Theme.S(180);
+            int parsedTime;
+            if (prefs.TryGetValue("time_limit", out value) && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out parsedTime) && MpTimeValues.Contains(parsedTime))
+                Select(cbMpTimeLimit, parsedTime.ToString(CultureInfo.InvariantCulture));
+            _mpTimeCard = MpCard(ref iy, Theme.GlyphGame, "Time Limit", "Maximum match length.", cbMpTimeLimit, _mpHostItems);
+
+            var livesPairs = new string[MpLivesValues.Length * 2];
+            for (int i = 0; i < MpLivesValues.Length; i++)
+            {
+                livesPairs[i * 2] = MpLivesValues[i].ToString(CultureInfo.InvariantCulture);
+                livesPairs[i * 2 + 1] = MpLivesValues[i] == 0 ? "Mode Default (3)" : MpLivesValues[i].ToString(CultureInfo.InvariantCulture);
+            }
+            cbMpLives = Options(livesPairs);
+            cbMpLives.Width = Theme.S(180);
+            int parsedLives;
+            if (prefs.TryGetValue("lives", out value) && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out parsedLives) && MpLivesValues.Contains(parsedLives))
+                Select(cbMpLives, parsedLives.ToString(CultureInfo.InvariantCulture));
+            _mpLivesCard = MpCard(ref iy, Theme.GlyphGame, "Lives", "Lives per player in Elimination.", cbMpLives, _mpHostItems);
+
+            chkMpAllowMods = Toggle(_mpContent, ref iy, Theme.GlyphPuzzle, "Allow Mods", "Off turns off everyone's mod packs while in multiplayer. On lets players keep their own mods.");
+            chkMpAllowMods.Checked = prefs.TryGetValue("allow_mods", out value) && value == "1";
+            TrackMpItem(chkMpAllowMods.Parent, _mpHostItems);
+
+            chkMpFriendlyFire = Toggle(_mpContent, ref iy, Theme.GlyphGame, "Friendly Fire", "Players' shots hurt each other. Off disables team damage.");
+            chkMpFriendlyFire.Checked = prefs.TryGetValue("friendly_fire", out value) && value == "1";
+            _mpFriendlyCard = chkMpFriendlyFire.Parent;
+            TrackMpItem(_mpFriendlyCard, _mpHostItems);
+
+            chkMpCoopEnemies = Toggle(_mpContent, ref iy, Theme.GlyphGame, "Twice the Enemies", "Each enemy a level adds comes twice in every player's game.");
+            chkMpCoopEnemies.Checked = prefs.TryGetValue("coop_enemies", out value) && value == "1";
+            _mpEnemiesCard = chkMpCoopEnemies.Parent;
+            TrackMpItem(_mpEnemiesCard, _mpHostItems);
+
+            // --- Catch Up (always visible) ---
+            _btnMpCatchup = Theme.Button("Teleport to Player", false, null).Fit(170);
+            _btnMpCatchup.Enabled = playing != null && !playing.HasExited;
+            _btnMpCatchup.Click += (o, e) =>
             {
                 string engine = Path.Combine(dir, Game.EngineDir);
                 var current = ReadKeyValues(Path.Combine(engine, "multiplayer-status.txt"));
@@ -388,8 +988,31 @@ namespace CoCHD
                 catch (IOException ex) { MessageDialog.Show(this, Text, ex.Message, Severity.Error); }
                 catch (UnauthorizedAccessException ex) { MessageDialog.Show(this, Text, ex.Message, Severity.Error); }
             };
-            Card(p, ref y, Theme.GlyphPerson, "Catch Up", "Go to where another player is, such as past a door that closed behind you. Or press F10 in the game. With more players, each use goes on to the next one.", catchup);
-            return p;
+            MpCard(ref iy, Theme.GlyphPerson, "Catch Up", "Go to where another player is, such as past a door that closed behind you. Or press F10 in the game.", _btnMpCatchup, null);
+
+            // Lifecycle wiring for timers and resize
+            lobbyTimer = new Timer { Interval = 500 };
+            lobbyTimer.Tick += (o, e) =>
+            {
+                int wait = Form.ActiveForm != null ? 5000 : 15000;
+                if (!snapshot && playing == null && !_mpIsHost && WindowState != FormWindowState.Minimized && !tbMpServer.ContainsFocus &&
+                    (!lobbyAsked.IsRunning || lobbyAsked.ElapsedMilliseconds >= wait))
+                    RefreshPublicRooms(false);
+            };
+            _lanTimer = new Timer { Interval = 500 };
+            _lanTimer.Tick += (o, e) => PollLanDiscovery();
+
+            _mpPagePanel.VisibleChanged += (o, e) => UpdateMultiplayerTimers();
+            _mpPagePanel.Resize += (o, e) => LayoutMultiplayerPage();
+            _mpPagePanel.Disposed += (o, e) =>
+            {
+                if (lobbyTimer != null) { lobbyTimer.Dispose(); lobbyTimer = null; }
+                if (_lanTimer != null) { _lanTimer.Dispose(); _lanTimer = null; }
+                StopLanDiscovery();
+            };
+
+            SetMultiplayerTab(_mpIsHost);
+            return _mpPagePanel;
         }
 
         /// <summary>The Public Games list: the rooms on the PsyNet server, each with its own Join. It updates while the page shows.</summary>
@@ -397,7 +1020,8 @@ namespace CoCHD
         {
             var refresh = Theme.Button("Refresh", false, null).Fit(90);
             refresh.Click += (o, e) => RefreshPublicRooms(true);
-            Card(p, ref y, Theme.GlyphGamepad, "Public Games", "Rooms that hosts listed on the PsyNet server. Joining one needs no address. The list updates by itself.", refresh, out _lblMpLobbyDesc);
+            var headerCard = Card(p, ref y, Theme.GlyphGamepad, "Public Games", "Rooms that hosts listed on the PsyNet server. Joining one needs no address. The list updates by itself.", refresh, out _lblMpLobbyDesc);
+            TrackMpItem(headerCard, _mpJoinItems);
             lobbyGrid = new DataGridView
             {
                 AllowUserToAddRows = false,
@@ -416,13 +1040,11 @@ namespace CoCHD
             };
             lobbyGrid.DefaultCellStyle.Font = Theme.Body;
             lobbyGrid.DefaultCellStyle.Padding = new Padding(Theme.S(8), 0, Theme.S(4), 0);
-            lobbyGrid.RowTemplate.Height = Math.Max(TextRenderer.MeasureText("Ag", Theme.Body).Height + Theme.S(14), Theme.S(36));
             int[] weights = { 34, 22, 36 };
             for (int c = 0; c < weights.Length; c++)
                 lobbyGrid.Columns.Add(new DataGridViewTextBoxColumn { AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, FillWeight = weights[c], SortMode = DataGridViewColumnSortMode.NotSortable, Tag = c == 0 ? "value" : null });
             lobbyGrid.Columns.Add(new DataGridViewTextBoxColumn { Width = Theme.S(56), AutoSizeMode = DataGridViewAutoSizeColumnMode.None, SortMode = DataGridViewColumnSortMode.NotSortable });
             lobbyGrid.Columns.Add(new DataGridViewTextBoxColumn { Width = Theme.S(120), AutoSizeMode = DataGridViewAutoSizeColumnMode.None, SortMode = DataGridViewColumnSortMode.NotSortable });
-            // the last column is a Join button, or why the room can't be joined
             lobbyGrid.CellPainting += (o, e) =>
             {
                 if (e.ColumnIndex != 4 || e.RowIndex < 0)
@@ -452,23 +1074,107 @@ namespace CoCHD
                 e.Handled = true;
                 JoinPublicRoom(lobbyGrid.CurrentRow.Index);
             };
-            GridCard(p, ref y, lobbyGrid, 160);
-            grids.Add(new KeyValuePair<DataGridView, bool>(lobbyGrid, true));
-            StyleGrid(lobbyGrid, true);
-            lobbyGrid.HandleCreated += (o, e) => StyleGrid(lobbyGrid, true);
-            foreach (Control c in lobbyGrid.Controls)       // the scroll bar gets its window once there are enough rooms
+            var gridCard = GridCard(p, ref y, lobbyGrid, 160);
+            TrackMpItem(gridCard, _mpJoinItems);
+            grids.Add(new KeyValuePair<DataGridView, bool>(lobbyGrid, false));
+            StyleGrid(lobbyGrid, false);
+            lobbyGrid.RowTemplate.Height = Math.Max(TextRenderer.MeasureText("Ag", Theme.Body).Height + Theme.S(14), Theme.S(36));
+            lobbyGrid.HandleCreated += (o, e) => StyleGrid(lobbyGrid, false);
+            foreach (Control c in lobbyGrid.Controls)
                 c.HandleCreated += (o, e) => Theme.StyleScrollBars((Control)o);
+        }
 
-            // every 5 seconds while the page shows, or 15 while another window is in front; never while the game runs
-            lobbyTimer.Tick += (o, e) =>
+        /// <summary>The Local Network (LAN) list: hosts broadcasting DCOTELAN1 on UDP port 39742.</summary>
+        void BuildLanGames(Panel p, ref int y)
+        {
+            var headerCard = Card(p, ref y, Theme.GlyphOpen, "Local Network (LAN)", "Games hosted on your local network appear here automatically while this tab is open.", null);
+            TrackMpItem(headerCard, _mpJoinItems);
+            lanGrid = new DataGridView
             {
-                int wait = Form.ActiveForm != null ? 5000 : 15000;
-                if (!snapshot && playing == null && WindowState != FormWindowState.Minimized && !tbMpServer.ContainsFocus &&
-                    (!lobbyAsked.IsRunning || lobbyAsked.ElapsedMilliseconds >= wait))
-                    RefreshPublicRooms(false);
+                AllowUserToAddRows = false,
+                AllowUserToDeleteRows = false,
+                AllowUserToResizeRows = false,
+                AllowUserToResizeColumns = false,
+                ReadOnly = true,
+                MultiSelect = false,
+                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+                RowHeadersVisible = false,
+                ColumnHeadersVisible = false,
+                BorderStyle = BorderStyle.None,
+                CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal,
+                ScrollBars = ScrollBars.Vertical,
+                AccessibleName = "Local Network (LAN)",
             };
-            p.VisibleChanged += (o, e) => lobbyTimer.Enabled = p.Visible;
-            p.Disposed += (o, e) => lobbyTimer.Dispose();
+            lanGrid.DefaultCellStyle.Font = Theme.Body;
+            lanGrid.DefaultCellStyle.Padding = new Padding(Theme.S(8), 0, Theme.S(4), 0);
+            int[] weights = { 34, 22, 36 };
+            for (int c = 0; c < weights.Length; c++)
+                lanGrid.Columns.Add(new DataGridViewTextBoxColumn { AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, FillWeight = weights[c], SortMode = DataGridViewColumnSortMode.NotSortable, Tag = c == 0 ? "value" : null });
+            lanGrid.Columns.Add(new DataGridViewTextBoxColumn { Width = Theme.S(56), AutoSizeMode = DataGridViewAutoSizeColumnMode.None, SortMode = DataGridViewColumnSortMode.NotSortable });
+            lanGrid.Columns.Add(new DataGridViewTextBoxColumn { Width = Theme.S(120), AutoSizeMode = DataGridViewAutoSizeColumnMode.None, SortMode = DataGridViewColumnSortMode.NotSortable });
+            lanGrid.CellPainting += (o, e) =>
+            {
+                if (e.ColumnIndex != 4 || e.RowIndex < 0)
+                    return;
+                var host = lanGrid.Rows[e.RowIndex].Tag as LanHost;
+                if (host == null)
+                    return;
+                e.PaintBackground(e.CellBounds, (e.State & DataGridViewElementStates.Selected) != 0);
+                if (host.Joinable)
+                {
+                    var box = Rectangle.Inflate(e.CellBounds, -Theme.S(8), -Theme.S(4));
+                    using (var fill = new SolidBrush(Theme.Accent))
+                        e.Graphics.FillRectangle(fill, box);
+                    TextRenderer.DrawText(e.Graphics, "Join", Theme.Body, box, Theme.OnAccent, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                }
+                else
+                {
+                    TextRenderer.DrawText(e.Graphics, host.Action, Theme.Body, e.CellBounds, Theme.TextDisabled, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                }
+                e.Handled = true;
+            };
+            lanGrid.Paint += (o, e) =>
+            {
+                if (lanGrid.RowCount == 0)
+                {
+                    string emptyText = _lanBindFailed
+                        ? "Could not listen on UDP " + MultiplayerLanPort + ". You can still join by address below."
+                        : "Listening for games on your local network (UDP " + MultiplayerLanPort + ")...";
+                    TextRenderer.DrawText(e.Graphics, emptyText, Theme.Body, Rectangle.Inflate(lanGrid.ClientRectangle, -Theme.S(16), -Theme.S(8)), Theme.TextSecondary,
+                                          TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+                }
+            };
+            lanGrid.CellClick += (o, e) => { if (e.ColumnIndex == 4 && e.RowIndex >= 0) JoinLanHost(e.RowIndex); };
+            lanGrid.CellDoubleClick += (o, e) => { if (e.ColumnIndex != 4 && e.RowIndex >= 0) JoinLanHost(e.RowIndex); };
+            lanGrid.KeyDown += (o, e) =>
+            {
+                if ((e.KeyCode != Keys.Enter && e.KeyCode != Keys.Space) || lanGrid.CurrentRow == null)
+                    return;
+                e.Handled = true;
+                JoinLanHost(lanGrid.CurrentRow.Index);
+            };
+            var gridCard = GridCard(p, ref y, lanGrid, 120);
+            TrackMpItem(gridCard, _mpJoinItems);
+            grids.Add(new KeyValuePair<DataGridView, bool>(lanGrid, false));
+            StyleGrid(lanGrid, false);
+            lanGrid.RowTemplate.Height = Math.Max(TextRenderer.MeasureText("Ag", Theme.Body).Height + Theme.S(14), Theme.S(36));
+            lanGrid.HandleCreated += (o, e) => StyleGrid(lanGrid, false);
+            foreach (Control c in lanGrid.Controls)
+                c.HandleCreated += (o, e) => Theme.StyleScrollBars((Control)o);
+        }
+
+        void JoinLanHost(int row)
+        {
+            var host = lanGrid.Rows[row].Tag as LanHost;
+            if (host == null)
+                return;
+            if (!host.Joinable)
+            {
+                MessageDialog.Show(this, Text, "That game can't be joined: " + host + ".", Severity.Warning);
+                return;
+            }
+            tbMpAddress.Box.Text = host.Endpoint;
+            PlayMultiplayer(false);
         }
 
         void JoinPublicRoom(int row)
@@ -605,7 +1311,7 @@ namespace CoCHD
         /// Before Join: asks the host whether it is there, with the PING of src/multiplayer/mp_net.h, for 3 seconds.
         /// Null when it answered (info: its players, level, mode and mod policy), else why not, for the player.
         /// </summary>
-        static string CheckHost(string address, out HostPingInfo info)
+        static string CheckHost(string address, int port, out HostPingInfo info)
         {
             info = null;
             IPAddress ip;
@@ -617,12 +1323,12 @@ namespace CoCHD
                 if (ip == null)
                     return "The address " + address + " can't be found. Type the address the host's launcher shows.";
             }
-            var to = new IPEndPoint(ip, MultiplayerPort);
+            var to = new IPEndPoint(ip, port);
             byte[] ping = { (byte)'D', (byte)'C', (byte)'M', (byte)'P', MultiplayerProtocol, 7, 0xFF, 0, 0, 0, 0, 0, 1, 0, 0, 0 };
             using (var udp = new UdpClient(AddressFamily.InterNetwork))
             {
                 // without this, a "port unreachable" answer makes every later read fail
-                udp.Client.IOControl(-1744830452, new byte[] { 0 }, null);
+                udp.Client.IOControl(-1744830452, new byte[] { 0, 0, 0, 0 }, null);
                 var until = DateTime.UtcNow.AddSeconds(3);
                 var next = DateTime.MinValue;
                 while (DateTime.UtcNow < until)
@@ -669,7 +1375,7 @@ namespace CoCHD
                     }
                 }
             }
-            return "No answer from a host at " + address + ". Check that the host has clicked Host and its game is running, that the address is right, that everyone has this version of the launcher, and that the host's firewall lets the game use UDP port " + MultiplayerPort + ". Over the internet, the host forwards that port, or both use a VPN such as Tailscale.";
+            return "No answer from a host at " + address + ". Check that the host has clicked Host and its game is running, that the address is right, that everyone has this version of the launcher, and that the host's firewall lets the game use UDP port " + port + ". Over the internet, the host forwards that port, or both use a VPN such as Tailscale.";
         }
 
         /// <summary>Before Host: null when this computer can host, else why not.</summary>
@@ -704,9 +1410,12 @@ namespace CoCHD
                 SetStatus("Type the host's address or room code to join.", Ink.Warn);
                 return;
             }
+            string whoId = Value(cbMpWho);
+            bool isOnline = whoId != "network";
+            bool isListed = whoId == "anyone";
             // PsyNet (#244): an online host gets a new room code; a room code or invite in Join goes through the server
             string roomServer = server;
-            string room = hosting ? (chkMpOnline.Checked ? NewRoomCode() : null) : ParseRoom(address, server, out roomServer);
+            string room = hosting ? (isOnline ? NewRoomCode() : null) : ParseRoom(address, server, out roomServer);
             if (!hosting && room != null)
                 server = roomServer;
             if (room != null)
@@ -721,12 +1430,48 @@ namespace CoCHD
             }
             string modeId = Value(cbMpMode);
             string mapId = Value(cbMpMap);
+            string weaponSet = Value(cbMpWeaponSet);
+            if (!MpWeaponIds.Contains(weaponSet)) weaponSet = "default";
+            int scoreLimit = 0, timeLimit = 0, lives = 0;
+            int.TryParse(Value(cbMpScoreLimit), NumberStyles.None, CultureInfo.InvariantCulture, out scoreLimit);
+            int.TryParse(Value(cbMpTimeLimit), NumberStyles.None, CultureInfo.InvariantCulture, out timeLimit);
+            int.TryParse(Value(cbMpLives), NumberStyles.None, CultureInfo.InvariantCulture, out lives);
             try
             {
-                File.WriteAllText(MultiplayerPrefs, "name=" + name + "\r\naddress=" + address + "\r\nmode=" + modeId + "\r\nlevel=" + mapId + "\r\ndifficulty=" + Value(cbMpDifficulty) + "\r\nallow_mods=" + (chkMpAllowMods.Checked ? "1" : "0") + "\r\nfriendly_fire=" + (chkMpFriendlyFire.Checked ? "1" : "0") + "\r\ncoop_enemies=" + (chkMpCoopEnemies.Checked ? "1" : "0") + "\r\nonline=" + (chkMpOnline.Checked ? "1" : "0") + "\r\nlisted=" + (chkMpListed.Checked ? "1" : "0") + "\r\nroom_name=" + roomName + "\r\nserver=" + tbMpServer.Box.Text.Trim() + "\r\nroom_server=" + (room != null ? server : "") + "\r\n", new UTF8Encoding(false));
+                var prefsText = new StringBuilder();
+                prefsText.Append("name=").Append(name).Append("\r\n");
+                prefsText.Append("address=").Append(address).Append("\r\n");
+                prefsText.Append("mode=").Append(modeId).Append("\r\n");
+                prefsText.Append("level=").Append(mapId).Append("\r\n");
+                prefsText.Append("difficulty=").Append(Value(cbMpDifficulty)).Append("\r\n");
+                prefsText.Append("who_can_join=").Append(whoId).Append("\r\n");
+                prefsText.Append("online=").Append(isOnline ? "1" : "0").Append("\r\n");
+                prefsText.Append("listed=").Append(isListed ? "1" : "0").Append("\r\n");
+                prefsText.Append("room_name=").Append(roomName).Append("\r\n");
+                prefsText.Append("server=").Append(tbMpServer.Box.Text.Trim()).Append("\r\n");
+                prefsText.Append("room_server=").Append(room != null ? server : "").Append("\r\n");
+                prefsText.Append("weapon_set=").Append(weaponSet).Append("\r\n");
+                prefsText.Append("score_limit=").Append(scoreLimit.ToString(CultureInfo.InvariantCulture)).Append("\r\n");
+                prefsText.Append("time_limit=").Append(timeLimit.ToString(CultureInfo.InvariantCulture)).Append("\r\n");
+                prefsText.Append("lives=").Append(lives.ToString(CultureInfo.InvariantCulture)).Append("\r\n");
+                prefsText.Append("allow_mods=").Append(chkMpAllowMods.Checked ? "1" : "0").Append("\r\n");
+                prefsText.Append("friendly_fire=").Append(chkMpFriendlyFire.Checked ? "1" : "0").Append("\r\n");
+                prefsText.Append("coop_enemies=").Append(chkMpCoopEnemies.Checked ? "1" : "0").Append("\r\n");
+                File.WriteAllText(MultiplayerPrefs, prefsText.ToString(), new UTF8Encoding(false));
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
+            string targetHost = address;
+            int targetPort = MultiplayerPort;
+            if (!hosting && room == null)
+            {
+                if (!ParseHostAddress(address, out targetHost, out targetPort))
+                {
+                    tbMpAddress.Box.Focus();
+                    SetStatus("Enter a host address (with optional :port between 1024 and 65535) or a room code to join.", Ink.Warn);
+                    return;
+                }
+            }
             string problem;
             HostPingInfo info = null;
             if (hosting)
@@ -737,7 +1482,7 @@ namespace CoCHD
             {
                 SetStatus("Checking the host at " + address + "...", Ink.Secondary);
                 Cursor = Cursors.WaitCursor;
-                try { problem = CheckHost(address, out info); }
+                try { problem = CheckHost(targetHost, targetPort, out info); }
                 finally { Cursor = Cursors.Default; }
             }
             if (problem != null)
@@ -753,6 +1498,8 @@ namespace CoCHD
                 SetStatus("Joining room " + room + " through the PsyNet server " + server + "...", Ink.Secondary);
             else if (room != null)
                 SetStatus("Your room: " + room + ". Friends join with " + room + "@" + server + ".", Ink.Good);
+            else
+                SetStatus("Hosting on your local network. Friends can find you in Join a Game, Local Network (LAN).", Ink.Good);
             bool modsActive = false;
             if (allowMods)
             {
@@ -766,27 +1513,33 @@ namespace CoCHD
                 session.Append("relay=").Append(server).Append('\n');
                 session.Append("room=").Append(room).Append('\n');
                 if (hosting)
-                {
-                    session.Append("listed=").Append(chkMpListed.Checked ? '1' : '0').Append('\n');
-                    if (roomName.Length > 0)
-                        session.Append("server_name=").Append(roomName).Append('\n');
-                }
+                    session.Append("listed=").Append(isListed ? '1' : '0').Append('\n');
             }
             else if (!hosting)
-                session.Append("address=").Append(address).Append('\n');
-            session.Append("port=").Append(MultiplayerPort).Append('\n');
+                session.Append("address=").Append(targetHost).Append('\n');
+            session.Append("port=").Append(hosting || room != null ? MultiplayerPort : targetPort).Append('\n');
             session.Append("name=").Append(name).Append('\n');
             session.Append("level=").Append(hosting ? mapId : (info != null ? info.Level : "01_HOUSE")).Append('\n');
             session.Append("mode=").Append(hosting ? modeId : MpModeIds[info != null && info.Mode < MpModeIds.Length ? info.Mode : 0]).Append('\n');
             session.Append("mods_active=").Append(modsActive ? '1' : '0').Append('\n');
             if (hosting)
             {
+                if (roomName.Length > 0)
+                    session.Append("server_name=").Append(roomName).Append('\n');
                 session.Append("difficulty=").Append(Value(cbMpDifficulty)).Append('\n');
                 session.Append("allow_mods=").Append(allowMods ? '1' : '0').Append('\n');
                 session.Append("friendly_fire=").Append(chkMpFriendlyFire.Checked ? '1' : '0').Append('\n');
                 session.Append("coop_enemies=").Append(chkMpCoopEnemies.Checked ? '1' : '0').Append('\n');
+                if (weaponSet != "default")
+                    session.Append("weapon_set=").Append(weaponSet).Append('\n');
+                if (MpScoreLimitModes.Contains(modeId) && scoreLimit > 0)
+                    session.Append("score_limit=").Append(scoreLimit.ToString(CultureInfo.InvariantCulture)).Append('\n');
+                if (modeId != "coop" && modeId != "last_stand" && timeLimit > 0)
+                    session.Append("time_limit=").Append(timeLimit.ToString(CultureInfo.InvariantCulture)).Append('\n');
+                if (modeId == "elimination" && lives > 0)
+                    session.Append("lives=").Append(lives.ToString(CultureInfo.InvariantCulture)).Append('\n');
             }
-            session.Append("created=").Append((long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds).Append('\n');
+            session.Append("created=").Append((long)(DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds).Append('\n');
             Play(session.ToString(), false, allowMods);
         }
 

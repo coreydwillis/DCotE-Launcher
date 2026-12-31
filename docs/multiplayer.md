@@ -6,16 +6,16 @@ This is the design for private cross-platform multiplayer in Call of Cthulhu: Da
 
 A first test of playing together, in every launcher: Windows, macOS and Linux players can join each other.
 
-1. Open the launcher and go to the **Multiplayer (Preview)** page in the sidebar. It is the same page on Windows, macOS and Linux.
-2. One player clicks **Host**. The launcher shows that computer's address. With **Online Room (PsyNet)** on, it shows a room code instead, such as `HOUSE-571`, and an invite (`HOUSE-571@2.31.227.157:27779`).
-3. The others type that address, room code or invite and click **Join**, or pick the room under **Public Games**. For an address, the launcher first checks that the host answers, and only then starts the game. If the host doesn't answer, it says so and why that can be, without starting the game.
+1. Open the launcher and select **Join a Game** or **Host a Game** from **Home** (or go to the **Multiplayer** page in the sidebar and switch between **Join a Game** and **Host a Game**). It is the same layout on Windows, macOS and Linux.
+2. In **Host a Game**, pick your **Mode**, **Map**, **Difficulty**, **Who Can Join** (**Anyone Online (Public)**, **Friends I Invite (Room Code)**, or **My Network Only (LAN)**), **Room Name**, and match rules (**Weapon Set**, **Score Limit**, **Time Limit**, **Lives**, **Allow Mods**, **Friendly Fire**, **Twice the Enemies**), then click **Start Hosting**. **Reset Hosting** returns hosting options to defaults while keeping your player name. With an online room, the launcher shows a room code such as `HOUSE-571` and an invite (`HOUSE-571@2.31.227.157:27779`).
+3. In **Join a Game**, pick a room under **Public Games**, pick a host discovered automatically under **Local Network (LAN)**, or type an address, room code or invite and click **Join**. Hosts on the same network broadcast a `DCOTELAN1` beacon every 1.5 seconds on UDP port 39742; clicking one fills its address and runs the usual PING check before starting the game. If the host doesn't answer or uses a different protocol version, the launcher says so without starting the game.
 
 Each game starts the way **Play** does, with the player's own settings, fixes, key bindings and mods. It skips the intro videos and goes into 01 House by itself: don't choose anything in the menu. The host's game waits at the main menu until another player joins, and then both start the level, so its cutscenes and scripts begin together. Players who join later go straight in. The host shows as Jack, and the players who join as police officers. They walk and run where those players are, and when they stand they turn to where those players look. Each state is shown at the time it was sent, from the last 16 that came, so a network that delivers them in bursts, such as Wi-Fi, doesn't make the characters jump. A player who stands isn't moved on, and a difference under 60 units or 2 degrees doesn't move or turn the character. Loading screens end as soon as the level is ready, without holding the hints for the Loading Screen Time setting.
 
 | Need | Detail |
 |---|---|
-| Players | Up to 4 |
-| Network | By address: UDP port 39741 open on the host. On the internet, forward that port to the host, or use a VPN such as Tailscale. By room code: nothing to open; the game's traffic goes through the PsyNet server (see Online Rooms) |
+| Players | Up to 8 |
+| Network | By address: UDP port 39741 open on the host for game traffic, and UDP port 39742 open for automatic local network (LAN) discovery beacons. On the internet, forward UDP port 39741 to the host, or use a VPN such as Tailscale. By room code: nothing to open; the game's traffic goes through the PsyNet server (see Online Rooms) |
 | Game | GOG 1.0(A), or Steam's copy of it. Every player needs the same build |
 | Saves | The game saves as usual, in the player's own save folder |
 
@@ -38,6 +38,7 @@ Known limits:
 | What you see | What to check |
 |---|---|
 | No answer from a host | The host clicked **Host** and its game is running; the address is the one the host's launcher shows; everyone has the same launcher version; the host's firewall lets the game use UDP port 39741 |
+| No local games show up in **Local Network (LAN)** | Both computers are on the same local subnet; firewalls allow UDP port 39742 (and UDP port 39741 to join); on macOS, allow Local Network access in System Settings |
 | macOS doesn't let the launcher reach the host | System Settings > Privacy & Security > Local Network: turn on Dark Corners of the Earth Launcher |
 | Another version of the launcher | Every player updates to the same version |
 | The game closes with a multiplayer message | The host stopped answering before the game was in 01 House. Start again from the Multiplayer page |

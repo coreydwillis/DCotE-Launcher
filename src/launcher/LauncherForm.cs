@@ -346,11 +346,23 @@ namespace CoCHD
             return base.ProcessCmdKey(ref msg, keyData);
         }
 
+        void UpdateCatchupButton()
+        {
+            if (_btnMpCatchup != null && !_btnMpCatchup.IsDisposed)
+            {
+                bool running = false;
+                try { running = playing != null && !playing.HasExited; }
+                catch (InvalidOperationException) { }
+                _btnMpCatchup.Enabled = running;
+            }
+        }
+
         void SetGameButtonsEnabled(bool enabled)
         {
             if (_btnPlay != null && !_btnPlay.IsDisposed) _btnPlay.Enabled = enabled;
             if (_btnMpHost != null && !_btnMpHost.IsDisposed) _btnMpHost.Enabled = enabled;
             if (_btnMpJoin != null && !_btnMpJoin.IsDisposed) _btnMpJoin.Enabled = enabled;
+            UpdateCatchupButton();
         }
 
         void RefreshOnlinePlayers(bool force = false)
@@ -1128,8 +1140,8 @@ namespace CoCHD
         {
             _homePanel = new HomePagePanel();
             _homePanel.LaunchClicked += () => Play();
-            _homePanel.JoinClicked += () => ShowPageByKey("multiplayer");
-            _homePanel.HostClicked += () => ShowPageByKey("multiplayer");
+            _homePanel.JoinClicked += () => ShowMultiplayerSection(false);
+            _homePanel.HostClicked += () => ShowMultiplayerSection(true);
             _homePanel.SettingsClicked += () => ShowPageByKey("display");
             _homePanel.ModsClicked += () => ShowPageByKey("mods");
             _homePanel.CheckUpdatesClicked += () => UpdateCheck.Now(this, _gameDir);
@@ -2178,6 +2190,7 @@ namespace CoCHD
         {
             if (proc == null) return;
             playing = proc;
+            UpdateCatchupButton();
             try
             {
                 proc.EnableRaisingEvents = true;

@@ -977,7 +977,7 @@ namespace CoCHD
             var cIcon = new Label
             {
                 Text = Theme.GlyphOpen,
-                Font = Theme.Icon,
+                Font = Theme.Icon16,
                 ForeColor = Theme.Accent,
                 BackColor = Color.Transparent,
                 Left = Theme.S(16),
@@ -1086,7 +1086,7 @@ namespace CoCHD
             var shIcon = new Label
             {
                 Text = Theme.GlyphColor,
-                Font = Theme.Icon,
+                Font = Theme.Icon16,
                 ForeColor = Theme.Accent,
                 BackColor = Color.Transparent,
                 Left = Theme.S(16),
@@ -1414,7 +1414,7 @@ namespace CoCHD
             layoutCard.Controls.Add(new Label
             {
                 Text = Theme.GlyphGamepad,
-                Font = Theme.Icon,
+                Font = Theme.Icon16,
                 ForeColor = Theme.Accent,
                 BackColor = Color.Transparent,
                 Left = Theme.S(16),

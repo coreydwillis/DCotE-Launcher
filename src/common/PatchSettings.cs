@@ -105,6 +105,8 @@ namespace CoCHD
 
             s.PadEnabled = Bool(hd, "Pad", "Enabled", s.PadEnabled);
             s.PadLookSpeed = Double(hd, "Pad", "LookSpeed", s.PadLookSpeed);
+            if (s.PadLookSpeed > 10.0) s.PadLookSpeed /= 200.0;
+            s.PadLookSpeed = Math.Max(0.60, Math.Min(4.00, s.PadLookSpeed));
             s.PadInvertY = Bool(hd, "Pad", "InvertY", s.PadInvertY);
             s.PadRumble = Bool(hd, "Pad", "Rumble", s.PadRumble);
             s.PadAnalogLean = Bool(hd, "Pad", "AnalogLean", s.PadAnalogLean);

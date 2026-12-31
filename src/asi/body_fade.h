@@ -211,7 +211,7 @@ static int configured_body_fade(void)
 {
     char path[MAX_PATH];
     int launcher = body_fade_seconds("Game", "BodyFadeSeconds", ini_path, 300);
-    if (!mods_dir[0] || sprintf_s(path, sizeof(path), "%sSettings\\DCoTEBodyFade.ini", mods_dir) < 0)
+    if (!mods_dir[0] || sprintf_s(path, sizeof(path), "%s\\Settings\\DCoTEBodyFade.ini", mods_dir) < 0)
         return launcher;
     return body_fade_seconds("Bodies", "KeepSeconds", path, launcher);
 }

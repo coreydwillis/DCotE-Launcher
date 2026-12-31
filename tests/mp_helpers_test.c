@@ -111,12 +111,24 @@ static void test_coop_save(void)
     assert(loaded.facts[2].type == 4 && loaded.facts[2].value == 1065353216);
     remove(path);
 
-    /* Corrupt header rejected */
+    /* Corrupt header rejected without clearing existing data */
     bf = fopen(bad_path, "wb");
     assert(bf != NULL);
     fputs("BADHEADER\nslot=1\nlevel=01_HOUSE\n", bf);
     fclose(bf);
     assert(mp_coop_save_load(&loaded, bad_path) == 0);
+    assert(strcmp(loaded.level, "04_JAIL_BREAK") == 0);
+    assert(loaded.fact_count == 3);
+    remove(bad_path);
+
+    /* Malformed fact line rejected without clearing existing data */
+    bf = fopen(bad_path, "wb");
+    assert(bf != NULL);
+    fputs(MP_COOP_SAVE_HEADER "\nslot=1\nlevel=01_HOUSE\nfact=badline\n", bf);
+    fclose(bf);
+    assert(mp_coop_save_load(&loaded, bad_path) == 0);
+    assert(strcmp(loaded.level, "04_JAIL_BREAK") == 0);
+    assert(loaded.fact_count == 3);
     remove(bad_path);
 }
 

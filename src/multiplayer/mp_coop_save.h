@@ -185,56 +185,89 @@ static int mp_coop_save_load(MpCoopSaveData *data, const char *path)
 {
     FILE *f;
     char line[256];
+    MpCoopSaveData *tmp;
     int saw_header = 0;
+    int read_err;
     if (!data || !path || !path[0])
         return 0;
     f = fopen(path, "rb");
     if (!f)
         return 0;
-    memset(data, 0, sizeof(*data));
-    data->difficulty = 2;
+    tmp = (MpCoopSaveData *)calloc(1, sizeof(*tmp));
+    if (!tmp) {
+        fclose(f);
+        return 0;
+    }
+    tmp->difficulty = 2;
     while (fgets(line, (int)sizeof(line), f)) {
         size_t len = strlen(line);
         while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r'))
             line[--len] = 0;
         if (!saw_header) {
             if (strcmp(line, MP_COOP_SAVE_HEADER) != 0) {
+                free(tmp);
                 fclose(f);
                 return 0;
             }
             saw_header = 1;
             continue;
         }
+        if (len == 0)
+            continue;
         if (strncmp(line, "slot=", 5) == 0) {
-            data->slot = atoi(line + 5);
+            tmp->slot = atoi(line + 5);
         } else if (strncmp(line, "saved_at=", 9) == 0) {
-            data->saved_at = (int64_t)strtoll(line + 9, NULL, 10);
+            tmp->saved_at = (int64_t)strtoll(line + 9, NULL, 10);
         } else if (strncmp(line, "level=", 6) == 0) {
-            mp_coop_copy_line(data->level, sizeof(data->level), line + 6);
+            mp_coop_copy_line(tmp->level, sizeof(tmp->level), line + 6);
         } else if (strncmp(line, "difficulty=", 11) == 0) {
             int d = atoi(line + 11);
-            data->difficulty = (d >= 1 && d <= 4) ? d : 2;
+            tmp->difficulty = (d >= 1 && d <= 4) ? d : 2;
         } else if (strncmp(line, "friendly_fire=", 14) == 0) {
-            data->friendly_fire = atoi(line + 14) == 1;
+            tmp->friendly_fire = atoi(line + 14) == 1;
         } else if (strncmp(line, "coop_enemies=", 13) == 0) {
-            data->coop_enemies = atoi(line + 13) == 1;
+            tmp->coop_enemies = atoi(line + 13) == 1;
         } else if (strncmp(line, "player=", 7) == 0) {
-            mp_coop_save_add_player(data, line + 7);
+            mp_coop_save_add_player(tmp, line + 7);
         } else if (strncmp(line, "fact=", 5) == 0) {
             char *t1 = strchr(line + 5, '\t');
             char *t2 = t1 ? strchr(t1 + 1, '\t') : NULL;
-            if (t1 && t2) {
-                int ftype, fval;
+            if (!t1 || !t2) {
+                free(tmp);
+                fclose(f);
+                return 0;
+            }
+            {
+                char *end1 = NULL, *end2 = NULL;
+                long ftype, fval;
                 *t1 = 0;
                 *t2 = 0;
-                ftype = atoi(line + 5);
-                fval = atoi(t1 + 1);
-                mp_coop_save_set_fact(data, ftype, t2 + 1, (int32_t)fval);
+                ftype = strtol(line + 5, &end1, 10);
+                fval = strtol(t1 + 1, &end2, 10);
+                if (end1 == line + 5 || *end1 != 0 || end2 == t1 + 1 || *end2 != 0 || t2[1] == 0) {
+                    free(tmp);
+                    fclose(f);
+                    return 0;
+                }
+                if (!mp_coop_fact_is_transient((int)ftype)) {
+                    if (!mp_coop_save_set_fact(tmp, (int)ftype, t2 + 1, (int32_t)fval)) {
+                        free(tmp);
+                        fclose(f);
+                        return 0;
+                    }
+                }
             }
         }
     }
+    read_err = ferror(f);
     fclose(f);
-    return saw_header && mp_coop_valid_slot(data->slot) && data->level[0] != 0;
+    if (read_err || !saw_header || !mp_coop_valid_slot(tmp->slot) || tmp->level[0] == 0) {
+        free(tmp);
+        return 0;
+    }
+    *data = *tmp;
+    free(tmp);
+    return 1;
 }
 
 #endif /* DCOTE_MP_COOP_SAVE_H */

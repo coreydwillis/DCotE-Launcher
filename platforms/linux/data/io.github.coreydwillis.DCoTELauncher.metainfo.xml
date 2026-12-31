@@ -67,6 +67,11 @@
   </requires>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.7.15" date="2026-12-31">
+      <description>
+        <p>Complete 100% Windows feature, UI, installer, and CoCHD.asi runtime parity (Large Address Aware, Compatibility and Settings tabs, custom WxH resolution, MSAA, ReShade profile selector, Invert Mouse with Configuration.Data sync, controller layout reference, 360-degree analog walk, smooth analog lean, Hook_WndProc, embedded XML mods, FMOD/save diagnostics, edition switcher, per-page Reset defaults) and add cross-OS controller deadzone, curve, and rumble strength sliders on macOS and Linux.</p>
+      </description>
+    </release>
     <release version="0.7.14" date="2026-12-31">
       <description>
         <p>Fix phantom D-pad Up and stuck Backspace cutscene skip on Windows, auto-clear disconnected controllers, add Controller debug log, show version numbers and enable controller navigation in popups, align Home page with Brain Tumbler, and clear stale Launching game status.</p>

@@ -260,6 +260,12 @@ static BOOL di_is_menu_mode(void)
         if (*(di_timers_obj + 0x0C + 8 * 20 + 0x0C) != 0)
             return TRUE;
     }
+    if (real_set_player_projection) {
+        DWORD last_view = (DWORD)InterlockedCompareExchange(&player_view_tick, 0, 0);
+        if (last_view == 0 || (GetTickCount() - last_view) > 1500)
+            return TRUE;
+        return FALSE;
+    }
     CURSORINFO ci;
     ci.cbSize = sizeof(ci);
     if (GetCursorInfo(&ci) && (ci.flags & CURSOR_SHOWING))
@@ -538,9 +544,12 @@ static void di_apply_pad_keys(BYTE *keys)
         if (lean > 0)
             di_press_binding(lean == 0x10 ? DI_T_LEANL : DI_T_LEANR, keys, NULL, 0);
     } else {
+        double mag = sqrt(lx * lx + ly * ly);
+        BOOL moving = (lx < -dz || lx > dz || ly < -dz || ly > dz);
         if (lx < -dz) di_press_binding(DI_T_LEFT, keys, NULL, 0);
         if (lx > dz)  di_press_binding(DI_T_RIGHT, keys, NULL, 0);
-        if (btn & XINPUT_GAMEPAD_LEFT_THUMB) di_press_binding(DI_T_SNEAK, keys, NULL, 0);
+        if ((btn & XINPUT_GAMEPAD_LEFT_THUMB) || (moving && mag < 0.62))
+            di_press_binding(DI_T_SNEAK, keys, NULL, 0);
     }
 
     if (ly > dz)  di_press_binding(DI_T_FWD, keys, NULL, 0);

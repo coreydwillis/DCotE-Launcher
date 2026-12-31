@@ -113,13 +113,14 @@ def _display(page: Page):
 
     def typed_size(*_):
         size = parse_size(entry.get_text())
-        entry.set_title(esc(t("gfx_res_custom_row") + (" " + t("gfx_res_custom_ok", *size) if size else "")))
+        entry.set_title(t("gfx_res_custom_row") + (" " + t("gfx_res_custom_ok", *size) if size else ""))
         if size and not rows.busy and size != current():
             win.change({"resolution_width": size[0], "resolution_height": size[1]})
 
     rows.keys += ["resolution_width", "resolution_height"]
     resolution = rows.choice_of(t("gfx_res"), t("mac_res_desc"), lambda: values + [(-1, t("ga_intro_custom"))], get, put)
-    entry = Adw.EntryRow(title=esc(t("gfx_res_custom_row")), tooltip_text=t("gfx_res_custom_bad"))
+    entry = Adw.EntryRow(title=t("gfx_res_custom_row"), tooltip_text=t("gfx_res_custom_bad"))
+    entry.set_use_markup(False)
     if not listed():
         entry.set_text("%d×%d" % current())
     entry.connect("changed", typed_size)
@@ -228,7 +229,7 @@ def _controller(page: Page):
 
     def status(*_):
         names = [] if win.demo else controllers()
-        enable.set_subtitle(esc(", ".join(names) or t("pad_off")))
+        enable.set_subtitle(", ".join(names) or t("pad_off"))
         if names != last_names[0]:
             last_names[0] = list(names)
             diagram.set_playstation(any(is_playstation_name(n) for n in names))
@@ -277,11 +278,12 @@ def _game(page: Page):
     rows.keys.append("skip_intro_videos")
     intro = rows.choice_of(t("ga_intro"), "", lambda: [(0, t("ga_intro_none")), (settings.INTROS_RECOMMENDED, t("ga_intro_rec")),
                                                        (settings.INTROS_ALL, t("ga_intro_all")), (-1, t("ga_intro_custom"))], get, put)
-    rows.on_refresh(lambda: intro.set_subtitle(esc(t(texts[get()]))))
+    rows.on_refresh(lambda: intro.set_subtitle(t(texts[get()])))
     videos = []
     for bit, title in settings.INTROS:
         check = Gtk.CheckButton(valign=Gtk.Align.CENTER)
-        row = Adw.ActionRow(title=esc(t(title)), activatable_widget=check)
+        row = Adw.ActionRow(title=t(title), activatable_widget=check)
+        row.set_use_markup(False)
         row.add_prefix(check)
         rows.on_refresh(lambda check=check, bit=bit: check.set_active(bool(win.settings["skip_intro_videos"] & bit)))
 
@@ -465,7 +467,8 @@ def _mods(page: Page):
 
 
 def _pack_row(win, index: int, pack) -> Adw.ExpanderRow:
-    row = Adw.ExpanderRow(title=esc(pack.name), subtitle=esc(pack.summary()))
+    row = Adw.ExpanderRow(title=pack.name, subtitle=pack.summary())
+    row.set_use_markup(False)
     usable = not pack.broken and tools.included(tools.dcotemod())
     for icon, text, way, there in (("go-up-symbolic", "mods_up", "up", index > 0),
                                    ("go-down-symbolic", "mods_down", "down", index < len(win.packs) - 1)):
@@ -557,11 +560,14 @@ def _multiplayer(page: Page):
         if problem and not by_button and lobby["misses"] < 2 and public_rows and where == lobby["server"]:
             return False                      # one lost answer doesn't empty the list
         lobby["server"] = where
+        total_players = sum(max(0, r.players) for r in rooms)
+        room_word = "public game" if len(rooms) == 1 else "public games"
         public_note.set_label(problem or (
-            f"Connected to PsyNet ({where})." if rooms
+            f"Connected to PsyNet ({where}). {tools.online_players_label(total_players)} in {len(rooms)} {room_word}." if rooms
             else f"Connected to PsyNet ({where}). No public games right now. Host one and it shows here."
         ))
         note_row.set_visible(bool(public_note.get_label()))
+        win._show_online_players(None if problem else total_players)
         rooms = sorted(rooms, key=lambda r: (not r.joinable(), r.code))
         if (where, rooms, win.can_play) == lobby["shown"]:
             return False                      # leave the rows, and the focus in them, alone

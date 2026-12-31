@@ -128,7 +128,7 @@ static void __fastcall Hook_LoadingDone(void *self_, void *unused, int keep)
         LOAD_STOP = 1;
         LOAD_MIN_TIME = 0;
         logm("loading screen: %.1f s, not held in multiplayer", LOAD_TIME);
-    } else if (!(BYTE)keep && LOAD_VISIBLE && LOAD_PAGES) {
+    } else if (!(BYTE)keep && LOAD_VISIBLE && LOAD_PAGES && cfg.loading_time != 0) {
         hold_loading_screen();
     }
     real_loading_done(self_, unused, keep);
@@ -140,6 +140,10 @@ static void patch_loading_screens(void)
     const BYTE *base = (const BYTE *)GetModuleHandleA(NULL);
     const IMAGE_NT_HEADERS *nt = (const IMAGE_NT_HEADERS *)(base + ((const IMAGE_DOS_HEADER *)base)->e_lfanew);
 
+    if (cfg.loading_time == 0) {
+        logm("loading screens: original (not held)");
+        return;
+    }
     if ((DWORD)base == 0x400000 && known_game(nt) &&
         memcmp((const void *)0x4B6D2A, time, sizeof(time)) == 0)
         real_loading_done = (LoadingDone_t)install_detour(0x4B4C80, done, sizeof(done), Hook_LoadingDone);
@@ -148,5 +152,6 @@ static void patch_loading_screens(void)
         logm("loading screen first picture: %s", patch_loading_first_picture() ? "enabled" : "unavailable");
     }
     logm("loading screens: %s", !real_loading_done ? "unavailable (unknown game version)" :
-         cfg.loading_time > 0 ? "held for the chosen time" : "held until a button is pressed");
+         cfg.loading_time > 0 ? "held for the chosen time" :
+         cfg.loading_time < 0 ? "held until a button is pressed" : "original (not held)");
 }

@@ -162,4 +162,16 @@ public enum PsyNet {
         }
         return (order.compactMap { rooms[$0] }, nil)
     }
+
+    public static func onlinePlayersLabel(_ players: Int) -> String {
+        if players <= 0 { return t("home_online_none") }
+        return players == 1 ? t("home_online_one") : t("home_online_many", players)
+    }
+
+    /// Total players across public DCotE rooms, or nil when the server did not answer.
+    public static func onlinePlayerCount(server: String = defaultServer) -> Int? {
+        let result = publicRooms(server: server, seconds: 1.2)
+        guard result.problem == nil else { return nil }
+        return result.rooms.reduce(0) { $0 + max(0, $1.players) }
+    }
 }

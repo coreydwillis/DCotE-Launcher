@@ -16,12 +16,25 @@ final class ControllerMonitor {
         return "\(tabs) tabs · ↑/↓ move · ←/→ adjust · \(sel) select · \(play) play"
     }
     private weak var model: LauncherModel?
-    private var connectObserver: NSObjectProtocol?
-    private var disconnectObserver: NSObjectProtocol?
+    nonisolated(unsafe) private var connectObserver: NSObjectProtocol?
+    nonisolated(unsafe) private var disconnectObserver: NSObjectProtocol?
     private var stickDir = 0 // 0=none, 1=up, 2=down, 3=left, 4=right
+
+    deinit {
+        if let connectObserver { NotificationCenter.default.removeObserver(connectObserver) }
+        if let disconnectObserver { NotificationCenter.default.removeObserver(disconnectObserver) }
+    }
+
+    func detach() {
+        if let connectObserver { NotificationCenter.default.removeObserver(connectObserver) }
+        if let disconnectObserver { NotificationCenter.default.removeObserver(disconnectObserver) }
+        connectObserver = nil
+        disconnectObserver = nil
+    }
 
     func attach(model: LauncherModel) {
         self.model = model
+        detach()
         connectObserver = NotificationCenter.default.addObserver(
             forName: .GCControllerDidConnect, object: nil, queue: .main
         ) { [weak self] _ in

@@ -8,3 +8,24 @@
 .subtitle-text {
   padding: 6px;
 }
+
+.home-launch {
+  border-radius: 10px;
+}
+
+.home-badge {
+  border-radius: 999px;
+  border: 1px solid alpha(currentColor, 0.35);
+  padding: 2px 10px;
+  font-size: 0.85em;
+}
+
+.status-dot-ready {
+  color: #22c55e;
+  font-size: 0.95em;
+}
+
+.status-dot-warn {
+  color: #f59e0b;
+  font-size: 0.95em;
+}

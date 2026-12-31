@@ -74,6 +74,18 @@ namespace CoCHD
             LayoutChildren();
         }
 
+        public static string FormatOnlinePlayers(int players)
+        {
+            if (players <= 0) return T.Get("home_online_none");
+            if (players == 1) return T.Get("home_online_one");
+            return T.Get("home_online_many", players);
+        }
+
+        public void SetOnlinePlayers(int? players)
+        {
+            _rowJoin.Badge = players.HasValue ? FormatOnlinePlayers(players.Value) : T.Get("home_join_badge");
+        }
+
         public void SetStatus(string title, string subtitle, bool ready)
         {
             _statusTitle = title ?? "";

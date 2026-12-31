@@ -56,7 +56,7 @@ namespace CoCHD
             slDistortion = Percent(p, ref y, Theme.GlyphEye, T.Get("acc_distort"), 0, 100, T.Get("acc_distort_desc"));
             slDrift = Percent(p, ref y, Theme.GlyphSwap, T.Get("acc_drift"), 0, 100, T.Get("acc_drift_desc"));
             var resetBtn = Theme.Button("Reset", false).Fit(96);
-            resetBtn.Click += (sender, e) => ResetPageDefaults("Accessibility", () =>
+            resetBtn.Click += (sender, e) => ResetPageDefaults("accessibility", "Accessibility", () =>
             {
                 var d = new PatchSettings();
                 _settings.Subtitles = d.Subtitles;

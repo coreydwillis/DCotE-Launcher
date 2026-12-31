@@ -37,6 +37,13 @@ namespace CoCHD
         string _padLastName = "";
         string _padFocusedTitle = "";
         ControllerDiagramCard _controllerDiagram;
+        Label _lblPadStatusDesc;
+        readonly FluentButton _btnPlay;
+        readonly FluentButton _btnHome;
+        readonly Label _lblQuote;
+        readonly System.Windows.Forms.Timer _onlineTimer = new System.Windows.Forms.Timer { Interval = 10000 };
+        bool _onlineChecking;
+        readonly Stopwatch _onlineChecked = new Stopwatch();
         bool _dirty;
 
         public LauncherForm(string gameDir, string snapshotDir)
@@ -72,11 +79,14 @@ namespace CoCHD
             check.Steam = Game.IsSteamDir(_gameDir);
             topBar.Controls.Add(this.hero);
             BuildEditionChoice();
-            this.hero.Resize += (s, e) =>
-            {
-                if (editionChoice != null)
-                    editionChoice.Left = this.hero.Width - Theme.S(24) - editionChoice.Width;
-            };
+            _btnHome = Theme.Button("Home", false, "\uE72B").Fit(96);
+            _btnHome.Height = Theme.S(34);
+            _btnHome.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            _btnHome.Backdrop = g => { this.hero.PaintBackdrop(g, _btnHome); return true; };
+            _btnHome.Visible = false;
+            _btnHome.Click += (s, e) => ShowPageByKey("home");
+            this.hero.Controls.Add(_btnHome);
+            this.hero.Resize += (s, e) => PositionHeroControls();
 
             var bottom = new Panel
             {
@@ -85,7 +95,7 @@ namespace CoCHD
                 BackColor = Theme.Window,
                 Padding = new Padding(pad, Theme.S(12), pad, Theme.S(14)),
             };
-            var btnPlay = new FluentButton
+            _btnPlay = new FluentButton
             {
                 Text = "Play",
                 Primary = true,
@@ -93,7 +103,7 @@ namespace CoCHD
                 Height = Theme.S(38),
                 Dock = DockStyle.Right,
             };
-            btnPlay.Click += (s, e) => Play();
+            _btnPlay.Click += (s, e) => Play();
 
             var gap1 = new Panel { Dock = DockStyle.Right, Width = Theme.S(10), BackColor = Color.Transparent };
             var btnApply = new FluentButton
@@ -124,13 +134,14 @@ namespace CoCHD
                 Dock = DockStyle.Fill,
                 TextAlign = ContentAlignment.MiddleLeft,
                 AutoEllipsis = true,
+                UseMnemonic = false,
             };
             bottom.Controls.Add(_lblStatus);
             bottom.Controls.Add(btnClose);
             bottom.Controls.Add(gap2);
             bottom.Controls.Add(btnApply);
             bottom.Controls.Add(gap1);
-            bottom.Controls.Add(btnPlay);
+            bottom.Controls.Add(_btnPlay);
 
             var body = new Panel
             {
@@ -146,23 +157,33 @@ namespace CoCHD
                 BackColor = Theme.Window,
                 Padding = new Padding(0, 0, Theme.S(14), 0),
             };
-            var lblQuote = new Label
+            _lblQuote = new Label
             {
                 Text = "\"That is not dead\r\nwhich can eternal lie ...\"",
                 Font = Theme.Caption,
                 ForeColor = Theme.TextDisabled,
                 BackColor = Color.Transparent,
                 Dock = DockStyle.Bottom,
-                Height = Theme.S(44),
+                Height = Theme.S(54),
                 Padding = new Padding(Theme.S(10), Theme.S(4), 0, 0),
+                UseMnemonic = false,
+                AutoEllipsis = true,
             };
+            if (string.IsNullOrEmpty(_snapshotDir))
+            {
+                string picked = Quotes.Pick();
+                if (!string.IsNullOrEmpty(picked))
+                    _lblQuote.Text = "\"" + picked + "\"";
+            }
             var navList = new Panel
             {
                 Dock = DockStyle.Fill,
                 BackColor = Theme.Window,
+                AutoScroll = true,
             };
+            navList.HandleCreated += (s, e) => Theme.StyleScrollBars(navList);
             nav.Controls.Add(navList);
-            nav.Controls.Add(lblQuote);
+            nav.Controls.Add(_lblQuote);
 
             _host = new Panel
             {
@@ -219,7 +240,7 @@ namespace CoCHD
             AddPage("sound", "Sound", "\uE767", BuildSoundPage());
             AddPage("mouse-keyboard", "Mouse & Keyboard", "\uE765", BuildMouseKeyboardPage());
             AddPage("controller", "Controller", Theme.GlyphGamepad, BuildControllerPage());
-            AddPage("game", "Game", Theme.GlyphGame, BuildGamePage());
+            AddPage("game", "Game", "\uE82D", BuildGamePage());
             AddPage("accessibility", "Accessibility", "\uE776", BuildAccessibilityPage());
             AddPage("cheats", "Cheats", Theme.GlyphCode, BuildCheatsPage());
             AddPage("mods", "Mods", Theme.GlyphPuzzle, BuildModsPage());
@@ -233,11 +254,18 @@ namespace CoCHD
             LoadAccessibility();
             ShowReShade();
             BuildSimpleSwitch();
+            PositionHeroControls();
             ShowPage(0);
 
             _padTimer = new System.Windows.Forms.Timer { Interval = 33 };
             _padTimer.Tick += OnPadTick;
+            _onlineTimer.Tick += (s, e) =>
+            {
+                if (Form.ActiveForm != null && WindowState != FormWindowState.Minimized)
+                    RefreshOnlinePlayers();
+            };
 
+            Activated += (s, e) => RefreshOnlinePlayers();
             Shown += (s, e) =>
             {
                 if (!string.IsNullOrEmpty(_snapshotDir))
@@ -249,15 +277,115 @@ namespace CoCHD
                 Pad.Start();
                 MessageDialog.PollController = PollDialogPad;
                 _padTimer.Start();
+                _onlineTimer.Start();
+                RefreshOnlinePlayers(true);
+                if (!Quotes.Cached && !string.IsNullOrEmpty(_gameDir))
+                {
+                    string tool = ModTool();
+                    string dirCopy = _gameDir;
+                    if (!string.IsNullOrEmpty(tool))
+                    {
+                        ThreadPool.QueueUserWorkItem(ignored =>
+                        {
+                            if (!Quotes.Build(tool, dirCopy))
+                                return;
+                            string picked = Quotes.Pick();
+                            if (string.IsNullOrEmpty(picked))
+                                return;
+                            try
+                            {
+                                if (!IsDisposed && IsHandleCreated)
+                                    BeginInvoke(new Action(() =>
+                                    {
+                                        if (!IsDisposed && _lblQuote != null)
+                                            _lblQuote.Text = "\"" + picked + "\"";
+                                    }));
+                            }
+                            catch (InvalidOperationException) { }
+                        });
+                    }
+                }
                 UpdateCheck.OnStart(this, _gameDir);
                 ContinueFromSteam();
             };
             FormClosing += (s, e) =>
             {
                 MessageDialog.PollController = null;
+                _onlineTimer.Stop();
                 _padTimer.Stop();
                 Pad.Stop();
             };
+            Disposed += (s, e) => _onlineTimer.Dispose();
+        }
+
+        void PositionHeroControls()
+        {
+            if (this.hero == null) return;
+            if (chkSimple != null)
+                chkSimple.Location = new Point(this.hero.Width - Theme.S(24) - chkSimple.Width, Theme.S(22));
+            if (_btnHome != null)
+            {
+                int right = chkSimple != null ? chkSimple.Left - Theme.S(10) : this.hero.Width - Theme.S(24);
+                _btnHome.Location = new Point(right - _btnHome.Width, Theme.S(22));
+            }
+            if (editionChoice != null)
+                editionChoice.Left = this.hero.Width - Theme.S(24) - editionChoice.Width;
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if (keyData == (Keys.Alt | Keys.Left))
+            {
+                bool onHome = page >= 0 && page < _pageKeys.Count && _pageKeys[page] == "home";
+                if (!onHome)
+                {
+                    ShowPageByKey("home");
+                    return true;
+                }
+            }
+            return base.ProcessCmdKey(ref msg, keyData);
+        }
+
+        void SetGameButtonsEnabled(bool enabled)
+        {
+            if (_btnPlay != null && !_btnPlay.IsDisposed) _btnPlay.Enabled = enabled;
+            if (_btnMpHost != null && !_btnMpHost.IsDisposed) _btnMpHost.Enabled = enabled;
+            if (_btnMpJoin != null && !_btnMpJoin.IsDisposed) _btnMpJoin.Enabled = enabled;
+        }
+
+        void RefreshOnlinePlayers(bool force = false)
+        {
+            if (!string.IsNullOrEmpty(_snapshotDir) || _onlineChecking || (playing != null && !playing.HasExited))
+                return;
+            bool onHome = page >= 0 && page < _pageKeys.Count && _pageKeys[page] == "home";
+            if (!onHome)
+                return;
+            if (!force && _onlineChecked.IsRunning && _onlineChecked.ElapsedMilliseconds < 5000)
+                return;
+            string server = (tbMpServer != null && !string.IsNullOrWhiteSpace(tbMpServer.Box.Text))
+                ? tbMpServer.Box.Text.Trim()
+                : PsyNetServer;
+            _onlineChecking = true;
+            _onlineChecked.Restart();
+            ThreadPool.QueueUserWorkItem(ignored =>
+            {
+                int? count;
+                try { count = QueryOnlinePlayerCount(server); }
+                catch (Exception) { count = null; }
+                try
+                {
+                    if (!IsDisposed && IsHandleCreated)
+                        BeginInvoke(new Action(() =>
+                        {
+                            _onlineChecking = false;
+                            if (IsDisposed) return;
+                            if (_homePanel != null && !_homePanel.IsDisposed)
+                                _homePanel.SetOnlinePlayers(count);
+                            _onlineTimer.Interval = count == 0 ? 10000 : 30000;
+                        }));
+                }
+                catch (InvalidOperationException) { _onlineChecking = false; }
+            });
         }
 
         static int PollDialogPad()
@@ -403,6 +531,8 @@ namespace CoCHD
                 _padLastName = st.DeviceName ?? "";
                 if (_controllerDiagram != null)
                     _controllerDiagram.PlayStation = st.Connected && st.IsPlayStation;
+                if (_lblPadStatusDesc != null && !_lblPadStatusDesc.IsDisposed)
+                    _lblPadStatusDesc.Text = PadConnectedStatusText();
                 if (st.Connected)
                 {
                     UpdatePadBanner();
@@ -585,7 +715,7 @@ namespace CoCHD
 
             var item = new NavItem(title, glyph);
             item.Dock = DockStyle.Top;
-            item.Height = Theme.S(36);
+            item.Height = Theme.S(32);
             item.Click += (s, e) => ShowPage(idx);
             _navItems.Add(item);
             pageSnapshotNames.Add(key);
@@ -599,6 +729,8 @@ namespace CoCHD
             bool onHome = index >= 0 && index < _pageKeys.Count && _pageKeys[index] == "home";
             if (_navPanel != null) _navPanel.Visible = !onHome;
             if (_bottomBar != null) _bottomBar.Visible = !onHome;
+            if (_btnHome != null) _btnHome.Visible = !onHome;
+            if (chkSimple != null) chkSimple.Visible = !onHome;
             for (int i = 0; i < _pages.Count; i++)
             {
                 _pages[i].Visible = (i == index);
@@ -609,6 +741,7 @@ namespace CoCHD
             {
                 RefreshHomeStatus();
                 if (_homePanel != null) _homePanel.PerformLayout();
+                RefreshOnlinePlayers();
             }
         }
 
@@ -655,12 +788,23 @@ namespace CoCHD
             return page;
         }
 
+        static int MeasureCardDescHeight(string desc, int width)
+        {
+            if (string.IsNullOrEmpty(desc)) return Theme.S(28);
+            int measured = TextRenderer.MeasureText(desc, Theme.Caption, new Size(Math.Max(Theme.S(120), width), 0),
+                TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height + Theme.S(4);
+            return Math.Max(Theme.S(28), measured);
+        }
+
         CardPanel MakeToggleCard(string glyph, string title, string desc, bool value, Action<bool> onChanged)
         {
+            int descW = Theme.S(500);
+            int descH = MeasureCardDescHeight(desc, descW);
+            int cardH = Math.Max(Theme.S(74), Theme.S(36) + descH + Theme.S(12));
             var card = new CardPanel
             {
                 Width = Theme.S(700),
-                Height = Theme.S(74),
+                Height = cardH,
                 Margin = new Padding(0, 0, 0, Theme.S(10)),
             };
             var icon = new Label
@@ -670,13 +814,14 @@ namespace CoCHD
                 ForeColor = Theme.TextSecondary,
                 BackColor = Color.Transparent,
                 Left = Theme.S(18),
-                Top = Theme.S(24),
+                Top = (cardH - Theme.S(26)) / 2,
                 Width = Theme.S(28),
                 Height = Theme.S(26),
             };
             var lblTitle = new Label
             {
                 Text = title,
+                UseMnemonic = false,
                 Font = Theme.BodyStrong,
                 ForeColor = Theme.Text,
                 BackColor = Color.Transparent,
@@ -687,13 +832,14 @@ namespace CoCHD
             var lblDesc = new Label
             {
                 Text = desc,
+                UseMnemonic = false,
                 Font = Theme.Caption,
                 ForeColor = Theme.TextSecondary,
                 BackColor = Color.Transparent,
                 Left = Theme.S(54),
                 Top = Theme.S(36),
                 Width = Theme.S(520),
-                Height = Theme.S(28),
+                Height = descH,
                 Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
             };
             var sw = new ToggleSwitch
@@ -701,18 +847,20 @@ namespace CoCHD
                 Checked = value,
                 AccessibleName = title,
                 Left = card.Width - Theme.S(64),
-                Top = Theme.S(25),
+                Top = (cardH - Theme.S(24)) / 2,
                 Anchor = AnchorStyles.Top | AnchorStyles.Right,
             };
             var lblState = new Label
             {
                 Text = value ? "On" : "Off",
+                UseMnemonic = false,
                 Font = Theme.Caption,
                 ForeColor = Theme.TextSecondary,
                 BackColor = Color.Transparent,
                 Left = card.Width - Theme.S(104),
-                Top = Theme.S(27),
+                Top = (cardH - Theme.S(20)) / 2,
                 Width = Theme.S(36),
+                Height = Theme.S(20),
                 TextAlign = ContentAlignment.MiddleRight,
                 Anchor = AnchorStyles.Top | AnchorStyles.Right,
             };
@@ -749,6 +897,7 @@ namespace CoCHD
             var lblTitle = new Label
             {
                 Text = title,
+                UseMnemonic = false,
                 Font = Theme.BodyStrong,
                 ForeColor = Theme.Text,
                 BackColor = Color.Transparent,
@@ -759,6 +908,7 @@ namespace CoCHD
             var lblDesc = new Label
             {
                 Text = desc,
+                UseMnemonic = false,
                 Font = Theme.Caption,
                 ForeColor = Theme.TextSecondary,
                 BackColor = Color.Transparent,
@@ -771,6 +921,7 @@ namespace CoCHD
             var lblVal = new Label
             {
                 Text = format(value),
+                UseMnemonic = false,
                 Font = Theme.BodyStrong,
                 ForeColor = Theme.TextSecondary,
                 BackColor = Color.Transparent,
@@ -807,10 +958,13 @@ namespace CoCHD
 
         CardPanel MakeComboCard(string glyph, string title, string desc, string[] items, int selectedIndex, Action<int> onChanged)
         {
+            int descW = Theme.S(410);
+            int descH = MeasureCardDescHeight(desc, descW);
+            int cardH = Math.Max(Theme.S(74), Theme.S(36) + descH + Theme.S(12));
             var card = new CardPanel
             {
                 Width = Theme.S(700),
-                Height = Theme.S(74),
+                Height = cardH,
                 Margin = new Padding(0, 0, 0, Theme.S(10)),
             };
             var icon = new Label
@@ -820,13 +974,14 @@ namespace CoCHD
                 ForeColor = Theme.TextSecondary,
                 BackColor = Color.Transparent,
                 Left = Theme.S(18),
-                Top = Theme.S(24),
+                Top = (cardH - Theme.S(26)) / 2,
                 Width = Theme.S(28),
                 Height = Theme.S(26),
             };
             var lblTitle = new Label
             {
                 Text = title,
+                UseMnemonic = false,
                 Font = Theme.BodyStrong,
                 ForeColor = Theme.Text,
                 BackColor = Color.Transparent,
@@ -837,20 +992,21 @@ namespace CoCHD
             var lblDesc = new Label
             {
                 Text = desc,
+                UseMnemonic = false,
                 Font = Theme.Caption,
                 ForeColor = Theme.TextSecondary,
                 BackColor = Color.Transparent,
                 Left = Theme.S(54),
                 Top = Theme.S(36),
                 Width = Theme.S(410),
-                Height = Theme.S(28),
+                Height = descH,
                 Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
             };
             var cb = new FluentCombo
             {
                 AccessibleName = title,
                 Left = card.Width - Theme.S(220),
-                Top = Theme.S(22),
+                Top = (cardH - Theme.S(32)) / 2,
                 Width = Theme.S(200),
                 Anchor = AnchorStyles.Top | AnchorStyles.Right,
             };
@@ -864,10 +1020,19 @@ namespace CoCHD
 
         CardPanel MakeInfoCard(string glyph, string title, string desc)
         {
+            Label ignored;
+            return MakeInfoCard(glyph, title, desc, out ignored);
+        }
+
+        CardPanel MakeInfoCard(string glyph, string title, string desc, out Label lblDesc)
+        {
+            int descW = Theme.S(600);
+            int descH = MeasureCardDescHeight(desc, descW);
+            int cardH = Math.Max(Theme.S(76), Theme.S(36) + descH + Theme.S(12));
             var card = new CardPanel
             {
                 Width = Theme.S(700),
-                Height = Theme.S(76),
+                Height = cardH,
                 Margin = new Padding(0, 0, 0, Theme.S(10)),
             };
             var icon = new Label
@@ -877,13 +1042,14 @@ namespace CoCHD
                 ForeColor = Theme.Accent,
                 BackColor = Color.Transparent,
                 Left = Theme.S(18),
-                Top = Theme.S(24),
+                Top = (cardH - Theme.S(26)) / 2,
                 Width = Theme.S(28),
                 Height = Theme.S(26),
             };
             var lblTitle = new Label
             {
                 Text = title,
+                UseMnemonic = false,
                 Font = Theme.BodyStrong,
                 ForeColor = Theme.Text,
                 BackColor = Color.Transparent,
@@ -891,16 +1057,17 @@ namespace CoCHD
                 Top = Theme.S(14),
                 AutoSize = true,
             };
-            var lblDesc = new Label
+            lblDesc = new Label
             {
                 Text = desc,
+                UseMnemonic = false,
                 Font = Theme.Caption,
                 ForeColor = Theme.TextSecondary,
                 BackColor = Color.Transparent,
                 Left = Theme.S(54),
                 Top = Theme.S(36),
                 Width = Theme.S(620),
-                Height = Theme.S(30),
+                Height = descH,
                 Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
             };
             card.Controls.AddRange(new Control[] { icon, lblTitle, lblDesc });
@@ -939,12 +1106,13 @@ namespace CoCHD
                            File.Exists(Path.Combine(_gameDir, @"Engine\dinput8.dll")) &&
                            File.Exists(Path.Combine(_gameDir, @"Engine\scripts\CoCHD.asi"));
             string edition = check.Steam ? "Steam edition" : "GOG / retail edition";
-            string resText = _settings.Resolution == 1280 ? "1280 x 720"
-                : _settings.Resolution == 1920 ? "1920 x 1080"
-                : _settings.Resolution == 2560 ? "2560 x 1440"
-                : _settings.Resolution == 3840 ? "3840 x 2160"
+            string resText = !string.IsNullOrEmpty(_settings.CustomResolution) ? _settings.CustomResolution
+                : _settings.Resolution == 1280 ? "720p"
+                : _settings.Resolution == 1920 ? "1080p"
+                : _settings.Resolution == 2560 ? "1440p"
+                : _settings.Resolution == 3840 ? "4K"
                 : _settings.Resolution > 0 ? (_settings.Resolution + "w")
-                : "Native resolution";
+                : "Native";
             string modeText = _settings.Mode == 0 ? "Fullscreen" : _settings.Mode == 1 ? "Borderless" : "Windowed";
 
             string title = hasExe && hasHook ? "Ready to play (" + edition + ")"
@@ -969,15 +1137,48 @@ namespace CoCHD
             return _homePanel;
         }
 
-        void ResetPageDefaults(string pageName, Action resetAction)
+        void RebuildPage(string key)
+        {
+            int idx = _pageKeys.IndexOf(key);
+            if (idx < 0 || _host == null) return;
+            Control panel = null;
+            switch (key)
+            {
+                case "display": panel = BuildDisplayPage(); break;
+                case "graphics": panel = BuildGraphicsPage(); break;
+                case "compatibility": panel = BuildCompatibilityPage(); break;
+                case "sound": panel = BuildSoundPage(); break;
+                case "mouse-keyboard": panel = BuildMouseKeyboardPage(); break;
+                case "controller": panel = BuildControllerPage(); break;
+                case "game": panel = BuildGamePage(); break;
+                case "cheats": panel = BuildCheatsPage(); break;
+                case "settings": panel = BuildSettingsPage(); break;
+            }
+            if (panel == null) return;
+            panel.Dock = DockStyle.Fill;
+            panel.Visible = (idx == page);
+            Control old = _pages[idx];
+            _host.Controls.Remove(old);
+            _pages[idx] = panel;
+            pages[idx] = panel;
+            _host.Controls.Add(panel);
+            old.Dispose();
+            ShowPage(page);
+        }
+
+        void ResetPageDefaults(string pageKey, string pageName, Action resetAction)
         {
             if (!MessageDialog.Ask(this, Text, "Reset " + pageName + " settings back to defaults?", Severity.Warning, "Reset"))
                 return;
             resetAction();
             if (!SaveSettings())
                 return;
+            if (pageKey == "accessibility")
+                LoadAccessibility();
+            else if (!string.IsNullOrEmpty(pageKey) && !IsDisposed && IsHandleCreated)
+                BeginInvoke(new Action(() => { if (!IsDisposed) RebuildPage(pageKey); }));
             RefreshHomeStatus();
-            SetStatus(pageName + " settings reset to defaults. Reopen the launcher to refresh controls.", Ink.Good);
+            SetStatus(pageName + " settings reset to defaults.", Ink.Good);
         }
 
         void OpenSavesFolder()
@@ -1028,7 +1229,7 @@ namespace CoCHD
             {
                 Text = Theme.GlyphOpen,
                 Font = Theme.Icon16,
-                ForeColor = Theme.Accent,
+                ForeColor = Theme.TextSecondary,
                 BackColor = Color.Transparent,
                 Left = Theme.S(16),
                 Top = Theme.S(22),
@@ -1039,7 +1240,8 @@ namespace CoCHD
             var cTitle = new Label
             {
                 Text = "Custom resolution (WxH)",
-                Font = Theme.Body,
+                UseMnemonic = false,
+                Font = Theme.BodyStrong,
                 ForeColor = Theme.Text,
                 BackColor = Color.Transparent,
                 Left = Theme.S(54),
@@ -1050,6 +1252,7 @@ namespace CoCHD
             cDesc = new Label
             {
                 Text = "Optional override such as 2560x1080 or 3440x1440. Leave blank to use the preset above.",
+                UseMnemonic = false,
                 Font = Theme.Caption,
                 ForeColor = Theme.TextSecondary,
                 BackColor = Color.Transparent,
@@ -1110,7 +1313,7 @@ namespace CoCHD
             s.Controls.Add(MakeComboCard(Theme.GlyphSwap, "Frame rate limit", "Caps the frame rate. 60 FPS matches the game's original scripts.", new[] { "60 FPS (recommended)", "30 FPS", "120 FPS (experimental)" }, _settings.FpsLimit == 30 ? 1 : _settings.FpsLimit == 120 ? 2 : 0, i => _settings.FpsLimit = i == 1 ? 30 : i == 2 ? 120 : 60));
             s.Controls.Add(MakeToggleCard(Theme.GlyphEye, "Film grain", "Enables the original atmospheric film grain filter.", _settings.FilmGrain, v => _settings.FilmGrain = v));
             s.Controls.Add(MakeToggleCard(Theme.GlyphDocument, "Pillarbox videos", "Keeps cutscenes in their original 4:3 aspect ratio.", _settings.PillarboxVideos, v => _settings.PillarboxVideos = v));
-            s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Reset Display defaults", "Restores Display settings on this page back to defaults.", "Reset", () => ResetPageDefaults("Display", () =>
+            s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Reset Display defaults", "Restores Display settings on this page back to defaults.", "Reset", () => ResetPageDefaults("display", "Display", () =>
             {
                 var d = new PatchSettings();
                 _settings.Resolution = d.Resolution;
@@ -1150,7 +1353,7 @@ namespace CoCHD
             {
                 Text = Theme.GlyphColor,
                 Font = Theme.Icon16,
-                ForeColor = Theme.Accent,
+                ForeColor = Theme.TextSecondary,
                 BackColor = Color.Transparent,
                 Left = Theme.S(16),
                 Top = Theme.S(22),
@@ -1161,7 +1364,8 @@ namespace CoCHD
             var shTitle = new Label
             {
                 Text = "Shader / ReShade profile",
-                Font = Theme.Body,
+                UseMnemonic = false,
+                Font = Theme.BodyStrong,
                 ForeColor = Theme.Text,
                 BackColor = Color.Transparent,
                 Left = Theme.S(54),
@@ -1172,6 +1376,7 @@ namespace CoCHD
             var shDesc = new Label
             {
                 Text = "Select an installed ReShade preset from Mods & ReShade.",
+                UseMnemonic = false,
                 Font = Theme.Caption,
                 ForeColor = Theme.TextSecondary,
                 BackColor = Color.Transparent,
@@ -1200,7 +1405,7 @@ namespace CoCHD
             s.Controls.Add(MakeSliderCard(Theme.GlyphColor, "Character specular", "Adjusts highlights on characters and clothing.", 0, 100, _settings.CharacterSpecular, v => v + "%", v => _settings.CharacterSpecular = v));
             int fovPct = Math.Max(50, Math.Min(160, (int)Math.Round(_settings.FovScale * 100.0)));
             s.Controls.Add(MakeSliderCard(Theme.GlyphOpen, "Field of view", "Scales the horizontal camera field of view.", 50, 160, fovPct, v => v + "%", v => _settings.FovScale = v / 100.0));
-            s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Reset Graphics defaults", "Restores Graphics settings on this page back to defaults.", "Reset", () => ResetPageDefaults("Graphics", () =>
+            s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Reset Graphics defaults", "Restores Graphics settings on this page back to defaults.", "Reset", () => ResetPageDefaults("graphics", "Graphics", () =>
             {
                 var d = new PatchSettings();
                 _settings.Msaa = d.Msaa;
@@ -1229,7 +1434,7 @@ namespace CoCHD
             var p = NewPageShell("Compatibility", out s);
             s.Controls.Add(MakeToggleCard("\uE950", "Large Address Aware", "Lets the 32-bit game use 4 GB of memory instead of 2 GB. Backs up CoCMainWin32.exe before patching.", _settings.LargeAddressAware, v => _settings.LargeAddressAware = v));
             s.Controls.Add(MakeToggleCard(Theme.GlyphCode, "Single CPU core affinity", "Limits the game to one CPU core to prevent timing glitches on older multi-core systems.", _settings.SingleCore, v => _settings.SingleCore = v));
-            s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Reset Compatibility defaults", "Restores Compatibility settings on this page back to defaults.", "Reset", () => ResetPageDefaults("Compatibility", () =>
+            s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Reset Compatibility defaults", "Restores Compatibility settings on this page back to defaults.", "Reset", () => ResetPageDefaults("compatibility", "Compatibility", () =>
             {
                 var d = new PatchSettings();
                 _settings.LargeAddressAware = d.LargeAddressAware;
@@ -1309,13 +1514,30 @@ namespace CoCHD
             {
                 if (!MessageDialog.Ask(this, Text, "Reset all launcher settings back to defaults?", Severity.Warning, "Reset"))
                     return;
-                _settings = new PatchSettings();
+                int savedGameLang = _settings.GameLanguage;
+                string savedLang = _settings.Language;
+                bool savedCheckUpdates = _settings.CheckUpdates;
+                _settings = new PatchSettings
+                {
+                    GameLanguage = savedGameLang,
+                    Language = savedLang,
+                    CheckUpdates = savedCheckUpdates,
+                };
+                var cheatKeys = new List<string>(_cheats.Keys);
+                foreach (var k in cheatKeys) _cheats[k] = false;
                 if (_customResBox != null) _customResBox.Text = "";
                 LoadAccessibility();
                 if (!SaveSettings())
                     return;
+                if (!IsDisposed && IsHandleCreated)
+                    BeginInvoke(new Action(() =>
+                    {
+                        if (IsDisposed) return;
+                        foreach (var key in new[] { "display", "graphics", "compatibility", "sound", "mouse-keyboard", "controller", "game", "cheats", "settings" })
+                            RebuildPage(key);
+                    }));
                 RefreshHomeStatus();
-                SetStatus("Settings reset to defaults. Restart the launcher to refresh all controls.", Ink.Good);
+                SetStatus("Settings reset to defaults.", Ink.Good);
             }));
             s.Controls.Add(MakeButtonCard(Theme.GlyphWarning, "Uninstall DCoTE Launcher", "Removes launcher hooks and restores backed-up original game files.", "Uninstall...", () =>
             {
@@ -1405,7 +1627,7 @@ namespace CoCHD
                         }
                     }
                 }));
-            s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Reset Sound defaults", "Restores Sound settings on this page back to defaults.", "Reset", () => ResetPageDefaults("Sound", () =>
+            s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Reset Sound defaults", "Restores Sound settings on this page back to defaults.", "Reset", () => ResetPageDefaults("sound", "Sound", () =>
             {
                 var d = new PatchSettings();
                 _settings.Headphones = d.Headphones;
@@ -1440,7 +1662,7 @@ namespace CoCHD
                         SetStatus("Key bindings saved to Configuration.Data.", Ink.Good);
                 }
             }));
-            s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Reset Mouse & Keyboard defaults", "Restores Mouse & Keyboard settings on this page back to defaults.", "Reset", () => ResetPageDefaults("Mouse & Keyboard", () =>
+            s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Reset Mouse & Keyboard defaults", "Restores Mouse & Keyboard settings on this page back to defaults.", "Reset", () => ResetPageDefaults("mouse-keyboard", "Mouse & Keyboard", () =>
             {
                 var d = new PatchSettings();
                 _settings.MouseMode = d.MouseMode;
@@ -1452,22 +1674,59 @@ namespace CoCHD
             return p;
         }
 
+        string PadConnectedStatusText()
+        {
+            if (_padWasConnected && !string.IsNullOrEmpty(_padLastName))
+                return "Connected: " + _padLastName + " (" + (_padIsPlayStation ? "PlayStation" : "Xbox / XInput") + ")";
+            return "No controller connected. Connect an Xbox or PlayStation controller via USB or Bluetooth.";
+        }
+
         Panel BuildControllerPage()
         {
             FlowLayoutPanel s;
             var p = NewPageShell("Controller", out s);
-            s.Controls.Add(MakeToggleCard(Theme.GlyphGamepad, "Controller support", "Enables XInput and PlayStation controllers (USB and Bluetooth).", _settings.PadEnabled, v => _settings.PadEnabled = v));
+            s.Controls.Add(MakeInfoCard(Theme.GlyphGamepad, "Controller status", PadConnectedStatusText(), out _lblPadStatusDesc));
+
+            CardPanel cardLookSpeed = null;
+            CardPanel cardDeadzone = null;
+            CardPanel cardCurve = null;
+            CardPanel cardInvertY = null;
+            CardPanel cardRumble = null;
+            CardPanel cardRumbleStrength = null;
+            CardPanel cardAnalogLean = null;
+            Action syncPadEnabled = () =>
+            {
+                bool on = _settings.PadEnabled;
+                if (cardLookSpeed != null) cardLookSpeed.Enabled = on;
+                if (cardDeadzone != null) cardDeadzone.Enabled = on;
+                if (cardCurve != null) cardCurve.Enabled = on;
+                if (cardInvertY != null) cardInvertY.Enabled = on;
+                if (cardRumble != null) cardRumble.Enabled = on;
+                if (cardRumbleStrength != null) cardRumbleStrength.Enabled = on && _settings.PadRumble;
+                if (cardAnalogLean != null) cardAnalogLean.Enabled = on;
+            };
+
+            s.Controls.Add(MakeToggleCard(Theme.GlyphGamepad, "Controller support", "Enables XInput and PlayStation controllers (USB and Bluetooth).", _settings.PadEnabled, v => { _settings.PadEnabled = v; syncPadEnabled(); }));
             int lookPct = Math.Max(60, Math.Min(400, (int)Math.Round(_settings.PadLookSpeed * 100.0)));
-            s.Controls.Add(MakeSliderCard(Theme.GlyphSwap, "Look speed", "Scales right-stick camera turning speed.", 60, 400, lookPct, v => (v / 100.0).ToString("0.00") + "x", v => _settings.PadLookSpeed = v / 100.0));
+            cardLookSpeed = MakeSliderCard(Theme.GlyphSwap, "Look speed", "Scales right-stick camera turning speed.", 60, 400, lookPct, v => (v / 100.0).ToString("0.00") + "x", v => _settings.PadLookSpeed = v / 100.0);
+            s.Controls.Add(cardLookSpeed);
             int dzPct = Math.Max(5, Math.Min(60, (int)Math.Round(_settings.PadDeadzone * 100.0)));
-            s.Controls.Add(MakeSliderCard(Theme.GlyphFilter, "Stick deadzone", "Ignores small stick drift near center.", 5, 60, dzPct, v => v + "%", v => _settings.PadDeadzone = v / 100.0));
+            cardDeadzone = MakeSliderCard(Theme.GlyphFilter, "Stick deadzone", "Ignores small stick drift near center.", 5, 60, dzPct, v => v + "%", v => _settings.PadDeadzone = v / 100.0);
+            s.Controls.Add(cardDeadzone);
             int curveVal = Math.Max(100, Math.Min(300, (int)Math.Round(_settings.PadCurve * 100.0)));
-            s.Controls.Add(MakeSliderCard(Theme.GlyphColor, "Response curve", "Higher values give finer precision near center.", 100, 300, curveVal, v => (v / 100.0).ToString("0.00"), v => _settings.PadCurve = v / 100.0));
-            s.Controls.Add(MakeToggleCard(Theme.GlyphSwap, "Invert Y axis", "Inverts vertical right-stick look on controllers only.", _settings.PadInvertY, v => _settings.PadInvertY = v));
-            s.Controls.Add(MakeToggleCard(Theme.GlyphShake, "Rumble", "Enables vibration feedback on supported controllers.", _settings.PadRumble, v => _settings.PadRumble = v));
+            cardCurve = MakeSliderCard(Theme.GlyphColor, "Response curve", "Higher values give finer precision near center.", 100, 300, curveVal, v => (v / 100.0).ToString("0.00"), v => _settings.PadCurve = v / 100.0);
+            s.Controls.Add(cardCurve);
+            cardInvertY = MakeToggleCard(Theme.GlyphSwap, "Invert Y axis", "Inverts vertical right-stick look on controllers only.", _settings.PadInvertY, v => _settings.PadInvertY = v);
+            s.Controls.Add(cardInvertY);
+            cardRumble = MakeToggleCard(Theme.GlyphShake, "Rumble", "Enables vibration feedback on supported controllers.", _settings.PadRumble, v => { _settings.PadRumble = v; syncPadEnabled(); });
+            s.Controls.Add(cardRumble);
             int rumblePct = Math.Max(0, Math.Min(200, (int)Math.Round(_settings.PadRumbleStrength * 100.0)));
-            s.Controls.Add(MakeSliderCard(Theme.GlyphShake, "Rumble strength", "Scales controller vibration intensity.", 0, 200, rumblePct, v => v + "%", v => _settings.PadRumbleStrength = v / 100.0));
-            s.Controls.Add(MakeToggleCard(Theme.GlyphOpen, "Analog lean", "Press left stick click (L3) and tilt left or right for smooth corner leaning.", _settings.PadAnalogLean, v => _settings.PadAnalogLean = v));
+            cardRumbleStrength = MakeSliderCard(Theme.GlyphShake, "Rumble strength", "Scales controller vibration intensity.", 0, 200, rumblePct, v => v + "%", v => _settings.PadRumbleStrength = v / 100.0);
+            s.Controls.Add(cardRumbleStrength);
+            cardAnalogLean = MakeToggleCard(Theme.GlyphOpen, "Analog lean", "Press left stick click (L3) and tilt left or right for smooth corner leaning.", _settings.PadAnalogLean, v => _settings.PadAnalogLean = v);
+            s.Controls.Add(cardAnalogLean);
+            syncPadEnabled();
+
             s.Controls.Add(MakeToggleCard(Theme.GlyphDocument, "Controller debug log", "Writes Engine\\scripts\\controller-debug.log with detected controllers, HID reports, and in-game input actions.", _settings.ControllerLog, v => _settings.ControllerLog = v));
             s.Controls.Add(MakeButtonCard(Theme.GlyphFolder, "Open controller log folder", "Opens Engine\\scripts where controller-debug.log is written.", "Open folder", () =>
             {
@@ -1482,7 +1741,7 @@ namespace CoCHD
             _controllerDiagram = new ControllerDiagramCard(_padIsPlayStation);
             s.Controls.Add(_controllerDiagram);
 
-            s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Reset Controller defaults", "Restores Controller settings on this page back to defaults.", "Reset", () => ResetPageDefaults("Controller", () =>
+            s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Reset Controller defaults", "Restores Controller settings on this page back to defaults.", "Reset", () => ResetPageDefaults("controller", "Controller", () =>
             {
                 var d = new PatchSettings();
                 _settings.PadEnabled = d.PadEnabled;
@@ -1508,6 +1767,7 @@ namespace CoCHD
             var lblStartup = new Label
             {
                 Text = T.Get("ga_startup_group"),
+                UseMnemonic = false,
                 Font = Theme.Subtitle,
                 ForeColor = Theme.Text,
                 BackColor = Color.Transparent,
@@ -1557,6 +1817,7 @@ namespace CoCHD
             var introTitle = new Label
             {
                 Text = T.Get("ga_intro"),
+                UseMnemonic = false,
                 Font = Theme.BodyStrong,
                 ForeColor = Theme.Text,
                 BackColor = Color.Transparent,
@@ -1567,6 +1828,7 @@ namespace CoCHD
             var introDesc = new Label
             {
                 Text = introDescText(),
+                UseMnemonic = false,
                 Font = Theme.Caption,
                 ForeColor = Theme.TextSecondary,
                 BackColor = Color.Transparent,
@@ -1661,14 +1923,16 @@ namespace CoCHD
                 MarkDirty();
             };
 
+            s.Controls.Add(MakeComboCard(Theme.GlyphCaptions, "Game language", "Language used for in-game text and subtitles (stored in the game registry).", new[] { "English", "Deutsch", "Fran\u00E7ais" }, Math.Max(0, Math.Min(2, _settings.GameLanguage)), i => _settings.GameLanguage = i));
             s.Controls.Add(MakeToggleCard(Theme.GlyphGame, "Skip legal intro screens", "Allows pressing a key to skip startup logo screens.", _settings.AllowLegalSkip, v => _settings.AllowLegalSkip = v));
             s.Controls.Add(MakeToggleCard(Theme.GlyphDocument, "24-hour save timestamps", "Shows save times in 24-hour format.", _settings.SaveTime24h, v => _settings.SaveTime24h = v));
-            s.Controls.Add(MakeComboCard(Theme.GlyphRefresh, "Enemy body fade delay", "Controls how long defeated enemies remain visible.", new[] { "Original", "1 minute", "5 minutes", "15 minutes", "Forever" }, _settings.BodyFadeSeconds == 60 ? 1 : _settings.BodyFadeSeconds == 300 ? 2 : _settings.BodyFadeSeconds == 900 ? 3 : _settings.BodyFadeSeconds == -1 ? 4 : 0, i => _settings.BodyFadeSeconds = i == 1 ? 60 : i == 2 ? 300 : i == 3 ? 900 : i == 4 ? -1 : 0));
-            s.Controls.Add(MakeComboCard(Theme.GlyphOpen, "Minimum loading screen time", "Keeps loading hints visible longer on fast SSDs.", new[] { "Off", "3 seconds", "5 seconds", "8 seconds", "10 seconds" }, _settings.LoadingScreenTime == 3 ? 1 : _settings.LoadingScreenTime == 5 ? 2 : _settings.LoadingScreenTime == 8 ? 3 : _settings.LoadingScreenTime == 10 ? 4 : 0, i => _settings.LoadingScreenTime = i == 1 ? 3 : i == 2 ? 5 : i == 3 ? 8 : i == 4 ? 10 : 0));
+            s.Controls.Add(MakeComboCard(Theme.GlyphRefresh, "Enemy body fade delay", "Controls how long defeated enemies remain visible.", new[] { "Original", "1 minute", "5 minutes", "15 minutes", "Never fade" }, _settings.BodyFadeSeconds == 60 ? 1 : _settings.BodyFadeSeconds == 300 ? 2 : _settings.BodyFadeSeconds == 900 ? 3 : _settings.BodyFadeSeconds == 0 ? 4 : 0, i => _settings.BodyFadeSeconds = i == 1 ? 60 : i == 2 ? 300 : i == 3 ? 900 : i == 4 ? 0 : -1));
+            s.Controls.Add(MakeComboCard(Theme.GlyphOpen, "Minimum loading screen time", "Keeps loading hints visible longer on fast SSDs.", new[] { "Original", "5 seconds", "10 seconds", "20 seconds", "Until button pressed" }, _settings.LoadingScreenTime == 5 ? 1 : _settings.LoadingScreenTime == 10 ? 2 : _settings.LoadingScreenTime == 20 ? 3 : _settings.LoadingScreenTime == -1 ? 4 : 0, i => _settings.LoadingScreenTime = i == 1 ? 5 : i == 2 ? 10 : i == 3 ? 20 : i == 4 ? -1 : 0));
             s.Controls.Add(MakeButtonCard(Theme.GlyphFolder, "Open saves folder", "Opens Documents\\Bethesda\\Call of Cthulhu\\Save.", "Open folder", OpenSavesFolder));
-            s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Reset Game defaults", "Restores Game settings on this page back to defaults.", "Reset", () => ResetPageDefaults("Game", () =>
+            s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Reset Game defaults", "Restores Game settings on this page back to defaults.", "Reset", () => ResetPageDefaults("game", "Game", () =>
             {
                 var d = new PatchSettings();
+                _settings.GameLanguage = d.GameLanguage;
                 _settings.SkipVideos = d.SkipVideos;
                 _settings.AllowLegalSkip = d.AllowLegalSkip;
                 _settings.SaveTime24h = d.SaveTime24h;
@@ -1706,7 +1970,7 @@ namespace CoCHD
                 _cheats[key] = cur;
                 s.Controls.Add(MakeToggleCard(Theme.GlyphCode, it[1], it[2], cur, v => _cheats[key] = v));
             }
-            s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Reset Cheats defaults", "Turns off all cheats on this page.", "Reset", () => ResetPageDefaults("Cheats", () =>
+            s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Reset Cheats defaults", "Turns off all cheats on this page.", "Reset", () => ResetPageDefaults("cheats", "Cheats", () =>
             {
                 var keys = new List<string>(_cheats.Keys);
                 foreach (var k in keys) _cheats[k] = false;
@@ -1796,7 +2060,7 @@ namespace CoCHD
                 : "Game folder or hook files are incomplete. Re-run Setup to repair.";
 
             s.Controls.Add(MakeInfoCard(Theme.GlyphInfo, "Dark Corners of the Earth Launcher " + Version.Text, "Clean-room MIT launcher and runtime patcher by Corey Willis. No copyrighted game files are included; supply your own legal copy of the game."));
-            s.Controls.Add(MakeInfoCard(hasExe && hasHook ? Theme.GlyphCheck : Theme.GlyphWarning, "Installation & compatibility", compatDesc + (string.IsNullOrEmpty(_gameDir) ? "" : "\n" + _gameDir)));
+            s.Controls.Add(MakeInfoCard(hasExe && hasHook ? Theme.GlyphCheck : Theme.GlyphWarning, "Installation & compatibility", compatDesc + (string.IsNullOrEmpty(_gameDir) ? "" : "\n" + DisplayGameDir)));
             s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Check for updates", "Check GitHub Releases now and install newer versions automatically.", "Check now", () => UpdateCheck.Now(this, _gameDir)));
             s.Controls.Add(MakeButtonCard(Theme.GlyphDocument, "README & documentation", "View setup instructions, controller reference, and troubleshooting on GitHub.", "Open README", () =>
             {
@@ -1855,6 +2119,7 @@ namespace CoCHD
             }
             try
             {
+                SetGameButtonsEnabled(false);
                 if (_homePanel != null)
                     _homePanel.SetGameState("Launching...", "Starting Dark Corners of the Earth...", true);
                 NativeMethods.AllowSetForegroundWindow(-1);
@@ -1884,12 +2149,14 @@ namespace CoCHD
                     log.Append(" proc=null");
                     WriteStartLog(log);
                     SetStatus("Ready", Ink.Secondary);
+                    SetGameButtonsEnabled(true);
                     if (_homePanel != null) _homePanel.ClearGameState();
                 }
             }
             catch (Exception ex)
             {
                 SetStatus("Launch failed", Ink.Bad);
+                SetGameButtonsEnabled(true);
                 if (_homePanel != null) _homePanel.ClearGameState();
                 MessageDialog.Show(this, Text, ex.Message, Severity.Error);
             }
@@ -1901,6 +2168,7 @@ namespace CoCHD
                 return;
             playing = null;
             SetStatus("Ready", Ink.Secondary);
+            SetGameButtonsEnabled(true);
             if (_homePanel != null)
                 _homePanel.ClearGameState();
             RefreshHomeStatus();
@@ -2098,7 +2366,7 @@ namespace CoCHD
                 if (_pageKeys[i] == "controller" && _pages[i].Controls.Count > 0 && _pages[i].Controls[0] is Panel)
                 {
                     var scroll = (Panel)_pages[i].Controls[0];
-                    scroll.AutoScrollPosition = new Point(0, Theme.S(820));
+                    scroll.AutoScrollPosition = new Point(0, Theme.S(890));
                     Application.DoEvents();
                     using (var bmp = new Bitmap(Width, Height))
                     {

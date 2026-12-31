@@ -363,10 +363,10 @@ static HANDLE sony_open_first(char *out_path, size_t out_path_sz, int *out_duals
         if (!sony_is_device_path(detail->DevicePath))
             continue;
         HANDLE h = CreateFileA(detail->DevicePath, GENERIC_READ | GENERIC_WRITE,
-                               FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+                               FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, NULL);
         if (h == INVALID_HANDLE_VALUE)
             h = CreateFileA(detail->DevicePath, GENERIC_READ,
-                            FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+                            FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, NULL);
         if (h == INVALID_HANDLE_VALUE)
             continue;
         int is_gamepad = 0;
@@ -418,9 +418,20 @@ static HANDLE sony_open_first(char *out_path, size_t out_path_sz, int *out_duals
     return result;
 }
 
+static void sony_reset_latest(void)
+{
+    memset(&sony_pad_latest, 0, sizeof(sony_pad_latest));
+    sony_pad_latest.dpad = 8; /* Neutral (0..7 are compass directions; 0 is UP!) */
+    sony_touch_prev_active = 0;
+    sony_touch_dx = 0;
+    sony_touch_dy = 0;
+    sony_touch_click = 0;
+}
+
 static DWORD WINAPI sony_pad_reader(LPVOID param)
 {
     (void)param;
+    HANDLE ev = CreateEventA(NULL, TRUE, FALSE, NULL);
     while (!InterlockedCompareExchange(&sony_pad_stop, 0, 0)) {
         char path[MAX_PATH] = "";
         int is_ds = 0;
@@ -434,23 +445,57 @@ static DWORD WINAPI sony_pad_reader(LPVOID param)
         const char *name = sony_controller_name(path);
         int is_bt = sony_is_bluetooth_path(path);
         EnterCriticalSection(&sony_pad_lock);
+        sony_reset_latest();
         snprintf(sony_pad_name, sizeof(sony_pad_name), "%s", name);
         LeaveCriticalSection(&sony_pad_lock);
-        InterlockedExchange(&sony_pad_connected, 1);
-        if (pad_index < 0)
-            pad_index = 0;
-        /* DualShock 4 v2 over Windows 11 Bluetooth exposes InputReportByteLength = 547 bytes.
-         * Passing a smaller buffer to ReadFile fails immediately with ERROR_INVALID_USER_BUFFER. */
+        /* Do NOT mark connected until at least one valid HID report is parsed, so a
+         * paired-but-powered-off Bluetooth controller never injects phantom input. */
         BYTE report[1024];
         DWORD read_len = (input_len > 0 && input_len <= sizeof(report)) ? input_len : sizeof(report);
-        logm("sony_pad: connected %s (bt=%d, in_len=%lu, read_len=%lu, %s)",
+        logm("sony_pad: opened %s (bt=%d, in_len=%lu, read_len=%lu, %s)",
              name, is_bt, (unsigned long)input_len, (unsigned long)read_len, path);
+        pad_log("sony_pad: opened %s (bt=%d, in_len=%lu, read_len=%lu, path=%s)",
+                name, is_bt, (unsigned long)input_len, (unsigned long)read_len, path);
 
         int logged_first = 0;
+        int announced_connected = 0;
+        uint32_t prev_btn = 0;
+        uint8_t prev_dpad = 8;
+        int prev_lt = 0, prev_rt = 0;
+        DWORD last_valid_ms = GetTickCount();
         while (!InterlockedCompareExchange(&sony_pad_stop, 0, 0)) {
             DWORD read = 0;
-            if (!ReadFile(h, report, read_len, &read, NULL) || read == 0) {
-                logm("sony_pad: ReadFile ended (err=%lu, read=%lu)", (unsigned long)GetLastError(), (unsigned long)read);
+            OVERLAPPED ov;
+            memset(&ov, 0, sizeof(ov));
+            ov.hEvent = ev;
+            if (ev)
+                ResetEvent(ev);
+            BOOL ok_io = ReadFile(h, report, read_len, &read, ev ? &ov : NULL);
+            if (!ok_io) {
+                DWORD err = GetLastError();
+                if (err == ERROR_IO_PENDING && ev) {
+                    DWORD w = WaitForSingleObject(ev, 2000);
+                    if (w == WAIT_TIMEOUT) {
+                        CancelIo(h);
+                        GetOverlappedResult(h, &ov, &read, TRUE);
+                        if (GetTickCount() - last_valid_ms >= 3000) {
+                            pad_log("sony_pad: read timeout (>3000ms without reports), closing %s", name);
+                            break;
+                        }
+                        continue;
+                    }
+                    if (!GetOverlappedResult(h, &ov, &read, FALSE) || read == 0) {
+                        DWORD err2 = GetLastError();
+                        logm("sony_pad: ReadFile ended (err=%lu, read=%lu)", (unsigned long)err2, (unsigned long)read);
+                        pad_log("sony_pad: ReadFile ended (err=%lu, read=%lu)", (unsigned long)err2, (unsigned long)read);
+                        break;
+                    }
+                } else {
+                    logm("sony_pad: ReadFile ended (err=%lu, read=%lu)", (unsigned long)err, (unsigned long)read);
+                    pad_log("sony_pad: ReadFile ended (err=%lu, read=%lu)", (unsigned long)err, (unsigned long)read);
+                    break;
+                }
+            } else if (read == 0) {
                 break;
             }
             SonyPadState st;
@@ -460,33 +505,59 @@ static DWORD WINAPI sony_pad_reader(LPVOID param)
                 logged_first = 1;
                 logm("sony_pad: first report id=0x%02X len=%lu parsed=%d",
                      (unsigned)report[0], (unsigned long)read, ok);
+                pad_log("sony_pad: first report id=0x%02X len=%lu parsed=%d (lx=%d ly=%d rx=%d ry=%d dpad=%u btn=0x%04X lt=%d rt=%d)",
+                        (unsigned)report[0], (unsigned long)read, ok,
+                        st.lx, st.ly, st.rx, st.ry, (unsigned)st.dpad, (unsigned)st.buttons, st.lt, st.rt);
             }
             if (ok) {
+                last_valid_ms = GetTickCount();
                 EnterCriticalSection(&sony_pad_lock);
                 sony_pad_latest = st;
                 sony_touch_update(&st);
                 LeaveCriticalSection(&sony_pad_lock);
                 InterlockedIncrement(&sony_pad_packet);
+                if (!announced_connected) {
+                    announced_connected = 1;
+                    InterlockedExchange(&sony_pad_connected, 1);
+                    if (pad_index < 0)
+                        pad_index = 0;
+                    logm("sony_pad: active %s", name);
+                    pad_log("sony_pad: active %s (now reporting to game)", name);
+                }
+                if (st.buttons != prev_btn || st.dpad != prev_dpad ||
+                    abs(st.lt - prev_lt) >= 24 || abs(st.rt - prev_rt) >= 24) {
+                    prev_btn = st.buttons;
+                    prev_dpad = st.dpad;
+                    prev_lt = st.lt;
+                    prev_rt = st.rt;
+                    pad_log("sony_pad: state id=0x%02X btn=0x%04X dpad=%u L=(%d,%d) R=(%d,%d) trig=(%d,%d) touch=%d",
+                            (unsigned)report[0], (unsigned)st.buttons, (unsigned)st.dpad,
+                            st.lx, st.ly, st.rx, st.ry, st.lt, st.rt, st.touch_active);
+                }
             }
         }
         CloseHandle(h);
         EnterCriticalSection(&sony_pad_lock);
-        sony_touch_prev_active = 0;
-        sony_touch_dx = 0;
-        sony_touch_dy = 0;
-        sony_touch_click = 0;
+        sony_reset_latest();
         LeaveCriticalSection(&sony_pad_lock);
         InterlockedExchange(&sony_pad_connected, 0);
-        logm("sony_pad: disconnected %s", name);
+        if (announced_connected) {
+            logm("sony_pad: disconnected %s", name);
+            pad_log("sony_pad: disconnected %s", name);
+        }
         Sleep(500);
     }
+    if (ev)
+        CloseHandle(ev);
     return 0;
 }
 
 static void sony_pad_init(void)
 {
-    if (InterlockedCompareExchange(&sony_pad_lock_init, 1, 0) == 0)
+    if (InterlockedCompareExchange(&sony_pad_lock_init, 1, 0) == 0) {
         InitializeCriticalSection(&sony_pad_lock);
+        sony_reset_latest();
+    }
     if (!sony_pad_thread) {
         InterlockedExchange(&sony_pad_stop, 0);
         sony_pad_thread = CreateThread(NULL, 0, sony_pad_reader, NULL, 0, NULL);

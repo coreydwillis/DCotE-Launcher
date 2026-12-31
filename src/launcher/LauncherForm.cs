@@ -1093,6 +1093,15 @@ namespace CoCHD
             int rumblePct = Math.Max(0, Math.Min(200, (int)Math.Round(_settings.PadRumbleStrength * 100.0)));
             s.Controls.Add(MakeSliderCard(Theme.GlyphShake, "Rumble strength", "Scales controller vibration intensity.", 0, 200, rumblePct, v => v + "%", v => _settings.PadRumbleStrength = v / 100.0));
             s.Controls.Add(MakeToggleCard(Theme.GlyphOpen, "Analog lean", "Hold left stick click (L3) and tilt left or right for smooth corner leaning.", _settings.PadAnalogLean, v => _settings.PadAnalogLean = v));
+            s.Controls.Add(MakeToggleCard(Theme.GlyphDocument, "Controller debug log", "Writes Engine\\scripts\\controller-debug.log with detected controllers, HID reports, and in-game input actions.", _settings.ControllerLog, v => _settings.ControllerLog = v));
+            s.Controls.Add(MakeActionCard(Theme.GlyphFolder, "Open controller log folder", "Opens Engine\\scripts where controller-debug.log is written.", "Open folder", () =>
+            {
+                if (string.IsNullOrEmpty(_gameDir)) return;
+                string scriptsDir = Path.Combine(_gameDir, @"Engine\scripts");
+                if (!Directory.Exists(scriptsDir)) scriptsDir = Path.Combine(_gameDir, "Engine");
+                if (!Directory.Exists(scriptsDir)) scriptsDir = _gameDir;
+                WindowsFiles.Explorer(scriptsDir);
+            }));
             return p;
         }
 

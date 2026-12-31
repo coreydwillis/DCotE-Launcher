@@ -354,7 +354,7 @@ def query_public_rooms(server: str = PSYNET_SERVER, seconds: float = 2.0):
         to = (socket.gethostbyname(parsed[0]), parsed[1])
     except (OSError, UnicodeError):
         return [], f"The PsyNet server {parsed[0]} can't be found."
-    rooms, answered, unsupported, count = {}, False, False, -1
+    rooms, answered, terminal, count = {}, False, None, -1
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         # Datagrams can be lost: when LIST_END counts more rooms than arrived, ask once more and keep both answers
         for attempt in range(2):
@@ -388,14 +388,24 @@ def query_public_rooms(server: str = PSYNET_SERVER, seconds: float = 2.0):
                 elif parts[:2] == ["PSYRELAY1", "LIST_END"]:
                     answered = True
                     count = int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else len(rooms)
-                elif parts[:2] == ["PSYRELAY1", "UNSUPPORTED_GAME"]:
-                    unsupported = True
+                elif len(parts) >= 2 and parts[0] == "PSYRELAY1" and parts[1] in (
+                    "UNSUPPORTED_GAME", "UPDATE_REQUIRED", "ROOM_CLOSED", "INVALID_ROOM", "BLOCKED_NAME"
+                ):
+                    answered = True
+                    terminal = parts[1]
                     break
-            if unsupported or count < 0 or len(rooms) >= count:
+            if terminal is not None or count < 0 or len(rooms) >= count:
                 break
-    if unsupported:
+    if terminal == "UNSUPPORTED_GAME":
         return [], (f"The PsyNet server {server} doesn't take DCotE games. Its operator can add \"{PSYNET_GAME}\" "
                     f"to the server's games.")
+    if terminal == "UPDATE_REQUIRED":
+        return [], (f"This launcher version is too old for the PsyNet server {server}. Update DCoTE Launcher "
+                    f"to view public games.")
+    if terminal == "ROOM_CLOSED":
+        return [], f"The requested room on {server} is closed."
+    if terminal in ("INVALID_ROOM", "BLOCKED_NAME"):
+        return [], f"The PsyNet server {server} rejected the request ({terminal})."
     if answered:
         return list(rooms.values()), None
     return [], (f"No answer from the PsyNet server {server}. It may be an older PsyNet server (before psynet-server "

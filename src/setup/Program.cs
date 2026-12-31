@@ -17,18 +17,32 @@ namespace CoCHD
         static void Main(string[] args)
         {
             string dir = null, snapshot = null, theme = null;
-            bool uninstall = false, fromTemp = false, silent = false;
+            bool uninstall = false, fromTemp = false, silent = false, openAfter = false, keepShortcuts = false;
+            int waitPid = 0;
 
             foreach (var a in args)
             {
                 if (a.Equals("/uninstall", StringComparison.OrdinalIgnoreCase)) uninstall = true;
                 else if (a.Equals("/fromtemp", StringComparison.OrdinalIgnoreCase)) fromTemp = true;
                 else if (a.Equals("/install", StringComparison.OrdinalIgnoreCase)) silent = true;
+                else if (a.Equals("/open", StringComparison.OrdinalIgnoreCase)) openAfter = true;
+                else if (a.Equals("/keepshortcuts", StringComparison.OrdinalIgnoreCase)) keepShortcuts = true;
+                else if (a.StartsWith("/waitpid=", StringComparison.OrdinalIgnoreCase)) int.TryParse(a.Substring(9), out waitPid);
                 else if (a.StartsWith("/dir=", StringComparison.OrdinalIgnoreCase)) dir = a.Substring(5).Trim('"');
                 else if (a.StartsWith("/demo=", StringComparison.OrdinalIgnoreCase)) { Game.DemoDir = a.Substring(6).Trim('"'); dir = Game.DemoDir; }
                 else if (a.StartsWith("/snapshot=", StringComparison.OrdinalIgnoreCase)) snapshot = a.Substring(10).Trim('"');
                 else if (a.StartsWith("/theme=", StringComparison.OrdinalIgnoreCase)) theme = a.Substring(7).Trim('"');
                 else if (a.StartsWith("/lang=", StringComparison.OrdinalIgnoreCase)) T.Lang = a.Substring(6).Trim('"');
+            }
+
+            if (waitPid > 0)
+            {
+                try
+                {
+                    using (var proc = Process.GetProcessById(waitPid))
+                        proc.WaitForExit(30000);
+                }
+                catch (Exception) { }
             }
 
             if (uninstall && !fromTemp && !silent && string.IsNullOrEmpty(snapshot))
@@ -46,7 +60,26 @@ namespace CoCHD
 
             if (silent && !uninstall)
             {
-                if (!string.IsNullOrEmpty(dir)) Installer.Install(dir);
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    Installer.Install(dir, null, !keepShortcuts, !keepShortcuts);
+                    if (openAfter)
+                    {
+                        string launcherExe = Path.Combine(dir, "Engine", "DCotELauncher.exe");
+                        if (File.Exists(launcherExe))
+                        {
+                            try
+                            {
+                                Process.Start(new ProcessStartInfo(launcherExe)
+                                {
+                                    WorkingDirectory = Path.GetDirectoryName(launcherExe),
+                                    UseShellExecute = false,
+                                });
+                            }
+                            catch (Exception) { }
+                        }
+                    }
+                }
                 return;
             }
 

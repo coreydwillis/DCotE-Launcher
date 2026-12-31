@@ -237,6 +237,21 @@ namespace CoCHD
             return Color.FromArgb(255, r, g, bl);
         }
 
+        public static Color SurfaceBehind(Control c)
+        {
+            Control p = c != null ? c.Parent : null;
+            while (p != null)
+            {
+                var card = p as CardPanel;
+                if (card != null)
+                    return card.FillColor.IsEmpty ? Theme.CardLit : card.FillColor;
+                if (p.BackColor != Color.Transparent && !p.BackColor.IsEmpty)
+                    return p.BackColor;
+                p = p.Parent;
+            }
+            return Theme.Window;
+        }
+
         public static GraphicsPath Round(RectangleF r, float radius)
         {
             var path = new GraphicsPath();
@@ -408,7 +423,7 @@ namespace CoCHD
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-            g.Clear(Parent != null ? Parent.BackColor : Theme.Window);
+            g.Clear(Theme.SurfaceBehind(this));
 
             var r = new RectangleF(0.5f, 0.5f, Math.Max(1, Width - 1.5f), Math.Max(1, Height - 1.5f));
             using (var path = Theme.Round(r, Theme.S(10)))
@@ -443,7 +458,7 @@ namespace CoCHD
         {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.Clear(Parent != null ? Parent.BackColor : Theme.Window);
+            g.Clear(Theme.SurfaceBehind(this));
             var fill = FillColor.IsEmpty ? Theme.CardLit : FillColor;
             var border = BorderColor.IsEmpty ? Theme.ControlStroke : BorderColor;
             var r = new RectangleF(0.5f, 0.5f, Math.Max(1, Width - 1.5f), Math.Max(1, Height - 1.5f));
@@ -518,7 +533,7 @@ namespace CoCHD
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-            g.Clear(Parent != null ? (Parent is CardPanel && !((CardPanel)Parent).FillColor.IsEmpty ? ((CardPanel)Parent).FillColor : Theme.CardLit) : Theme.Window);
+            g.Clear(Theme.SurfaceBehind(this));
 
             int box = Theme.S(18);
             int by = (Height - box) / 2;
@@ -568,7 +583,7 @@ namespace CoCHD
         {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.Clear(Parent != null ? Parent.BackColor : Theme.Window);
+            g.Clear(Theme.SurfaceBehind(this));
             var track = new RectangleF(0, 0, Math.Max(1, Width - 1), Math.Max(1, Height - 1));
             Theme.Surface(g, track, track.Height / 2f, Theme.SwitchOff, null);
             if (_value > 0 && Maximum > 0)
@@ -614,8 +629,8 @@ namespace CoCHD
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-            g.Clear(Parent != null ? Parent.BackColor : Theme.Window);
-            if (Backdrop != null) Backdrop(g);
+            if (Backdrop == null || !Backdrop(g))
+                g.Clear(Theme.SurfaceBehind(this));
             Color fill = !Enabled ? Theme.SwitchOff
                 : Primary ? (_hover ? Theme.AccentHover : Theme.Accent)
                 : (_hover ? Theme.Blend(Theme.Control, Color.White, 0.08) : Theme.Control);
@@ -820,7 +835,7 @@ namespace CoCHD
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-            g.Clear(Parent != null ? Parent.BackColor : Theme.CardLit);
+            g.Clear(Theme.SurfaceBehind(this));
             var r = new RectangleF(0.5f, 0.5f, Math.Max(1, Width - 1), Math.Max(1, Height - 1));
             Color fill = !Enabled ? Theme.Blend(Theme.CardLit, Theme.Control, 0.5) : Theme.Control;
             Color stroke = Focused ? Theme.Accent : Theme.ControlStroke;
@@ -871,8 +886,8 @@ namespace CoCHD
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-            g.Clear(Parent != null ? Parent.BackColor : Theme.Window);
             if (Backdrop != null) Backdrop(g);
+            else g.Clear(Theme.SurfaceBehind(this));
 
             float swW = Theme.S(42);
             float swH = Theme.S(22);
@@ -1084,8 +1099,9 @@ namespace CoCHD
         {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.Clear(Parent != null ? Parent.BackColor : Theme.Window);
-            if (Backdrop != null) Backdrop(g);
+            Color bg = Theme.SurfaceBehind(this);
+            if (Backdrop == null || !Backdrop(g))
+                g.Clear(bg);
 
             int pad = Theme.S(10);
             float trackH = Theme.S(4);
@@ -1101,7 +1117,7 @@ namespace CoCHD
             float kr = Theme.S(8);
             using (var b = new SolidBrush(Theme.Accent))
                 g.FillEllipse(b, kx - kr, cy - kr, kr * 2f, kr * 2f);
-            using (var pen = new Pen(Theme.CardLit, Theme.S(2f)))
+            using (var pen = new Pen(bg, Theme.S(2f)))
                 g.DrawEllipse(pen, kx - kr, cy - kr, kr * 2f, kr * 2f);
 
             if (Focused) Theme.FocusRing(g, ClientRectangle);

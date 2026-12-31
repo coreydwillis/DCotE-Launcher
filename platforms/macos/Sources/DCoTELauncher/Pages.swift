@@ -291,7 +291,13 @@ private struct ControllerRows: View {
                 SliderRow(.controllerLook, "pad_look", step: 5) { "\($0)°/s" }
                 Switch(.controllerInvert, "pad_invert")
                 Switch(.controllerRumble, "pad_rumble", "mac_rumble_desc")
-                if !model.simple { Switch(.controllerLean, "pad_lean", "pad_lean_desc") }
+                if !model.simple {
+                    SliderRow(.controllerRumbleStrength, "pad_rumble_strength", step: 5) { "\($0)%" }
+                        .disabled(model.settings[.controllerRumble] == 0)
+                    SliderRow(.controllerDeadzone, "pad_deadzone", step: 1) { "\($0)%" }
+                    SliderRow(.controllerCurve, "pad_curve", step: 5) { String(format: "%.2f", Double($0) / 100.0) }
+                    Switch(.controllerLean, "pad_lean", "pad_lean_desc")
+                }
             }
             .disabled(model.settings[.controller] == 0)
         }

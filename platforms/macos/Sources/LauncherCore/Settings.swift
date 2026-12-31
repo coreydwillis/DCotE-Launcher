@@ -35,8 +35,11 @@ public enum Setting: String, CaseIterable, Sendable {
     case cursorSize = "cursor_size"
     case controller
     case controllerLook = "controller_look_speed"
+    case controllerDeadzone = "controller_deadzone_percent"
+    case controllerCurve = "controller_curve_percent"
     case controllerInvert = "controller_invert"
     case controllerRumble = "controller_rumble"
+    case controllerRumbleStrength = "controller_rumble_strength_percent"
     case controllerLean = "controller_analog_lean"
     // accessibility
     case subtitleColor = "subtitle_color"
@@ -81,6 +84,9 @@ public enum Setting: String, CaseIterable, Sendable {
         case .sensitivity: return 10...1000
         case .cursorSize: return 0...800
         case .controllerLook: return 60...400
+        case .controllerDeadzone: return 5...60
+        case .controllerCurve: return 100...300
+        case .controllerRumbleStrength: return 0...200
         case .subtitleColor: return -1...0xFFFFFF
         case .subtitleSize: return 50...200
         case .subtitleBackground, .screenShake, .flashes, .viewDistortion, .controlDrift, .characterSpecular: return 0...100
@@ -95,8 +101,9 @@ public enum Setting: String, CaseIterable, Sendable {
     public var defaultValue: Int {
         switch self {
         case .vsync, .pillarbox, .modernMouse, .controller, .controllerRumble, .saveTime24, .legalSkip, .lampGlow: return 1
+        case .controllerDeadzone: return 15
         case .frameRate: return 60
-        case .fieldOfView, .subtitleSize, .screenShake, .flashes, .viewDistortion, .controlDrift, .characterSpecular: return 100
+        case .fieldOfView, .controllerCurve, .controllerRumbleStrength, .subtitleSize, .screenShake, .flashes, .viewDistortion, .controlDrift, .characterSpecular: return 100
         case .textureFiltering: return 4
         case .sensitivity, .controllerLook: return 200
         case .subtitleColor: return -1

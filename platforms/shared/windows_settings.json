@@ -20,8 +20,11 @@
     "Mouse.Sens": ["mouse_sensitivity", 100],
     "Pad.Enabled": ["controller", 1],
     "Pad.LookSpeed": ["controller_look_speed", 1],
+    "Pad.Deadzone": ["controller_deadzone_percent", 100],
+    "Pad.Curve": ["controller_curve_percent", 100],
     "Pad.InvertY": ["controller_invert", 1],
     "Pad.Rumble": ["controller_rumble", 1],
+    "Pad.RumbleStrength": ["controller_rumble_strength_percent", 100],
     "Pad.AnalogLean": ["controller_analog_lean", 1],
     "Game.SaveTime24h": ["save_time_24h", 1],
     "Game.AllowLegalSkip": ["skip_legal_video", 1],
@@ -56,11 +59,7 @@
     "Msaa": "anti_aliasing",
     "Language": "language"
   },
-  "missing": {
-    "Pad.RumbleStrength": "Exposed on Windows; pending DCoTE Recomp support on macOS and Linux",
-    "Pad.Deadzone": "Exposed on Windows; pending DCoTE Recomp support on macOS and Linux",
-    "Pad.Curve": "Exposed on Windows; pending DCoTE Recomp support on macOS and Linux"
-  },
+  "missing": {},
   "not_needed": {
     "Enhancements.SingleCore": "For old Windows systems",
     "Debug.CrashReport": "The program always writes one",

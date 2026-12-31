@@ -8,6 +8,7 @@
 #include <d3d9.h>
 #include <d3dcommon.h>
 #include <mmsystem.h>
+#include <shlobj.h>
 #include <xinput.h>
 #include <math.h>
 #include <stdarg.h>
@@ -451,6 +452,7 @@ static IDirect3DBaseTexture9 *ui_texture0;
 #include "pad_rumble.h"
 #include "xbox_lighting.h"
 #include "display_hooks.h"
+#include "key_bindings.h"
 #include "dinput_pad.h"
 #include "gameplay_hooks.h"
 
@@ -742,6 +744,8 @@ static void install_all_hooks(void)
     patch_mod_redirection();
     patch_d3d9_hooks();
     patch_dinput8_hooks();
+    if (known)
+        patch_mouse_frametime();
     if (cfg.pad) {
         pad_index = 0;
         sony_pad_init();

@@ -1,3 +1,4 @@
+#pragma once
 /*
  * Finds the key table in the game's options file (Configuration.Data). Its position depends on what else the game
  * saved before it, so it is found by the actions' text ids, as GameOptions.cs does in the launcher.

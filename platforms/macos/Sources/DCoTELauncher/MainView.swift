@@ -9,7 +9,11 @@ struct RootView: View {
         @Bindable var model = model
         Group {
             if model.ready {
-                MainView()
+                if model.showingHome {
+                    HomeView()
+                } else {
+                    MainView()
+                }
             } else {
                 WelcomeView()
             }
@@ -47,6 +51,145 @@ struct RootView: View {
     }
 }
 
+struct HomeView: View {
+    @Environment(LauncherModel.self) private var model
+    @State private var controller = ControllerMonitor()
+
+    private func open(_ target: Page) {
+        model.page = target
+        model.showingHome = false
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("CALL OF CTHULHU")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Text("Dark Corners of the Earth")
+                    .font(.largeTitle.bold())
+                Text("Launcher · Version \(Product.value("version"))")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 28)
+            .padding(.vertical, 20)
+            .background(.regularMaterial)
+
+            ScrollView {
+                VStack(spacing: 12) {
+                    Button { model.play() } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "play.fill").font(.title2)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(model.playing ? "Running" : "Launch")
+                                    .font(.title2.bold())
+                                Text(model.playing ? "Dark Corners of the Earth is running" : "Play Dark Corners of the Earth")
+                                    .font(.callout)
+                                    .opacity(0.88)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 68)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .disabled(!model.canPlay)
+
+                    homeRow(icon: "globe", title: "Join a Game", subtitle: "Find a room online or on your network", badge: "Online & LAN") {
+                        open(.multiplayer)
+                    }
+                    homeRow(icon: "person.2.fill", title: "Host a Game", subtitle: "Set up your room, then start it") {
+                        open(.multiplayer)
+                    }
+                    homeRow(icon: "gearshape.fill", title: "Settings", subtitle: "Display, controls, gameplay and fixes") {
+                        open(.display)
+                    }
+                    homeRow(icon: "puzzlepiece.extension.fill", title: "Mods", subtitle: "Manage mod packs and load order") {
+                        open(.mods)
+                    }
+
+                    HStack(spacing: 12) {
+                        Circle()
+                            .fill(model.canPlay ? Color.green : Color.orange)
+                            .frame(width: 10, height: 10)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(model.canPlay ? "Ready to play" : "Game setup required")
+                                .font(.headline)
+                            Text(model.display(model.gameFolder))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                        }
+                        Spacer()
+                        Button("Check Updates") {
+                            Task { await model.checkForUpdates(asked: true) }
+                        }
+                    }
+                    .padding(16)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(.quaternary.opacity(0.5)))
+                    .padding(.top, 8)
+                }
+                .frame(maxWidth: 640)
+                .padding(.horizontal, 28)
+                .padding(.vertical, 28)
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if let name = controller.connectedName {
+                HStack(spacing: 8) {
+                    Image(systemName: "gamecontroller.fill")
+                        .foregroundStyle(Color.accentColor)
+                    Text("Controller detected: \(name)")
+                        .font(.callout)
+                    Spacer()
+                    Text(controller.buttonHint)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(.regularMaterial)
+            }
+        }
+        .onAppear { controller.attach(model: model) }
+    }
+
+    private func homeRow(icon: String, title: String, subtitle: String, badge: String? = nil, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(systemName: icon)
+                    .font(.title3)
+                    .frame(width: 28)
+                    .foregroundStyle(Color.accentColor)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.headline)
+                    Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                if let badge {
+                    Text(badge)
+                        .font(.caption)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(Capsule().strokeBorder(.secondary.opacity(0.4)))
+                } else {
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .background(RoundedRectangle(cornerRadius: 12).fill(.quaternary.opacity(0.5)))
+            .contentShape(RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 struct WorkView: View {
     @Environment(LauncherModel.self) private var model
 
@@ -80,6 +223,12 @@ struct MainView: View {
             PageView(page: model.page ?? .display)
                 .navigationTitle(t((model.page ?? .display).titleKey))
                 .toolbar {
+                    ToolbarItem(placement: .navigation) {
+                        Button { model.showingHome = true } label: {
+                            Label("Home", systemImage: "house")
+                        }
+                        .help("Back to Home")
+                    }
                     ToolbarItem(placement: .automatic) {
                         // a toolbar leaves out the toggle's own label, and draws its border right around the switch
                         HStack(spacing: 8) {

@@ -15,6 +15,9 @@ enum Snapshot {
         model.forceWelcome = true
         await save("welcome", folder)
         model.forceWelcome = false
+        model.showingHome = true
+        await save("home", folder)
+        model.showingHome = false
         for page in Page.allCases {
             model.page = page
             await save(page.rawValue, folder)

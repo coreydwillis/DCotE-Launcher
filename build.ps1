@@ -75,6 +75,10 @@ $launcher = Join-Path $obj 'DCotELauncher.exe'
 $launcherSrc = Get-ChildItem "$src\launcher\*.cs" -File | Sort-Object Name | ForEach-Object { $_.FullName }
 Invoke-Checked 'DCotELauncher.exe' { & $csc @cscBase "/out:$launcher" @common @launcherSrc }
 
+Write-Host "== CoCDCoTELauncher.exe forwarder ($version)"
+$forwarder = Join-Path $obj 'CoCDCoTELauncher.exe'
+Invoke-Checked 'CoCDCoTELauncher.exe' { & $csc @cscBase "/out:$forwarder" "$src\compat\LauncherForwarder.cs" }
+
 Write-Host "== DCoTE_Launcher_${version}_Windows_Setup.exe"
 $resources = @()
 foreach ($f in Get-ChildItem "$payload\Engine" -File -Recurse) {
@@ -83,6 +87,7 @@ foreach ($f in Get-ChildItem "$payload\Engine" -File -Recurse) {
 }
 $resources += "/resource:$obj\CoCHD.asi,payload/Engine/scripts/CoCHD.asi"
 $resources += "/resource:$launcher,payload/Engine/DCotELauncher.exe"
+$resources += "/resource:$forwarder,payload/Engine/CoCDCoTELauncher.exe"
 $resources += "/resource:$root\LICENSE,payload/doc/LICENSE.txt"
 $resources += "/resource:$root\THIRD-PARTY.txt,payload/doc/THIRD-PARTY.txt"
 foreach ($f in Get-ChildItem "$payload\licenses" -File) {

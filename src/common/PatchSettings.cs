@@ -3,6 +3,8 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Text.RegularExpressions;
+using System.Windows.Forms;
+using Microsoft.Win32;
 
 namespace CoCHD
 {
@@ -201,6 +203,95 @@ namespace CoCHD
             hd.Set("Debug", "Log", Log ? "1" : "0");
             hd.Set("Debug", "AudioTrace", AudioTrace ? "1" : "0");
             hd.Save();
+
+            if (Game.DemoDir == null)
+            {
+                WriteRegistry();
+                SyncIntroVideos(gameDir, SkipVideos);
+            }
+        }
+
+        void WriteRegistry()
+        {
+            try
+            {
+                int w = Resolution;
+                int h;
+                if (w > 0)
+                {
+                    h = w == 1280 ? 720
+                        : w == 1920 ? 1080
+                        : w == 2560 ? 1440
+                        : w == 3840 ? 2160
+                        : (int)Math.Round(w * 9.0 / 16.0);
+                }
+                else
+                {
+                    var bounds = Screen.PrimaryScreen != null ? Screen.PrimaryScreen.Bounds : new System.Drawing.Rectangle(0, 0, 1920, 1080);
+                    w = bounds.Width > 0 ? bounds.Width : 1920;
+                    h = bounds.Height > 0 ? bounds.Height : 1080;
+                }
+                using (var key = Registry.CurrentUser.CreateSubKey(Game.RegSettings))
+                {
+                    if (key == null) return;
+                    key.SetValue("VideoModeSet", 1, RegistryValueKind.DWord);
+                    key.SetValue("ScreenWidth", w, RegistryValueKind.DWord);
+                    key.SetValue("ScreenHeight", h, RegistryValueKind.DWord);
+                    key.SetValue("RefreshRate", 60, RegistryValueKind.DWord);
+                    key.SetValue("MultisampleMode", 0, RegistryValueKind.DWord);
+                    key.SetValue("Executable", "CoCMainWin32.exe", RegistryValueKind.String);
+                    if (key.GetValue("Adapter") == null)
+                        key.SetValue("Adapter", 0, RegistryValueKind.DWord);
+                }
+            }
+            catch (Exception) { }
+        }
+
+        static readonly string[] IntroVideoFiles =
+        {
+            "legal.wmv",
+            "beth_logo.wmv",
+            "hf_logo.wmv",
+            "warning.wmv",
+            "cocdcote_logo.wmv",
+        };
+
+        public static void SyncIntroVideos(string gameDir, int skipMask)
+        {
+            try
+            {
+                string videoDir = Path.Combine(gameDir, @"Development\pcvideo");
+                string backupDir = Path.Combine(gameDir, Game.BackupDir, "pcvideo");
+                if (!Directory.Exists(videoDir) && !Directory.Exists(backupDir))
+                    return;
+
+                for (int i = 0; i < IntroVideoFiles.Length; i++)
+                {
+                    bool skip = (skipMask & (1 << i)) != 0;
+                    string live = Path.Combine(videoDir, IntroVideoFiles[i]);
+                    string backup = Path.Combine(backupDir, IntroVideoFiles[i]);
+                    if (skip)
+                    {
+                        if (File.Exists(live))
+                        {
+                            Directory.CreateDirectory(backupDir);
+                            if (!File.Exists(backup))
+                                File.Move(live, backup);
+                            else
+                                File.Delete(live);
+                        }
+                    }
+                    else
+                    {
+                        if (!File.Exists(live) && File.Exists(backup))
+                        {
+                            Directory.CreateDirectory(videoDir);
+                            File.Move(backup, live);
+                        }
+                    }
+                }
+            }
+            catch (Exception) { }
         }
 
         static bool Bool(IniDoc hd, string section, string key, bool fallback)

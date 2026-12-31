@@ -46,12 +46,14 @@ namespace CoCHD
         }
 
         bool LeaveChanges() { return !_dirty || SaveSettings(); }
-        void Play() { if (SaveIfDirty()) LaunchGame(); }
-        void Play(bool force, bool allowMods) { if (SaveIfDirty()) LaunchGame(); }
+        void Play() { Play(null, false, true); }
+        void Play(bool force, bool allowMods) { Play(null, force, allowMods); }
 
         void Play(string mpSession, bool force, bool allowMods = true)
         {
-            if (!SaveIfDirty()) return;
+            if (Busy()) return;
+            if (!SaveSettings()) return;
+            if (!ApplyMods(allowMods)) return;
             if (!string.IsNullOrEmpty(mpSession) && !string.IsNullOrEmpty(_gameDir))
             {
                 try
@@ -65,7 +67,7 @@ namespace CoCHD
                     return;
                 }
             }
-            LaunchGame();
+            LaunchGame(force);
         }
 
         void ShowFocus() { Theme.FocusVisible = true; Invalidate(true); }

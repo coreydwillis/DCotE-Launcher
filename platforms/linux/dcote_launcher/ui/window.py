@@ -944,7 +944,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         def done(release, error=None):
             if error:
                 if asked:
-                    self.report(t("info_updates"), t("upd_failed"))
+                    self.report(t("info_updates"), f"{t('upd_failed')}\n\n{error}")
                 return
             self.cfg["last_check"] = int(time.time())
             self._save_config()

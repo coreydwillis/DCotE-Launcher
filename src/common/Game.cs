@@ -18,7 +18,9 @@ namespace CoCHD
         public const string EngineDir = "Engine";
         public const string GameExe = @"Engine\CoCMainWin32.exe";
         public const string LauncherExe = @"Engine\DCotELauncher.exe";
+        public const string GogLauncherExe = @"Engine\CoCDCoTELauncher.exe";
         public const string PatchDir = "_DCoTELauncher";
+        public const string BackupDir = "_DCoTELauncher_Backup";
         public const string LegacyPatchDir = "_CoCHD";
         public const string SetupFileName = "DCotELauncher_Setup.exe";
         public const string RegSettings = @"Software\Bethesda Softworks\Call Of Cthulhu DCoTE\Settings";

@@ -6,7 +6,7 @@
 #define CAMERA_SET_PROJECTION 0x004347C0u
 #define PLAYER_SET_PROJECTION 0x004352C0u
 
-typedef void (__fastcall *SetProjection_t)(void *camera, void *edx, float fov, float aspect, float near_z, float far_z);
+typedef void (__fastcall *SetProjection_t)(void *camera, void *edx, float fov, float aspect);
 typedef void (__fastcall *SetPlayerProjection_t)(void *camera, void *edx, float fov);
 typedef HRESULT (STDMETHODCALLTYPE *SetSamplerState_t)(IDirect3DDevice9 *, DWORD, D3DSAMPLERSTATETYPE, DWORD);
 
@@ -52,14 +52,14 @@ static BYTE *rel_call_target(const BYTE *site)
     return (BYTE *)(site + 5 + rel);
 }
 
-static void __fastcall Hook_SetProjection(void *camera, void *edx, float fov, float aspect, float near_z, float far_z)
+static void __fastcall Hook_SetProjection(void *camera, void *edx, float fov, float aspect)
 {
     float out_aspect = aspect;
     if (ui_backbuffer_w > 0 && ui_backbuffer_h > 0 && aspect > 1.25f && aspect < 1.40f) {
         out_aspect = (float)ui_backbuffer_w / (float)ui_backbuffer_h;
     }
     if (real_set_projection)
-        real_set_projection(camera, edx, fov, out_aspect, near_z, far_z);
+        real_set_projection(camera, edx, fov, out_aspect);
 }
 
 static void patch_camera_aspect(void)
@@ -70,7 +70,7 @@ static void patch_camera_aspect(void)
         0x83, 0xEC, 0x0C, 0x56, 0x8B, 0xF1
     };
     const BYTE *target = (const BYTE *)(uintptr_t)CAMERA_SET_PROJECTION;
-    if (IsBadReadPtr(target, sizeof(prologue)) || memcmp(target, prologue, sizeof(prologue)) != 0) {
+    if (!is_readable_range(target, sizeof(prologue)) || memcmp(target, prologue, sizeof(prologue)) != 0) {
         logm("camera aspect: signature mismatch, skipped");
         return;
     }
@@ -81,8 +81,8 @@ static void patch_camera_aspect(void)
 static void __fastcall Hook_SetPlayerProjection(void *camera, void *edx, float fov)
 {
     float scaled = fov * (float)cfg.fov_scale;
-    if (scaled < 0.25f) scaled = 0.25f;
-    if (scaled > 2.4f) scaled = 2.4f;
+    if (scaled < 10.0f) scaled = 10.0f;
+    if (scaled > 179.0f) scaled = 179.0f;
     if (real_set_player_projection)
         real_set_player_projection(camera, edx, scaled);
 }
@@ -99,7 +99,7 @@ static void patch_player_fov(void)
     if (cfg.fov_scale == 1.0)
         return;
     const BYTE *target = (const BYTE *)(uintptr_t)PLAYER_SET_PROJECTION;
-    if (IsBadReadPtr(target, sizeof(wrapper)) || memcmp(target, wrapper, sizeof(wrapper)) != 0) {
+    if (!is_readable_range(target, sizeof(wrapper)) || memcmp(target, wrapper, sizeof(wrapper)) != 0) {
         logm("player fov: signature mismatch, skipped");
         return;
     }

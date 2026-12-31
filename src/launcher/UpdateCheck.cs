@@ -80,17 +80,27 @@ namespace CoCHD
 
         static void Run(LauncherForm owner, string dir, bool manual, string today)
         {
-            Task.Factory.StartNew(() => Latest()).ContinueWith(t =>
+            Task.Factory.StartNew(() =>
+            {
+                string err;
+                Release rel = Latest(out err);
+                return new KeyValuePair<Release, string>(rel, err);
+            }).ContinueWith(t =>
             {
                 if (owner.IsDisposed)
                     return;
-                owner.BeginInvoke(new Action(() => Report(owner, dir, manual, today, t.IsFaulted ? null : t.Result)));
+                Release rel = t.IsFaulted ? null : t.Result.Key;
+                string err = t.IsFaulted
+                    ? (t.Exception != null ? t.Exception.GetBaseException().Message : "Unknown error")
+                    : t.Result.Value;
+                owner.BeginInvoke(new Action(() => Report(owner, dir, manual, today, rel, err)));
             });
         }
 
         /// <summary>The latest release, or null when GitHub can't be reached.</summary>
-        static Release Latest()
+        static Release Latest(out string error)
         {
+            error = null;
             try
             {
                 ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
@@ -102,7 +112,11 @@ namespace CoCHD
                     return Parse(wc.DownloadString(Api));
                 }
             }
-            catch (Exception) { return null; }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return null;
+            }
         }
 
         /// <summary>GitHub's answer for releases/latest. That never lists a draft or a pre-release, so the test builds of
@@ -133,14 +147,17 @@ namespace CoCHD
             return release;
         }
 
-        static void Report(LauncherForm owner, string dir, bool manual, string today, Release found)
+        static void Report(LauncherForm owner, string dir, bool manual, string today, Release found, string error)
         {
             IniDoc ini = null;
             try { ini = IniDoc.Load(Ini(dir)); } catch (Exception) { }
             if (found == null)
             {
                 if (manual)
-                    MessageDialog.Show(owner, Product.Name, T.Get("upd_failed"), Severity.Warning);
+                {
+                    string msg = string.IsNullOrEmpty(error) ? T.Get("upd_failed") : T.Get("upd_failed") + "\n\n" + error;
+                    MessageDialog.Show(owner, Product.Name, msg, Severity.Warning);
+                }
                 return;     // not marked as done today: try again next start
             }
             string latest = found.Version;

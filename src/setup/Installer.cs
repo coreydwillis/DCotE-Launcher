@@ -39,6 +39,16 @@ namespace CoCHD
             var installed = new List<string>();
             var asm = Assembly.GetExecutingAssembly();
 
+            string backupDir = Path.Combine(root, Game.BackupDir);
+            string origGog = Path.Combine(root, Game.GogLauncherExe);
+            string backupGog = Path.Combine(backupDir, Game.GogLauncherExe);
+            if (File.Exists(origGog) && !File.Exists(backupGog))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(backupGog));
+                File.Copy(origGog, backupGog, false);
+                if (progress != null) progress("Backed up original " + Game.GogLauncherExe);
+            }
+
             foreach (string resName in asm.GetManifestResourceNames())
             {
                 if (!resName.StartsWith("payload/", StringComparison.Ordinal)) continue;
@@ -130,6 +140,18 @@ namespace CoCHD
                 }
                 try { File.Delete(manifest); } catch (Exception) { }
             }
+            try
+            {
+                string backupGog = Path.Combine(root, Game.BackupDir, Game.GogLauncherExe);
+                string origGog = Path.Combine(root, Game.GogLauncherExe);
+                if (File.Exists(backupGog))
+                {
+                    File.Copy(backupGog, origGog, true);
+                    if (progress != null) progress("Restored original " + Game.GogLauncherExe);
+                }
+                PatchSettings.SyncIntroVideos(root, 0);
+            }
+            catch (Exception) { }
             try
             {
                 string desktopLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), ShortcutName);

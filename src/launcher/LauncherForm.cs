@@ -116,7 +116,7 @@ namespace CoCHD
 
             _lblStatus = new Label
             {
-                Text = string.IsNullOrEmpty(_gameDir) ? "No game folder selected." : _gameDir,
+                Text = string.IsNullOrEmpty(_gameDir) ? "No game folder selected." : DisplayGameDir,
                 Font = Theme.Caption,
                 ForeColor = Theme.TextSecondary,
                 BackColor = Color.Transparent,
@@ -924,6 +924,8 @@ namespace CoCHD
             }
         }
 
+        string DisplayGameDir { get { return !string.IsNullOrEmpty(_snapshotDir) ? @"C:\Games\Call of Cthulhu - DCotE" : _gameDir; } }
+
         HomePagePanel _homePanel;
 
         void RefreshHomeStatus()
@@ -947,7 +949,7 @@ namespace CoCHD
                 : "No game folder selected";
             string sub = string.IsNullOrEmpty(_gameDir)
                 ? "Select your Call of Cthulhu: Dark Corners of the Earth installation folder."
-                : _gameDir + "  \u00B7  " + resText + "  \u00B7  " + modeText + "  \u00B7  " + _settings.FpsLimit + " FPS";
+                : DisplayGameDir + "  \u00B7  " + resText + "  \u00B7  " + modeText + "  \u00B7  " + _settings.FpsLimit + " FPS";
             _homePanel.SetStatus(title, sub, hasExe && hasHook);
         }
 

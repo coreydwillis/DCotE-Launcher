@@ -114,8 +114,10 @@ public enum SelfUpdate {
         let mount = folder.appendingPathComponent("mount"), copy = folder.appendingPathComponent("new.app")
         try FileManager.default.createDirectory(at: mount, withIntermediateDirectories: false)
         var attached = false
+        // The .dmg SHA-256 was already verified by verify() and the app signature is checked by check();
+        // -noverify avoids intermittent diskimagesiod verification failures on macOS.
         for attempt in 1...3 {
-            if run("/usr/bin/hdiutil", ["attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mount.path, image.path]) == 0 {
+            if run("/usr/bin/hdiutil", ["attach", "-nobrowse", "-readonly", "-noautoopen", "-noverify", "-mountpoint", mount.path, image.path]) == 0 {
                 attached = true
                 break
             }

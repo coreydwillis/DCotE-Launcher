@@ -95,9 +95,12 @@ static void patch_camera_aspect(void)
     logm("camera aspect: %s", real_set_projection ? "installed" : "skipped");
 }
 
+static volatile LONG player_view_tick;
+
 static void __fastcall Hook_SetPlayerProjection(void *camera, void *edx, float fov)
 {
-    float scaled = fov * (float)cfg.fov_scale;
+    InterlockedExchange(&player_view_tick, (LONG)GetTickCount());
+    float scaled = (cfg.fov_scale != 1.0) ? (fov * (float)cfg.fov_scale) : fov;
     if (scaled < 10.0f) scaled = 10.0f;
     if (scaled > 179.0f) scaled = 179.0f;
     if (real_set_player_projection)
@@ -113,8 +116,6 @@ static void patch_player_fov(void)
         0xE8, 0xF1, 0xF4, 0xFF, 0xFF,
         0xC2, 0x04, 0x00
     };
-    if (cfg.fov_scale == 1.0)
-        return;
     const BYTE *target = (const BYTE *)(uintptr_t)PLAYER_SET_PROJECTION;
     if (!is_readable_range(target, sizeof(wrapper)) || memcmp(target, wrapper, sizeof(wrapper)) != 0) {
         logm("player fov: signature mismatch, skipped");
@@ -1023,14 +1024,17 @@ static int remap_rhw_vertices(IDirect3DDevice9 *dev, BYTE *verts, UINT stride, U
 
     float bw = max_x - min_x, bh = max_y - min_y;
     BOOL is_cursor = FALSE;
-    if (game_hwnd && bw >= 8.0f && bw <= 96.0f && bh >= 8.0f && bh <= 96.0f &&
-        bw / bh >= 0.5f && bw / bh <= 2.0f) {
-        POINT pt;
-        if (GetCursorPos(&pt) && ScreenToClient(game_hwnd, &pt)) {
-            float cdx = min_x - (float)pt.x;
-            float cdy = min_y - (float)pt.y;
-            if (cdx >= -24.0f && cdx <= 24.0f && cdy >= -24.0f && cdy <= 24.0f)
-                is_cursor = TRUE;
+    if (bw >= 8.0f && bw <= 96.0f && bh >= 8.0f && bh <= 96.0f &&
+        bw / bh >= 0.5f && bw / bh <= 2.0f &&
+        ui_texture0 && IDirect3DBaseTexture9_GetType(ui_texture0) == D3DRTYPE_TEXTURE) {
+        DWORD alpha_blend = 0;
+        D3DSURFACE_DESC td;
+        if (SUCCEEDED(IDirect3DDevice9_GetRenderState(dev, D3DRS_ALPHABLENDENABLE, &alpha_blend)) &&
+            alpha_blend != 0 &&
+            SUCCEEDED(IDirect3DTexture9_GetLevelDesc((IDirect3DTexture9 *)ui_texture0, 0, &td)) &&
+            !(td.Usage & D3DUSAGE_RENDERTARGET) &&
+            td.Width >= 8 && td.Width <= 128 && td.Height >= 8 && td.Height <= 128) {
+            is_cursor = TRUE;
         }
     }
     if (!is_cursor)

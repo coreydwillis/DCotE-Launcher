@@ -82,7 +82,7 @@ namespace CoCHD
             _btnHome = Theme.Button("Home", false, "\uE72B").Fit(96);
             _btnHome.Height = Theme.S(34);
             _btnHome.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            _btnHome.Backdrop = g => this.hero.PaintBackdrop(g, _btnHome);
+            _btnHome.Backdrop = g => { this.hero.PaintBackdrop(g, _btnHome); return true; };
             _btnHome.Visible = false;
             _btnHome.Click += (s, e) => ShowPageByKey("home");
             this.hero.Controls.Add(_btnHome);
@@ -1514,7 +1514,15 @@ namespace CoCHD
             {
                 if (!MessageDialog.Ask(this, Text, "Reset all launcher settings back to defaults?", Severity.Warning, "Reset"))
                     return;
-                _settings = new PatchSettings();
+                int savedGameLang = _settings.GameLanguage;
+                string savedLang = _settings.Language;
+                bool savedCheckUpdates = _settings.CheckUpdates;
+                _settings = new PatchSettings
+                {
+                    GameLanguage = savedGameLang,
+                    Language = savedLang,
+                    CheckUpdates = savedCheckUpdates,
+                };
                 var cheatKeys = new List<string>(_cheats.Keys);
                 foreach (var k in cheatKeys) _cheats[k] = false;
                 if (_customResBox != null) _customResBox.Text = "";

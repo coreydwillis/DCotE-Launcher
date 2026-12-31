@@ -164,11 +164,8 @@ public enum PsyNet {
     }
 
     public static func onlinePlayersLabel(_ players: Int) -> String {
-        switch players {
-        case 0: return "No players online"
-        case 1: return "1 player online"
-        default: return "\(players) players online"
-        }
+        if players <= 0 { return t("home_online_none") }
+        return players == 1 ? t("home_online_one") : t("home_online_many", players)
     }
 
     /// Total players across public DCotE rooms, or nil when the server did not answer.

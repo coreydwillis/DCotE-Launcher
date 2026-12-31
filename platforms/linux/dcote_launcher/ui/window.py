@@ -53,16 +53,16 @@ class LauncherWindow(Adw.ApplicationWindow):
         if folder:
             self._load_game(folder)
         self._read()
+        self._online_players = None
+        self._online_checking = False
+        self._online_checked = 0.0
+        self._online_timer = None
         self._add_actions(app)
         self.build()
 
         self.controller = controller.ControllerMonitor()
         self._ctrl_last_name = ""
         self._ctrl_timer = None
-        self._online_players = None
-        self._online_checking = False
-        self._online_checked = 0.0
-        self._online_timer = None
         self.connect("close-request", self._close_controller)
         self.connect("notify::focus-widget", lambda *_: self._update_controller_banner())
 

@@ -177,9 +177,9 @@ def parse_lobby(line: str):
 
 
 def online_players_label(players: int) -> str:
-    if players == 0:
-        return "No players online"
-    return "1 player online" if players == 1 else f"{players} players online"
+    if players <= 0:
+        return t("home_online_none")
+    return t("home_online_one") if players == 1 else t("home_online_many", players)
 
 
 def online_player_count(server: str = PSYNET_SERVER) -> Optional[int]:

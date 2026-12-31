@@ -367,6 +367,165 @@ static HRESULT STDMETHODCALLTYPE Hook_DeviceReset(IDirect3DDevice9 *dev, D3DPRES
     return hr;
 }
 
+typedef HRESULT (STDMETHODCALLTYPE *SetTexture_t)(IDirect3DDevice9 *, DWORD, IDirect3DBaseTexture9 *);
+typedef HRESULT (STDMETHODCALLTYPE *SetFVF_t)(IDirect3DDevice9 *, DWORD);
+typedef HRESULT (STDMETHODCALLTYPE *SetStreamSource_t)(IDirect3DDevice9 *, UINT, IDirect3DVertexBuffer9 *, UINT, UINT);
+typedef HRESULT (STDMETHODCALLTYPE *SetVertexShader_t)(IDirect3DDevice9 *, IDirect3DVertexShader9 *);
+typedef HRESULT (STDMETHODCALLTYPE *DrawPrimitiveUP_t)(IDirect3DDevice9 *, D3DPRIMITIVETYPE, UINT, const void *, UINT);
+
+static SetTexture_t real_set_texture;
+static SetFVF_t real_set_fvf;
+static SetStreamSource_t real_set_stream_source;
+static SetVertexShader_t real_set_vertex_shader;
+static DrawPrimitiveUP_t real_draw_primitive_up;
+
+static void calc_43_band(UINT w, UINT h, float *out_x, float *out_w)
+{
+    float band_w = (float)h * (4.0f / 3.0f);
+    if (w == 0 || h == 0 || (float)w <= band_w + 1.0f) {
+        if (out_x) *out_x = 0.0f;
+        if (out_w) *out_w = (float)w;
+        return;
+    }
+    if (out_x) *out_x = ((float)w - band_w) * 0.5f;
+    if (out_w) *out_w = band_w;
+}
+
+static float effective_cursor_scale(double configured, UINT h)
+{
+    if (configured > 0.05) {
+        double s = configured;
+        if (s < 0.25) s = 0.25;
+        if (s > 4.0) s = 4.0;
+        return (float)s;
+    }
+    if (h <= 480)
+        return 1.0f;
+    float s = (float)h / 480.0f;
+    if (s > 3.0f) s = 3.0f;
+    return s;
+}
+
+static HRESULT STDMETHODCALLTYPE Hook_SetTexture(IDirect3DDevice9 *dev, DWORD stage, IDirect3DBaseTexture9 *tex)
+{
+    if (stage == 0)
+        ui_texture0 = tex;
+    return real_set_texture ? real_set_texture(dev, stage, tex) : D3DERR_INVALIDCALL;
+}
+
+static HRESULT STDMETHODCALLTYPE Hook_SetFVF(IDirect3DDevice9 *dev, DWORD fvf)
+{
+    ui_fvf = fvf;
+    return real_set_fvf ? real_set_fvf(dev, fvf) : D3DERR_INVALIDCALL;
+}
+
+static HRESULT STDMETHODCALLTYPE Hook_SetStreamSource(
+    IDirect3DDevice9 *dev, UINT stream, IDirect3DVertexBuffer9 *vb, UINT offset, UINT stride)
+{
+    if (stream == 0) {
+        ui_stream0 = vb;
+        ui_stream0_offset = offset;
+        ui_stream0_stride = stride;
+    }
+    return real_set_stream_source ? real_set_stream_source(dev, stream, vb, offset, stride) : D3DERR_INVALIDCALL;
+}
+
+static HRESULT STDMETHODCALLTYPE Hook_SetVertexShader(IDirect3DDevice9 *dev, IDirect3DVertexShader9 *vs)
+{
+    ui_vertex_shader = vs;
+    return real_set_vertex_shader ? real_set_vertex_shader(dev, vs) : D3DERR_INVALIDCALL;
+}
+
+static BOOL is_main_backbuffer_rt(IDirect3DDevice9 *dev)
+{
+    IDirect3DSurface9 *rt = NULL;
+    D3DSURFACE_DESC desc;
+    BOOL match = FALSE;
+    if (dev && SUCCEEDED(IDirect3DDevice9_GetRenderTarget(dev, 0, &rt)) && rt) {
+        if (SUCCEEDED(IDirect3DSurface9_GetDesc(rt, &desc)))
+            match = (desc.Width == ui_backbuffer_w && desc.Height == ui_backbuffer_h);
+        IDirect3DSurface9_Release(rt);
+    }
+    return match;
+}
+
+static HRESULT STDMETHODCALLTYPE Hook_DrawPrimitiveUP(
+    IDirect3DDevice9 *dev, D3DPRIMITIVETYPE type, UINT prim_count, const void *data, UINT stride)
+{
+    if (real_draw_primitive_up && data && ui_texture0 && !ui_vertex_shader &&
+        (ui_fvf & D3DFVF_POSITION_MASK) == D3DFVF_XYZRHW &&
+        prim_count == 2 && (type == D3DPT_TRIANGLESTRIP || type == D3DPT_TRIANGLELIST) &&
+        stride >= 16 && stride <= 64 && ui_backbuffer_w > 0 && ui_backbuffer_h > 0 &&
+        is_main_backbuffer_rt(dev)) {
+        UINT vcount = (type == D3DPT_TRIANGLESTRIP) ? 4 : 6;
+        const BYTE *src = (const BYTE *)data;
+        float min_x = *(const float *)(src), max_x = min_x;
+        float min_y = *(const float *)(src + 4), max_y = min_y;
+        for (UINT i = 1; i < vcount; i++) {
+            float x = *(const float *)(src + i * stride);
+            float y = *(const float *)(src + i * stride + 4);
+            if (x < min_x) min_x = x;
+            if (x > max_x) max_x = x;
+            if (y < min_y) min_y = y;
+            if (y > max_y) max_y = y;
+        }
+
+        /* 1. Pillarbox full-screen 2D video quads into centered 4:3 band on widescreen displays. */
+        if (cfg.pillarbox_videos && ui_backbuffer_w * 3 > ui_backbuffer_h * 4 &&
+            min_x <= 2.0f && max_x >= (float)ui_backbuffer_w - 2.0f &&
+            min_y <= 2.0f && max_y >= (float)ui_backbuffer_h - 2.0f) {
+            float band_x = 0.0f, band_w = (float)ui_backbuffer_w;
+            calc_43_band(ui_backbuffer_w, ui_backbuffer_h, &band_x, &band_w);
+            if (band_x >= 1.0f) {
+                BYTE copy[6 * 64];
+                memcpy(copy, src, vcount * stride);
+                float span_x = max_x - min_x;
+                if (span_x > 1.0f) {
+                    for (UINT i = 0; i < vcount; i++) {
+                        float *px = (float *)(copy + i * stride);
+                        *px = band_x + ((*px - min_x) / span_x) * band_w;
+                    }
+                    D3DRECT bars[2];
+                    bars[0].x1 = 0;
+                    bars[0].y1 = 0;
+                    bars[0].x2 = (LONG)band_x;
+                    bars[0].y2 = (LONG)ui_backbuffer_h;
+                    bars[1].x1 = (LONG)(band_x + band_w);
+                    bars[1].y1 = 0;
+                    bars[1].x2 = (LONG)ui_backbuffer_w;
+                    bars[1].y2 = (LONG)ui_backbuffer_h;
+                    IDirect3DDevice9_Clear(dev, 2, bars, D3DCLEAR_TARGET, D3DCOLOR_XRGB(0, 0, 0), 1.0f, 0);
+                    return real_draw_primitive_up(dev, type, prim_count, copy, stride);
+                }
+            }
+        }
+
+        /* 2. Scale small textured 2D quad anchored at the current cursor hotspot. */
+        float cscale = effective_cursor_scale(cfg.cursor_scale, ui_backbuffer_h);
+        float bw = max_x - min_x, bh = max_y - min_y;
+        if (cscale != 1.0f && game_hwnd && bw >= 8.0f && bw <= 96.0f && bh >= 8.0f && bh <= 96.0f &&
+            bw / bh >= 0.5f && bw / bh <= 2.0f) {
+            POINT pt;
+            if (GetCursorPos(&pt) && ScreenToClient(game_hwnd, &pt)) {
+                float dx = min_x - (float)pt.x;
+                float dy = min_y - (float)pt.y;
+                if (dx >= -16.0f && dx <= 16.0f && dy >= -16.0f && dy <= 16.0f) {
+                    BYTE copy[6 * 64];
+                    memcpy(copy, src, vcount * stride);
+                    for (UINT i = 0; i < vcount; i++) {
+                        float *px = (float *)(copy + i * stride);
+                        float *py = (float *)(copy + i * stride + 4);
+                        *px = min_x + (*px - min_x) * cscale;
+                        *py = min_y + (*py - min_y) * cscale;
+                    }
+                    return real_draw_primitive_up(dev, type, prim_count, copy, stride);
+                }
+            }
+        }
+    }
+    return real_draw_primitive_up ? real_draw_primitive_up(dev, type, prim_count, data, stride) : D3DERR_INVALIDCALL;
+}
+
 static void display_install_device(IDirect3DDevice9 *dev)
 {
     if (!dev)
@@ -380,8 +539,18 @@ static void display_install_device(IDirect3DDevice9 *dev)
         real_device_present = (Present_t)patch_vtable(dev, 17, Hook_DevicePresent);
     if (cfg.xbox_brightness && !real_set_gamma_ramp)
         real_set_gamma_ramp = (SetGammaRamp_t)patch_vtable(dev, 21, Hook_SetGammaRamp);
+    if (!real_set_texture)
+        real_set_texture = (SetTexture_t)patch_vtable(dev, 65, Hook_SetTexture);
     if (cfg.anisotropy > 1 && !real_set_sampler_state)
         real_set_sampler_state = (SetSamplerState_t)patch_vtable(dev, 69, Hook_SetSamplerState);
+    if (!real_draw_primitive_up)
+        real_draw_primitive_up = (DrawPrimitiveUP_t)patch_vtable(dev, 83, Hook_DrawPrimitiveUP);
+    if (!real_set_fvf)
+        real_set_fvf = (SetFVF_t)patch_vtable(dev, 89, Hook_SetFVF);
+    if (!real_set_vertex_shader)
+        real_set_vertex_shader = (SetVertexShader_t)patch_vtable(dev, 92, Hook_SetVertexShader);
+    if (!real_set_stream_source)
+        real_set_stream_source = (SetStreamSource_t)patch_vtable(dev, 100, Hook_SetStreamSource);
     if (cfg.xbox_lighting || cfg.character_lighting > 0)
         lighting_install(dev);
 }

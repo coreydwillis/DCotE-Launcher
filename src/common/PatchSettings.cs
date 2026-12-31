@@ -37,6 +37,9 @@ namespace CoCHD
         public bool PadInvertY;
         public bool PadRumble = true;
         public bool PadAnalogLean = true;
+        public double PadDeadzone = 0.15;
+        public double PadCurve = 1.0;
+        public double PadRumbleStrength = 1.0;
 
         public bool SaveTime24h = true;
         public bool AllowLegalSkip = true;
@@ -105,6 +108,9 @@ namespace CoCHD
             s.PadInvertY = Bool(hd, "Pad", "InvertY", s.PadInvertY);
             s.PadRumble = Bool(hd, "Pad", "Rumble", s.PadRumble);
             s.PadAnalogLean = Bool(hd, "Pad", "AnalogLean", s.PadAnalogLean);
+            s.PadDeadzone = Math.Max(0.05, Math.Min(0.60, Double(hd, "Pad", "Deadzone", s.PadDeadzone)));
+            s.PadCurve = Math.Max(1.0, Math.Min(3.0, Double(hd, "Pad", "Curve", s.PadCurve)));
+            s.PadRumbleStrength = Math.Max(0.0, Math.Min(2.0, Double(hd, "Pad", "RumbleStrength", s.PadRumbleStrength)));
 
             s.SaveTime24h = Bool(hd, "Game", "SaveTime24h", s.SaveTime24h);
             s.AllowLegalSkip = Bool(hd, "Game", "AllowLegalSkip", s.AllowLegalSkip);
@@ -165,6 +171,9 @@ namespace CoCHD
             hd.Set("Pad", "InvertY", PadInvertY ? "1" : "0");
             hd.Set("Pad", "Rumble", PadRumble ? "1" : "0");
             hd.Set("Pad", "AnalogLean", PadAnalogLean ? "1" : "0");
+            hd.Set("Pad", "Deadzone", Math.Max(0.05, Math.Min(0.60, PadDeadzone)).ToString("0.00", CultureInfo.InvariantCulture));
+            hd.Set("Pad", "Curve", Math.Max(1.0, Math.Min(3.0, PadCurve)).ToString("0.00", CultureInfo.InvariantCulture));
+            hd.Set("Pad", "RumbleStrength", Math.Max(0.0, Math.Min(2.0, PadRumbleStrength)).ToString("0.00", CultureInfo.InvariantCulture));
 
             hd.Set("Game", "SaveTime24h", SaveTime24h ? "1" : "0");
             hd.Set("Game", "AllowLegalSkip", AllowLegalSkip ? "1" : "0");

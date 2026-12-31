@@ -629,7 +629,8 @@ static void patch_skip_videos(void)
         return;
     static const BYTE video_jump[] = { 0x75, 0x76 };
     static const BYTE skip[] = { 0xEB };
-    if (memcmp((const void *)(uintptr_t)MP_VIDEO_JUMP, video_jump, sizeof(video_jump)) == 0) {
+    if (is_readable_range((const void *)(uintptr_t)MP_VIDEO_JUMP, sizeof(video_jump)) &&
+        memcmp((const void *)(uintptr_t)MP_VIDEO_JUMP, video_jump, sizeof(video_jump)) == 0) {
         write_code((void *)(uintptr_t)MP_VIDEO_JUMP, skip, sizeof(skip));
         logm("skip_videos: patched intro jump (mode=%d)", cfg.skip_videos);
     }
@@ -697,11 +698,12 @@ static void install_all_hooks(void)
     {
         char status[256];
         snprintf(status, sizeof(status),
-                 "ok known=%d same_code=%d d3d9=%s shget=%d di8=%d res=%d mode=%d vsync=%d fps=%d aniso=%d fov=%.2f pad=%d log=%d",
+                 "ok known=%d same_code=%d d3d9=%s shget=%d di8=%d res=%d mode=%d vsync=%d fps=%d aniso=%d fov=%.2f pad=%d lean=%d mm=%d fi=%d pb=%d cur=%.2f log=%d",
                  known ? 1 : 0, same_code ? 1 : 0, d3d9_hook_mode,
                  real_sh_get_value_a != NULL, real_dinput8_create != NULL,
                  cfg.resolution, cfg.mode, cfg.vsync, cfg.fps, cfg.anisotropy,
-                 cfg.fov_scale, cfg.pad, log_enabled);
+                 cfg.fov_scale, cfg.pad, cfg.pad_analog_lean, cfg.mouse_mode,
+                 cfg.frame_independent, cfg.pillarbox_videos, cfg.cursor_scale, log_enabled);
         write_status_marker(status);
     }
     signal_loaded_event("loaded");

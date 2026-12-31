@@ -510,13 +510,143 @@ static void di_apply_mouse_and_pad(LONG *lx, LONG *ly, BYTE *buttons, int max_bu
     }
 }
 
+static volatile LONG pad_dir_on;
+static float pad_dir_x;
+static float pad_dir_y;
+static void *orig_options_getter;
+static void *orig_strafe_a;
+static void *orig_strafe_b;
+static BOOL walk_dir_patched;
+
+static BYTE *di_call_target(BYTE *at)
+{
+    return at + 5 + *(const LONG *)(at + 1);
+}
+
+static __declspec(naked) void fwd_wrap(void)
+{
+    __asm {
+        call dword ptr [orig_options_getter]
+        movss xmm0, dword ptr [eax + 4]
+        cmp pad_dir_on, 0
+        je fwd_done
+        xorps xmm1, xmm1
+        comiss xmm0, xmm1
+        jbe fwd_done
+        movss xmm0, pad_dir_y
+    fwd_done:
+        ret
+    }
+}
+
+static __declspec(naked) void back_wrap(void)
+{
+    __asm {
+        call dword ptr [orig_options_getter]
+        movss xmm0, dword ptr [eax + 8]
+        cmp pad_dir_on, 0
+        je back_done
+        xorps xmm1, xmm1
+        comiss xmm0, xmm1
+        jbe back_done
+        movss xmm0, pad_dir_y
+    back_done:
+        ret
+    }
+}
+
+static __declspec(naked) void strafe_a_wrap(void)
+{
+    __asm {
+        call dword ptr [orig_strafe_a]
+        cmp pad_dir_on, 0
+        je sa_done
+        fldz
+        fcomip st, st(1)
+        jae sa_done
+        fstp st(0)
+        fld pad_dir_x
+    sa_done:
+        ret
+    }
+}
+
+static __declspec(naked) void strafe_b_wrap(void)
+{
+    __asm {
+        call dword ptr [orig_strafe_b]
+        cmp pad_dir_on, 0
+        je sb_done
+        fldz
+        fcomip st, st(1)
+        jae sb_done
+        fstp st(0)
+        fld pad_dir_x
+    sb_done:
+        ret
+    }
+}
+
+static void patch_walk_direction(void)
+{
+    if (walk_dir_patched)
+        return;
+    BYTE *p = find_pattern(
+        "\xE8????\xF3\x0F\x10\x40\x04\xF3\x0F\x11\x44\x24\x0C\xE8????\xF3\x0F\x10\x40\x08\xF3\x0F\x11\x44\x24\x14"
+        "\xE8????\x8B\xC8\xE8????\xD9\x5C\x24\x20\xE8????\x8B\xC8\xE8????\xD9\x5C\x24\x1C",
+        "x????xxxxxxxxxxxx????xxxxxxxxxxxx????xxx????xxxxx????xxx????xxxx", 0);
+    if (!p || di_call_target(p) != di_call_target(p + 16) || di_call_target(p) != di_call_target(p + 32))
+        return;
+    orig_options_getter = di_call_target(p);
+    orig_strafe_a = di_call_target(p + 39);
+    orig_strafe_b = di_call_target(p + 55);
+    put_call(p, (void *)fwd_wrap, 5);
+    put_call(p + 16, (void *)back_wrap, 5);
+    put_call(p + 39, (void *)strafe_a_wrap, 0);
+    put_call(p + 55, (void *)strafe_b_wrap, 0);
+    walk_dir_patched = TRUE;
+    logm("pad: patched 360-degree analog walk direction at %p", p);
+}
+
+typedef float (__fastcall *LeanSmoother_t)(void *, void *, float);
+static BOOL lean_hook_installed;
+static BOOL pad_lean_mode;
+static float pad_lean_amount;
+
+static float __fastcall Hook_LeanSmoother(void *self_, void *unused, float dt)
+{
+    float *target = (float *)((BYTE *)self_ + 0x18);
+    if (cfg.pad && cfg.pad_analog_lean && pad_lean_mode && (*target * pad_lean_amount) > 0.0f) {
+        *target = pad_lean_amount;
+        *(float *)((BYTE *)self_ + 0x90) = pad_lean_amount;
+    }
+    return ((LeanSmoother_t)0x616F70)(self_, unused, dt);
+}
+
+static void patch_pad_lean(void)
+{
+    if (lean_hook_installed)
+        return;
+    static const BYTE call_bytes[] = { 0xE8, 0xA6, 0x8C, 0x0D, 0x00 };
+    BYTE *site = (BYTE *)0x53E2C5;
+    if (is_readable_range(site, sizeof(call_bytes)) && memcmp(site, call_bytes, sizeof(call_bytes)) == 0) {
+        put_call(site, (void *)Hook_LeanSmoother, 0);
+        lean_hook_installed = TRUE;
+        logm("pad: patched smooth analog lean at %p", site);
+    }
+}
+
 static void di_apply_pad_keys(BYTE *keys)
 {
     if (!keys)
         return;
     di_poll_pad_once();
-    if (!di_pad_ok)
+    if (!di_pad_ok) {
+        pad_dir_on = 0;
+        pad_lean_mode = FALSE;
+        pad_lean_amount = 0.0f;
         return;
+    }
 
     di_load_bindings();
     DWORD now = GetTickCount();
@@ -547,6 +677,9 @@ static void di_apply_pad_keys(BYTE *keys)
         keys[0x01] |= 0x80; /* Esc: Pause / Back */
 
     if (menu_mode) {
+        pad_dir_on = 0;
+        pad_lean_mode = FALSE;
+        pad_lean_amount = 0.0f;
         static const struct { WORD mask; BYTE dik; } arrows[4] = {
             { XINPUT_GAMEPAD_DPAD_UP,    0xC8 },
             { XINPUT_GAMEPAD_DPAD_DOWN,  0xD0 },
@@ -585,21 +718,58 @@ static void di_apply_pad_keys(BYTE *keys)
     double lx = (double)di_pad_state.Gamepad.sThumbLX / 32767.0;
     double ly = (double)di_pad_state.Gamepad.sThumbLY / 32767.0;
 
-    int lean = di_analog_lean_key(cfg.pad_analog_lean, btn, lx, dz, di_lean_frame++);
-    if (lean != 0) {
-        if (lean > 0)
-            di_press_binding(lean == 0x10 ? DI_T_LEANL : DI_T_LEANR, keys, NULL, 0);
+    pad_lean_amount = 0.0f;
+    if (!cfg.pad_analog_lean)
+        pad_lean_mode = FALSE;
+    if (cfg.pad_analog_lean && lean_hook_installed && (pressed & XINPUT_GAMEPAD_LEFT_THUMB))
+        pad_lean_mode = !pad_lean_mode;
+
+    BOOL lean_active = FALSE;
+    if (cfg.pad_analog_lean && lean_hook_installed && pad_lean_mode) {
+        double ah = fabs(lx);
+        if (ah > dz) {
+            double tilt = (ah - dz) / (1.0 - dz);
+            if (tilt > 1.0) tilt = 1.0;
+            pad_lean_amount = (float)(lx < 0.0 ? -tilt : tilt);
+            di_press_binding(lx < 0.0 ? DI_T_LEANL : DI_T_LEANR, keys, NULL, 0);
+            lean_active = TRUE;
+        }
     } else {
-        double mag = sqrt(lx * lx + ly * ly);
-        BOOL moving = (lx < -dz || lx > dz || ly < -dz || ly > dz);
-        if (lx < -dz) di_press_binding(DI_T_LEFT, keys, NULL, 0);
-        if (lx > dz)  di_press_binding(DI_T_RIGHT, keys, NULL, 0);
-        if ((btn & XINPUT_GAMEPAD_LEFT_THUMB) || (moving && mag < 0.62))
-            di_press_binding(DI_T_SNEAK, keys, NULL, 0);
+        int lean = di_analog_lean_key(cfg.pad_analog_lean, btn, lx, dz, di_lean_frame++);
+        if (lean != 0) {
+            if (lean > 0)
+                di_press_binding(lean == 0x10 ? DI_T_LEANL : DI_T_LEANR, keys, NULL, 0);
+            lean_active = TRUE;
+        }
     }
 
-    if (ly > dz)  di_press_binding(DI_T_FWD, keys, NULL, 0);
-    if (ly < -dz) di_press_binding(DI_T_BACK, keys, NULL, 0);
+    if (lean_active) {
+        pad_dir_on = 0;
+    } else {
+        double mag = sqrt(lx * lx + ly * ly);
+        BOOL moving = (mag > dz);
+        if (moving) {
+            if (lx < -dz * 0.5) di_press_binding(DI_T_LEFT, keys, NULL, 0);
+            if (lx > dz * 0.5)  di_press_binding(DI_T_RIGHT, keys, NULL, 0);
+            if (ly > dz * 0.5)  di_press_binding(DI_T_FWD, keys, NULL, 0);
+            if (ly < -dz * 0.5) di_press_binding(DI_T_BACK, keys, NULL, 0);
+            if (cfg.pad_analog_walk && walk_dir_patched) {
+                double norm = (mag - dz) / (1.0 - dz);
+                if (norm > 1.0) norm = 1.0;
+                pad_dir_x = (float)((fabs(lx) / mag) * norm);
+                pad_dir_y = (float)((fabs(ly) / mag) * norm);
+                pad_dir_on = 1;
+            } else {
+                pad_dir_on = 0;
+                if (mag < 0.62)
+                    di_press_binding(DI_T_SNEAK, keys, NULL, 0);
+            }
+        } else {
+            pad_dir_on = 0;
+        }
+        if ((btn & XINPUT_GAMEPAD_LEFT_THUMB) && !(cfg.pad_analog_lean && lean_hook_installed))
+            di_press_binding(DI_T_SNEAK, keys, NULL, 0);
+    }
 
     if (btn & XINPUT_GAMEPAD_A)              di_press_binding(DI_T_ACTION, keys, NULL, 0);
     if (btn & XINPUT_GAMEPAD_B)              di_press_binding(DI_T_CROUCH, keys, NULL, 0);

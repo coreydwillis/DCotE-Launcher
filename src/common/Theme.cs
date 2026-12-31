@@ -244,7 +244,7 @@ namespace CoCHD
             {
                 var card = p as CardPanel;
                 if (card != null)
-                    return card.FillColor.IsEmpty ? Theme.CardLit : card.FillColor;
+                    return card.EffectiveFill;
                 if (p.BackColor != Color.Transparent && !p.BackColor.IsEmpty)
                     return p.BackColor;
                 p = p.Parent;
@@ -455,14 +455,21 @@ namespace CoCHD
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
         }
 
+        public Color EffectiveFill
+        {
+            get
+            {
+                var fill = FillColor.IsEmpty ? Theme.CardLit : FillColor;
+                return FocusedCard ? Theme.Blend(fill, Theme.Accent, 0.09) : fill;
+            }
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.Clear(Theme.SurfaceBehind(this));
-            var fill = FillColor.IsEmpty ? Theme.CardLit : FillColor;
-            if (FocusedCard)
-                fill = Theme.Blend(fill, Theme.Accent, 0.09);
+            var fill = EffectiveFill;
             var border = FocusedCard ? Theme.Accent : (BorderColor.IsEmpty ? Theme.ControlStroke : BorderColor);
             var r = new RectangleF(1f, 1f, Math.Max(1, Width - 2.5f), Math.Max(1, Height - 2.5f));
             using (var path = Theme.Round(r, Theme.S(CornerRadius)))

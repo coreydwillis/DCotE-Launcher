@@ -293,7 +293,7 @@ namespace CoCHD
             target.Enter += (s, e) =>
             {
                 card.FocusedCard = true;
-                card.Invalidate();
+                card.Invalidate(true);
                 _padFocusedTitle = title ?? "";
                 ScrollCardIntoView(card);
                 UpdatePadBanner();
@@ -301,7 +301,7 @@ namespace CoCHD
             target.Leave += (s, e) =>
             {
                 card.FocusedCard = false;
-                card.Invalidate();
+                card.Invalidate(true);
             };
             card.Click += (s, e) => { if (target.CanFocus) target.Focus(); };
         }

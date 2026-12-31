@@ -205,27 +205,28 @@ namespace CoCHD
 
         static void RemoveLegacyWidescreenPlugin(string root, string backupDir, Action<string> progress)
         {
-            string[] legacyFiles =
+            const string rel = @"Engine\scripts\CallOfCthulhu.WidescreenFix.asi";
+            const string bundledSha256 = "72AB2F28A0F69C188895AC9B13F1715F3E5817F805410F242B199D0A984BBC0F";
+            try
             {
-                @"Engine\scripts\CallOfCthulhu.WidescreenFix.asi",
-                @"Engine\scripts\CallOfCthulhu.WidescreenFix.ini",
-                @"Engine\scripts\CoCWidescreen.asi",
-                @"Engine\scripts\CoCWidescreen.ini",
-            };
-            foreach (string rel in legacyFiles)
-            {
-                try
+                string src = Path.Combine(root, rel);
+                if (!File.Exists(src)) return;
+                string hash;
+                using (var sha = System.Security.Cryptography.SHA256.Create())
+                using (var stream = File.OpenRead(src))
+                    hash = BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "");
+                if (!string.Equals(hash, bundledSha256, StringComparison.OrdinalIgnoreCase))
                 {
-                    string src = Path.Combine(root, rel);
-                    if (!File.Exists(src)) continue;
-                    string dst = Path.Combine(backupDir, "legacy-plugins", Path.GetFileName(rel));
-                    Directory.CreateDirectory(Path.GetDirectoryName(dst));
-                    if (!File.Exists(dst)) File.Copy(src, dst, false);
-                    File.Delete(src);
-                    if (progress != null) progress("Moved conflicting legacy plugin " + Path.GetFileName(rel));
+                    if (progress != null) progress("Kept modified " + Path.GetFileName(rel));
+                    return;
                 }
-                catch (Exception) { }
+                string dst = Path.Combine(backupDir, rel);
+                Directory.CreateDirectory(Path.GetDirectoryName(dst));
+                if (!File.Exists(dst)) File.Copy(src, dst, false);
+                File.Delete(src);
+                if (progress != null) progress("Backed up and removed conflicting " + Path.GetFileName(rel));
             }
+            catch (Exception) { }
         }
 
         static void WriteUninstallEntry(string gameDir)

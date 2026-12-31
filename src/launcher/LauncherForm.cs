@@ -966,7 +966,28 @@ namespace CoCHD
         {
             FlowLayoutPanel s;
             var p = NewPageShell("Display", out s);
-            s.Controls.Add(MakeComboCard(Theme.GlyphOpen, "Resolution", "Automatic uses your monitor's native resolution.", new[] { "Automatic", "1280 x 720", "1920 x 1080", "2560 x 1440", "3840 x 2160" }, ResolutionIndex(_settings.Resolution), i => { _settings.Resolution = ResolutionWidths[i]; _settings.CustomResolution = ""; }));
+            int selectedPresetIdx = ResolutionIndex(_settings.Resolution);
+            TextBox customBox = null;
+            Label cDesc = null;
+            bool syncingRes = false;
+
+            s.Controls.Add(MakeComboCard(Theme.GlyphOpen, "Resolution", "Automatic uses your monitor's native resolution.", new[] { "Automatic", "1280 x 720", "1920 x 1080", "2560 x 1440", "3840 x 2160" }, selectedPresetIdx, i =>
+            {
+                selectedPresetIdx = i;
+                _settings.Resolution = ResolutionWidths[i];
+                _settings.CustomResolution = "";
+                if (!syncingRes && customBox != null)
+                {
+                    syncingRes = true;
+                    customBox.Text = "";
+                    if (cDesc != null)
+                    {
+                        cDesc.ForeColor = Theme.TextSecondary;
+                        cDesc.Text = "Optional override such as 2560x1080 or 3440x1440. Leave blank to use the preset above.";
+                    }
+                    syncingRes = false;
+                }
+            }));
 
             var customCard = new CardPanel
             {
@@ -997,7 +1018,7 @@ namespace CoCHD
                 Width = Theme.S(430),
                 Height = Theme.S(22),
             };
-            var cDesc = new Label
+            cDesc = new Label
             {
                 Text = "Optional override such as 2560x1080 or 3440x1440. Leave blank to use the preset above.",
                 Font = Theme.Caption,
@@ -1008,7 +1029,7 @@ namespace CoCHD
                 Width = Theme.S(430),
                 Height = Theme.S(22),
             };
-            var customBox = new TextBox
+            customBox = new TextBox
             {
                 Text = _settings.CustomResolution ?? "",
                 Font = Theme.Body,
@@ -1023,11 +1044,13 @@ namespace CoCHD
             };
             customBox.TextChanged += (sender, e) =>
             {
+                if (syncingRes) return;
                 string val = (customBox.Text ?? "").Trim();
                 int cw, ch;
                 if (string.IsNullOrEmpty(val))
                 {
                     _settings.CustomResolution = "";
+                    _settings.Resolution = ResolutionWidths[selectedPresetIdx];
                     cDesc.ForeColor = Theme.TextSecondary;
                     cDesc.Text = "Optional override such as 2560x1080 or 3440x1440. Leave blank to use the preset above.";
                     MarkDirty();
@@ -1148,6 +1171,13 @@ namespace CoCHD
                 _settings.CharacterLighting = d.CharacterLighting;
                 _settings.CharacterSpecular = d.CharacterSpecular;
                 _settings.FovScale = d.FovScale;
+                if (mods != null)
+                {
+                    foreach (var profile in mods.Packs.Where(pk => pk.IsShaderOnly))
+                        mods.SetEnabled(profile.Id, false);
+                    mods.Save();
+                    LoadMods();
+                }
             })));
             return p;
         }

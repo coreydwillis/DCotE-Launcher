@@ -243,8 +243,7 @@ namespace CoCHD
             hd.Set("Audio", "CzechDub", CzechDub ? "1" : "0");
 
             hd.Set("Launcher", "CheckUpdates", CheckUpdates ? "1" : "0");
-            if (!string.IsNullOrWhiteSpace(Language))
-                hd.Set("Launcher", "Language", Language.Trim());
+            hd.Set("Launcher", "Language", (Language ?? "").Trim());
             hd.Set("Debug", "CrashReport", CrashReport ? "1" : "0");
             hd.Set("Debug", "CrashDump", CrashDump ? "1" : "0");
             hd.Set("Debug", "Log", Log ? "1" : "0");

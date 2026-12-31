@@ -447,6 +447,7 @@ namespace CoCHD
         public Color FillColor = Color.Empty;
         public Color BorderColor = Color.Empty;
         public int CornerRadius = 8;
+        public bool FocusedCard;
 
         public CardPanel()
         {
@@ -460,9 +461,20 @@ namespace CoCHD
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.Clear(Theme.SurfaceBehind(this));
             var fill = FillColor.IsEmpty ? Theme.CardLit : FillColor;
-            var border = BorderColor.IsEmpty ? Theme.ControlStroke : BorderColor;
-            var r = new RectangleF(0.5f, 0.5f, Math.Max(1, Width - 1.5f), Math.Max(1, Height - 1.5f));
-            Theme.Surface(g, r, Theme.S(CornerRadius), fill, border);
+            if (FocusedCard)
+                fill = Theme.Blend(fill, Theme.Accent, 0.09);
+            var border = FocusedCard ? Theme.Accent : (BorderColor.IsEmpty ? Theme.ControlStroke : BorderColor);
+            var r = new RectangleF(1f, 1f, Math.Max(1, Width - 2.5f), Math.Max(1, Height - 2.5f));
+            using (var path = Theme.Round(r, Theme.S(CornerRadius)))
+            {
+                using (var b = new SolidBrush(fill)) g.FillPath(b, path);
+                using (var pen = new Pen(border, FocusedCard ? 2f : 1f)) g.DrawPath(pen, path);
+            }
+            if (FocusedCard)
+            {
+                var bar = new RectangleF(Theme.S(4), Theme.S(12), Theme.S(3), Math.Max(Theme.S(8), Height - Theme.S(24)));
+                Theme.Surface(g, bar, Theme.S(2), Theme.Accent, null);
+            }
         }
     }
 

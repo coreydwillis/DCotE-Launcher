@@ -428,6 +428,31 @@ static void sony_reset_latest(void)
     sony_touch_click = 0;
 }
 
+typedef BOOLEAN (WINAPI *SonyGetFeature_t)(HANDLE, PVOID, ULONG);
+
+static void sony_enable_bt_extended(HANDLE h, int is_ds, const char *name)
+{
+    static int resolved;
+    static SonyGetFeature_t get_feature;
+    if (!resolved) {
+        HMODULE hid = LoadLibraryA("hid.dll");
+        if (hid)
+            get_feature = (SonyGetFeature_t)GetProcAddress(hid, "HidD_GetFeature");
+        resolved = 1;
+    }
+    if (!get_feature)
+        return;
+    BYTE feat[64];
+    memset(feat, 0, sizeof(feat));
+    /* Reading calibration feature report 0x02 (DS4) or 0x05 (DualSense) switches
+     * Bluetooth controllers from basic 0x01 mode into extended 0x11/0x31 mode with touchpad. */
+    feat[0] = is_ds ? 0x05 : 0x02;
+    ULONG len = is_ds ? 41 : 37;
+    BOOLEAN ok = get_feature(h, feat, len);
+    pad_log("sony_pad: HidD_GetFeature(0x%02X, len=%lu) on %s -> %d",
+            (unsigned)feat[0], (unsigned long)len, name, ok ? 1 : 0);
+}
+
 static DWORD WINAPI sony_pad_reader(LPVOID param)
 {
     (void)param;
@@ -448,6 +473,8 @@ static DWORD WINAPI sony_pad_reader(LPVOID param)
         sony_reset_latest();
         snprintf(sony_pad_name, sizeof(sony_pad_name), "%s", name);
         LeaveCriticalSection(&sony_pad_lock);
+        if (is_bt)
+            sony_enable_bt_extended(h, is_ds, name);
         /* Do NOT mark connected until at least one valid HID report is parsed, so a
          * paired-but-powered-off Bluetooth controller never injects phantom input. */
         BYTE report[1024];

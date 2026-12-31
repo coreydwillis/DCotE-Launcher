@@ -227,6 +227,7 @@ static double di_stick_norm(SHORT raw, double dz, double curve)
 
 /* ---- Mouse frametime fix & pause/menu timer detection ---- */
 
+static BYTE *di_timers_getter;
 static BYTE *di_timers_obj;
 static BYTE *di_settings_getter;
 static BYTE *settings_obj;
@@ -266,8 +267,8 @@ static void patch_mouse_frametime(void)
         "xxx????xxx????xx????xxxxx????xxxxxxxx", 0);
     if (!p)
         return;
-    BYTE *timers_getter = rel_call_target(p + 2);
-    di_timers_obj = di_singleton_from_getter(timers_getter);
+    di_timers_getter = rel_call_target(p + 2);
+    di_timers_obj = di_singleton_from_getter(di_timers_getter);
     for (int i = 0; i < 0x100; i++) {
         BYTE *q = p - i;
         if (is_readable_range(q, 12) &&
@@ -291,6 +292,11 @@ static void patch_mouse_frametime(void)
 
 static BOOL di_is_menu_mode(void)
 {
+    if (!di_timers_obj && di_timers_getter) {
+        di_timers_obj = di_singleton_from_getter(di_timers_getter);
+        if (di_timers_obj)
+            pad_log("dinput_pad: resolved timers_obj=%p lazily", (void *)di_timers_obj);
+    }
     if (di_timers_obj && is_readable_range(di_timers_obj + 0x0C + 8 * 20 + 0x0C, 1)) {
         if (*(di_timers_obj + 0x0C + 8 * 20 + 0x0C) != 0)
             return TRUE;
@@ -415,30 +421,21 @@ static int di_weapon_slot;
 static int di_weapon_pulse_tid;
 static DWORD di_weapon_pulse_until;
 
+static double mouse_rem_x, mouse_rem_y;
+
 static void di_apply_mouse_and_pad(LONG *lx, LONG *ly, BYTE *buttons, int max_buttons)
 {
-    if (cfg.mouse_mode == 1 && game_hwnd)
-        raw_input_ensure(game_hwnd);
-
     BOOL had_prev_dt = di_has_dt;
     double dt = di_step_dt();
+    BOOL in_menu = di_is_menu_mode();
 
-    if (cfg.mouse_mode == 1) {
-        LONG rdx = InterlockedExchange(&raw_mouse_dx, 0);
-        LONG rdy = InterlockedExchange(&raw_mouse_dy, 0);
-        DWORD age = GetTickCount() - raw_mouse_tick;
-        if (raw_mouse_seen && (rdx != 0 || rdy != 0 || age < 250)) {
-            *lx = rdx;
-            *ly = rdy;
-        }
-    }
-
-    if (cfg.mouse_mode != 0) {
-        double mult_x = (cfg.mouse_sens > 0.0) ? cfg.mouse_sens : 1.0;
+    if (cfg.mouse_mode != 0 && !in_menu) {
+        /* Calibrate modern high-DPI mice to match the game's 2005 look sensitivity
+         * without WM_INPUT / GetDeviceState polling races or rounding jitter. */
+        double mult_x = ((cfg.mouse_sens > 0.0) ? cfg.mouse_sens : 1.0) * 0.45;
         if (cfg.mouse_scale > 0.0) {
             mult_x = cfg.mouse_scale;
         } else if (cfg.mouse_cm360 > 0.0 && cfg.mouse_dpi > 0.0) {
-            /* Match a target cm/360 at the configured DPI (baseline ~20 cm at 800 DPI = 1.0x). */
             double counts_360 = (cfg.mouse_cm360 / 2.54) * cfg.mouse_dpi;
             if (counts_360 > 1.0)
                 mult_x = 6300.0 / counts_360;
@@ -447,14 +444,21 @@ static void di_apply_mouse_and_pad(LONG *lx, LONG *ly, BYTE *buttons, int max_bu
             mult_x *= di_frame_scale(dt, had_prev_dt);
         double y_ratio = (cfg.mouse_y_ratio > 0.0) ? cfg.mouse_y_ratio : 1.0;
         double mult_y = mult_x * y_ratio;
-        if (cfg.mouse_invert && !game_inverts_mouse() && !di_is_menu_mode())
+        if (cfg.mouse_invert && !game_inverts_mouse())
             mult_y = -mult_y;
         if (mult_x != 1.0 || mult_y != 1.0) {
-            double sx = (double)(*lx) * mult_x;
-            double sy = (double)(*ly) * mult_y;
-            *lx = (LONG)(sx >= 0.0 ? sx + 0.5 : sx - 0.5);
-            *ly = (LONG)(sy >= 0.0 ? sy + 0.5 : sy - 0.5);
+            mouse_rem_x += (double)(*lx) * mult_x;
+            mouse_rem_y += (double)(*ly) * mult_y;
+            LONG ix = (LONG)mouse_rem_x;
+            LONG iy = (LONG)mouse_rem_y;
+            mouse_rem_x -= (double)ix;
+            mouse_rem_y -= (double)iy;
+            *lx = ix;
+            *ly = iy;
         }
+    } else {
+        mouse_rem_x = 0.0;
+        mouse_rem_y = 0.0;
     }
 
     di_poll_pad_once();
@@ -463,7 +467,6 @@ static void di_apply_mouse_and_pad(LONG *lx, LONG *ly, BYTE *buttons, int max_bu
 
     di_load_bindings();
     double dz = (cfg.deadzone >= 0.05 && cfg.deadzone < 0.8) ? cfg.deadzone : 0.15;
-    BOOL in_menu = di_is_menu_mode();
 
     if (in_menu) {
         double slx = di_stick_norm(di_pad_state.Gamepad.sThumbLX, dz, cfg.curve);

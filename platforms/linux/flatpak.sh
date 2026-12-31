@@ -48,7 +48,13 @@ flatpak build-finish "$app" --command=dcote-launcher \
 # controllers. Flatpak 1.16 knows "input", but the version that builds this may not. An older one ignores it
 sed -i 's/^devices=dri;$/devices=dri;input;/' "$app/metadata"
 grep -q '^devices=dri;input;$' "$app/metadata"
-flatpak build-export "$work/repo" "$app" stable
+# Avoid archive-z2 zlib compression on the temporary repo (especially the ~150 MB bundled clang binary)
+# since build-bundle immediately reads it back to compress the final single-file bundle.
+if command -v ostree >/dev/null 2>&1; then
+    mkdir -p "$work/repo"
+    ostree --repo="$work/repo" init --mode=bare-user-only
+fi
+flatpak build-export --no-update-summary "$work/repo" "$app" stable
 flatpak build-bundle "$work/repo" "out/DCoTE_Launcher_${version}_SteamOS_Bazzite.flatpak" "$id" stable \
     --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
 rm -rf "$work"

@@ -28,7 +28,9 @@ namespace CoCHD
         PadButtons _repeatDir;
         long _repeatAtMs;
         bool _padWasConnected;
+        bool _padIsPlayStation;
         string _padLastName = "";
+        string _padFocusedTitle = "";
         bool _dirty;
 
         public LauncherForm(string gameDir, string snapshotDir)
@@ -238,16 +240,138 @@ namespace CoCHD
             };
         }
 
+        void UpdatePadBanner()
+        {
+            if (!_padWasConnected || _padLabel == null) return;
+            string tabs = _padIsPlayStation ? "L1/R1" : "LB/RB";
+            string sel = _padIsPlayStation ? "Cross" : "A";
+            string play = _padIsPlayStation ? "Options" : "Start";
+            string focusPart = string.IsNullOrEmpty(_padFocusedTitle) ? "" : "  \u00B7  Selected: " + _padFocusedTitle;
+            _padLabel.Text = _padLastName + focusPart + "  (" + tabs + " tabs, \u2191/\u2193 move, \u2190/\u2192 adjust, " + sel + " select, " + play + " play)";
+        }
+
+        static void CollectPageControls(Control parent, List<Control> result)
+        {
+            if (parent == null || !parent.Visible) return;
+            foreach (Control c in parent.Controls)
+            {
+                if (!c.Visible || !c.Enabled) continue;
+                if (c is ToggleSwitch || c is FluentSlider || c is FluentCombo || c is FluentButton || c is Button || c is TextBox || c is FluentCheckBox)
+                    result.Add(c);
+                else if (c.HasChildren)
+                    CollectPageControls(c, result);
+            }
+        }
+
+        List<Control> GetPageFocusables(int pageIdx)
+        {
+            var list = new List<Control>();
+            if (pageIdx < 0 || pageIdx >= _pages.Count) return list;
+            CollectPageControls(_pages[pageIdx], list);
+            return list;
+        }
+
+        static void ScrollCardIntoView(Control card)
+        {
+            Control p = card != null ? card.Parent : null;
+            while (p != null)
+            {
+                var sp = p as ScrollableControl;
+                if (sp != null && sp.AutoScroll)
+                {
+                    sp.ScrollControlIntoView(card);
+                    break;
+                }
+                p = p.Parent;
+            }
+        }
+
+        void WireCardFocus(CardPanel card, Control target, string title)
+        {
+            if (card == null || target == null) return;
+            target.TabStop = true;
+            target.Enter += (s, e) =>
+            {
+                card.FocusedCard = true;
+                card.Invalidate(true);
+                _padFocusedTitle = title ?? "";
+                ScrollCardIntoView(card);
+                UpdatePadBanner();
+            };
+            target.Leave += (s, e) =>
+            {
+                card.FocusedCard = false;
+                card.Invalidate(true);
+            };
+            card.Click += (s, e) => { if (target.CanFocus) target.Focus(); };
+        }
+
+        void FocusFirstInPage(int pageIdx)
+        {
+            var items = GetPageFocusables(pageIdx);
+            if (items.Count > 0)
+            {
+                Theme.FocusVisible = true;
+                items[0].Focus();
+            }
+            else
+            {
+                _padFocusedTitle = "";
+                UpdatePadBanner();
+            }
+        }
+
+        Control GetFocusedLeafControl()
+        {
+            Control ac = ActiveControl;
+            while (ac is ContainerControl)
+            {
+                Control inner = ((ContainerControl)ac).ActiveControl;
+                if (inner == null || inner == ac) break;
+                ac = inner;
+            }
+            if (ac == null)
+            {
+                var items = GetPageFocusables(page);
+                for (int i = 0; i < items.Count; i++)
+                    if (items[i].Focused || items[i].ContainsFocus) return items[i];
+            }
+            return ac;
+        }
+
+        void MovePageFocus(int delta)
+        {
+            var items = GetPageFocusables(page);
+            if (items.Count == 0) return;
+            Theme.FocusVisible = true;
+            Control cur = GetFocusedLeafControl();
+            int idx = items.IndexOf(cur);
+            if (idx < 0)
+            {
+                for (int i = 0; i < items.Count; i++)
+                {
+                    if (items[i].ContainsFocus) { idx = i; break; }
+                }
+            }
+            int next;
+            if (idx < 0)
+                next = delta > 0 ? 0 : items.Count - 1;
+            else
+                next = Math.Max(0, Math.Min(items.Count - 1, idx + delta));
+            items[next].Focus();
+        }
+
         void OnPadTick(object sender, EventArgs e)
         {
             PadState st = Pad.Poll();
-            if (st.Connected != _padWasConnected || (st.Connected && st.DeviceName != _padLastName))
+            if (st.Connected != _padWasConnected || (st.Connected && (st.DeviceName != _padLastName || st.IsPlayStation != _padIsPlayStation)))
             {
                 _padWasConnected = st.Connected;
+                _padIsPlayStation = st.IsPlayStation;
                 _padLastName = st.DeviceName ?? "";
                 if (st.Connected)
                 {
-                    _padLabel.Text = "Controller detected: " + _padLastName + "  (LB/RB tabs, D-pad/Stick move, A select, B back, Start play)";
+                    UpdatePadBanner();
                     _padBanner.Visible = true;
                 }
                 else
@@ -263,10 +387,13 @@ namespace CoCHD
             }
 
             PadButtons cur = st.Buttons;
-            if (st.LY < -0.45f) cur |= PadButtons.Up;
-            else if (st.LY > 0.45f) cur |= PadButtons.Down;
-            if (st.LX < -0.45f) cur |= PadButtons.Left;
-            else if (st.LX > 0.45f) cur |= PadButtons.Right;
+            // Dominant-axis stick filter prevents diagonal thumbstick pushes from triggering both Move and Adjust.
+            float ax = Math.Abs(st.LX), ay = Math.Abs(st.LY);
+            const float stickThresh = 0.55f;
+            if (ay >= ax && ay > stickThresh)
+                cur |= st.LY < 0 ? PadButtons.Up : PadButtons.Down;
+            else if (ax > ay && ax > stickThresh)
+                cur |= st.LX < 0 ? PadButtons.Left : PadButtons.Right;
 
             PadButtons pressed = cur & ~_prevPadButtons;
             _prevPadButtons = cur;
@@ -292,11 +419,13 @@ namespace CoCHD
             if ((pressed & PadButtons.LB) != 0)
             {
                 ShowPage(PageAfter(page, -1));
+                FocusFirstInPage(page);
                 return;
             }
             if ((pressed & PadButtons.RB) != 0)
             {
                 ShowPage(PageAfter(page, 1));
+                FocusFirstInPage(page);
                 return;
             }
             if ((pressed & PadButtons.Start) != 0)
@@ -304,51 +433,65 @@ namespace CoCHD
                 if (SaveIfDirty()) LaunchGame();
                 return;
             }
+            Control leaf = GetFocusedLeafControl();
             if ((navPress & (PadButtons.Left | PadButtons.Right)) != 0)
             {
                 int delta = (navPress & PadButtons.Right) != 0 ? 1 : -1;
-                var sl = ActiveControl as FluentSlider;
+                var sl = leaf as FluentSlider;
                 if (sl != null)
                 {
+                    Theme.FocusVisible = true;
                     int step = Math.Max(1, (sl.Maximum - sl.Minimum) / 20);
                     sl.Value = Math.Max(sl.Minimum, Math.Min(sl.Maximum, sl.Value + delta * step));
                     return;
                 }
-                var fc = ActiveControl as FluentCombo;
+                var fc = leaf as FluentCombo;
                 if (fc != null)
                 {
+                    Theme.FocusVisible = true;
                     fc.Step(delta);
                     return;
                 }
-            }
-            if ((navPress & (PadButtons.Down | PadButtons.Right)) != 0)
-            {
-                SelectNextControl(ActiveControl, true, true, true, true);
+                var sw = leaf as ToggleSwitch;
+                if (sw != null)
+                {
+                    Theme.FocusVisible = true;
+                    sw.Checked = delta > 0;
+                    return;
+                }
+                if (delta > 0 && leaf is NavItem)
+                {
+                    FocusFirstInPage(page);
+                    return;
+                }
+                // Never jump tabs or move vertically when pressing Left/Right on a non-adjustable control.
                 return;
             }
-            if ((navPress & (PadButtons.Up | PadButtons.Left)) != 0)
+            if ((navPress & PadButtons.Down) != 0)
             {
-                SelectNextControl(ActiveControl, false, true, true, true);
+                MovePageFocus(1);
+                return;
+            }
+            if ((navPress & PadButtons.Up) != 0)
+            {
+                MovePageFocus(-1);
                 return;
             }
             if ((pressed & PadButtons.A) != 0)
             {
-                Control ac = ActiveControl;
-                if (ac is Button) ((Button)ac).PerformClick();
-                else if (ac is ToggleSwitch) ((ToggleSwitch)ac).Checked = !((ToggleSwitch)ac).Checked;
-                else if (ac is FluentCombo) ((FluentCombo)ac).DroppedDown = !((FluentCombo)ac).DroppedDown;
-                else if (ac is NavItem)
-                {
-                    int idx = _navItems.IndexOf((NavItem)ac);
-                    if (idx >= 0) ShowPage(idx);
-                }
+                Theme.FocusVisible = true;
+                if (leaf is Button) ((Button)leaf).PerformClick();
+                else if (leaf is ToggleSwitch) ((ToggleSwitch)leaf).Checked = !((ToggleSwitch)leaf).Checked;
+                else if (leaf is FluentCheckBox) ((FluentCheckBox)leaf).Checked = !((FluentCheckBox)leaf).Checked;
+                else if (leaf is FluentCombo) ((FluentCombo)leaf).DroppedDown = !((FluentCombo)leaf).DroppedDown;
+                else if (leaf is NavItem) FocusFirstInPage(page);
+                else FocusFirstInPage(page);
                 return;
             }
             if ((pressed & PadButtons.B) != 0)
             {
-                Control ac = ActiveControl;
-                if (ac is FluentCombo && ((FluentCombo)ac).DroppedDown)
-                    ((FluentCombo)ac).DroppedDown = false;
+                if (leaf is FluentCombo && ((FluentCombo)leaf).DroppedDown)
+                    ((FluentCombo)leaf).DroppedDown = false;
                 else if (page >= 0 && page < _navItems.Count)
                     _navItems[page].Focus();
             }
@@ -525,6 +668,7 @@ namespace CoCHD
                 MarkDirty();
             };
             card.Controls.AddRange(new Control[] { icon, lblTitle, lblDesc, lblState, sw });
+            WireCardFocus(card, sw, title);
             return card;
         }
 
@@ -602,6 +746,7 @@ namespace CoCHD
                 MarkDirty();
             };
             card.Controls.AddRange(new Control[] { icon, lblTitle, lblDesc, sl, lblVal });
+            WireCardFocus(card, sl, title);
             return card;
         }
 
@@ -658,6 +803,7 @@ namespace CoCHD
             cb.SelectedIndex = Math.Max(0, Math.Min(items.Length - 1, selectedIndex));
             cb.SelectedIndexChanged += (s, e) => { onChanged(cb.SelectedIndex); MarkDirty(); };
             card.Controls.AddRange(new Control[] { icon, lblTitle, lblDesc, cb });
+            WireCardFocus(card, cb, title);
             return card;
         }
 
@@ -888,6 +1034,7 @@ namespace CoCHD
             btn.Left = card.Width - Theme.S(18) - btn.Width;
             btn.Click += (s, e) => onClick();
             card.Controls.AddRange(new Control[] { icon, lblTitle, lblDesc, btn });
+            WireCardFocus(card, btn, title);
             return card;
         }
 

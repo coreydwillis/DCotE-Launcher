@@ -216,19 +216,32 @@ static void sony_to_xinput(const SonyPadState *in, XINPUT_STATE *out, DWORD pack
     out->Gamepad.sThumbRY = sony_to_xinput_axis(in->ry, 1);
 }
 
+typedef BOOLEAN (WINAPI *SonyGetPreparsed_t)(HANDLE, void **);
+typedef BOOLEAN (WINAPI *SonyFreePreparsed_t)(void *);
+typedef LONG (WINAPI *SonyGetCaps_t)(void *, void *);
+
 static HANDLE sony_open_first(char *out_path, size_t out_path_sz, int *out_dualsense)
 {
     static int resolved;
     static SonyHidGuid_t get_guid;
+    static SonyGetPreparsed_t get_preparsed;
+    static SonyFreePreparsed_t free_preparsed;
+    static SonyGetCaps_t get_caps;
     static SonyGetClassDevsA_t get_devs;
     static SonyEnumInterfaces_t enum_if;
     static SonyGetInterfaceDetailA_t get_detail;
     static SonyDestroyDevInfo_t destroy_devs;
     if (!resolved) {
         HMODULE hid = LoadLibraryA("hid.dll");
+        HMODULE hidparse = LoadLibraryA("hidparse.dll");
         HMODULE setup = LoadLibraryA("setupapi.dll");
-        if (hid)
+        if (hid) {
             get_guid = (SonyHidGuid_t)GetProcAddress(hid, "HidD_GetHidGuid");
+            get_preparsed = (SonyGetPreparsed_t)GetProcAddress(hid, "HidD_GetPreparsedData");
+            free_preparsed = (SonyFreePreparsed_t)GetProcAddress(hid, "HidD_FreePreparsedData");
+        }
+        if (hidparse)
+            get_caps = (SonyGetCaps_t)GetProcAddress(hidparse, "HidP_GetCaps");
         if (setup) {
             get_devs = (SonyGetClassDevsA_t)GetProcAddress(setup, "SetupDiGetClassDevsA");
             enum_if = (SonyEnumInterfaces_t)GetProcAddress(setup, "SetupDiEnumDeviceInterfaces");
@@ -247,6 +260,8 @@ static HANDLE sony_open_first(char *out_path, size_t out_path_sz, int *out_duals
         return INVALID_HANDLE_VALUE;
 
     HANDLE result = INVALID_HANDLE_VALUE;
+    HANDLE fallback = INVALID_HANDLE_VALUE;
+    char fallback_path[MAX_PATH] = "";
     SP_DEVICE_INTERFACE_DATA ifdata;
     memset(&ifdata, 0, sizeof(ifdata));
     ifdata.cbSize = sizeof(ifdata);
@@ -266,12 +281,42 @@ static HANDLE sony_open_first(char *out_path, size_t out_path_sz, int *out_duals
                                FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
         if (h == INVALID_HANDLE_VALUE)
             continue;
+        int is_gamepad = 0;
+        if (get_preparsed && free_preparsed && get_caps) {
+            void *ppd = NULL;
+            if (get_preparsed(h, &ppd) && ppd) {
+                USHORT caps[32];
+                memset(caps, 0, sizeof(caps));
+                if (get_caps(ppd, caps) == 0x00110000L /* HIDP_STATUS_SUCCESS */ &&
+                    caps[1] == 0x01 /* UsagePage: Generic Desktop */ &&
+                    (caps[0] == 0x05 /* Game Pad */ || caps[0] == 0x04 /* Joystick */))
+                    is_gamepad = 1;
+                free_preparsed(ppd);
+            }
+        }
+        if (is_gamepad || !get_preparsed || !get_caps) {
+            if (out_path && out_path_sz > 0)
+                snprintf(out_path, out_path_sz, "%s", detail->DevicePath);
+            if (out_dualsense)
+                *out_dualsense = sony_is_dualsense_path(detail->DevicePath);
+            result = h;
+            break;
+        }
+        if (fallback == INVALID_HANDLE_VALUE) {
+            fallback = h;
+            snprintf(fallback_path, sizeof(fallback_path), "%s", detail->DevicePath);
+        } else {
+            CloseHandle(h);
+        }
+    }
+    if (result == INVALID_HANDLE_VALUE && fallback != INVALID_HANDLE_VALUE) {
         if (out_path && out_path_sz > 0)
-            snprintf(out_path, out_path_sz, "%s", detail->DevicePath);
+            snprintf(out_path, out_path_sz, "%s", fallback_path);
         if (out_dualsense)
-            *out_dualsense = sony_is_dualsense_path(detail->DevicePath);
-        result = h;
-        break;
+            *out_dualsense = sony_is_dualsense_path(fallback_path);
+        result = fallback;
+    } else if (fallback != INVALID_HANDLE_VALUE && fallback != result) {
+        CloseHandle(fallback);
     }
     destroy_devs(devs);
     return result;

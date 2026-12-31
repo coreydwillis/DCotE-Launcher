@@ -24,6 +24,7 @@ namespace CoCHD
     public struct PadState
     {
         public bool Connected;
+        public bool IsPlayStation;
         public string DeviceName;
         public PadButtons Buttons;
         public float LX;
@@ -51,12 +52,26 @@ namespace CoCHD
             public IntPtr Reserved;
         }
 
-        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)]
-        struct SP_DEVICE_INTERFACE_DETAIL_DATA_A
+        [StructLayout(LayoutKind.Sequential)]
+        struct HIDP_CAPS
         {
-            public int cbSize;
-            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 1024)]
-            public string DevicePath;
+            public ushort Usage;
+            public ushort UsagePage;
+            public ushort InputReportByteLength;
+            public ushort OutputReportByteLength;
+            public ushort FeatureReportByteLength;
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 17)]
+            public ushort[] Reserved;
+            public ushort NumberLinkCollectionNodes;
+            public ushort NumberInputButtonCaps;
+            public ushort NumberInputValueCaps;
+            public ushort NumberInputDataIndices;
+            public ushort NumberOutputButtonCaps;
+            public ushort NumberOutputValueCaps;
+            public ushort NumberOutputDataIndices;
+            public ushort NumberFeatureButtonCaps;
+            public ushort NumberFeatureValueCaps;
+            public ushort NumberFeatureDataIndices;
         }
 
         const int DIGCF_PRESENT = 0x02;
@@ -69,11 +84,23 @@ namespace CoCHD
         [DllImport("xinput1_4.dll", EntryPoint = "XInputGetState")]
         static extern uint XInputGetState14(uint index, out XINPUT_STATE state);
 
+        [DllImport("xinput1_3.dll", EntryPoint = "XInputGetState")]
+        static extern uint XInputGetState13(uint index, out XINPUT_STATE state);
+
         [DllImport("xinput9_1_0.dll", EntryPoint = "XInputGetState")]
         static extern uint XInputGetState91(uint index, out XINPUT_STATE state);
 
         [DllImport("hid.dll")]
         static extern void HidD_GetHidGuid(out Guid hidGuid);
+
+        [DllImport("hid.dll")]
+        static extern bool HidD_GetPreparsedData(SafeFileHandle hidDeviceObject, out IntPtr preparsedData);
+
+        [DllImport("hid.dll")]
+        static extern bool HidD_FreePreparsedData(IntPtr preparsedData);
+
+        [DllImport("hidparse.dll")]
+        static extern int HidP_GetCaps(IntPtr preparsedData, out HIDP_CAPS capabilities);
 
         [DllImport("setupapi.dll", CharSet = CharSet.Ansi, SetLastError = true)]
         static extern IntPtr SetupDiGetClassDevsA(ref Guid classGuid, IntPtr enumerator, IntPtr hwndParent, int flags);
@@ -136,14 +163,22 @@ namespace CoCHD
                 {
                     try
                     {
-                        if (XInputGetState91(i, out state) == 0) { slot = i; return true; }
+                        if (XInputGetState13(i, out state) == 0) { slot = i; return true; }
                     }
-                    catch (Exception)
+                    catch (DllNotFoundException)
                     {
-                        state = default(XINPUT_STATE);
-                        slot = 0;
-                        return false;
+                        try
+                        {
+                            if (XInputGetState91(i, out state) == 0) { slot = i; return true; }
+                        }
+                        catch (Exception)
+                        {
+                            state = default(XINPUT_STATE);
+                            slot = 0;
+                            return false;
+                        }
                     }
+                    catch (Exception) { }
                 }
                 catch (Exception) { }
             }
@@ -173,6 +208,7 @@ namespace CoCHD
                 return new PadState
                 {
                     Connected = true,
+                    IsPlayStation = false,
                     DeviceName = "Xbox / XInput Controller (Slot " + (slot + 1) + ")",
                     Buttons = b,
                     LX = xi.sThumbLX / 32768f,
@@ -187,6 +223,7 @@ namespace CoCHD
                     return new PadState
                     {
                         Connected = true,
+                        IsPlayStation = true,
                         DeviceName = _sonyName,
                         Buttons = _sonyButtons,
                         LX = _sonyLX,
@@ -235,15 +272,38 @@ namespace CoCHD
             return low.Contains("0ce6") || low.Contains("0df2");
         }
 
-        static string FindSonyDevicePath()
+        static bool IsGamePadHandle(SafeFileHandle handle)
         {
+            IntPtr ppd = IntPtr.Zero;
+            try
+            {
+                if (!HidD_GetPreparsedData(handle, out ppd) || ppd == IntPtr.Zero)
+                    return false;
+                HIDP_CAPS caps;
+                return HidP_GetCaps(ppd, out caps) == 0x00110000 &&
+                       caps.UsagePage == 0x01 &&
+                       (caps.Usage == 0x05 || caps.Usage == 0x04);
+            }
+            catch (Exception) { return false; }
+            finally
+            {
+                if (ppd != IntPtr.Zero)
+                {
+                    try { HidD_FreePreparsedData(ppd); } catch (Exception) { }
+                }
+            }
+        }
+
+        static System.Collections.Generic.List<string> FindSonyDevicePaths()
+        {
+            var results = new System.Collections.Generic.List<string>();
             IntPtr devs = IntPtr.Zero;
             try
             {
                 Guid hidGuid;
                 HidD_GetHidGuid(out hidGuid);
                 devs = SetupDiGetClassDevsA(ref hidGuid, IntPtr.Zero, IntPtr.Zero, DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
-                if (devs == IntPtr.Zero || devs == new IntPtr(-1)) return null;
+                if (devs == IntPtr.Zero || devs == new IntPtr(-1)) return results;
 
                 var ifdata = new SP_DEVICE_INTERFACE_DATA();
                 ifdata.cbSize = Marshal.SizeOf(typeof(SP_DEVICE_INTERFACE_DATA));
@@ -260,7 +320,7 @@ namespace CoCHD
                         // SP_DEVICE_INTERFACE_DETAIL_DATA_A.DevicePath is a CHAR[1] immediately following the 4-byte DWORD cbSize
                         string devPath = Marshal.PtrToStringAnsi(IntPtr.Add(detailBuf, 4));
                         if (IsSonyDevicePath(devPath))
-                            return devPath;
+                            results.Add(devPath);
                     }
                 }
                 finally
@@ -274,7 +334,49 @@ namespace CoCHD
                 if (devs != IntPtr.Zero && devs != new IntPtr(-1))
                     SetupDiDestroyDeviceInfoList(devs);
             }
-            return null;
+            return results;
+        }
+
+        static SafeFileHandle OpenSonyDevice(out string chosenPath)
+        {
+            chosenPath = null;
+            var paths = FindSonyDevicePaths();
+            SafeFileHandle fallback = null;
+            string fallbackPath = null;
+            foreach (string path in paths)
+            {
+                SafeFileHandle handle = null;
+                try
+                {
+                    handle = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero);
+                    if (handle == null || handle.IsInvalid)
+                    {
+                        if (handle != null) handle.Dispose();
+                        continue;
+                    }
+                    if (IsGamePadHandle(handle))
+                    {
+                        if (fallback != null) fallback.Dispose();
+                        chosenPath = path;
+                        return handle;
+                    }
+                    if (fallback == null)
+                    {
+                        fallback = handle;
+                        fallbackPath = path;
+                    }
+                    else
+                    {
+                        handle.Dispose();
+                    }
+                }
+                catch (Exception)
+                {
+                    if (handle != null) handle.Dispose();
+                }
+            }
+            chosenPath = fallbackPath;
+            return fallback;
         }
 
         static void SonyReaderLoop()
@@ -282,25 +384,18 @@ namespace CoCHD
             var buf = new byte[128];
             while (!_stop)
             {
-                string path = FindSonyDevicePath();
-                if (string.IsNullOrEmpty(path))
+                string path;
+                SafeFileHandle handle = OpenSonyDevice(out path);
+                if (handle == null || handle.IsInvalid || string.IsNullOrEmpty(path))
                 {
+                    if (handle != null) handle.Dispose();
                     lock (_lock) { _sonyConnected = false; _sonyName = ""; _sonyButtons = PadButtons.None; }
                     Thread.Sleep(1000);
                     continue;
                 }
 
-                SafeFileHandle handle = null;
                 try
                 {
-                    handle = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero);
-                    if (handle == null || handle.IsInvalid)
-                    {
-                        lock (_lock) { _sonyConnected = false; _sonyName = ""; }
-                        Thread.Sleep(1000);
-                        continue;
-                    }
-
                     bool isDs = IsDualSensePath(path);
                     string name = SonyDeviceName(path);
                     lock (_lock) { _sonyConnected = true; _sonyName = name; }
@@ -326,7 +421,7 @@ namespace CoCHD
                 catch (Exception) { }
                 finally
                 {
-                    if (handle != null) handle.Dispose();
+                    handle.Dispose();
                     lock (_lock) { _sonyConnected = false; _sonyName = ""; _sonyButtons = PadButtons.None; }
                 }
                 Thread.Sleep(500);

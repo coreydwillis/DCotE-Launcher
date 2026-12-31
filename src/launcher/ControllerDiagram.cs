@@ -264,42 +264,42 @@ namespace CoCHD
 
             using (var linePen = new Pen(lineCol, 1f))
             using (var dotBrush = new SolidBrush(Theme.Accent))
-            using (var titleFont = new Font(Theme.Caption.FontFamily, Math.Max(7.5f, 8.2f * scale), FontStyle.Bold))
-            using (var subFont = new Font(Theme.Caption.FontFamily, Math.Max(7f, 7.6f * scale), FontStyle.Regular))
+            using (var titleFont = new Font(Theme.Caption.FontFamily, Math.Max(10f, 11.5f * scale), FontStyle.Bold, GraphicsUnit.Pixel))
+            using (var subFont = new Font(Theme.Caption.FontFamily, Math.Max(9.5f, 10.5f * scale), FontStyle.Regular, GraphicsUnit.Pixel))
             using (var titleBrush = new SolidBrush(Theme.Text))
             using (var subBrush = new SolidBrush(Theme.TextSecondary))
             {
                 // Left column
-                DrawCallout(g, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
+                DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     ltPt, leftTextRight, by - 4f * scale, true,
                     PlayStation ? "L2" : "LT", "Aim / Iron Sights");
-                DrawCallout(g, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
+                DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     lbPt, leftTextRight, by + 26f * scale, true,
                     PlayStation ? "L1" : "LB", "Quick Heal");
-                DrawCallout(g, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
+                DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     viewPt, leftTextRight, by + 56f * scale, true,
                     PlayStation ? "Share / Create" : "View", "Inventory");
-                DrawCallout(g, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
+                DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     lsPt, leftTextRight, by + 88f * scale, true,
                     "Left Stick / L3", "Move (360°) · L3 Lean / Sneak");
-                DrawCallout(g, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
+                DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     dpadPt, leftTextRight, by + 122f * scale, true,
                     "D-Pad", "L/R Lean · Up Skip · Down Holster");
 
                 // Right column
-                DrawCallout(g, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
+                DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     rtPt, rightTextLeft, by - 4f * scale, false,
                     PlayStation ? "R2" : "RT", "Fire / Attack");
-                DrawCallout(g, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
+                DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     rbPt, rightTextLeft, by + 26f * scale, false,
                     PlayStation ? "R1" : "RB", "Cycle Weapons");
-                DrawCallout(g, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
+                DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     menuPt, rightTextLeft, by + 56f * scale, false,
                     PlayStation ? "Options" : "Menu", "Pause / Menu");
-                DrawCallout(g, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
+                DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     facePt, rightTextLeft, by + 88f * scale, false,
                     PlayStation ? "△ □ × ○" : "Y X A B", "Jump · Reload · Action · Crouch");
-                DrawCallout(g, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
+                DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     rsPt, rightTextLeft, by + 122f * scale, false,
                     "Right Stick / R3", "Look / Aim · Hold R3 Sneak");
             }
@@ -315,26 +315,29 @@ namespace CoCHD
             }
         }
 
-        static void DrawCallout(Graphics g, Pen pen, Brush dot, Font titleFont, Font subFont, Brush titleBrush, Brush subBrush,
+        static void DrawCallout(Graphics g, float canvasW, float scale, Pen pen, Brush dot, Font titleFont, Font subFont, Brush titleBrush, Brush subBrush,
             PointF anchor, float labelEdgeX, float labelY, bool leftSide, string title, string subtitle)
         {
-            float elbowX = leftSide ? anchor.X - 10f : anchor.X + 10f;
-            float lineEndX = leftSide ? labelEdgeX + 6f : labelEdgeX - 6f;
+            float elbowX = leftSide ? anchor.X - 10f * scale : anchor.X + 10f * scale;
+            float lineEndX = leftSide ? labelEdgeX + 6f * scale : labelEdgeX - 6f * scale;
+            float dotR = 2.5f * scale;
             g.DrawLine(pen, anchor.X, anchor.Y, elbowX, labelY);
             g.DrawLine(pen, elbowX, labelY, lineEndX, labelY);
-            g.FillEllipse(dot, anchor.X - 2.5f, anchor.Y - 2.5f, 5f, 5f);
+            g.FillEllipse(dot, anchor.X - dotR, anchor.Y - dotR, dotR * 2f, dotR * 2f);
 
             using (var fmt = new StringFormat
             {
                 Alignment = leftSide ? StringAlignment.Far : StringAlignment.Near,
                 LineAlignment = StringAlignment.Near,
                 Trimming = StringTrimming.EllipsisCharacter,
+                FormatFlags = StringFormatFlags.NoWrap,
             })
             {
-                float boxW = Math.Max(80f, leftSide ? labelEdgeX : (g.VisibleClipBounds.Width - labelEdgeX));
+                float boxW = Math.Max(80f * scale, leftSide ? labelEdgeX : (canvasW - labelEdgeX));
                 float boxX = leftSide ? (labelEdgeX - boxW) : labelEdgeX;
-                g.DrawString(title, titleFont, titleBrush, new RectangleF(boxX, labelY - 13f, boxW, 14f), fmt);
-                g.DrawString(subtitle, subFont, subBrush, new RectangleF(boxX, labelY + 1f, boxW, 14f), fmt);
+                float rowH = Math.Max(14f, 16f * scale);
+                g.DrawString(title, titleFont, titleBrush, new RectangleF(boxX, labelY - rowH + 2f * scale, boxW, rowH), fmt);
+                g.DrawString(subtitle, subFont, subBrush, new RectangleF(boxX, labelY + 1f * scale, boxW, rowH), fmt);
             }
         }
 
@@ -378,10 +381,10 @@ namespace CoCHD
 
         static void DrawFaceButton(Graphics g, float x, float y, float scale, string glyph, Color fill, Color stroke)
         {
-            float r = 6.5f * scale;
+            float r = 6.8f * scale;
             using (var fb = new SolidBrush(fill))
             using (var sp = new Pen(stroke, 1.0f * scale))
-            using (var f = new Font(Theme.Caption.FontFamily, Math.Max(6.5f, 6.8f * scale), FontStyle.Bold))
+            using (var f = new Font(Theme.Caption.FontFamily, Math.Max(7.5f, 8.6f * scale), FontStyle.Bold, GraphicsUnit.Pixel))
             using (var tb = new SolidBrush(Theme.Text))
             using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
             {

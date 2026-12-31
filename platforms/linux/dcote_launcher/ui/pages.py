@@ -234,6 +234,9 @@ def _controller(page: Page):
         rows.slider("controller_look_speed", "pad_look", step=5, shown=lambda v: f"{v}°/s"),
         rows.switch("controller_invert", "pad_invert"),
         rows.switch("controller_rumble", "pad_rumble", "mac_rumble_desc"))],
+        rows.shown_when(rows.enabled_when(rows.slider("controller_rumble_strength_percent", "pad_rumble_strength", step=5, shown=lambda v: f"{v}%"), lambda: used() and win.settings["controller_rumble"] == 1), lambda: not win.simple),
+        rows.shown_when(rows.enabled_when(rows.slider("controller_deadzone_percent", "pad_deadzone", step=1, shown=lambda v: f"{v}%"), used), lambda: not win.simple),
+        rows.shown_when(rows.enabled_when(rows.slider("controller_curve_percent", "pad_curve", step=5, shown=lambda v: f"{v / 100:.2f}"), used), lambda: not win.simple),
         rows.shown_when(rows.enabled_when(rows.switch("controller_analog_lean", "pad_lean", "pad_lean_desc"), used), lambda: not win.simple)))
     # as pad_buttons in DCoTE Recomp's pad.c
     layout = [("pad_lstick", "pad_move"), ("pad_rstick", "pad_lookaround"), ("pad_r3", "act_sneak"), ("LT / L2", "act_aim"),

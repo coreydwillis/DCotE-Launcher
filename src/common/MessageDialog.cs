@@ -66,7 +66,7 @@ namespace CoCHD
             icon.ForeColor = IconColor(severity);
             icon.Location = new Point(pad - Theme.S(3), pad);
 
-            var body = new Surface { Location = new Point(Theme.S(TextX), pad) };
+            var body = new Panel { BackColor = Theme.Window, Location = new Point(Theme.S(TextX), pad) };
             int split = text.IndexOf("\n\n", StringComparison.Ordinal), y = 0;
             if (split > 0)
                 y = AddText(body, text.Substring(0, split), Theme.BodyStrong, 0, textW) + Theme.S(8);
@@ -75,15 +75,20 @@ namespace CoCHD
             body.AutoScroll = y > shown;
             body.Size = new Size(textW + (y > shown ? SystemInformation.VerticalScrollBarWidth : 0), shown);
 
-            int top = pad + Math.Max(shown, icon.PreferredHeight) + Theme.S(24), right = width - pad;
             var ok = AddButton(action ?? T.Get("btn_ok"), true, DialogResult.OK);
             FluentButton cancel = action != null ? AddButton(T.Get("btn_cancel"), false, DialogResult.Cancel) : null;
             FluentButton other = no != null ? AddButton(no, false, DialogResult.No) : null;
+            int gap = Theme.S(8);
+            int buttonsW = ok.Width + (other != null ? other.Width + gap : 0) + (cancel != null ? cancel.Width + gap : 0);
+            if (buttonsW + pad * 2 > width)
+                width = buttonsW + pad * 2;
+
+            int top = pad + Math.Max(shown, icon.PreferredHeight) + Theme.S(24), right = width - pad;
             foreach (var b in new[] { cancel, other, ok })
             {
                 if (b == null) continue;
                 b.Location = new Point(right - b.Width, top);
-                right = b.Left - Theme.S(8);
+                right = b.Left - gap;
             }
             Controls.Add(icon);
             Controls.Add(body);
@@ -106,7 +111,6 @@ namespace CoCHD
         FluentButton AddButton(string text, bool accent, DialogResult result)
         {
             var b = Theme.Button(text, accent).Fit(112);
-            b.Size = new Size(Theme.S(b.Width), Theme.S(b.Height));
             b.Click += (o, e) => DialogResult = result;
             Controls.Add(b);
             return b;

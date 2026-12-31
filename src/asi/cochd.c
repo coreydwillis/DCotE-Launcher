@@ -723,6 +723,7 @@ static void install_all_hooks(void)
         init_cheats();
         patch_loading_screens();
         init_script_fixes();
+        patch_ui_layout();
         patch_camera_aspect();
         patch_player_fov();
         patch_save_notice();
@@ -871,6 +872,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID reserved)
                            (LPCSTR)DllMain, &pinned);
         cochd_bootstrap();
     } else if (reason == DLL_PROCESS_DETACH) {
+        mp_quit();
         if (!reserved)
             rumble_frame(FALSE);
         timeEndPeriod(1);

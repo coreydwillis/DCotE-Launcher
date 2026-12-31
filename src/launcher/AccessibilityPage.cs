@@ -41,9 +41,9 @@ namespace CoCHD
             Card(p, ref y, Theme.GlyphColor, T.Get("acc_color"), T.Get("acc_color_desc"), colors);
             slSubtitleSize = Percent(p, ref y, Theme.GlyphFontSize, T.Get("acc_size"), 50, 200, null);
             slSubtitleBack = Percent(p, ref y, Theme.GlyphCaptions, T.Get("acc_back"), 0, 100, T.Get("acc_back_desc"));
-            subtitlePreview = Stretch(new SubtitlePreview { Bounds = new Rectangle(0, y, PageW, 208), Text = T.Get("acc_preview") });
+            subtitlePreview = Stretch(new SubtitlePreview { Bounds = new Rectangle(0, y, CardWidth(), Theme.S(208)), Text = T.Get("acc_preview") });
             p.Controls.Add(subtitlePreview);
-            y += subtitlePreview.Height + CardGap;
+            y += subtitlePreview.Height + Theme.S(CardGap);
             EventHandler show = (o, e) => ShowSubtitlePreview();
             chkSubtitles.CheckedChanged += show;
             cbSubtitleColor.SelectedIndexChanged += show;
@@ -75,6 +75,7 @@ namespace CoCHD
 
         void LoadAccessibility()
         {
+            chkSubtitles.Checked = s.Subtitles;
             Select(cbSubtitleColor, s.SubtitleColor);
             slSubtitleSize.Value = s.SubtitleSize;
             slSubtitleBack.Value = s.SubtitleBackground;
@@ -87,6 +88,7 @@ namespace CoCHD
 
         void TakeAccessibility()
         {
+            s.Subtitles = chkSubtitles.Checked;
             s.SubtitleColor = Value(cbSubtitleColor);
             s.SubtitleSize = slSubtitleSize.Value;
             s.SubtitleBackground = slSubtitleBack.Value;

@@ -178,7 +178,7 @@ static HANDLE WINAPI Hook_CreateFileA(
 {
     BOOL redirected = FALSE;
     HANDLE h = INVALID_HANDLE_VALUE;
-    if (real_create_file_a && name && access == GENERIC_READ && creation == OPEN_EXISTING) {
+    if (real_create_file_a && name && (access & GENERIC_READ) && !(access & (GENERIC_WRITE | GENERIC_ALL)) && creation == OPEN_EXISTING) {
         char alt[MAX_PATH];
         if (resolve_mod_override(name, alt, sizeof(alt))) {
             redirected = TRUE;
@@ -194,9 +194,34 @@ static HANDLE WINAPI Hook_CreateFileA(
                 lighting_note_file(wpath, !redirected);
         }
     }
-    if (redirected)
-        return h;
-    return real_create_file_a ? real_create_file_a(name, access, share, sa, creation, flags, tmpl) : INVALID_HANDLE_VALUE;
+    if (!redirected)
+        h = real_create_file_a ? real_create_file_a(name, access, share, sa, creation, flags, tmpl) : INVALID_HANDLE_VALUE;
+    if (h != INVALID_HANDLE_VALUE && name && (cheats & SCRIPT_CHEATS) &&
+        (access & GENERIC_READ) && !(access & (GENERIC_WRITE | GENERIC_ALL))) {
+        track_cheat_script(h, name, redirected);
+    }
+    return h;
+}
+
+typedef DWORD (WINAPI *GetFileAttributesA_t)(LPCSTR);
+typedef HANDLE (WINAPI *FindFirstFileA_t)(LPCSTR, LPWIN32_FIND_DATAA);
+static GetFileAttributesA_t real_get_file_attrs_a;
+static FindFirstFileA_t real_find_first_file_a;
+
+static DWORD WINAPI Hook_GetFileAttributesA(LPCSTR name)
+{
+    char alt[MAX_PATH];
+    if (name && resolve_mod_override(name, alt, sizeof(alt)))
+        return real_get_file_attrs_a ? real_get_file_attrs_a(alt) : INVALID_FILE_ATTRIBUTES;
+    return real_get_file_attrs_a ? real_get_file_attrs_a(name) : INVALID_FILE_ATTRIBUTES;
+}
+
+static HANDLE WINAPI Hook_FindFirstFileA(LPCSTR name, LPWIN32_FIND_DATAA data)
+{
+    char alt[MAX_PATH];
+    if (name && !strchr(name, '*') && !strchr(name, '?') && resolve_mod_override(name, alt, sizeof(alt)))
+        return real_find_first_file_a ? real_find_first_file_a(alt, data) : INVALID_HANDLE_VALUE;
+    return real_find_first_file_a ? real_find_first_file_a(name, data) : INVALID_HANDLE_VALUE;
 }
 
 typedef HRESULT (WINAPI *D3DXCreateTextureFromFileA_t)(IDirect3DDevice9 *, LPCSTR, IDirect3DTexture9 **);
@@ -236,12 +261,18 @@ static void patch_mod_redirection(void)
     if (!game_root_dir[0])
         return;
     BOOL has_mods = mods_dir[0] && GetFileAttributesA(mods_dir) != INVALID_FILE_ATTRIBUTES;
-    if (!has_mods && !cfg.czech_dub && !cfg.xbox_lighting && cfg.character_lighting <= 0)
+    BOOL has_script_cheats = (cheats & SCRIPT_CHEATS) != 0;
+    if (!has_mods && !cfg.czech_dub && !cfg.xbox_lighting && cfg.character_lighting <= 0 && !has_script_cheats)
         return;
     real_create_file_a = (CreateFileA_t)patch_iat("kernel32.dll", "CreateFileA", Hook_CreateFileA);
     if (real_create_file_a)
-        logm("mod redirect: hooked kernel32!CreateFileA (mods=%d, czech_dub=%d, lighting=%d/%d)",
-             has_mods, cfg.czech_dub, cfg.xbox_lighting, cfg.character_lighting);
+        logm("mod redirect: hooked kernel32!CreateFileA (mods=%d, czech_dub=%d, lighting=%d/%d, script_cheats=%d)",
+             has_mods, cfg.czech_dub, cfg.xbox_lighting, cfg.character_lighting, has_script_cheats);
+    if (!has_mods && !cfg.czech_dub)
+        return;
+
+    real_get_file_attrs_a = (GetFileAttributesA_t)patch_iat("kernel32.dll", "GetFileAttributesA", Hook_GetFileAttributesA);
+    real_find_first_file_a = (FindFirstFileA_t)patch_iat("kernel32.dll", "FindFirstFileA", Hook_FindFirstFileA);
     if (!has_mods)
         return;
 

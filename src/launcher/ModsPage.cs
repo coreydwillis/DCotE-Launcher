@@ -82,10 +82,10 @@ namespace CoCHD
             modGrid.SelectionChanged += (o, e) => ShowModInfo();
 
             // the selected pack: its description, credits and the list of what it changes, which can be long, so it scrolls
-            modInfo = Stretch(new TextField(true) { Bounds = new Rectangle(0, y, PageW, 118) });
+            modInfo = Stretch(new TextField(true) { Bounds = new Rectangle(0, y, CardWidth(), Theme.S(118)) });
             modInfo.Box.Font = Theme.Caption;
             p.Controls.Add(modInfo);
-            y += 126;
+            y = modInfo.Bottom + Theme.S(10);
 
             var up = Theme.Button(T.Get("mods_up"), false, Theme.GlyphUp);
             up.Click += (o, e) => MoveMod(-1);
@@ -102,8 +102,7 @@ namespace CoCHD
             refresh.Click += (o, e) => LoadMods();
             var import = Theme.Button(T.Get("mods_import"), false, Theme.GlyphImport);
             import.Click += (o, e) => ImportZip();
-            ButtonRow(p, y, up, down, folder, refresh, import);
-            y += 44;
+            ButtonRow(p, ref y, up, down, folder, refresh, import);
 
             // where mods come from: DCoTE Mod Studio, the mod maker that goes with this launcher
             var get = Theme.Button(T.Get("mods_studio_get"), false, Theme.GlyphOpen).Fit(160);
@@ -488,6 +487,7 @@ namespace CoCHD
             {
                 UseShellExecute = false,
                 CreateNoWindow = true,
+                RedirectStandardInput = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
             };
@@ -502,11 +502,20 @@ namespace CoCHD
                 proc.OutputDataReceived += collect;
                 proc.ErrorDataReceived += collect;
                 proc.Start();
+                try { proc.StandardInput.Close(); } catch (Exception) { }
                 proc.BeginOutputReadLine();
                 proc.BeginErrorReadLine();
                 string shown = null;
+                var sw = Stopwatch.StartNew();
+                bool timedOut = false;
                 while (!proc.WaitForExit(50))
                 {
+                    if (sw.ElapsedMilliseconds > 90000)
+                    {
+                        timedOut = true;
+                        try { proc.Kill(); } catch (Exception) { }
+                        break;
+                    }
                     // the first apply rebuilds the level scripts (about half a minute): show what it is doing
                     string now;
                     lock (output) now = last;
@@ -516,6 +525,11 @@ namespace CoCHD
                         SetStatus(T.Get("st_mods") + "  " + (now.Length > 60 ? now.Substring(0, 60) + "..." : now), Ink.Secondary);
                     }
                     Application.DoEvents();
+                }
+                if (timedOut)
+                {
+                    errors.Add("Mod tool timed out after 90 seconds.");
+                    return errors;
                 }
                 proc.WaitForExit();
                 string text;

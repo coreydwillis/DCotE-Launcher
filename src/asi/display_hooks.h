@@ -107,6 +107,144 @@ static void patch_player_fov(void)
     logm("player fov: %s (scale=%.2f)", real_set_player_projection ? "installed" : "skipped", cfg.fov_scale);
 }
 
+#define GUI_RECT_FN 0x004E1210u
+#define GUI_TEXT_FN 0x004E0A50u
+
+typedef void (__cdecl *GuiDrawRect_t)(void *renderer, float *screen, float *uv, void *a4, void *a5, void *a6);
+typedef void (__fastcall *GuiDrawText_t)(void *self, void *edx, void *renderer, unsigned id, float x, float y, void *a5, void *a6);
+typedef HRESULT (STDMETHODCALLTYPE *SetVertexShaderConstantF_t)(IDirect3DDevice9 *, UINT, const float *, UINT);
+
+static GuiDrawRect_t real_gui_draw_rect;
+static GuiDrawText_t real_gui_draw_text;
+static SetVertexShaderConstantF_t real_set_vs_const_f;
+static float ui_scale = 1.0f;
+static float ui_offset = 0.0f;
+static float ui_width = 0.0f;
+static float ui_rect_pack_scale = 10.0f;
+static BOOL ui_rect_pack_hooked;
+static volatile LONG ui_in_text;
+
+static float ui_map_x(float x)
+{
+    return x * ui_scale + ui_offset;
+}
+
+static void ui_update_metrics(DWORD width, DWORD height)
+{
+    if (width == 0 || height == 0)
+        return;
+    ui_backbuffer_w = width;
+    ui_backbuffer_h = height;
+    ui_width = (float)width;
+    /* GUI rect vertices are packed into signed 16-bit ints after scaling by ui_rect_pack_scale.
+     * At 4K (3840x2160), 3840 * 10 = 38400 overflows int16_t (32767) and breaks main menu graphics.
+     * Halve the pack scale until max(width, height) * scale <= 30000. */
+    float max_axis = (float)(width > height ? width : height);
+    ui_rect_pack_scale = 10.0f;
+    while (max_axis * ui_rect_pack_scale > 30000.0f)
+        ui_rect_pack_scale *= 0.5f;
+
+    float band = (float)height * (4.0f / 3.0f);
+    if (band >= ui_width - 1.0f) {
+        ui_scale = 1.0f;
+        ui_offset = 0.0f;
+    } else {
+        ui_scale = band / ui_width;
+        ui_offset = (ui_width - band) * 0.5f;
+    }
+}
+
+static void __cdecl Hook_GuiDrawRect(void *renderer, float *screen, float *uv, void *a4, void *a5, void *a6)
+{
+    if (screen && ui_scale < 0.9999f && !(screen[0] <= 1.0f && screen[2] >= ui_width - 1.0f)) {
+        float mapped[4];
+        mapped[0] = ui_map_x(screen[0]);
+        mapped[1] = screen[1];
+        mapped[2] = ui_map_x(screen[2]);
+        mapped[3] = screen[3];
+        real_gui_draw_rect(renderer, mapped, uv, a4, a5, a6);
+        return;
+    }
+    real_gui_draw_rect(renderer, screen, uv, a4, a5, a6);
+}
+
+static void __fastcall Hook_GuiDrawText(void *self, void *edx, void *renderer, unsigned id, float x, float y, void *a5, void *a6)
+{
+    if (ui_scale < 0.9999f) {
+        LONG prev = InterlockedExchange(&ui_in_text, 1);
+        real_gui_draw_text(self, edx, renderer, id, ui_map_x(x), y, a5, a6);
+        InterlockedExchange(&ui_in_text, prev);
+        return;
+    }
+    real_gui_draw_text(self, edx, renderer, id, x, y, a5, a6);
+}
+
+static HRESULT STDMETHODCALLTYPE Hook_SetVertexShaderConstantF(
+    IDirect3DDevice9 *dev, UINT start, const float *data, UINT count)
+{
+    if (data && InterlockedCompareExchange(&ui_in_text, 0, 0) &&
+        ui_scale < 0.9999f && start == 95 && count == 1) {
+        float mapped[4] = { data[0] * ui_scale, data[1], data[2], data[3] };
+        return real_set_vs_const_f(dev, start, mapped, count);
+    }
+    return real_set_vs_const_f(dev, start, data, count);
+}
+
+static BOOL patch_ui_rect_packing(void)
+{
+    static const struct {
+        DWORD addr;
+        BYTE expected[8];
+        UINT operand_offset;
+    } sites[] = {
+        { 0x004E129Au, { 0xF3, 0x0F, 0x10, 0x05, 0x70, 0xAC, 0x68, 0x00 }, 4 },
+        { 0x004E1438u, { 0xD9, 0x05, 0x70, 0xAC, 0x68, 0x00, 0x00, 0x00 }, 2 },
+        { 0x004E145Cu, { 0xD9, 0x05, 0x70, 0xAC, 0x68, 0x00, 0x00, 0x00 }, 2 }
+    };
+    BYTE *first = (BYTE *)(uintptr_t)sites[0].addr;
+    SIZE_T span = (SIZE_T)((sites[2].addr + 6u) - sites[0].addr);
+    const float *scale_ptr = &ui_rect_pack_scale;
+    DWORD old_prot = 0;
+
+    if (!is_readable_range(first, span))
+        return FALSE;
+    for (UINT i = 0; i < ARRAYSIZE(sites); i++) {
+        const BYTE *p = (const BYTE *)(uintptr_t)sites[i].addr;
+        if (memcmp(p, sites[i].expected, sites[i].operand_offset + 4u) != 0)
+            return FALSE;
+    }
+    if (!VirtualProtect(first, span, PAGE_EXECUTE_READWRITE, &old_prot))
+        return FALSE;
+    for (UINT i = 0; i < ARRAYSIZE(sites); i++) {
+        BYTE *p = (BYTE *)(uintptr_t)sites[i].addr;
+        memcpy(p + sites[i].operand_offset, &scale_ptr, sizeof(scale_ptr));
+    }
+    VirtualProtect(first, span, old_prot, &old_prot);
+    FlushInstructionCache(GetCurrentProcess(), first, span);
+    return TRUE;
+}
+
+static void target_resolution(HWND hwnd, UINT *out_w, UINT *out_h);
+
+static void patch_ui_layout(void)
+{
+    static const BYTE rect_prologue[8] = { 0x83, 0xEC, 0x1C, 0x53, 0x8B, 0x5C, 0x24, 0x28 };
+    static const BYTE text_prologue[7] = { 0x8B, 0x44, 0x24, 0x08, 0x83, 0xEC, 0x14 };
+    UINT w = 0, h = 0;
+    target_resolution(NULL, &w, &h);
+    if (w > 0 && h > 0)
+        ui_update_metrics(w, h);
+    real_gui_draw_rect = (GuiDrawRect_t)install_detour(GUI_RECT_FN, rect_prologue, sizeof(rect_prologue), Hook_GuiDrawRect);
+    ui_rect_pack_hooked = (real_gui_draw_rect != NULL) && patch_ui_rect_packing();
+    real_gui_draw_text = (GuiDrawText_t)install_detour(GUI_TEXT_FN, text_prologue, sizeof(text_prologue), Hook_GuiDrawText);
+    logm("ui layout: %lux%lu scale=%.4f offset=%.1f pack=%.1f (%s) rect=%s text=%s",
+         (unsigned long)ui_backbuffer_w, (unsigned long)ui_backbuffer_h,
+         ui_scale, ui_offset, ui_rect_pack_scale,
+         ui_rect_pack_hooked ? "adjustable" : "stock",
+         real_gui_draw_rect ? "ok" : "skipped",
+         real_gui_draw_text ? "ok" : "skipped");
+}
+
 static void __fastcall Hook_GrainSkip(void *self, void *edx, void *a, void *b, void *c)
 {
     (void)self; (void)edx; (void)a; (void)b; (void)c;
@@ -293,12 +431,12 @@ static void apply_present_params(D3DPRESENT_PARAMETERS *pp, HWND hwnd)
         pp->BackBufferWidth = w;
         pp->BackBufferHeight = h;
     }
-    if (pp->BackBufferWidth > 0) ui_backbuffer_w = pp->BackBufferWidth;
-    if (pp->BackBufferHeight > 0) ui_backbuffer_h = pp->BackBufferHeight;
+    if (pp->BackBufferWidth > 0 && pp->BackBufferHeight > 0)
+        ui_update_metrics(pp->BackBufferWidth, pp->BackBufferHeight);
     if ((cfg.mode == 0 || cfg.mode == 1) && game_hwnd)
         apply_borderless_window(game_hwnd);
-    logm("d3d9: apply_present_params -> %ux%u windowed=%d interval=0x%X mode=%d",
-         pp->BackBufferWidth, pp->BackBufferHeight, pp->Windowed, pp->PresentationInterval, cfg.mode);
+    logm("d3d9: apply_present_params -> %ux%u windowed=%d interval=0x%X mode=%d pack=%.1f",
+         pp->BackBufferWidth, pp->BackBufferHeight, pp->Windowed, pp->PresentationInterval, cfg.mode, ui_rect_pack_scale);
 }
 
 typedef HRESULT (STDMETHODCALLTYPE *Present_t)(
@@ -346,8 +484,11 @@ static HRESULT STDMETHODCALLTYPE Hook_DevicePresent(
     BOOL focused = (fg_pid == GetCurrentProcessId());
     if (cfg.pad && cfg.pad_rumble)
         rumble_frame(focused);
+    corona_frame++;
     pace_frame();
-    return real_device_present ? real_device_present(dev, src, dst, override_wnd, dirty) : D3DERR_INVALIDCALL;
+    HRESULT hr = real_device_present ? real_device_present(dev, src, dst, override_wnd, dirty) : D3DERR_INVALIDCALL;
+    mp_frame();
+    return hr;
 }
 
 static HRESULT STDMETHODCALLTYPE Hook_DeviceReset(IDirect3DDevice9 *dev, D3DPRESENT_PARAMETERS *pp)
@@ -359,6 +500,11 @@ static HRESULT STDMETHODCALLTYPE Hook_DeviceReset(IDirect3DDevice9 *dev, D3DPRES
         logm("d3d9: skipped no-op Reset (%ux%u)", pp->BackBufferWidth, pp->BackBufferHeight);
         return D3D_OK;
     }
+    if (corona_sprite) {
+        IDirect3DTexture9_Release(corona_sprite);
+        corona_sprite = NULL;
+    }
+    corona_draw_error = D3D_OK;
     HRESULT hr = real_device_reset ? real_device_reset(dev, pp) : D3DERR_INVALIDCALL;
     if (SUCCEEDED(hr) && pp) {
         last_pp = *pp;
@@ -436,115 +582,151 @@ static HRESULT STDMETHODCALLTYPE Hook_SetVertexShader(IDirect3DDevice9 *dev, IDi
     return real_set_vertex_shader ? real_set_vertex_shader(dev, vs) : D3DERR_INVALIDCALL;
 }
 
-static BOOL is_main_backbuffer_rt(IDirect3DDevice9 *dev)
+typedef HRESULT (STDMETHODCALLTYPE *DrawPrimitive_t)(IDirect3DDevice9 *, D3DPRIMITIVETYPE, UINT, UINT);
+static DrawPrimitive_t real_draw_primitive;
+
+enum { RHW_NONE = 0, RHW_CURSOR = 1, RHW_VIDEO = 2 };
+
+static BOOL caller_in_main_exe(void *ret_addr)
 {
-    IDirect3DSurface9 *rt = NULL;
-    D3DSURFACE_DESC desc;
-    BOOL match = FALSE;
-    if (dev && SUCCEEDED(IDirect3DDevice9_GetRenderTarget(dev, 0, &rt)) && rt) {
-        if (SUCCEEDED(IDirect3DSurface9_GetDesc(rt, &desc)))
-            match = (desc.Width == ui_backbuffer_w && desc.Height == ui_backbuffer_h);
-        IDirect3DSurface9_Release(rt);
-    }
-    return match;
+    BYTE *base = (BYTE *)GetModuleHandleA(NULL);
+    if (!base || !ret_addr)
+        return FALSE;
+    IMAGE_DOS_HEADER *dos = (IMAGE_DOS_HEADER *)base;
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE)
+        return FALSE;
+    IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(base + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE)
+        return FALSE;
+    uintptr_t p = (uintptr_t)ret_addr;
+    uintptr_t lo = (uintptr_t)base;
+    return p >= lo && p < lo + nt->OptionalHeader.SizeOfImage;
 }
 
-static BOOL is_pillarbox_video_draw(IDirect3DDevice9 *dev, IDirect3DBaseTexture9 *base_tex)
+static UINT prim_vertex_count(D3DPRIMITIVETYPE type, UINT prims)
 {
-    if (!dev || !base_tex)
-        return FALSE;
-    DWORD alpha_blend = 0, z_enable = 0;
-    if (SUCCEEDED(IDirect3DDevice9_GetRenderState(dev, D3DRS_ALPHABLENDENABLE, &alpha_blend)) && alpha_blend != 0)
-        return FALSE;
-    if (SUCCEEDED(IDirect3DDevice9_GetRenderState(dev, D3DRS_ZENABLE, &z_enable)) && z_enable != D3DZB_FALSE)
-        return FALSE;
-    if (IDirect3DBaseTexture9_GetType(base_tex) != D3DRTYPE_TEXTURE)
-        return FALSE;
+    if (prims == 0)
+        return 0;
+    if (type == D3DPT_TRIANGLELIST)
+        return prims * 3;
+    if (type == D3DPT_TRIANGLESTRIP || type == D3DPT_TRIANGLEFAN)
+        return prims + 2;
+    return 0;
+}
+
+static BOOL is_video_surface_texture(IDirect3DBaseTexture9 *base_tex)
+{
     D3DSURFACE_DESC td;
+    if (!base_tex || IDirect3DBaseTexture9_GetType(base_tex) != D3DRTYPE_TEXTURE)
+        return FALSE;
     if (FAILED(IDirect3DTexture9_GetLevelDesc((IDirect3DTexture9 *)base_tex, 0, &td)))
         return FALSE;
-    if (td.Width < 256 || td.Height < 192)
+    if (td.Usage & D3DUSAGE_RENDERTARGET)
         return FALSE;
-    float tex_aspect = (float)td.Width / (float)td.Height;
-    return tex_aspect >= 1.25f && tex_aspect <= 1.42f;
+    return (td.Usage & D3DUSAGE_DYNAMIC) != 0 || (td.Width * 3 == td.Height * 4);
+}
+
+static void clear_pillarbox_bars(IDirect3DDevice9 *dev)
+{
+    D3DRECT bars[2];
+    LONG left = (LONG)ui_offset;
+    LONG right = (LONG)(ui_width - ui_offset);
+    if (left <= 0 || right >= (LONG)ui_backbuffer_w)
+        return;
+    bars[0].x1 = 0; bars[0].y1 = 0; bars[0].x2 = left; bars[0].y2 = (LONG)ui_backbuffer_h;
+    bars[1].x1 = right; bars[1].y1 = 0; bars[1].x2 = (LONG)ui_backbuffer_w; bars[1].y2 = (LONG)ui_backbuffer_h;
+    IDirect3DDevice9_Clear(dev, 2, bars, D3DCLEAR_TARGET, D3DCOLOR_XRGB(0, 0, 0), 1.0f, 0);
+}
+
+static int remap_rhw_vertices(BYTE *verts, UINT stride, UINT vcount)
+{
+    if (!verts || vcount == 0 || vcount > 8 || stride < 16 || stride > 64 ||
+        ui_backbuffer_w == 0 || ui_backbuffer_h == 0)
+        return RHW_NONE;
+
+    float min_x = 1.0e9f, max_x = -1.0e9f, min_y = 1.0e9f;
+    for (UINT i = 0; i < vcount; i++) {
+        float *p = (float *)(verts + i * stride);
+        if (p[0] < min_x) min_x = p[0];
+        if (p[0] > max_x) max_x = p[0];
+        if (p[1] < min_y) min_y = p[1];
+    }
+
+    if (max_x - min_x > ui_width * 0.5f) {
+        if (!cfg.pillarbox_videos || ui_offset <= 0.0f || !is_video_surface_texture(ui_texture0))
+            return RHW_NONE;
+        for (UINT i = 0; i < vcount; i++) {
+            float *p = (float *)(verts + i * stride);
+            p[0] = ui_map_x(p[0]);
+        }
+        return RHW_VIDEO;
+    }
+
+    float cscale = effective_cursor_scale(cfg.cursor_scale, ui_backbuffer_h);
+    if (cscale > 8.0f) cscale = 8.0f;
+    if (ui_scale >= 0.9999f && cscale <= 1.001f)
+        return RHW_NONE;
+    float dx = ui_map_x(min_x) - min_x;
+    for (UINT i = 0; i < vcount; i++) {
+        float *p = (float *)(verts + i * stride);
+        p[0] = min_x + (p[0] - min_x) * cscale + dx;
+        p[1] = min_y + (p[1] - min_y) * cscale;
+    }
+    return RHW_CURSOR;
+}
+
+static HRESULT STDMETHODCALLTYPE Hook_DrawPrimitive(
+    IDirect3DDevice9 *dev, D3DPRIMITIVETYPE type, UINT start, UINT prim_count)
+{
+    UINT vcount = prim_vertex_count(type, prim_count);
+    UINT bytes = 0;
+    void *locked = NULL;
+    BYTE saved[8 * 64];
+    int kind = RHW_NONE;
+    if (caller_in_main_exe(_ReturnAddress()) && !ui_vertex_shader && ui_stream0 &&
+        ui_stream0_stride >= 16 && ui_stream0_stride <= 64 &&
+        (ui_fvf & D3DFVF_POSITION_MASK) == D3DFVF_XYZRHW && vcount > 0 && vcount <= 8) {
+        bytes = vcount * ui_stream0_stride;
+        if (SUCCEEDED(IDirect3DVertexBuffer9_Lock(
+                ui_stream0, ui_stream0_offset + start * ui_stream0_stride, bytes, &locked, 0))) {
+            memcpy(saved, locked, bytes);
+            kind = remap_rhw_vertices((BYTE *)locked, ui_stream0_stride, vcount);
+            IDirect3DVertexBuffer9_Unlock(ui_stream0);
+        }
+    }
+    if (kind == RHW_VIDEO)
+        clear_pillarbox_bars(dev);
+    HRESULT hr = real_draw_primitive ? real_draw_primitive(dev, type, start, prim_count) : D3DERR_INVALIDCALL;
+    if (kind != RHW_NONE && SUCCEEDED(IDirect3DVertexBuffer9_Lock(
+            ui_stream0, ui_stream0_offset + start * ui_stream0_stride, bytes, &locked, 0))) {
+        memcpy(locked, saved, bytes);
+        IDirect3DVertexBuffer9_Unlock(ui_stream0);
+    }
+    return hr;
 }
 
 static HRESULT STDMETHODCALLTYPE Hook_DrawPrimitiveUP(
     IDirect3DDevice9 *dev, D3DPRIMITIVETYPE type, UINT prim_count, const void *data, UINT stride)
 {
-    if (real_draw_primitive_up && data && ui_texture0 && !ui_vertex_shader &&
-        (ui_fvf & D3DFVF_POSITION_MASK) == D3DFVF_XYZRHW &&
-        prim_count == 2 && (type == D3DPT_TRIANGLESTRIP || type == D3DPT_TRIANGLELIST) &&
-        stride >= 16 && stride <= 64 && ui_backbuffer_w > 0 && ui_backbuffer_h > 0 &&
-        is_main_backbuffer_rt(dev)) {
-        UINT vcount = (type == D3DPT_TRIANGLESTRIP) ? 4 : 6;
-        const BYTE *src = (const BYTE *)data;
-        float min_x = *(const float *)(src), max_x = min_x;
-        float min_y = *(const float *)(src + 4), max_y = min_y;
-        for (UINT i = 1; i < vcount; i++) {
-            float x = *(const float *)(src + i * stride);
-            float y = *(const float *)(src + i * stride + 4);
-            if (x < min_x) min_x = x;
-            if (x > max_x) max_x = x;
-            if (y < min_y) min_y = y;
-            if (y > max_y) max_y = y;
-        }
-
-        /* 1. Pillarbox opaque full-screen 4:3 video quads into centered 4:3 band on widescreen displays. */
-        if (cfg.pillarbox_videos && ui_backbuffer_w * 3 > ui_backbuffer_h * 4 &&
-            min_x <= 2.0f && max_x >= (float)ui_backbuffer_w - 2.0f &&
-            min_y <= 2.0f && max_y >= (float)ui_backbuffer_h - 2.0f &&
-            is_pillarbox_video_draw(dev, ui_texture0)) {
-            float band_x = 0.0f, band_w = (float)ui_backbuffer_w;
-            calc_43_band(ui_backbuffer_w, ui_backbuffer_h, &band_x, &band_w);
-            if (band_x >= 1.0f) {
-                BYTE copy[6 * 64];
-                memcpy(copy, src, vcount * stride);
-                float span_x = max_x - min_x;
-                if (span_x > 1.0f) {
-                    for (UINT i = 0; i < vcount; i++) {
-                        float *px = (float *)(copy + i * stride);
-                        *px = band_x + ((*px - min_x) / span_x) * band_w;
-                    }
-                    D3DRECT bars[2];
-                    bars[0].x1 = 0;
-                    bars[0].y1 = 0;
-                    bars[0].x2 = (LONG)band_x;
-                    bars[0].y2 = (LONG)ui_backbuffer_h;
-                    bars[1].x1 = (LONG)(band_x + band_w);
-                    bars[1].y1 = 0;
-                    bars[1].x2 = (LONG)ui_backbuffer_w;
-                    bars[1].y2 = (LONG)ui_backbuffer_h;
-                    IDirect3DDevice9_Clear(dev, 2, bars, D3DCLEAR_TARGET, D3DCOLOR_XRGB(0, 0, 0), 1.0f, 0);
-                    return real_draw_primitive_up(dev, type, prim_count, copy, stride);
-                }
-            }
-        }
-
-        /* 2. Scale small textured 2D quad anchored at the current cursor hotspot. */
-        float cscale = effective_cursor_scale(cfg.cursor_scale, ui_backbuffer_h);
-        float bw = max_x - min_x, bh = max_y - min_y;
-        if (cscale != 1.0f && game_hwnd && bw >= 8.0f && bw <= 96.0f && bh >= 8.0f && bh <= 96.0f &&
-            bw / bh >= 0.5f && bw / bh <= 2.0f) {
-            POINT pt;
-            if (GetCursorPos(&pt) && ScreenToClient(game_hwnd, &pt)) {
-                float dx = min_x - (float)pt.x;
-                float dy = min_y - (float)pt.y;
-                if (dx >= -16.0f && dx <= 16.0f && dy >= -16.0f && dy <= 16.0f) {
-                    BYTE copy[6 * 64];
-                    memcpy(copy, src, vcount * stride);
-                    for (UINT i = 0; i < vcount; i++) {
-                        float *px = (float *)(copy + i * stride);
-                        float *py = (float *)(copy + i * stride + 4);
-                        *px = min_x + (*px - min_x) * cscale;
-                        *py = min_y + (*py - min_y) * cscale;
-                    }
-                    return real_draw_primitive_up(dev, type, prim_count, copy, stride);
-                }
-            }
+    UINT vcount = prim_vertex_count(type, prim_count);
+    BYTE copy[8 * 64];
+    HRESULT hr;
+    if (caller_in_main_exe(_ReturnAddress()) && !ui_vertex_shader && data &&
+        stride >= 16 && stride <= 64 &&
+        (ui_fvf & D3DFVF_POSITION_MASK) == D3DFVF_XYZRHW && vcount > 0 && vcount <= 8) {
+        memcpy(copy, data, vcount * stride);
+        int kind = remap_rhw_vertices(copy, stride, vcount);
+        if (kind != RHW_NONE) {
+            if (kind == RHW_VIDEO)
+                clear_pillarbox_bars(dev);
+            hr = real_draw_primitive_up ? real_draw_primitive_up(dev, type, prim_count, copy, stride) : D3DERR_INVALIDCALL;
+            ui_stream0 = NULL;
+            return hr;
         }
     }
-    return real_draw_primitive_up ? real_draw_primitive_up(dev, type, prim_count, data, stride) : D3DERR_INVALIDCALL;
+    hr = real_draw_primitive_up ? real_draw_primitive_up(dev, type, prim_count, data, stride) : D3DERR_INVALIDCALL;
+    ui_stream0 = NULL;
+    return hr;
 }
 
 static void display_install_device(IDirect3DDevice9 *dev)
@@ -564,12 +746,16 @@ static void display_install_device(IDirect3DDevice9 *dev)
         real_set_texture = (SetTexture_t)patch_vtable(dev, 65, Hook_SetTexture);
     if (cfg.anisotropy > 1 && !real_set_sampler_state)
         real_set_sampler_state = (SetSamplerState_t)patch_vtable(dev, 69, Hook_SetSamplerState);
+    if (!real_draw_primitive)
+        real_draw_primitive = (DrawPrimitive_t)patch_vtable(dev, 81, Hook_DrawPrimitive);
     if (!real_draw_primitive_up)
         real_draw_primitive_up = (DrawPrimitiveUP_t)patch_vtable(dev, 83, Hook_DrawPrimitiveUP);
     if (!real_set_fvf)
         real_set_fvf = (SetFVF_t)patch_vtable(dev, 89, Hook_SetFVF);
     if (!real_set_vertex_shader)
         real_set_vertex_shader = (SetVertexShader_t)patch_vtable(dev, 92, Hook_SetVertexShader);
+    if (!real_set_vs_const_f)
+        real_set_vs_const_f = (SetVertexShaderConstantF_t)patch_vtable(dev, 94, Hook_SetVertexShaderConstantF);
     if (!real_set_stream_source)
         real_set_stream_source = (SetStreamSource_t)patch_vtable(dev, 100, Hook_SetStreamSource);
     if (cfg.xbox_lighting || cfg.character_lighting > 0)

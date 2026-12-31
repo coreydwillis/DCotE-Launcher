@@ -54,19 +54,26 @@ namespace CoCHD
             if (Busy()) return;
             if (!SaveSettings()) return;
             if (!ApplyMods(allowMods)) return;
-            if (!string.IsNullOrEmpty(mpSession) && !string.IsNullOrEmpty(_gameDir))
+            if (!string.IsNullOrEmpty(_gameDir))
             {
+                string sessionPath = Path.Combine(_gameDir, Game.EngineDir, "multiplayer-session.txt");
                 try
                 {
-                    string sessionPath = Path.Combine(_gameDir, Game.EngineDir, "multiplayer-session.txt");
-                    File.WriteAllText(sessionPath, mpSession, Encoding.UTF8);
+                    if (!string.IsNullOrEmpty(mpSession))
+                        File.WriteAllText(sessionPath, mpSession, Encoding.UTF8);
+                    else if (File.Exists(sessionPath))
+                        File.Delete(sessionPath);
                 }
                 catch (Exception ex)
                 {
-                    SetStatus("Failed to write multiplayer session: " + ex.Message, Ink.Bad);
-                    return;
+                    if (!string.IsNullOrEmpty(mpSession))
+                    {
+                        SetStatus("Failed to write multiplayer session: " + ex.Message, Ink.Bad);
+                        return;
+                    }
                 }
             }
+            SetStatus("Launching game...", Ink.Secondary);
             LaunchGame(force);
         }
 
@@ -342,9 +349,9 @@ namespace CoCHD
             return c;
         }
 
-        static void ButtonRow(Panel p, int y, params Control[] buttons)
+        static void ButtonRow(Panel p, ref int y, params Control[] buttons)
         {
-            int x = 0;
+            int x = 0, maxH = Theme.S(36);
             foreach (var b in buttons)
             {
                 if (b == null) continue;
@@ -354,7 +361,9 @@ namespace CoCHD
                 b.Top = y;
                 p.Controls.Add(b);
                 x = b.Right + Theme.S(8);
+                if (b.Height > maxH) maxH = b.Height;
             }
+            y += maxH + Theme.S(10);
         }
 
         static FluentCombo Options(params string[] pairs)

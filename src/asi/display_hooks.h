@@ -682,23 +682,91 @@ static void STDMETHODCALLTYPE Hook_SetGammaRamp(
     real_set_gamma_ramp(dev, chain, flags, r);
 }
 
-static void apply_borderless_window(HWND hwnd)
+static WNDPROC real_wndproc;
+static RECT placed_window_rect;
+static DWORD placed_window_style;
+static BOOL window_being_dragged;
+
+static LRESULT CALLBACK Hook_WndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp)
 {
-    if (!hwnd || (cfg.mode != 0 && cfg.mode != 1))
+    if (msg == WM_ENTERSIZEMOVE) {
+        window_being_dragged = (cfg.mode == 2);
+    } else if (msg == WM_EXITSIZEMOVE && window_being_dragged) {
+        window_being_dragged = FALSE;
+        if (!IsIconic(w))
+            GetWindowRect(w, &placed_window_rect);
+    }
+    if ((msg == WM_ACTIVATEAPP && !wp) || msg == WM_DESTROY) {
+        if (cfg.pad && cfg.pad_rumble)
+            rumble_frame(FALSE);
+    }
+    if (msg == WM_ACTIVATEAPP && !wp && mpg.on)
+        wp = 1;
+    if (msg == WM_WINDOWPOSCHANGING && placed_window_rect.right > placed_window_rect.left) {
+        WINDOWPOS *pos = (WINDOWPOS *)lp;
+        if (!IsIconic(w) && pos->x > -30000 &&
+            (pos->flags & (SWP_NOMOVE | SWP_NOSIZE)) != (SWP_NOMOVE | SWP_NOSIZE)) {
+            pos->cx = placed_window_rect.right - placed_window_rect.left;
+            pos->cy = placed_window_rect.bottom - placed_window_rect.top;
+            if (window_being_dragged) {
+                pos->flags &= ~SWP_NOSIZE;
+            } else {
+                pos->x = placed_window_rect.left;
+                pos->y = placed_window_rect.top;
+                pos->flags &= ~(SWP_NOMOVE | SWP_NOSIZE);
+            }
+        }
+    } else if (msg == WM_STYLECHANGING && wp == (WPARAM)GWL_STYLE && placed_window_style) {
+        STYLESTRUCT *ss = (STYLESTRUCT *)lp;
+        ss->styleNew = placed_window_style | (ss->styleNew & (WS_MINIMIZE | WS_VISIBLE | WS_DISABLED));
+    }
+    return CallWindowProcA(real_wndproc, w, msg, wp, lp);
+}
+
+static void place_window(HWND hwnd, UINT bw, UINT bh)
+{
+    if (!hwnd || !IsWindow(hwnd))
         return;
     HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY);
     MONITORINFO mi;
     mi.cbSize = sizeof(mi);
     if (!GetMonitorInfoA(mon, &mi))
         return;
-    LONG_PTR style = GetWindowLongPtrA(hwnd, GWL_STYLE);
-    style &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
-    style |= WS_POPUP;
-    SetWindowLongPtrA(hwnd, GWL_STYLE, style);
-    SetWindowPos(hwnd, HWND_TOP,
-                 mi.rcMonitor.left, mi.rcMonitor.top,
-                 mi.rcMonitor.right - mi.rcMonitor.left,
-                 mi.rcMonitor.bottom - mi.rcMonitor.top,
+    RECT r;
+    DWORD style;
+    if (cfg.mode != 2) {
+        style = WS_POPUP | WS_VISIBLE;
+        r = mi.rcMonitor;
+    } else {
+        static int prev_w, prev_h;
+        style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_VISIBLE;
+        r.left = 0;
+        r.top = 0;
+        r.right = (LONG)(bw > 0 ? bw : 1280);
+        r.bottom = (LONG)(bh > 0 ? bh : 720);
+        AdjustWindowRect(&r, style, FALSE);
+        int rw = r.right - r.left;
+        int rh = r.bottom - r.top;
+        int dx = mi.rcWork.left + ((mi.rcWork.right - mi.rcWork.left) - rw) / 2;
+        int dy = mi.rcWork.top + ((mi.rcWork.bottom - mi.rcWork.top) - rh) / 2;
+        if (dx < mi.rcWork.left) dx = mi.rcWork.left;
+        if (dy < mi.rcWork.top) dy = mi.rcWork.top;
+        if (prev_w == rw && prev_h == rh && placed_window_rect.right > placed_window_rect.left) {
+            dx = placed_window_rect.left;
+            dy = placed_window_rect.top;
+        }
+        prev_w = rw;
+        prev_h = rh;
+        OffsetRect(&r, dx - r.left, dy - r.top);
+    }
+    placed_window_rect = r;
+    placed_window_style = style;
+    if (!real_wndproc)
+        real_wndproc = (WNDPROC)SetWindowLongPtrA(hwnd, GWLP_WNDPROC, (LONG_PTR)Hook_WndProc);
+    SetWindowLongA(hwnd, GWL_STYLE, (LONG)style);
+    SetWindowLongA(hwnd, GWL_EXSTYLE,
+                   GetWindowLongA(hwnd, GWL_EXSTYLE) & ~(WS_EX_TOPMOST | WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE));
+    SetWindowPos(hwnd, HWND_NOTOPMOST, r.left, r.top, r.right - r.left, r.bottom - r.top,
                  SWP_FRAMECHANGED | SWP_SHOWWINDOW);
 }
 
@@ -814,8 +882,8 @@ static void apply_present_params(D3DPRESENT_PARAMETERS *pp, HWND hwnd)
     }
     if (pp->BackBufferWidth > 0 && pp->BackBufferHeight > 0)
         ui_update_metrics(pp->BackBufferWidth, pp->BackBufferHeight);
-    if ((cfg.mode == 0 || cfg.mode == 1) && game_hwnd)
-        apply_borderless_window(game_hwnd);
+    if (game_hwnd)
+        place_window(game_hwnd, pp->BackBufferWidth, pp->BackBufferHeight);
     logm("d3d9: apply_present_params -> %ux%u windowed=%d interval=0x%X mode=%d pack=%.1f",
          pp->BackBufferWidth, pp->BackBufferHeight, pp->Windowed, pp->PresentationInterval, cfg.mode, ui_rect_pack_scale);
 }
@@ -854,9 +922,9 @@ static void pace_frame(void)
 static HRESULT STDMETHODCALLTYPE Hook_DevicePresent(
     IDirect3DDevice9 *dev, const RECT *src, const RECT *dst, HWND override_wnd, const RGNDATA *dirty)
 {
-    if (!borderless_verified && game_hwnd && (cfg.mode == 0 || cfg.mode == 1)) {
+    if (!borderless_verified && game_hwnd) {
         borderless_verified = TRUE;
-        apply_borderless_window(game_hwnd);
+        place_window(game_hwnd, ui_backbuffer_w, ui_backbuffer_h);
     }
     HWND fg = GetForegroundWindow();
     DWORD fg_pid = 0;

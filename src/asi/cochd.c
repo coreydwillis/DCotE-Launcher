@@ -73,7 +73,8 @@ static struct {
     int mouse_invert;
     double pad_cursor_speed;
     int post_effects_off;
-} cfg = { 60, 1, 1, 0, 0, 1.0, 1.0, 0.15, 1.0, 0, 1, 3, 1, 1, 1, 0, 0, 100, 0, 1, 1, 0, 0, 1, 16, 1.0, 0.0, 1, 1, 1.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0, 0.0, 0.0, 1.0, 0, 1.0, 0 };
+    int pad_analog_walk;
+} cfg = { 60, 1, 1, 0, 0, 1.0, 1.0, 0.15, 1.0, 0, 1, 3, 1, 1, 1, 0, 0, 100, 0, 1, 1, 0, 0, 1, 16, 1.0, 0.0, 1, 1, 1.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0, 0.0, 0.0, 1.0, 0, 1.0, 0, 1 };
 
 static int pad_index = -1;
 static HMODULE xinput_module;
@@ -338,6 +339,7 @@ static void load_ini_settings(void)
     cfg.pad_rumble = GetPrivateProfileIntA("Pad", "Rumble", 1, ini_path) != 0;
     cfg.pad_invert_y = GetPrivateProfileIntA("Pad", "InvertY", 0, ini_path) != 0;
     cfg.pad_analog_lean = GetPrivateProfileIntA("Pad", "AnalogLean", 0, ini_path) != 0;
+    cfg.pad_analog_walk = GetPrivateProfileIntA("Pad", "AnalogWalk", 1, ini_path) != 0;
     cfg.pad_look_speed = ini_double("Pad", "LookSpeed", 1.0);
     if (cfg.pad_look_speed > 10.0) cfg.pad_look_speed /= 200.0;
     if (cfg.pad_look_speed < 0.2) cfg.pad_look_speed = 0.2;
@@ -1069,8 +1071,13 @@ static void install_all_hooks(void)
     patch_mod_redirection();
     patch_d3d9_hooks();
     patch_dinput8_hooks();
-    if (known)
+    if (known) {
         patch_mouse_frametime();
+        if (cfg.pad) {
+            patch_walk_direction();
+            patch_pad_lean();
+        }
+    }
     if (cfg.pad) {
         pad_index = 0;
         sony_pad_init();

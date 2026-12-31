@@ -49,6 +49,7 @@ namespace CoCHD
         public int BodyFadeSeconds;
         public int LoadingScreenTime;
 
+        public bool Subtitles = true;
         public string SubtitleColor = "FFFFFF";
         public int SubtitleSize = 100;
         public int SubtitleBackground = 80;
@@ -122,6 +123,7 @@ namespace CoCHD
             s.BodyFadeSeconds = Int(hd, "Game", "BodyFadeSeconds", s.BodyFadeSeconds);
             s.LoadingScreenTime = Int(hd, "Game", "LoadingScreenTime", s.LoadingScreenTime);
 
+            s.Subtitles = ReadRegistrySubtitles(true);
             string color = hd.Get("Accessibility", "SubtitleColor", s.SubtitleColor);
             s.SubtitleColor = IsColor(color) ? color.Trim().ToUpperInvariant() : "FFFFFF";
             s.SubtitleSize = Percent(hd, "SubtitleSize", s.SubtitleSize);
@@ -242,11 +244,28 @@ namespace CoCHD
                     if (key.GetValue("MultisampleMode") == null)
                         key.SetValue("MultisampleMode", 4, RegistryValueKind.DWord);
                     key.SetValue("Executable", "CoCMainWin32.exe", RegistryValueKind.String);
+                    key.SetValue("ActivateSubtitles", Subtitles ? 1 : 0, RegistryValueKind.DWord);
                     if (key.GetValue("Adapter") == null)
                         key.SetValue("Adapter", 0, RegistryValueKind.DWord);
                 }
             }
             catch (Exception) { }
+        }
+
+        static bool ReadRegistrySubtitles(bool fallback)
+        {
+            try
+            {
+                using (var baseKey = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry32))
+                using (var key = baseKey.OpenSubKey(Game.RegSettings))
+                {
+                    if (key == null) return fallback;
+                    object val = key.GetValue("ActivateSubtitles");
+                    if (val is int) return ((int)val) != 0;
+                }
+            }
+            catch (Exception) { }
+            return fallback;
         }
 
         static readonly string[] IntroVideoFiles =

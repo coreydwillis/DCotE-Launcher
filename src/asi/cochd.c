@@ -77,6 +77,7 @@ static HMODULE load_xinput_module(void)
 {
     if (!xinput_module) {
         xinput_module = GetModuleHandleA("xinput1_4.dll");
+        if (!xinput_module) xinput_module = LoadLibraryA("xinput1_4.dll");
         if (!xinput_module) xinput_module = GetModuleHandleA("xinput1_3.dll");
         if (!xinput_module) xinput_module = LoadLibraryA("xinput1_3.dll");
         if (!xinput_module) xinput_module = LoadLibraryA("xinput9_1_0.dll");
@@ -723,6 +724,7 @@ static void install_all_hooks(void)
         init_cheats();
         patch_loading_screens();
         init_script_fixes();
+        patch_ui_layout();
         patch_camera_aspect();
         patch_player_fov();
         patch_save_notice();
@@ -756,6 +758,7 @@ static void install_all_hooks(void)
     }
     if (known) {
         mp_start();
+        atexit(mp_quit);
         patch_skip_videos();
     }
     {

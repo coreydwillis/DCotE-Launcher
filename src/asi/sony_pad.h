@@ -154,15 +154,30 @@ static inline int sony_parse_ds4(const uint8_t *buf, int len, SonyPadState *out)
     return 1;
 }
 
-static inline int sony_parse_dualsense(const uint8_t *buf, int len, SonyPadState *out)
+static inline int sony_parse_dualsense_ex(const uint8_t *buf, int len, int is_bt, SonyPadState *out)
 {
     const uint8_t *p = NULL;
     int hdr = 0;
-    if (!buf || !out || len < 11)
+    if (!buf || !out || len < 10)
         return 0;
-    if (buf[0] == 0x01 && len >= 11) {
+    if (buf[0] == 0x01 && len >= 10) {
         p = buf + 1;
         hdr = 1;
+        if (is_bt) {
+            /* DualSense over Bluetooth basic HID report 0x01 uses DS4 button/trigger offsets. */
+            memset(out, 0, sizeof(*out));
+            out->lx = sony_axis_norm(p[0]);
+            out->ly = sony_axis_norm(p[1]);
+            out->rx = sony_axis_norm(p[2]);
+            out->ry = sony_axis_norm(p[3]);
+            out->dpad = (uint8_t)(p[4] & 0x0F);
+            out->buttons = sony_pack_buttons(p[4], p[5], p[6]);
+            out->lt = p[7];
+            out->rt = p[8];
+            return 1;
+        }
+        if (len < 11)
+            return 0;
     } else if (buf[0] == 0x31 && len >= 12) {
         p = buf + 2;
         hdr = 2;
@@ -182,6 +197,11 @@ static inline int sony_parse_dualsense(const uint8_t *buf, int len, SonyPadState
     if (len >= hdr + 36)
         sony_decode_touch(p + 32, &out->touch_active, &out->touch_id, &out->touch_x, &out->touch_y);
     return 1;
+}
+
+static inline int sony_parse_dualsense(const uint8_t *buf, int len, SonyPadState *out)
+{
+    return sony_parse_dualsense_ex(buf, len, 0, out);
 }
 
 #ifdef _WIN32
@@ -393,13 +413,14 @@ static DWORD WINAPI sony_pad_reader(LPVOID param)
             continue;
         }
         const char *name = sony_controller_name(path);
+        int is_bt = sony_is_bluetooth_path(path);
         EnterCriticalSection(&sony_pad_lock);
         snprintf(sony_pad_name, sizeof(sony_pad_name), "%s", name);
         LeaveCriticalSection(&sony_pad_lock);
         InterlockedExchange(&sony_pad_connected, 1);
         if (pad_index < 0)
             pad_index = 0;
-        logm("sony_pad: connected %s (%s)", name, path);
+        logm("sony_pad: connected %s (bt=%d, %s)", name, is_bt, path);
 
         BYTE report[128];
         while (!InterlockedCompareExchange(&sony_pad_stop, 0, 0)) {
@@ -407,7 +428,7 @@ static DWORD WINAPI sony_pad_reader(LPVOID param)
             if (!ReadFile(h, report, sizeof(report), &read, NULL) || read == 0)
                 break;
             SonyPadState st;
-            int ok = is_ds ? sony_parse_dualsense(report, (int)read, &st)
+            int ok = is_ds ? sony_parse_dualsense_ex(report, (int)read, is_bt, &st)
                            : sony_parse_ds4(report, (int)read, &st);
             if (ok) {
                 EnterCriticalSection(&sony_pad_lock);

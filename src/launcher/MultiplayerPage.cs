@@ -298,29 +298,29 @@ namespace CoCHD
             string last = LastMultiplayerStart();
             if (last != null)
                 Note(p, ref y, last);
-            tbMpName = new TextField { Width = 220 };
+            tbMpName = new TextField { Width = Theme.S(220) };
             tbMpName.Box.MaxLength = 23;
             tbMpName.Box.Text = prefs.TryGetValue("name", out value) && value.Length > 0 ? value : "Player";   // not the Windows user name: a listed room shows it to everyone
             Card(p, ref y, Theme.GlyphPerson, "Player Name", "How the other players see you.", tbMpName);
             BuildPublicGames(p, ref y);
-            tbMpAddress = new TextField { Width = 220 };
+            tbMpAddress = new TextField { Width = Theme.S(220) };
             tbMpAddress.Box.MaxLength = 63;
             tbMpAddress.Box.Text = prefs.TryGetValue("address", out value) ? value : "";
             Card(p, ref y, Theme.GlyphGame, "Host Address or Room Code", "To join: the address the host's launcher shows, a room code, or an invite (CODE@server).", tbMpAddress);
             var modePairs = new string[MpModeIds.Length * 2];
             for (int i = 0; i < MpModeIds.Length; i++) { modePairs[i * 2] = MpModeIds[i]; modePairs[i * 2 + 1] = MpModeNames[i]; }
             cbMpMode = Options(modePairs);
-            cbMpMode.Width = 220;
+            cbMpMode.Width = Theme.S(220);
             Select(cbMpMode, prefs.TryGetValue("mode", out value) && MpModeIds.Contains(value) ? value : "coop");
             Card(p, ref y, Theme.GlyphGamepad, "Mode", "When you host: Co-op, Deathmatch, Team Deathmatch, Last Stand (Horde), Escape from Innsmouth and other arcade modes.", cbMpMode);
             var mapPairs = new string[MpMapIds.Length * 2];
             for (int i = 0; i < MpMapIds.Length; i++) { mapPairs[i * 2] = MpMapIds[i]; mapPairs[i * 2 + 1] = MpMapNames[i]; }
             cbMpMap = Options(mapPairs);
-            cbMpMap.Width = 220;
+            cbMpMap.Width = Theme.S(220);
             Select(cbMpMap, prefs.TryGetValue("level", out value) && MpMapIds.Contains(value) ? value : "01_HOUSE");
             Card(p, ref y, Theme.GlyphGame, "Map", "When you host: the level everyone starts in. Players who join load the host's map.", cbMpMap);
             cbMpDifficulty = Options("1", "Easy", "2", "Normal", "3", "Hard", "4", "Mythos");
-            cbMpDifficulty.Width = 220;
+            cbMpDifficulty.Width = Theme.S(220);
             Select(cbMpDifficulty, prefs.TryGetValue("difficulty", out value) && value.Length == 1 && value[0] >= '1' && value[0] <= '4' ? value : "2");
             Card(p, ref y, Theme.GlyphGame, "Difficulty", "When you host: everyone plays at this difficulty. Players who join get the host's.", cbMpDifficulty);
             chkMpAllowMods = Toggle(p, ref y, Theme.GlyphPuzzle, "Allow Mods", "When you host: off turns off everyone's mod packs while in multiplayer. On lets players keep their own mods.");
@@ -334,18 +334,18 @@ namespace CoCHD
             chkMpOnline.Checked = !prefs.TryGetValue("online", out value) || value != "0";
             chkMpListed = Toggle(p, ref y, Theme.GlyphGame, "List Publicly", "When you host online: your room and player name show in Public Games, and anyone can join. Off: only players with the room code.");
             chkMpListed.Checked = !prefs.TryGetValue("listed", out value) || value != "0";
-            tbMpRoomName = new TextField { Width = 220 };
+            tbMpRoomName = new TextField { Width = Theme.S(220) };
             tbMpRoomName.Box.MaxLength = 48;
             tbMpRoomName.Box.Text = prefs.TryGetValue("room_name", out value) ? value : "";
             Card(p, ref y, Theme.GlyphGame, "Room Name", "When you host a listed room: the name in Public Games.", tbMpRoomName);
-            tbMpServer = new TextField { Width = 220 };
+            tbMpServer = new TextField { Width = Theme.S(220) };
             tbMpServer.Box.MaxLength = 63;
             tbMpServer.Box.Text = prefs.TryGetValue("server", out value) && value.Length > 0 ? value : PsyNetServer;
             Card(p, ref y, Theme.GlyphGame, "PsyNet Server", "The server for online rooms and Public Games, as host:port.", tbMpServer);
             var host = Theme.Button("Host", true, null).Fit(96);
             var join = Theme.Button("Join", false, null).Fit(96);
-            var pair = new Panel { BackColor = Color.Transparent, Size = new Size(host.Width + 8 + join.Width, Math.Max(host.Height, join.Height)) };
-            join.Location = new Point(host.Width + 8, 0);
+            var pair = new Panel { BackColor = Color.Transparent, Size = new Size(host.Width + Theme.S(8) + join.Width, Math.Max(host.Height, join.Height)) };
+            join.Location = new Point(host.Width + Theme.S(8), 0);
             pair.Controls.Add(host);
             pair.Controls.Add(join);
             host.Click += (o, e) => PlayMultiplayer(true);

@@ -95,10 +95,9 @@ namespace CoCHD
             var files = FileButton("addon_file", T.Get("rs_more"), Archives, true, other);
             files.AccessibleName = files.Text + ": " + T.Get("rs_more");
             Card(p, ref y, Theme.GlyphFolder, T.Get("rs_more"), T.Get("rs_more_desc"), Pair(FolderButton(other), files));
-            y += 4;
+            y += Theme.S(4);
             btnReShadeRemove = Theme.Button(T.Get("addon_remove"), false, Theme.GlyphDelete);
-            ButtonRow(p, y, btnReShadeRemove);
-            y += 44;
+            ButtonRow(p, ref y, btnReShadeRemove);
             Note(p, ref y, T.Get("rs_trust"));
             btnReShadeRemove.Click += (o, e) => RemoveAddOn(T.Get("rs_remove"), () => reshade.Remove(), () => { });
             setupSection.AddRange(p.Controls.Cast<Control>().Skip(before));

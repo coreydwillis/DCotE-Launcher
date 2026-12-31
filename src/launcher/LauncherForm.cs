@@ -206,6 +206,7 @@ namespace CoCHD
             Controls.Add(bottom);
             Controls.Add(topBar);
 
+            AddPage("home", "Home", "\uE80F", BuildHomePage());
             AddPage("display", "Display", Theme.GlyphBright, BuildDisplayPage());
             AddPage("graphics", "Graphics", Theme.GlyphFilter, BuildGraphicsPage());
             AddPage("reshade", "ReShade", Theme.GlyphColor, BuildReShadePage());
@@ -565,6 +566,8 @@ namespace CoCHD
                 _navItems[i].Active = (i == index);
                 _navItems[i].Invalidate();
             }
+            if (index >= 0 && index < _pageKeys.Count && _pageKeys[index] == "home")
+                RefreshHomeStatus();
         }
 
         Panel NewPageShell(string heading, out FlowLayoutPanel stack)
@@ -868,6 +871,91 @@ namespace CoCHD
         {
             int idx = Array.IndexOf(ResolutionWidths, width);
             return idx >= 0 ? idx : 0;
+        }
+
+        void ShowPageByKey(string key)
+        {
+            for (int i = 0; i < _pageKeys.Count; i++)
+            {
+                if (string.Equals(_pageKeys[i], key, StringComparison.OrdinalIgnoreCase))
+                {
+                    ShowPage(i);
+                    return;
+                }
+            }
+        }
+
+        Label _homeStatusIcon;
+        Label _homeStatusTitle;
+        Label _homeStatusDesc;
+
+        void RefreshHomeStatus()
+        {
+            if (_homeStatusIcon == null || _homeStatusTitle == null || _homeStatusDesc == null) return;
+            bool hasExe = !string.IsNullOrEmpty(_gameDir) && File.Exists(Path.Combine(_gameDir, Game.GameExe));
+            bool hasHook = !string.IsNullOrEmpty(_gameDir) &&
+                           File.Exists(Path.Combine(_gameDir, @"Engine\dinput8.dll")) &&
+                           File.Exists(Path.Combine(_gameDir, @"Engine\scripts\CoCHD.asi"));
+            string edition = check.Steam ? "Steam edition" : "GOG / retail edition";
+            string resText = _settings.Resolution == 1280 ? "1280 x 720"
+                : _settings.Resolution == 1920 ? "1920 x 1080"
+                : _settings.Resolution == 2560 ? "2560 x 1440"
+                : _settings.Resolution == 3840 ? "3840 x 2160"
+                : _settings.Resolution > 0 ? (_settings.Resolution + "w")
+                : "Native resolution";
+            string modeText = _settings.Mode == 0 ? "Fullscreen" : _settings.Mode == 1 ? "Borderless" : "Windowed";
+
+            _homeStatusIcon.Text = hasExe && hasHook ? Theme.GlyphCompleted : Theme.GlyphWarning;
+            _homeStatusTitle.Text = hasExe && hasHook ? "Ready to play (" + edition + ")"
+                : hasExe ? "Hook files missing - re-run setup to repair"
+                : "No game folder selected";
+            _homeStatusDesc.Text = string.IsNullOrEmpty(_gameDir)
+                ? "Select your Call of Cthulhu: Dark Corners of the Earth installation folder."
+                : _gameDir + "  \u00B7  " + resText + "  \u00B7  " + modeText + "  \u00B7  " + _settings.FpsLimit + " FPS";
+        }
+
+        Panel BuildHomePage()
+        {
+            FlowLayoutPanel s;
+            var p = NewPageShell("Home", out s);
+
+            var statusCard = MakeInfoCard(Theme.GlyphInfo, "", "");
+            if (statusCard.Controls.Count >= 3)
+            {
+                _homeStatusIcon = statusCard.Controls[0] as Label;
+                _homeStatusTitle = statusCard.Controls[1] as Label;
+                _homeStatusDesc = statusCard.Controls[2] as Label;
+            }
+            RefreshHomeStatus();
+            s.Controls.Add(statusCard);
+
+            var playCard = MakeButtonCard(Theme.GlyphGame, "Launch Dark Corners of the Earth",
+                "Saves all settings and starts the game with widescreen, 4K menu, controller, and gameplay fixes.",
+                "Play", () => Play());
+            foreach (Control c in playCard.Controls)
+            {
+                var fb = c as FluentButton;
+                if (fb != null) { fb.Primary = true; fb.Invalidate(); }
+            }
+            s.Controls.Add(playCard);
+
+            s.Controls.Add(MakeButtonCard("\uE716", "Multiplayer (Online & LAN)",
+                "Host or join Co-op, Deathmatch, and Arcade rooms over PsyNet or LAN.",
+                "Multiplayer", () => ShowPageByKey("multiplayer")));
+
+            s.Controls.Add(MakeButtonCard(Theme.GlyphBright, "Settings & Fixes",
+                "Configure resolution, FOV, lighting, controller tuning, accessibility, and startup videos.",
+                "Settings", () => ShowPageByKey("display")));
+
+            s.Controls.Add(MakeButtonCard(Theme.GlyphPuzzle, "Mods & ReShade",
+                "Manage mod packs, load order, and ReShade presets.",
+                "Mods", () => ShowPageByKey("mods")));
+
+            s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Launcher Updates",
+                "Running version " + Version.Text + ". Check GitHub Releases for newer builds.",
+                "Check now", () => UpdateCheck.Now(this, _gameDir)));
+
+            return p;
         }
 
         Panel BuildDisplayPage()
@@ -1240,6 +1328,7 @@ namespace CoCHD
             var lblTitle = new Label
             {
                 Text = title,
+                UseMnemonic = false,
                 Font = Theme.BodyStrong,
                 ForeColor = Theme.Text,
                 BackColor = Color.Transparent,
@@ -1250,6 +1339,7 @@ namespace CoCHD
             var lblDesc = new Label
             {
                 Text = desc,
+                UseMnemonic = false,
                 Font = Theme.Caption,
                 ForeColor = Theme.TextSecondary,
                 BackColor = Color.Transparent,

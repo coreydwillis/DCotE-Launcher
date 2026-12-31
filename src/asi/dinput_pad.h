@@ -179,9 +179,17 @@ static void di_poll_pad_once(void)
         return;
     }
     XINPUT_STATE st;
+    for (DWORD slot = 0; slot < 4; slot++) {
+        ZeroMemory(&st, sizeof(st));
+        if (dyn_xinput_get && dyn_xinput_get(slot, &st) == ERROR_SUCCESS) {
+            pad_index = (int)slot;
+            di_pad_state = st;
+            di_pad_ok = TRUE;
+            return;
+        }
+    }
     ZeroMemory(&st, sizeof(st));
-    DWORD res = pad_get(0, &st);
-    if (res == ERROR_SUCCESS) {
+    if (pad_get(0, &st) == ERROR_SUCCESS) {
         pad_index = 0;
         di_pad_state = st;
         di_pad_ok = TRUE;

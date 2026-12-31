@@ -1434,7 +1434,7 @@ namespace CoCHD
                     before.Add(p.Id);
                     p.Dispose();
                 }
-                using (Process.Start(new ProcessStartInfo("explorer.exe", "\"" + exe + "\"") { UseShellExecute = false })) { }
+                using (Process.Start(new ProcessStartInfo(WindowsFiles.Explorer, "\"" + exe + "\"") { UseShellExecute = false })) { }
                 for (int waited = 0; waited < 6000; waited += 200)
                 {
                     Thread.Sleep(200);

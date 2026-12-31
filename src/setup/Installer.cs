@@ -148,7 +148,6 @@ namespace CoCHD
             }
             try
             {
-                PatchSettings.SyncIntroVideos(root, 0);
                 string backupDir = Path.Combine(root, Game.BackupDir);
                 if (Directory.Exists(backupDir))
                 {
@@ -157,12 +156,14 @@ namespace CoCHD
                     {
                         if (!src.StartsWith(backupPrefix, StringComparison.OrdinalIgnoreCase)) continue;
                         string rel = src.Substring(backupPrefix.Length);
-                        if (rel.StartsWith("pcvideo\\", StringComparison.OrdinalIgnoreCase)) continue;
-                        string dst = Path.GetFullPath(Path.Combine(root, rel));
+                        string targetRel = rel.StartsWith("pcvideo\\", StringComparison.OrdinalIgnoreCase)
+                            ? Path.Combine("Development", rel)
+                            : rel;
+                        string dst = Path.GetFullPath(Path.Combine(root, targetRel));
                         if (!dst.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase)) continue;
                         Directory.CreateDirectory(Path.GetDirectoryName(dst));
                         File.Copy(src, dst, true);
-                        if (progress != null) progress("Restored original " + rel);
+                        if (progress != null) progress("Restored original " + targetRel);
                     }
                     Directory.Delete(backupDir, true);
                 }

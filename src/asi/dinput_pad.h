@@ -168,6 +168,8 @@ static double di_step_dt(void)
     return dt;
 }
 
+static int di_log_src = -1; /* -1=none, 0..3=XInput slot, 100=Sony HID */
+
 static void di_poll_pad_once(void)
 {
     DWORD now = GetTickCount();
@@ -185,6 +187,10 @@ static void di_poll_pad_once(void)
             pad_index = (int)slot;
             di_pad_state = st;
             di_pad_ok = TRUE;
+            if (di_log_src != (int)slot) {
+                di_log_src = (int)slot;
+                pad_log("dinput_pad: active source = XInput slot %lu", (unsigned long)slot);
+            }
             return;
         }
     }
@@ -193,8 +199,16 @@ static void di_poll_pad_once(void)
         pad_index = 0;
         di_pad_state = st;
         di_pad_ok = TRUE;
+        if (di_log_src != 100) {
+            di_log_src = 100;
+            pad_log("dinput_pad: active source = Sony HID (%s)", sony_pad_name[0] ? sony_pad_name : "PlayStation");
+        }
     } else {
         di_pad_ok = FALSE;
+        if (di_log_src != -1) {
+            di_log_src = -1;
+            pad_log("dinput_pad: no active controller");
+        }
     }
 }
 
@@ -497,10 +511,29 @@ static void di_apply_pad_keys(BYTE *keys)
     WORD pressed = btn & ~di_prev_buttons;
     di_prev_buttons = btn;
 
+    BOOL menu_mode = di_is_menu_mode();
+    static int di_log_mode = -1;
+    if (di_log_mode != (menu_mode ? 1 : 0)) {
+        di_log_mode = menu_mode ? 1 : 0;
+        DWORD last_view = (DWORD)InterlockedCompareExchange(&player_view_tick, 0, 0);
+        DWORD view_age = last_view ? (now - last_view) : 0xFFFFFFFFu;
+        int paused = (di_timers_obj && is_readable_range(di_timers_obj + 0x0C + 8 * 20 + 0x0C, 1))
+            ? (int)*(di_timers_obj + 0x0C + 8 * 20 + 0x0C) : -1;
+        pad_log("dinput_pad: mode -> %s (paused=%d, view_age_ms=%lu)",
+                menu_mode ? "MENU" : "GAMEPLAY", paused, (unsigned long)view_age);
+    }
+    if (pressed) {
+        pad_log("dinput_pad: pressed=0x%04X held=0x%04X mode=%s L=(%d,%d) R=(%d,%d) trig=(%u,%u)",
+                (unsigned)pressed, (unsigned)btn, menu_mode ? "MENU" : "GAMEPLAY",
+                (int)di_pad_state.Gamepad.sThumbLX, (int)di_pad_state.Gamepad.sThumbLY,
+                (int)di_pad_state.Gamepad.sThumbRX, (int)di_pad_state.Gamepad.sThumbRY,
+                (unsigned)di_pad_state.Gamepad.bLeftTrigger, (unsigned)di_pad_state.Gamepad.bRightTrigger);
+    }
+
     if (btn & XINPUT_GAMEPAD_START)
         keys[0x01] |= 0x80; /* Esc: Pause / Back */
 
-    if (di_is_menu_mode()) {
+    if (menu_mode) {
         static const struct { WORD mask; BYTE dik; } arrows[4] = {
             { XINPUT_GAMEPAD_DPAD_UP,    0xC8 },
             { XINPUT_GAMEPAD_DPAD_DOWN,  0xD0 },

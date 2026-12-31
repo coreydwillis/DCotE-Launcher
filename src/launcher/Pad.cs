@@ -127,17 +127,28 @@ namespace CoCHD
         [DllImport("setupapi.dll", SetLastError = true)]
         static extern bool SetupDiDestroyDeviceInfoList(IntPtr deviceInfoSet);
 
+        const uint FILE_FLAG_OVERLAPPED = 0x40000000;
+        const int ERROR_IO_PENDING = 997;
+        const long SONY_STALE_MS = 3000;
+
         [DllImport("kernel32.dll", CharSet = CharSet.Ansi, SetLastError = true)]
         static extern SafeFileHandle CreateFileA(string fileName, uint desiredAccess, uint shareMode, IntPtr securityAttributes, uint creationDisposition, uint flagsAndAttributes, IntPtr templateFile);
 
         [DllImport("kernel32.dll", SetLastError = true)]
-        static extern bool ReadFile(SafeFileHandle handle, byte[] buffer, uint bytesToRead, out uint bytesRead, IntPtr overlapped);
+        static extern bool ReadFile(SafeFileHandle handle, IntPtr buffer, uint bytesToRead, out uint bytesRead, ref NativeOverlapped overlapped);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool GetOverlappedResult(SafeFileHandle handle, ref NativeOverlapped overlapped, out uint bytesTransferred, bool wait);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool CancelIo(SafeFileHandle handle);
 
         static readonly object _lock = new object();
         static Thread _sonyThread;
         static volatile bool _stop;
         static volatile bool _started;
         static bool _sonyConnected;
+        static long _sonyLastReportMs;
         static string _sonyName = "";
         static PadButtons _sonyButtons;
         static float _sonyLX, _sonyLY;
@@ -233,6 +244,16 @@ namespace CoCHD
             {
                 if (_sonyConnected)
                 {
+                    long ageMs = unchecked((uint)Environment.TickCount - (uint)_sonyLastReportMs);
+                    if (ageMs > SONY_STALE_MS)
+                    {
+                        _sonyConnected = false;
+                        _sonyName = "";
+                        _sonyButtons = PadButtons.None;
+                        _sonyLX = 0f;
+                        _sonyLY = 0f;
+                        return default(PadState);
+                    }
                     return new PadState
                     {
                         Connected = true,
@@ -400,11 +421,11 @@ namespace CoCHD
                 SafeFileHandle handle = null;
                 try
                 {
-                    handle = CreateFileA(path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero);
+                    handle = CreateFileA(path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, IntPtr.Zero);
                     if (handle == null || handle.IsInvalid)
                     {
                         if (handle != null) handle.Dispose();
-                        handle = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero);
+                        handle = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, IntPtr.Zero);
                     }
                     if (handle == null || handle.IsInvalid)
                     {
@@ -446,6 +467,10 @@ namespace CoCHD
         static void SonyReaderLoop()
         {
             var buf = new byte[1024];
+            IntPtr rawBuf = Marshal.AllocHGlobal(buf.Length);
+            try
+            {
+            using (var ev = new ManualResetEvent(false))
             while (!_stop)
             {
                 string path;
@@ -455,7 +480,7 @@ namespace CoCHD
                 if (handle == null || handle.IsInvalid || string.IsNullOrEmpty(path))
                 {
                     if (handle != null) handle.Dispose();
-                    lock (_lock) { _sonyConnected = false; _sonyName = ""; _sonyButtons = PadButtons.None; }
+                    lock (_lock) { _sonyConnected = false; _sonyName = ""; _sonyButtons = PadButtons.None; _sonyLX = 0f; _sonyLY = 0f; }
                     Thread.Sleep(1000);
                     continue;
                 }
@@ -466,19 +491,54 @@ namespace CoCHD
                     bool isBt = IsBluetoothPath(path);
                     string name = SonyDeviceName(path);
                     uint readLen = (inputLen > 0 && inputLen <= buf.Length) ? (uint)inputLen : (uint)buf.Length;
-                    lock (_lock) { _sonyConnected = true; _sonyName = name; }
+                    int lastReportTick = Environment.TickCount;
 
                     while (!_stop)
                     {
+                        ev.Reset();
+                        var ov = new NativeOverlapped { EventHandle = ev.SafeWaitHandle.DangerousGetHandle() };
                         uint read;
-                        if (!ReadFile(handle, buf, readLen, out read, IntPtr.Zero) || read == 0)
+                        bool okIo = ReadFile(handle, rawBuf, readLen, out read, ref ov);
+                        if (!okIo)
+                        {
+                            int err = Marshal.GetLastWin32Error();
+                            if (err == ERROR_IO_PENDING)
+                            {
+                                if (!ev.WaitOne(2000))
+                                {
+                                    CancelIo(handle);
+                                    uint dummy;
+                                    GetOverlappedResult(handle, ref ov, out dummy, true);
+                                    long idleMs = unchecked((uint)Environment.TickCount - (uint)lastReportTick);
+                                    if (idleMs >= SONY_STALE_MS)
+                                        break;
+                                    continue;
+                                }
+                                if (!GetOverlappedResult(handle, ref ov, out read, false) || read == 0)
+                                    break;
+                            }
+                            else
+                            {
+                                break;
+                            }
+                        }
+                        else if (read == 0)
+                        {
                             break;
+                        }
+
+                        int count = (int)Math.Min(read, (uint)buf.Length);
+                        Marshal.Copy(rawBuf, buf, 0, count);
                         PadButtons buttons;
                         float lx, ly;
-                        if (ParseSonyReport(buf, (int)read, isDs, isBt, out buttons, out lx, out ly))
+                        if (ParseSonyReport(buf, count, isDs, isBt, out buttons, out lx, out ly))
                         {
+                            lastReportTick = Environment.TickCount;
                             lock (_lock)
                             {
+                                _sonyConnected = true;
+                                _sonyLastReportMs = lastReportTick;
+                                _sonyName = name;
                                 _sonyButtons = buttons;
                                 _sonyLX = lx;
                                 _sonyLY = ly;
@@ -490,9 +550,14 @@ namespace CoCHD
                 finally
                 {
                     handle.Dispose();
-                    lock (_lock) { _sonyConnected = false; _sonyName = ""; _sonyButtons = PadButtons.None; }
+                    lock (_lock) { _sonyConnected = false; _sonyName = ""; _sonyButtons = PadButtons.None; _sonyLX = 0f; _sonyLY = 0f; }
                 }
                 Thread.Sleep(500);
+            }
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(rawBuf);
             }
         }
 

@@ -67,6 +67,7 @@ namespace CoCHD
         public bool CrashDump;
         public bool Log;
         public bool AudioTrace;
+        public bool ControllerLog;
 
         public static bool IsColor(string value)
         {
@@ -142,6 +143,7 @@ namespace CoCHD
             s.CrashDump = Bool(hd, "Debug", "CrashDump", s.CrashDump);
             s.Log = Bool(hd, "Debug", "Log", s.Log);
             s.AudioTrace = Bool(hd, "Debug", "AudioTrace", s.AudioTrace);
+            s.ControllerLog = Bool(hd, "Debug", "ControllerLog", s.ControllerLog);
             return s;
         }
 
@@ -204,6 +206,7 @@ namespace CoCHD
             hd.Set("Debug", "CrashDump", CrashDump ? "1" : "0");
             hd.Set("Debug", "Log", Log ? "1" : "0");
             hd.Set("Debug", "AudioTrace", AudioTrace ? "1" : "0");
+            hd.Set("Debug", "ControllerLog", ControllerLog ? "1" : "0");
             hd.Save();
 
             if (Game.DemoDir == null)

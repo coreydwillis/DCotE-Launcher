@@ -19,8 +19,11 @@
 
 static char ini_path[MAX_PATH];
 static char log_path[MAX_PATH];
+static char pad_log_path[MAX_PATH];
 static char mods_dir[MAX_PATH];
 static int log_enabled;
+static int pad_log_enabled;
+static DWORD pad_log_start_ms;
 static HMODULE self_module;
 
 static struct {
@@ -160,6 +163,7 @@ static void init_paths(HMODULE mod)
     *slash = '\0';
     snprintf(ini_path, sizeof(ini_path), "%s\\CoCHD.ini", dir);
     snprintf(log_path, sizeof(log_path), "%s\\CoCHD.log", dir);
+    snprintf(pad_log_path, sizeof(pad_log_path), "%s\\controller-debug.log", dir);
 
     char root[MAX_PATH];
     snprintf(root, sizeof(root), "%s", dir);
@@ -170,6 +174,15 @@ static void init_paths(HMODULE mod)
     snprintf(mods_dir, sizeof(mods_dir), "%s\\mods", root);
 
     log_enabled = GetPrivateProfileIntA("Debug", "Log", 0, ini_path) != 0;
+    pad_log_enabled = GetPrivateProfileIntA("Debug", "ControllerLog", 0, ini_path) != 0;
+    pad_log_start_ms = GetTickCount();
+    if (pad_log_enabled && pad_log_path[0]) {
+        FILE *pf = fopen(pad_log_path, "wb");
+        if (pf) {
+            fprintf(pf, "[0ms] controller-debug.log started (ini=%s)\r\n", ini_path);
+            fclose(pf);
+        }
+    }
     {
         char buf[64];
         int rw = 0, rh = 0;
@@ -271,6 +284,25 @@ static void logm(const char *fmt, ...)
     if (!f)
         return;
     fprintf(f, "%s\r\n", buf);
+    fclose(f);
+}
+
+static void pad_log(const char *fmt, ...)
+{
+    if (!pad_log_enabled || !pad_log_path[0])
+        return;
+    char buf[1024];
+    va_list ap;
+    va_start(ap, fmt);
+    int len = vsnprintf(buf, sizeof(buf), fmt, ap);
+    va_end(ap);
+    if (len < 0)
+        return;
+    FILE *f = fopen(pad_log_path, "ab");
+    if (!f)
+        return;
+    DWORD elapsed = GetTickCount() - pad_log_start_ms;
+    fprintf(f, "[%lums] %s\r\n", (unsigned long)elapsed, buf);
     fclose(f);
 }
 

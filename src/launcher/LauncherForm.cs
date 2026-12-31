@@ -23,6 +23,8 @@ namespace CoCHD
         readonly List<string> _pageKeys = new List<string>();
         readonly List<NavItem> _navItems = new List<NavItem>();
         readonly Panel _host;
+        readonly Panel _navPanel;
+        readonly Panel _bottomBar;
         readonly Label _lblStatus;
         readonly Panel _padBanner;
         readonly Label _padLabel;
@@ -169,6 +171,8 @@ namespace CoCHD
 
             body.Controls.Add(_host);
             body.Controls.Add(nav);
+            _navPanel = nav;
+            _bottomBar = bottom;
 
             _padBanner = new Panel
             {
@@ -443,13 +447,14 @@ namespace CoCHD
                 _repeatDir = PadButtons.None;
             }
 
-            if ((pressed & PadButtons.LB) != 0)
+            bool onHome = page >= 0 && page < _pageKeys.Count && _pageKeys[page] == "home";
+            if (!onHome && (pressed & PadButtons.LB) != 0)
             {
                 ShowPage(PageAfter(page, -1));
                 FocusFirstInPage(page);
                 return;
             }
-            if ((pressed & PadButtons.RB) != 0)
+            if (!onHome && (pressed & PadButtons.RB) != 0)
             {
                 ShowPage(PageAfter(page, 1));
                 FocusFirstInPage(page);
@@ -519,8 +524,8 @@ namespace CoCHD
             {
                 if (leaf is FluentCombo && ((FluentCombo)leaf).DroppedDown)
                     ((FluentCombo)leaf).DroppedDown = false;
-                else if (page >= 0 && page < _navItems.Count)
-                    _navItems[page].Focus();
+                else if (!onHome)
+                    ShowPageByKey("home");
             }
         }
 
@@ -588,14 +593,20 @@ namespace CoCHD
         void ShowPage(int index)
         {
             this.page = index;
+            bool onHome = index >= 0 && index < _pageKeys.Count && _pageKeys[index] == "home";
+            if (_navPanel != null) _navPanel.Visible = !onHome;
+            if (_bottomBar != null) _bottomBar.Visible = !onHome;
             for (int i = 0; i < _pages.Count; i++)
             {
                 _pages[i].Visible = (i == index);
                 _navItems[i].Active = (i == index);
                 _navItems[i].Invalidate();
             }
-            if (index >= 0 && index < _pageKeys.Count && _pageKeys[index] == "home")
+            if (onHome)
+            {
                 RefreshHomeStatus();
+                if (_homePanel != null) _homePanel.PerformLayout();
+            }
         }
 
         Panel NewPageShell(string heading, out FlowLayoutPanel stack)
@@ -2126,6 +2137,18 @@ namespace CoCHD
                 {
                     DrawToBitmap(bmp, new Rectangle(0, 0, Width, Height));
                     bmp.Save(Path.Combine(outDir, "launcher-" + _pageKeys[i] + suffix), ImageFormat.Png);
+                }
+                if (_pageKeys[i] == "controller" && _pages[i].Controls.Count > 0 && _pages[i].Controls[0] is Panel)
+                {
+                    var scroll = (Panel)_pages[i].Controls[0];
+                    scroll.AutoScrollPosition = new Point(0, Theme.S(480));
+                    Application.DoEvents();
+                    using (var bmp = new Bitmap(Width, Height))
+                    {
+                        DrawToBitmap(bmp, new Rectangle(0, 0, Width, Height));
+                        bmp.Save(Path.Combine(outDir, "launcher-controller-debug" + suffix), ImageFormat.Png);
+                    }
+                    scroll.AutoScrollPosition = new Point(0, 0);
                 }
             }
         }

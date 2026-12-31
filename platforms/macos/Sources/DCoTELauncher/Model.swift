@@ -129,6 +129,7 @@ final class LauncherModel {
     private(set) var work: Work?
     private var workTask: Task<Void, Never>?
     private(set) var playing = false
+    var showingHome = true
     var page: Page? = .display
     /// The game's own options, once the game has saved them
     private(set) var bindings: GameOptions?

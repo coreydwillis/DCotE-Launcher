@@ -75,7 +75,7 @@ try {
     $snap = Join-Path $env:TEMP 'cochd_e2e_snap'
     if (Test-Path $snap) { Remove-Item $snap -Recurse -Force }
     Start-Process "$GameCopy\Engine\DCotELauncher.exe" -ArgumentList "/snapshot=`"$snap`"" -Wait
-    Check ((Get-ChildItem $snap -Filter 'launcher-*.png').Count -eq 13) 'launcher renders all pages from the installed copy'
+    Check (@(Get-ChildItem $snap -Filter 'launcher-*.png' | Where-Object { $_.Name -notlike 'launcher-controller-debug-*' }).Count -eq 15) 'launcher renders all pages from the installed copy'
 
     "== a script pack, applied with the bundled dcotemod.exe (what Play does)"
     if ((Test-Path "$GameCopy\Scripts") -and (Test-Path "$GameCopy\mods\ModPacks\all-weapons\modpack.json")) {

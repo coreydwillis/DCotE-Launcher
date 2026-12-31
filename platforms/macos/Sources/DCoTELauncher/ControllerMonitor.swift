@@ -143,17 +143,20 @@ final class ControllerMonitor {
             guard pressed else { return }
             Task { @MainActor in self?.sendKey(keyCode: 36, chars: "\r") }
         }
-        gp.buttonB.pressedChangedHandler = { _, _, pressed in
+        gp.buttonB.pressedChangedHandler = { [weak self] _, _, pressed in
             guard pressed else { return }
             Task { @MainActor in
                 guard NSApp.isActive else { return }
-                NSApp.keyWindow?.firstResponder?.tryToPerform(#selector(NSResponder.cancelOperation(_:)), with: nil)
+                let handled = NSApp.keyWindow?.firstResponder?.tryToPerform(#selector(NSResponder.cancelOperation(_:)), with: nil) ?? false
+                if !handled, let model = self?.model, !model.showingHome {
+                    model.showingHome = true
+                }
             }
         }
     }
 
     private func stepPage(delta: Int) {
-        guard let model, !model.pages.isEmpty else { return }
+        guard let model, !model.showingHome, !model.pages.isEmpty else { return }
         let current = model.page ?? model.pages[0]
         let idx = model.pages.firstIndex(of: current) ?? 0
         let next = (idx + delta + model.pages.count) % model.pages.count

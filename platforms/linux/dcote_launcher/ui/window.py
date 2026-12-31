@@ -156,26 +156,27 @@ class LauncherWindow(Adw.ApplicationWindow):
             return True
         if not pressed:
             return True
+        on_home = hasattr(self, "root") and self.root.get_visible_child_name() == "home"
         names = [p[0] for p in PAGES if not (self.simple and p[3])]
         if not names:
             return True
         cur_name = self.stack.get_visible_child_name() if hasattr(self, "stack") else names[0]
         cur_idx = names.index(cur_name) if cur_name in names else 0
-        page_widget = self.stack.get_visible_child() if hasattr(self, "stack") else None
+        page_widget = None if on_home else (self.stack.get_visible_child() if hasattr(self, "stack") else None)
         for btn in pressed:
-            if btn == "LB":
+            if btn == "LB" and not on_home:
                 self.show_page(names[(cur_idx - 1) % len(names)])
                 page_widget = self.stack.get_visible_child()
                 if page_widget is not None:
                     page_widget.child_focus(Gtk.DirectionType.TAB_FORWARD)
-            elif btn == "RB":
+            elif btn == "RB" and not on_home:
                 self.show_page(names[(cur_idx + 1) % len(names)])
                 page_widget = self.stack.get_visible_child()
                 if page_widget is not None:
                     page_widget.child_focus(Gtk.DirectionType.TAB_FORWARD)
             elif btn == "Start" and self.can_play:
                 self.play()
-            elif btn in ("Left", "Right"):
+            elif btn in ("Left", "Right") and not on_home:
                 self._adjust_focused_control(1 if btn == "Right" else -1)
             elif btn == "Down":
                 if page_widget is not None:
@@ -191,8 +192,8 @@ class LauncherWindow(Adw.ApplicationWindow):
                 focus = self.get_focus()
                 if focus is not None:
                     focus.activate()
-            elif btn == "B" and hasattr(self, "nav"):
-                self.nav.grab_focus()
+            elif btn == "B" and not on_home:
+                self.show_home()
         self._update_controller_banner()
         return True
 
@@ -207,11 +208,12 @@ class LauncherWindow(Adw.ApplicationWindow):
     def ready(self) -> bool:
         return self.game_dir is not None and self.usable(self.game_check)
 
-    def build(self, page: str = "display") -> None:
+    def build(self, page: str = "display", show_home: bool = True) -> None:
         """Everything in the window, again after the language changed."""
         self.set_title(t("app_title"))
         self.root = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, vexpand=True)
         self.root.add_named(self._build_welcome(), "welcome")
+        self.root.add_named(self._build_home(), "home")
         self.root.add_named(self._build_main(), "main")
         self._ctrl_banner = Gtk.Box(
             orientation=Gtk.Orientation.HORIZONTAL,
@@ -233,7 +235,10 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.set_content(self.toast_overlay)
         self.refresh()
         self.show_page(page)
-        self.root.set_visible_child_name("main" if self.ready else "welcome")
+        if not self.ready:
+            self.root.set_visible_child_name("welcome")
+        else:
+            self.root.set_visible_child_name("home" if show_home else "main")
         self._update_controller_banner()
 
     def _menu(self) -> Gtk.MenuButton:
@@ -246,6 +251,78 @@ class LauncherWindow(Adw.ApplicationWindow):
                 section.append(label, "win." + name)
             menu.append_section(None, section)
         return Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text=t("linux_settings"))
+
+    def _build_home(self) -> Gtk.Widget:
+        body = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=14,
+            margin_top=24,
+            margin_bottom=24,
+            margin_start=24,
+            margin_end=24,
+        )
+        banner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin_bottom=6)
+        banner.append(Gtk.Label(label="CALL OF CTHULHU", xalign=0, css_classes=["caption-heading", "dim-label"]))
+        banner.append(Gtk.Label(label="Dark Corners of the Earth", xalign=0, css_classes=["title-1"]))
+        banner.append(Gtk.Label(
+            label=t("home_version", data.product()["version"]),
+            xalign=0,
+            css_classes=["dim-label"],
+        ))
+        body.append(banner)
+
+        self.home_play_button = Gtk.Button(css_classes=["suggested-action", "pill"])
+        self.home_play_button.set_size_request(-1, 60)
+        play_inner = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER, margin_top=8, margin_bottom=8)
+        play_inner.append(Gtk.Image.new_from_icon_name("media-playback-start-symbolic"))
+        play_labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        self.home_play_title = Gtk.Label(label=t("btn_play"), xalign=0, css_classes=["title-3"])
+        self.home_play_sub = Gtk.Label(label=t("home_play_sub"), xalign=0, css_classes=["caption"])
+        play_labels.append(self.home_play_title)
+        play_labels.append(self.home_play_sub)
+        play_inner.append(play_labels)
+        self.home_play_button.set_child(play_inner)
+        self.home_play_button.connect("clicked", lambda *_: self.play())
+        body.append(self.home_play_button)
+
+        nav_list = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
+        for icon, title, subtitle, target in (
+            ("network-workgroup-symbolic", t("home_join"), t("home_join_sub"), "multiplayer"),
+            ("system-users-symbolic", t("home_host"), t("home_host_sub"), "multiplayer"),
+            ("emblem-system-symbolic", t("home_settings"), t("home_settings_sub"), "display"),
+            ("application-x-addon-symbolic", t("nav_mods"), t("home_mods_sub"), "mods"),
+        ):
+            row = Adw.ActionRow(title=title, subtitle=subtitle, activatable=True)
+            row.add_prefix(Gtk.Image.new_from_icon_name(icon))
+            row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+            row.connect("activated", lambda _r, target=target: self.open_settings(target))
+            nav_list.append(row)
+        body.append(nav_list)
+
+        status_list = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
+        self.home_status_row = Adw.ActionRow(title=t("home_ready"), subtitle=self.display(self.game_dir))
+        self.home_status_icon = Gtk.Image.new_from_icon_name("emblem-ok-symbolic")
+        self.home_status_row.add_prefix(self.home_status_icon)
+        check_btn = button(t("info_check_now"), lambda: self.check_updates(asked=True))
+        check_btn.set_valign(Gtk.Align.CENTER)
+        self.home_status_row.add_suffix(check_btn)
+        status_list.append(self.home_status_row)
+        body.append(status_list)
+
+        clamp = Adw.Clamp(child=body, maximum_size=640)
+        view = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=clamp, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER))
+        header = Adw.HeaderBar(title_widget=Adw.WindowTitle(title="DCoTE Launcher"))
+        header.pack_end(self._menu())
+        view.add_top_bar(header)
+        return view
+
+    def open_settings(self, page: str = "display") -> None:
+        self.show_page(page)
+        self.root.set_visible_child_name("main")
+
+    def show_home(self) -> None:
+        if self.ready:
+            self.root.set_visible_child_name("home")
 
     def _build_main(self) -> Gtk.Widget:
         self.split = Adw.NavigationSplitView(min_sidebar_width=210, max_sidebar_width=250)
@@ -264,6 +341,9 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.nav.connect("row-activated", lambda *_: self.split.set_show_content(True))
         side = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=self.nav, hscrollbar_policy=Gtk.PolicyType.NEVER))
         header = Adw.HeaderBar(title_widget=Adw.WindowTitle(title="DCoTE Launcher"))
+        home_btn = Gtk.Button(icon_name="go-home-symbolic", tooltip_text=t("home_title"))
+        home_btn.connect("clicked", lambda *_: self.show_home())
+        header.pack_start(home_btn)
         header.pack_end(self._menu())
         side.add_top_bar(header)
         self.split.set_sidebar(Adw.NavigationPage(child=side, title=t("app_title")))
@@ -314,7 +394,25 @@ class LauncherWindow(Adw.ApplicationWindow):
 
     def _refresh_play(self) -> None:
         self.play_button.set_sensitive(self.can_play)
-        self.play_button.set_tooltip_text(None if tools.included(tools.recomp()) else t("mac_play_later"))
+        tooltip = None if tools.included(tools.recomp()) else t("mac_play_later")
+        self.play_button.set_tooltip_text(tooltip)
+        if hasattr(self, "home_play_button"):
+            self.home_play_button.set_sensitive(self.can_play)
+            self.home_play_button.set_tooltip_text(tooltip)
+            self.home_play_title.set_text(t("home_running") if self.playing else t("btn_play"))
+            self.home_play_sub.set_text(t("home_running_sub") if self.playing else t("home_play_sub"))
+            if self.playing:
+                status_title = t("home_running")
+                status_icon = "emblem-ok-symbolic"
+            elif self.can_play:
+                status_title = t("home_ready")
+                status_icon = "emblem-ok-symbolic"
+            else:
+                status_title = t("home_setup_required")
+                status_icon = "dialog-warning-symbolic"
+            self.home_status_row.set_title(status_title)
+            self.home_status_icon.set_from_icon_name(status_icon)
+            self.home_status_row.set_subtitle(self.display(self.game_dir))
 
     def set_simple(self, on: bool) -> None:
         self.cfg["simple"] = on
@@ -906,8 +1004,9 @@ class LauncherWindow(Adw.ApplicationWindow):
         languages = [(0, t("mac_lang_auto"))] + [(i + 1, name) for i, (_code, name) in enumerate(i18n.LANGUAGES)]
 
         def rebuild():
+            was_home = self.root.get_visible_child_name() == "home"
             dialog.force_close()
-            self.build(self.page)
+            self.build(self.page, show_home=was_home)
             return False
 
         def set_language(value):
@@ -995,9 +1094,11 @@ class LauncherWindow(Adw.ApplicationWindow):
         os.makedirs(folder, exist_ok=True)
         self.found = [game.FoundGame(self.game_dir, "heroic", self.game_check)]
         self._show_found()
-        for name in ["welcome"] + [p[0] for p in PAGES]:
-            self.root.set_visible_child_name("welcome" if name == "welcome" else "main")
-            if name != "welcome":
+        for name in ["welcome", "home"] + [p[0] for p in PAGES]:
+            if name in ("welcome", "home"):
+                self.root.set_visible_child_name(name)
+            else:
+                self.root.set_visible_child_name("main")
                 self.show_page(name)
             yield True
             self._save_png(os.path.join(folder, "linux-%s-%s.png" % (name, "dark" if Adw.StyleManager.get_default().get_dark() else "light")))

@@ -55,6 +55,10 @@ if command -v ostree >/dev/null 2>&1; then
     ostree --repo="$work/repo" init --mode=bare-user-only
 fi
 flatpak build-export --no-update-summary "$work/repo" "$app" stable
+if [ "${1:-}" = "--repo-only" ]; then
+    flatpak build-update-repo "$work/repo"
+    exit 0
+fi
 flatpak build-bundle "$work/repo" "out/DCoTE_Launcher_${version}_SteamOS_Bazzite.flatpak" "$id" stable \
     --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
 rm -rf "$work"

@@ -113,7 +113,17 @@ public enum SelfUpdate {
     public static func unpack(_ image: URL, app name: String, into folder: URL) throws -> URL {
         let mount = folder.appendingPathComponent("mount"), copy = folder.appendingPathComponent("new.app")
         try FileManager.default.createDirectory(at: mount, withIntermediateDirectories: false)
-        guard run("/usr/bin/hdiutil", ["attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mount.path, image.path]) == 0 else {
+        var attached = false
+        for attempt in 1...3 {
+            if run("/usr/bin/hdiutil", ["attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mount.path, image.path]) == 0 {
+                attached = true
+                break
+            }
+            if attempt < 3 {
+                Thread.sleep(forTimeInterval: 1.0)
+            }
+        }
+        guard attached else {
             throw LauncherError(t("mac_upd_bad_file"))
         }
         let copied = run("/usr/bin/ditto", [mount.appendingPathComponent(name).path, copy.path])

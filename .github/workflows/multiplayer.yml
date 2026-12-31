@@ -3,9 +3,6 @@
 name: Multiplayer
 
 on:
-  push:
-    branches: [main]
-    paths: ['src/multiplayer/**', 'tests/multiplayer_test.c', 'tests/multiplayer_bot.c', '.github/workflows/multiplayer.yml']
   pull_request:
     paths: ['src/multiplayer/**', 'tests/multiplayer_test.c', 'tests/multiplayer_bot.c', '.github/workflows/multiplayer.yml']
   workflow_dispatch:

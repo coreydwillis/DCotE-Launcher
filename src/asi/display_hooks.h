@@ -346,14 +346,335 @@ static void gamma_remap_xbox_brightness(D3DGAMMARAMP *ramp)
     }
 }
 
+static D3DGAMMARAMP gamma_cur_ramp;
+static volatile LONG gamma_lut_dirty;
+static volatile LONG gamma_is_identity = 1;
+static IDirect3DPixelShader9 *gamma_ps;
+static IDirect3DTexture9 *gamma_copy_tex;
+static IDirect3DTexture9 *gamma_lut_tex;
+static IDirect3DStateBlock9 *gamma_sb;
+static UINT gamma_copy_w, gamma_copy_h;
+static D3DFORMAT gamma_copy_fmt;
+static BOOL gamma_failed;
+
+static void release_gamma_resources(void)
+{
+    if (gamma_sb) { IDirect3DStateBlock9_Release(gamma_sb); gamma_sb = NULL; }
+    if (gamma_copy_tex) { IDirect3DTexture9_Release(gamma_copy_tex); gamma_copy_tex = NULL; }
+    if (gamma_lut_tex) { IDirect3DTexture9_Release(gamma_lut_tex); gamma_lut_tex = NULL; }
+    if (gamma_ps) { IDirect3DPixelShader9_Release(gamma_ps); gamma_ps = NULL; }
+    gamma_copy_w = gamma_copy_h = 0;
+    gamma_failed = FALSE;
+}
+
+static BOOL ensure_gamma_resources(IDirect3DDevice9 *dev, const D3DSURFACE_DESC *bd)
+{
+    if (gamma_failed || !dev || !bd)
+        return FALSE;
+    if (!gamma_ps) {
+        static const char hlsl[] =
+            "sampler2D sScene : register(s0);\n"
+            "sampler2D sLut   : register(s1);\n"
+            "float4 main(float2 uv : TEXCOORD0) : COLOR0 {\n"
+            "  float4 c = tex2D(sScene, uv);\n"
+            "  float r = tex2D(sLut, float2(c.r, 0.5)).r;\n"
+            "  float g = tex2D(sLut, float2(c.g, 0.5)).g;\n"
+            "  float b = tex2D(sLut, float2(c.b, 0.5)).b;\n"
+            "  return float4(r, g, b, c.a);\n"
+            "}\n";
+        HMODULE d3dc = LoadLibraryA("d3dcompiler_47.dll");
+        if (!d3dc) d3dc = LoadLibraryA("d3dcompiler_43.dll");
+        typedef HRESULT (WINAPI *D3DCompile_fn)(const void *, SIZE_T, LPCSTR, const void *, void *, LPCSTR, LPCSTR, UINT, UINT, ID3DBlob **, ID3DBlob **);
+        D3DCompile_fn compile = d3dc ? (D3DCompile_fn)GetProcAddress(d3dc, "D3DCompile") : NULL;
+        ID3DBlob *code = NULL, *err = NULL;
+        if (!compile || FAILED(compile(hlsl, sizeof(hlsl) - 1, "gamma", NULL, NULL, "main", "ps_2_0", 0, 0, &code, &err)) || !code) {
+            if (err) err->lpVtbl->Release(err);
+            gamma_failed = TRUE;
+            return FALSE;
+        }
+        if (err) err->lpVtbl->Release(err);
+        HRESULT hr = IDirect3DDevice9_CreatePixelShader(dev, (const DWORD *)code->lpVtbl->GetBufferPointer(code), &gamma_ps);
+        code->lpVtbl->Release(code);
+        if (FAILED(hr) || !gamma_ps) {
+            gamma_failed = TRUE;
+            return FALSE;
+        }
+    }
+    if (!gamma_sb) {
+        if (FAILED(IDirect3DDevice9_CreateStateBlock(dev, D3DSBT_ALL, &gamma_sb))) {
+            gamma_failed = TRUE;
+            return FALSE;
+        }
+    }
+    if (!gamma_lut_tex) {
+        if (FAILED(IDirect3DDevice9_CreateTexture(dev, 256, 1, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &gamma_lut_tex, NULL))) {
+            gamma_failed = TRUE;
+            return FALSE;
+        }
+        InterlockedExchange(&gamma_lut_dirty, 1);
+    }
+    if (!gamma_copy_tex || gamma_copy_w != bd->Width || gamma_copy_h != bd->Height || gamma_copy_fmt != bd->Format) {
+        if (gamma_copy_tex) { IDirect3DTexture9_Release(gamma_copy_tex); gamma_copy_tex = NULL; }
+        if (FAILED(IDirect3DDevice9_CreateTexture(dev, bd->Width, bd->Height, 1, D3DUSAGE_RENDERTARGET, bd->Format, D3DPOOL_DEFAULT, &gamma_copy_tex, NULL))) {
+            gamma_failed = TRUE;
+            return FALSE;
+        }
+        gamma_copy_w = bd->Width;
+        gamma_copy_h = bd->Height;
+        gamma_copy_fmt = bd->Format;
+    }
+    if (InterlockedExchange(&gamma_lut_dirty, 0)) {
+        D3DLOCKED_RECT lr;
+        if (SUCCEEDED(IDirect3DTexture9_LockRect(gamma_lut_tex, 0, &lr, NULL, 0))) {
+            DWORD *px = (DWORD *)lr.pBits;
+            for (int i = 0; i < 256; i++) {
+                BYTE r = (BYTE)(gamma_cur_ramp.red[i] >> 8);
+                BYTE g = (BYTE)(gamma_cur_ramp.green[i] >> 8);
+                BYTE b = (BYTE)(gamma_cur_ramp.blue[i] >> 8);
+                px[i] = D3DCOLOR_ARGB(255, r, g, b);
+            }
+            IDirect3DTexture9_UnlockRect(gamma_lut_tex, 0);
+        }
+    }
+    return TRUE;
+}
+
+static void apply_windowed_gamma(IDirect3DDevice9 *dev)
+{
+    if (!dev || gamma_failed || InterlockedCompareExchange(&gamma_is_identity, 0, 0))
+        return;
+    IDirect3DSurface9 *bb = NULL, *copy = NULL, *old_rt = NULL, *old_ds = NULL;
+    D3DSURFACE_DESC bd;
+    if (FAILED(IDirect3DDevice9_GetBackBuffer(dev, 0, 0, D3DBACKBUFFER_TYPE_MONO, &bb)) || !bb)
+        return;
+    if (FAILED(IDirect3DSurface9_GetDesc(bb, &bd)) || !ensure_gamma_resources(dev, &bd) ||
+        FAILED(IDirect3DTexture9_GetSurfaceLevel(gamma_copy_tex, 0, &copy))) {
+        IDirect3DSurface9_Release(bb);
+        return;
+    }
+    if (SUCCEEDED(IDirect3DDevice9_StretchRect(dev, bb, NULL, copy, NULL, D3DTEXF_NONE))) {
+        D3DVIEWPORT9 vp = { 0, 0, bd.Width, bd.Height, 0.0f, 1.0f };
+        struct { float x, y, z, rhw, u, v; } quad[4];
+        for (int i = 0; i < 4; i++) {
+            quad[i].x = (i & 1 ? (float)bd.Width : 0.0f) - 0.5f;
+            quad[i].y = (i & 2 ? (float)bd.Height : 0.0f) - 0.5f;
+            quad[i].z = 0.0f;
+            quad[i].rhw = 1.0f;
+            quad[i].u = (i & 1) ? 1.0f : 0.0f;
+            quad[i].v = (i & 2) ? 1.0f : 0.0f;
+        }
+        IDirect3DStateBlock9_Capture(gamma_sb);
+        IDirect3DDevice9_GetRenderTarget(dev, 0, &old_rt);
+        IDirect3DDevice9_GetDepthStencilSurface(dev, &old_ds);
+        IDirect3DDevice9_SetRenderTarget(dev, 0, bb);
+        IDirect3DDevice9_SetDepthStencilSurface(dev, NULL);
+        IDirect3DDevice9_SetViewport(dev, &vp);
+        IDirect3DDevice9_SetRenderState(dev, D3DRS_ZENABLE, D3DZB_FALSE);
+        IDirect3DDevice9_SetRenderState(dev, D3DRS_ZWRITEENABLE, FALSE);
+        IDirect3DDevice9_SetRenderState(dev, D3DRS_ALPHABLENDENABLE, FALSE);
+        IDirect3DDevice9_SetRenderState(dev, D3DRS_ALPHATESTENABLE, FALSE);
+        IDirect3DDevice9_SetRenderState(dev, D3DRS_STENCILENABLE, FALSE);
+        IDirect3DDevice9_SetRenderState(dev, D3DRS_SCISSORTESTENABLE, FALSE);
+        IDirect3DDevice9_SetRenderState(dev, D3DRS_FOGENABLE, FALSE);
+        IDirect3DDevice9_SetRenderState(dev, D3DRS_CULLMODE, D3DCULL_NONE);
+        IDirect3DDevice9_SetRenderState(dev, D3DRS_COLORWRITEENABLE, 0xF);
+        IDirect3DDevice9_SetRenderState(dev, D3DRS_SRGBWRITEENABLE, FALSE);
+        IDirect3DDevice9_SetRenderState(dev, D3DRS_FILLMODE, D3DFILL_SOLID);
+        IDirect3DDevice9_SetVertexShader(dev, NULL);
+        IDirect3DDevice9_SetPixelShader(dev, gamma_ps);
+        IDirect3DDevice9_SetFVF(dev, D3DFVF_XYZRHW | D3DFVF_TEX1);
+        IDirect3DDevice9_SetTexture(dev, 0, (IDirect3DBaseTexture9 *)gamma_copy_tex);
+        IDirect3DDevice9_SetTexture(dev, 1, (IDirect3DBaseTexture9 *)gamma_lut_tex);
+        for (DWORD s = 0; s < 2; s++) {
+            IDirect3DDevice9_SetSamplerState(dev, s, D3DSAMP_MINFILTER, D3DTEXF_POINT);
+            IDirect3DDevice9_SetSamplerState(dev, s, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
+            IDirect3DDevice9_SetSamplerState(dev, s, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
+            IDirect3DDevice9_SetSamplerState(dev, s, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+            IDirect3DDevice9_SetSamplerState(dev, s, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+            IDirect3DDevice9_SetSamplerState(dev, s, D3DSAMP_SRGBTEXTURE, FALSE);
+        }
+        if (SUCCEEDED(IDirect3DDevice9_BeginScene(dev))) {
+            IDirect3DDevice9_DrawPrimitiveUP(dev, D3DPT_TRIANGLESTRIP, 2, quad, sizeof(quad[0]));
+            IDirect3DDevice9_EndScene(dev);
+        }
+        IDirect3DDevice9_SetRenderTarget(dev, 0, old_rt);
+        IDirect3DDevice9_SetDepthStencilSurface(dev, old_ds);
+        IDirect3DStateBlock9_Apply(gamma_sb);
+        if (old_rt) IDirect3DSurface9_Release(old_rt);
+        if (old_ds) IDirect3DSurface9_Release(old_ds);
+    }
+    IDirect3DSurface9_Release(copy);
+    IDirect3DSurface9_Release(bb);
+}
+
+/* ---- Multiplayer in-game status notice overlay (#22) ---- */
+
+static IDirect3DTexture9 *mp_notice_tex;
+static IDirect3DStateBlock9 *mp_notice_sb;
+static char mp_notice_drawn[200];
+static UINT mp_notice_w, mp_notice_h;
+
+static void release_mp_notice_resources(void)
+{
+    if (mp_notice_sb) { IDirect3DStateBlock9_Release(mp_notice_sb); mp_notice_sb = NULL; }
+    if (mp_notice_tex) { IDirect3DTexture9_Release(mp_notice_tex); mp_notice_tex = NULL; }
+    mp_notice_drawn[0] = 0;
+    mp_notice_w = mp_notice_h = 0;
+}
+
+static void draw_mp_notice_overlay(IDirect3DDevice9 *dev)
+{
+    if (!dev || !mp_notice_text[0] || ui_backbuffer_w == 0 || ui_backbuffer_h == 0)
+        return;
+    if (!mp_notice_sb && FAILED(IDirect3DDevice9_CreateStateBlock(dev, D3DSBT_ALL, &mp_notice_sb)))
+        return;
+    if (!mp_notice_tex || strcmp(mp_notice_drawn, mp_notice_text) != 0) {
+        if (mp_notice_tex) { IDirect3DTexture9_Release(mp_notice_tex); mp_notice_tex = NULL; }
+        lstrcpynA(mp_notice_drawn, mp_notice_text, sizeof(mp_notice_drawn));
+        int font_px = (int)(ui_backbuffer_h / 36);
+        if (font_px < 16) font_px = 16;
+        if (font_px > 42) font_px = 42;
+        HDC hdc = CreateCompatibleDC(NULL);
+        if (!hdc)
+            return;
+        HFONT font = CreateFontA(-font_px, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
+                                 DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                                 ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_SWISS, "Segoe UI");
+        if (!font) {
+            DeleteDC(hdc);
+            return;
+        }
+        HGDIOBJ old_font = SelectObject(hdc, font);
+        RECT rc = { 0, 0, (LONG)(ui_backbuffer_w * 3 / 4), 0 };
+        DrawTextA(hdc, mp_notice_drawn, -1, &rc, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
+        int tw = (int)(rc.right - rc.left) + font_px * 2;
+        int th = (int)(rc.bottom - rc.top) + font_px;
+        if (tw < 64) tw = 64;
+        if (th < 28) th = 28;
+        BITMAPINFO bmi;
+        memset(&bmi, 0, sizeof(bmi));
+        bmi.bmiHeader.biSize = sizeof(bmi.bmiHeader);
+        bmi.bmiHeader.biWidth = tw;
+        bmi.bmiHeader.biHeight = -th;
+        bmi.bmiHeader.biPlanes = 1;
+        bmi.bmiHeader.biBitCount = 32;
+        bmi.bmiHeader.biCompression = BI_RGB;
+        void *bits = NULL;
+        HBITMAP bmp = CreateDIBSection(hdc, &bmi, DIB_RGB_COLORS, &bits, NULL, 0);
+        if (bmp && bits) {
+            HGDIOBJ old_bmp = SelectObject(hdc, bmp);
+            RECT box = { 0, 0, tw, th };
+            HBRUSH bg = CreateSolidBrush(RGB(16, 16, 22));
+            FillRect(hdc, &box, bg);
+            DeleteObject(bg);
+            SetBkMode(hdc, TRANSPARENT);
+            SetTextColor(hdc, RGB(242, 242, 248));
+            DrawTextA(hdc, mp_notice_drawn, -1, &box, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+            GdiFlush();
+            if (SUCCEEDED(IDirect3DDevice9_CreateTexture(dev, (UINT)tw, (UINT)th, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &mp_notice_tex, NULL))) {
+                D3DLOCKED_RECT lr;
+                if (SUCCEEDED(IDirect3DTexture9_LockRect(mp_notice_tex, 0, &lr, NULL, 0))) {
+                    const DWORD *src_px = (const DWORD *)bits;
+                    for (int y = 0; y < th; y++) {
+                        DWORD *dst_px = (DWORD *)((BYTE *)lr.pBits + y * lr.Pitch);
+                        for (int x = 0; x < tw; x++) {
+                            DWORD c = src_px[y * tw + x] & 0x00FFFFFFu;
+                            BYTE a = (c == 0x00101016u) ? 205 : 255;
+                            dst_px[x] = ((DWORD)a << 24) | c;
+                        }
+                    }
+                    IDirect3DTexture9_UnlockRect(mp_notice_tex, 0);
+                }
+                mp_notice_w = (UINT)tw;
+                mp_notice_h = (UINT)th;
+            }
+            SelectObject(hdc, old_bmp);
+            DeleteObject(bmp);
+        }
+        SelectObject(hdc, old_font);
+        DeleteObject(font);
+        DeleteDC(hdc);
+    }
+    if (!mp_notice_tex || mp_notice_w == 0 || mp_notice_h == 0)
+        return;
+
+    IDirect3DSurface9 *bb = NULL, *old_rt = NULL, *old_ds = NULL;
+    if (FAILED(IDirect3DDevice9_GetBackBuffer(dev, 0, 0, D3DBACKBUFFER_TYPE_MONO, &bb)) || !bb)
+        return;
+
+    D3DVIEWPORT9 vp = { 0, 0, ui_backbuffer_w, ui_backbuffer_h, 0.0f, 1.0f };
+    float x0 = ((float)ui_backbuffer_w - (float)mp_notice_w) * 0.5f - 0.5f;
+    float y0 = (float)ui_backbuffer_h * 0.04f - 0.5f;
+    float x1 = x0 + (float)mp_notice_w;
+    float y1 = y0 + (float)mp_notice_h;
+    struct { float x, y, z, rhw, u, v; } quad[4] = {
+        { x0, y0, 0.0f, 1.0f, 0.0f, 0.0f },
+        { x1, y0, 0.0f, 1.0f, 1.0f, 0.0f },
+        { x0, y1, 0.0f, 1.0f, 0.0f, 1.0f },
+        { x1, y1, 0.0f, 1.0f, 1.0f, 1.0f },
+    };
+    IDirect3DStateBlock9_Capture(mp_notice_sb);
+    IDirect3DDevice9_GetRenderTarget(dev, 0, &old_rt);
+    IDirect3DDevice9_GetDepthStencilSurface(dev, &old_ds);
+    IDirect3DDevice9_SetRenderTarget(dev, 0, bb);
+    IDirect3DDevice9_SetDepthStencilSurface(dev, NULL);
+    IDirect3DDevice9_SetViewport(dev, &vp);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_ZENABLE, D3DZB_FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_ZWRITEENABLE, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_ALPHABLENDENABLE, TRUE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_ALPHATESTENABLE, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_STENCILENABLE, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_SCISSORTESTENABLE, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_FOGENABLE, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_CULLMODE, D3DCULL_NONE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_LIGHTING, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_COLORWRITEENABLE, 0xF);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_SRGBWRITEENABLE, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_FILLMODE, D3DFILL_SOLID);
+    IDirect3DDevice9_SetTextureStageState(dev, 0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
+    IDirect3DDevice9_SetTextureStageState(dev, 0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+    IDirect3DDevice9_SetTextureStageState(dev, 0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+    IDirect3DDevice9_SetTextureStageState(dev, 0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+    IDirect3DDevice9_SetVertexShader(dev, NULL);
+    IDirect3DDevice9_SetPixelShader(dev, NULL);
+    IDirect3DDevice9_SetFVF(dev, D3DFVF_XYZRHW | D3DFVF_TEX1);
+    IDirect3DDevice9_SetTexture(dev, 0, (IDirect3DBaseTexture9 *)mp_notice_tex);
+    if (SUCCEEDED(IDirect3DDevice9_BeginScene(dev))) {
+        IDirect3DDevice9_DrawPrimitiveUP(dev, D3DPT_TRIANGLESTRIP, 2, quad, sizeof(quad[0]));
+        IDirect3DDevice9_EndScene(dev);
+    }
+    IDirect3DDevice9_SetRenderTarget(dev, 0, old_rt);
+    IDirect3DDevice9_SetDepthStencilSurface(dev, old_ds);
+    IDirect3DStateBlock9_Apply(mp_notice_sb);
+    if (old_rt) IDirect3DSurface9_Release(old_rt);
+    if (old_ds) IDirect3DSurface9_Release(old_ds);
+    IDirect3DSurface9_Release(bb);
+}
+
 static void STDMETHODCALLTYPE Hook_SetGammaRamp(
     IDirect3DDevice9 *dev, UINT chain, DWORD flags, const D3DGAMMARAMP *r)
 {
     if (!real_set_gamma_ramp)
         return;
-    if (chain == 0 && r && cfg.xbox_brightness) {
+    if (chain == 0 && r) {
         D3DGAMMARAMP remapped = *r;
-        gamma_remap_xbox_brightness(&remapped);
+        if (cfg.xbox_brightness)
+            gamma_remap_xbox_brightness(&remapped);
+        gamma_cur_ramp = remapped;
+        LONG identity = 1;
+        for (int i = 0; i < 256; i++) {
+            int expected = i;
+            if (abs((int)(remapped.red[i] >> 8) - expected) > 1 ||
+                abs((int)(remapped.green[i] >> 8) - expected) > 1 ||
+                abs((int)(remapped.blue[i] >> 8) - expected) > 1) {
+                identity = 0;
+                break;
+            }
+        }
+        InterlockedExchange(&gamma_is_identity, identity);
+        InterlockedExchange(&gamma_lut_dirty, 1);
         real_set_gamma_ramp(dev, chain, flags, &remapped);
         return;
     }
@@ -502,6 +823,8 @@ static HRESULT STDMETHODCALLTYPE Hook_DevicePresent(
     if (cfg.pad && cfg.pad_rumble)
         rumble_frame(focused);
     corona_frame++;
+    apply_windowed_gamma(dev);
+    draw_mp_notice_overlay(dev);
     pace_frame();
     HRESULT hr = real_device_present ? real_device_present(dev, src, dst, override_wnd, dirty) : D3DERR_INVALIDCALL;
     mp_frame();
@@ -522,6 +845,8 @@ static HRESULT STDMETHODCALLTYPE Hook_DeviceReset(IDirect3DDevice9 *dev, D3DPRES
         corona_sprite = NULL;
     }
     corona_draw_error = D3D_OK;
+    release_gamma_resources();
+    release_mp_notice_resources();
     HRESULT hr = real_device_reset ? real_device_reset(dev, pp) : D3DERR_INVALIDCALL;
     if (SUCCEEDED(hr) && pp) {
         last_pp = *pp;
@@ -791,7 +1116,7 @@ static void display_install_device(IDirect3DDevice9 *dev)
         real_device_reset = (Reset_t)patch_vtable(dev, 16, Hook_DeviceReset);
     if (!real_device_present)
         real_device_present = (Present_t)patch_vtable(dev, 17, Hook_DevicePresent);
-    if (cfg.xbox_brightness && !real_set_gamma_ramp)
+    if (!real_set_gamma_ramp)
         real_set_gamma_ramp = (SetGammaRamp_t)patch_vtable(dev, 21, Hook_SetGammaRamp);
     if (!real_set_texture)
         real_set_texture = (SetTexture_t)patch_vtable(dev, 65, Hook_SetTexture);

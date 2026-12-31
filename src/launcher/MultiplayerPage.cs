@@ -361,7 +361,8 @@ namespace CoCHD
             var to = ResolveServer(server, out problem);
             if (to == null)
                 return new List<PublicRoom>();
-            bool answered = false, unsupported = false;
+            bool answered = false;
+            string terminal = null;
             using (var udp = new UdpClient(AddressFamily.InterNetwork))
             {
                 udp.Client.IOControl(-1744830452, new byte[] { 0, 0, 0, 0 }, null);
@@ -376,7 +377,7 @@ namespace CoCHD
                     }
                     int count = -1;
                     var until = DateTime.UtcNow.AddSeconds(2);
-                    while (DateTime.UtcNow < until && count < 0 && !unsupported)
+                    while (DateTime.UtcNow < until && count < 0 && terminal == null)
                     {
                         if (!udp.Client.Poll(50000, SelectMode.SelectRead))
                             continue;
@@ -414,15 +415,25 @@ namespace CoCHD
                             if (parts.Length < 3 || !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out count))
                                 count = rooms.Count;
                         }
-                        else if (parts[1] == "UNSUPPORTED_GAME")
-                            unsupported = true;
+                        else if (parts[1] == "UNSUPPORTED_GAME" || parts[1] == "UPDATE_REQUIRED" ||
+                                 parts[1] == "ROOM_CLOSED" || parts[1] == "INVALID_ROOM" || parts[1] == "BLOCKED_NAME")
+                        {
+                            answered = true;
+                            terminal = parts[1];
+                        }
                     }
-                    if (unsupported || count < 0 || rooms.Count >= count)
+                    if (terminal != null || count < 0 || rooms.Count >= count)
                         break;
                 }
             }
-            if (unsupported)
+            if (terminal == "UNSUPPORTED_GAME")
                 problem = "The PsyNet server " + server + " doesn't take DCotE games. Its operator can add \"" + PsyNetGame + "\" to the server's games.";
+            else if (terminal == "UPDATE_REQUIRED")
+                problem = "This launcher version is too old for the PsyNet server " + server + ". Update DCoTE Launcher to view public games.";
+            else if (terminal == "ROOM_CLOSED")
+                problem = "The requested room on " + server + " is closed.";
+            else if (terminal == "INVALID_ROOM" || terminal == "BLOCKED_NAME")
+                problem = "The PsyNet server " + server + " rejected the request (" + terminal + ").";
             else if (!answered)
                 problem = "No answer from the PsyNet server " + server + ". It may be an older PsyNet server (before psynet-server 2.0), or UDP to it is blocked on this network.";
             return rooms.Values.ToList();

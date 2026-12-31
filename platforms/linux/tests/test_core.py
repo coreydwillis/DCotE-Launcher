@@ -996,6 +996,29 @@ class PsyNetTests(unittest.TestCase):
         self.assertEqual(rooms, [])
         self.assertIn("doesn't take DCotE games", problem)
 
+    def test_public_list_terminal_replies(self):
+        import socket
+        import threading
+        cases = [
+            (b"PSYRELAY1|UPDATE_REQUIRED|dcote", "too old"),
+            (b"PSYRELAY1|ROOM_CLOSED|HOUSE-123", "closed"),
+            (b"PSYRELAY1|INVALID_ROOM", "INVALID_ROOM"),
+            (b"PSYRELAY1|BLOCKED_NAME", "BLOCKED_NAME"),
+        ]
+        for reply, expected in cases:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as server:
+                server.bind(("127.0.0.1", 0))
+                port = server.getsockname()[1]
+
+                def answer(payload=reply, sock=server):
+                    d, frm = sock.recvfrom(256)
+                    sock.sendto(payload, frm)
+
+                threading.Thread(target=answer, daemon=True).start()
+                rooms, problem = tools.query_public_rooms(f"127.0.0.1:{port}", seconds=2)
+            self.assertEqual(rooms, [])
+            self.assertIn(expected, problem)
+
 
 class LanDiscoveryTests(unittest.TestCase):
     """DCOTELAN1 beacons and live LAN discovery listener (#37)."""

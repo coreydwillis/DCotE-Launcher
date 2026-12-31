@@ -110,14 +110,15 @@ public enum PsyNet {
         }
         var rooms: [String: Room] = [:]
         var order: [String] = []
-        var answered = false, unsupported = false
+        var answered = false
+        var terminal: String?
         for _ in 0..<2 {
             if send("PSYRELAY1|LIST3|\(game)") < 0 {
                 return ([], "Can't reach the PsyNet server \(server): \(String(cString: strerror(errno))).")
             }
             var count = -1
             let until = Date().addingTimeInterval(seconds)
-            while Date() < until, count < 0, !unsupported {
+            while Date() < until, count < 0, terminal == nil {
                 var wait = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
                 guard poll(&wait, 1, 50) > 0 else { continue }
                 var d = [UInt8](repeating: 0, count: 2048)
@@ -145,16 +146,26 @@ public enum PsyNet {
                 case "LIST_END":
                     answered = true
                     count = parts.count > 2 ? Int(parts[2]) ?? rooms.count : rooms.count
-                case "UNSUPPORTED_GAME":
-                    unsupported = true
+                case "UNSUPPORTED_GAME", "UPDATE_REQUIRED", "ROOM_CLOSED", "INVALID_ROOM", "BLOCKED_NAME":
+                    answered = true
+                    terminal = parts[1]
                 default:
                     break
                 }
             }
-            if unsupported || count < 0 || rooms.count >= count { break }
+            if terminal != nil || count < 0 || rooms.count >= count { break }
         }
-        if unsupported {
+        switch terminal {
+        case "UNSUPPORTED_GAME":
             return ([], "The PsyNet server \(server) doesn't take DCotE games. Its operator can add \"\(game)\" to the server's games.")
+        case "UPDATE_REQUIRED":
+            return ([], "This launcher version is too old for the PsyNet server \(server). Update DCoTE Launcher to view public games.")
+        case "ROOM_CLOSED":
+            return ([], "The requested room on \(server) is closed.")
+        case "INVALID_ROOM", "BLOCKED_NAME":
+            return ([], "The PsyNet server \(server) rejected the request (\(terminal ?? "")).")
+        default:
+            break
         }
         if !answered {
             return ([], "No answer from the PsyNet server \(server). It may be an older PsyNet server (before psynet-server 2.0), " +

@@ -260,6 +260,26 @@ static void di_apply_mouse_and_pad(LONG *lx, LONG *ly, BYTE *buttons, int max_bu
         if (di_pad_state.Gamepad.bLeftTrigger > 48)
             buttons[1] |= 0x80; /* Aim -> Mouse Right */
     }
+
+    if (cfg.pad) {
+        static double tp_rem_x, tp_rem_y;
+        LONG tdx = 0, tdy = 0;
+        int tclick = 0;
+        if (sony_pad_take_touch(&tdx, &tdy, &tclick)) {
+            /* Scale 12-bit touchpad units (~1920 wide) down to comfortable mouse counts. */
+            const double tp_scale = 0.35;
+            tp_rem_x += (double)tdx * tp_scale;
+            tp_rem_y += (double)tdy * tp_scale;
+            LONG mx = (LONG)tp_rem_x;
+            LONG my = (LONG)tp_rem_y;
+            tp_rem_x -= (double)mx;
+            tp_rem_y -= (double)my;
+            *lx += mx;
+            *ly += my;
+            if (tclick && buttons && max_buttons >= 1)
+                buttons[0] |= 0x80; /* Touchpad click -> Mouse Left */
+        }
+    }
 }
 
 static void di_apply_pad_keys(BYTE *keys)

@@ -2,9 +2,6 @@
 name: macOS and Linux
 
 on:
-  push:
-    branches: [main]
-    paths: [platforms/**, assets/**, .github/workflows/platforms.yml]
   pull_request:
     paths: [platforms/**, assets/**, .github/workflows/platforms.yml]
   workflow_dispatch:
@@ -170,7 +167,7 @@ jobs:
               --theme $theme --demo "$RUNNER_TEMP/demo-game" --snapshot "$RUNNER_TEMP/shots" 2>&1 | tee -a "$RUNNER_TEMP/launcher.txt"
           done
           ls -l "$RUNNER_TEMP/shots"
-          test "$(ls "$RUNNER_TEMP/shots" | wc -l)" -eq 22
+          test "$(ls "$RUNNER_TEMP/shots" | wc -l)" -eq 24
           # Python goes on after an error in a handler, and GTK after a wrong call
           ! grep -E "Traceback|CRITICAL" "$RUNNER_TEMP/launcher.txt"
       - name: Uninstall
@@ -251,11 +248,21 @@ jobs:
         run: |
           platforms/linux/build.sh --no-archive
           desktop-file-validate "platforms/linux/data/$ID.desktop"
-          platforms/linux/flatpak.sh
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            platforms/linux/flatpak.sh --repo-only
+          else
+            platforms/linux/flatpak.sh
+          fi
       - name: Install it
         timeout-minutes: 15
         run: |
-          dbus-run-session flatpak install --user --noninteractive platforms/linux/out/*.flatpak
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            dbus-run-session flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+            dbus-run-session flatpak remote-add --user --no-gpg-verify local-build "file://$PWD/platforms/linux/out/flatpak/repo"
+            dbus-run-session flatpak install --user --noninteractive local-build "$ID"
+          else
+            dbus-run-session flatpak install --user --noninteractive platforms/linux/out/*.flatpak
+          fi
           flatpak info --user "$ID"
           flatpak info --user --show-permissions "$ID" | tee permissions.txt
           # an app store warns about X11 without "fallback-x11", all devices, the whole home folder, and drives
@@ -282,9 +289,10 @@ jobs:
           case "$out" in *"error Engine/CoCMainWin32.exe is not the GOG release"*) ;; *) exit 1 ;; esac
           timeout 180 xvfb-run -a -s "-screen 0 1280x900x24" dbus-run-session flatpak run --user --env=GSK_RENDERER=cairo --env=GDK_BACKEND=x11 \
             "$ID" --theme dark --demo "$HOME/Games/demo" --snapshot "$HOME/Games/shots" 2>&1 | tee launcher.txt
-          test "$(ls "$HOME/Games/shots" | wc -l)" -eq 11
+          test "$(ls "$HOME/Games/shots" | wc -l)" -eq 12
           ! grep -E "Traceback|CRITICAL" launcher.txt
       - uses: actions/upload-artifact@v7
+        if: github.event_name != 'pull_request'
         with:
           name: linux-flatpak
           path: platforms/linux/out/*.flatpak
@@ -407,7 +415,7 @@ jobs:
             kill $pid 2>/dev/null || true
           done
           ls -l "$RUNNER_TEMP/shots"
-          test "$(ls "$RUNNER_TEMP/shots" | wc -l)" -eq 26
+          test "$(ls "$RUNNER_TEMP/shots" | wc -l)" -eq 28
       - uses: actions/upload-artifact@v7
         with:
           name: macos-app

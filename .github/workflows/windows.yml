@@ -2,9 +2,6 @@
 name: Windows
 
 on:
-  push:
-    branches: [main]
-    paths: [src/**, payload/**, assets/**, tests/**, tools/**, build.ps1, '*.md', '*.txt', LICENSE, platforms/dcotemod.commit, .github/workflows/windows.yml]
   pull_request:
     paths: [src/**, payload/**, assets/**, tests/**, tools/**, build.ps1, '*.md', '*.txt', LICENSE, platforms/dcotemod.commit, .github/workflows/windows.yml]
   workflow_dispatch:

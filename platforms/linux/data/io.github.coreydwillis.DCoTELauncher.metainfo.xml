@@ -67,6 +67,11 @@
   </requires>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.7.6" date="2026-12-30">
+      <description>
+        <p>Windows ASI parity milestone: full CoCHD.ini reader, D3D9 display/VSync/anisotropy/widescreen aspect/FOV/film grain hooks, Xbox lighting and character specular shader hooks, XInput gameplay proxy for DualShock 4/DualSense (USB and Bluetooth) with deadzone and invert Y, controller rumble, SaveTime24h, mod file redirection, crash report handler, Local\CoCHD.loaded handshake, and restored About/Sound/SubtitlePreview UI polish.</p>
+      </description>
+    </release>
     <release version="0.7.5" date="2026-12-30">
       <description>
         <p>Controller navigation and detection banners across Windows, macOS, and Linux, Sony DualShock 4 and DualSense HID support (USB and Bluetooth), dark FluentCombo dropdowns and FluentSlider cards on Windows, SingleCore CPU affinity on launch, and explicit PsyNet server connection status in Public Games.</p>

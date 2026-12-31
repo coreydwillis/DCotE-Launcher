@@ -235,17 +235,22 @@ static BOOL di_frametime_fixed;
 
 static BYTE *di_singleton_from_getter(const BYTE *fn)
 {
-    if (!fn || !is_readable_range(fn, 16))
+    if (!fn)
         return NULL;
-    for (int i = 0; i < 12; i++) {
+    for (int i = 0; i < 64; i++) {
+        if (!is_readable_range(fn + i, 6))
+            break;
+        if (fn[i] == 0xB8 && fn[i + 5] == 0xC3)
+            return *(BYTE **)(fn + i + 1);
+    }
+    for (int i = 0; i < 16; i++) {
+        if (!is_readable_range(fn + i, 5))
+            break;
         if (fn[i] == 0xA1) {
             BYTE *const *slot = *(BYTE *const **)(fn + i + 1);
             if (is_readable_range((const BYTE *)slot, sizeof(void *)))
                 return *slot;
             return NULL;
-        }
-        if (fn[i] == 0xB8) {
-            return *(BYTE **)(fn + i + 1);
         }
     }
     return NULL;
@@ -265,27 +270,29 @@ static void patch_mouse_frametime(void)
     BYTE *p = find_pattern(
         "\x6A\x08\xE8????\x8B\xC8\xE8????\xD8\x0D????\xD9\x5C\x24\x08\xE8????\xF3\x0F\x10\x80\xA0\x01\x00\x00",
         "xxx????xxx????xx????xxxxx????xxxxxxxx", 0);
-    if (!p)
-        return;
-    di_timers_getter = rel_call_target(p + 2);
-    di_timers_obj = di_singleton_from_getter(di_timers_getter);
-    for (int i = 0; i < 0x100; i++) {
-        BYTE *q = p - i;
-        if (is_readable_range(q, 12) &&
-            q[0] == 0x83 && q[1] == 0xEC && q[5] == 0x8B && q[6] == 0xF1 && q[7] == 0xE8) {
-            di_settings_getter = rel_call_target(q + 7);
-            settings_obj = di_singleton_from_getter(di_settings_getter);
-            break;
+    if (p) {
+        di_timers_getter = rel_call_target(p + 2);
+        di_timers_obj = di_singleton_from_getter(di_timers_getter);
+        for (int i = 0; i < 0x100; i++) {
+            BYTE *q = p - i;
+            if (is_readable_range(q, 12) &&
+                q[0] == 0x83 && q[1] == 0xEC && q[5] == 0x8B && q[6] == 0xF1 && q[7] == 0xE8) {
+                di_settings_getter = rel_call_target(q + 7);
+                settings_obj = di_singleton_from_getter(di_settings_getter);
+                break;
+            }
+        }
+        if (cfg.mouse_mode != 0 && cfg.frame_independent) {
+            const float *f60 = *(const float *const *)(p + 16);
+            if (is_readable_range((const BYTE *)f60, sizeof(float)) && *f60 == 60.0f) {
+                static const BYTE fld1[6] = { 0xDD, 0xD8, 0xD9, 0xE8, 0x90, 0x90 }; /* fstp st(0); fld1; nop; nop */
+                if (write_code(p + 14, fld1, sizeof(fld1)))
+                    di_frametime_fixed = TRUE;
+            }
         }
     }
-    if (cfg.mouse_mode != 0 && cfg.frame_independent) {
-        const float *f60 = *(const float *const *)(p + 16);
-        if (is_readable_range((const BYTE *)f60, sizeof(float)) && *f60 == 60.0f) {
-            static const BYTE fld1[6] = { 0xDD, 0xD8, 0xD9, 0xE8, 0x90, 0x90 }; /* fstp st(0); fld1; nop; nop */
-            if (write_code(p + 14, fld1, sizeof(fld1)))
-                di_frametime_fixed = TRUE;
-        }
-    }
+    if (!di_timers_obj && is_readable_range((const BYTE *)0x0079CDA0u, 1))
+        di_timers_obj = (BYTE *)0x0079CCE8u;
     logm("mouse frametime: %s (timers=%p, settings=%p)",
          di_frametime_fixed ? "patched" : "unchanged", (void *)di_timers_obj, (void *)settings_obj);
 }
@@ -423,11 +430,33 @@ static DWORD di_weapon_pulse_until;
 
 static double mouse_rem_x, mouse_rem_y;
 
+static int di_log_mode = -1;
+static DWORD di_menu_back_until;
+static BOOL di_view_inventory;
+static DWORD di_view_pressed;
+
+static BOOL di_check_menu_mode(DWORD now)
+{
+    BOOL menu_mode = di_is_menu_mode();
+    if (di_log_mode != (menu_mode ? 1 : 0)) {
+        if (menu_mode)
+            di_menu_use_keys = TRUE;
+        di_log_mode = menu_mode ? 1 : 0;
+        DWORD last_view = (DWORD)InterlockedCompareExchange(&player_view_tick, 0, 0);
+        DWORD view_age = last_view ? (now - last_view) : 0xFFFFFFFFu;
+        int paused = (di_timers_obj && is_readable_range(di_timers_obj + 0x0C + 8 * 20 + 0x0C, 1))
+            ? (int)*(di_timers_obj + 0x0C + 8 * 20 + 0x0C) : -1;
+        pad_log("dinput_pad: mode -> %s (timers=%p, paused=%d, view_age_ms=%lu)",
+                menu_mode ? "MENU" : "GAMEPLAY", (void *)di_timers_obj, paused, (unsigned long)view_age);
+    }
+    return menu_mode;
+}
+
 static void di_apply_mouse_and_pad(LONG *lx, LONG *ly, BYTE *buttons, int max_buttons)
 {
     BOOL had_prev_dt = di_has_dt;
     double dt = di_step_dt();
-    BOOL in_menu = di_is_menu_mode();
+    BOOL in_menu = di_check_menu_mode(GetTickCount());
 
     if (cfg.mouse_mode != 0 && !in_menu) {
         /* Calibrate modern high-DPI mice to match the game's 2005 look sensitivity
@@ -678,19 +707,7 @@ static void di_apply_pad_keys(BYTE *keys)
     WORD pressed = btn & ~di_prev_buttons;
     di_prev_buttons = btn;
 
-    BOOL menu_mode = di_is_menu_mode();
-    static int di_log_mode = -1;
-    if (di_log_mode != (menu_mode ? 1 : 0)) {
-        if (menu_mode)
-            di_menu_use_keys = TRUE;
-        di_log_mode = menu_mode ? 1 : 0;
-        DWORD last_view = (DWORD)InterlockedCompareExchange(&player_view_tick, 0, 0);
-        DWORD view_age = last_view ? (now - last_view) : 0xFFFFFFFFu;
-        int paused = (di_timers_obj && is_readable_range(di_timers_obj + 0x0C + 8 * 20 + 0x0C, 1))
-            ? (int)*(di_timers_obj + 0x0C + 8 * 20 + 0x0C) : -1;
-        pad_log("dinput_pad: mode -> %s (paused=%d, view_age_ms=%lu)",
-                menu_mode ? "MENU" : "GAMEPLAY", paused, (unsigned long)view_age);
-    }
+    BOOL menu_mode = di_check_menu_mode(now);
     if (pressed) {
         pad_log("dinput_pad: pressed=0x%04X held=0x%04X mode=%s use_keys=%d L=(%d,%d) R=(%d,%d) trig=(%u,%u)",
                 (unsigned)pressed, (unsigned)btn, menu_mode ? "MENU" : "GAMEPLAY",
@@ -733,9 +750,13 @@ static void di_apply_pad_keys(BYTE *keys)
         } else {
             di_menu_dpad = 0;
         }
+        if (di_view_inventory && (btn & XINPUT_GAMEPAD_BACK))
+            di_press_binding(DI_T_INVENTORY, keys, NULL, 0);
         if ((btn & XINPUT_GAMEPAD_A) && di_menu_use_keys)
             keys[0x1C] |= 0x80; /* Enter */
         if (pressed & XINPUT_GAMEPAD_B)
+            di_menu_back_until = now + 60;
+        if ((LONG)(di_menu_back_until - now) > 0)
             keys[0x01] |= 0x80; /* Esc */
         return;
     }
@@ -745,66 +766,72 @@ static void di_apply_pad_keys(BYTE *keys)
     double lx = (double)di_pad_state.Gamepad.sThumbLX / 32767.0;
     double ly = (double)di_pad_state.Gamepad.sThumbLY / 32767.0;
 
+    pad_lean_mode = FALSE;
     pad_lean_amount = 0.0f;
-    if (!cfg.pad_analog_lean)
-        pad_lean_mode = FALSE;
-    if (cfg.pad_analog_lean && lean_hook_installed && (pressed & XINPUT_GAMEPAD_LEFT_THUMB))
-        pad_lean_mode = !pad_lean_mode;
-
     BOOL lean_active = FALSE;
-    if (cfg.pad_analog_lean && lean_hook_installed && pad_lean_mode) {
-        double ah = fabs(lx);
-        if (ah > dz) {
-            double tilt = (ah - dz) / (1.0 - dz);
-            if (tilt > 1.0) tilt = 1.0;
-            pad_lean_amount = (float)(lx < 0.0 ? -tilt : tilt);
-            di_press_binding(lx < 0.0 ? DI_T_LEANL : DI_T_LEANR, keys, NULL, 0);
-            lean_active = TRUE;
-        }
-    } else {
-        int lean = di_analog_lean_key(cfg.pad_analog_lean, btn, lx, dz, di_lean_frame++);
-        if (lean != 0) {
-            if (lean > 0)
-                di_press_binding(lean == 0x10 ? DI_T_LEANL : DI_T_LEANR, keys, NULL, 0);
-            lean_active = TRUE;
+    if (cfg.pad_analog_lean && (btn & XINPUT_GAMEPAD_LEFT_THUMB)) {
+        if (lean_hook_installed) {
+            pad_lean_mode = TRUE;
+            double ah = fabs(lx);
+            if (ah > dz) {
+                double tilt = (ah - dz) / (1.0 - dz);
+                if (tilt > 1.0) tilt = 1.0;
+                pad_lean_amount = (float)(lx < 0.0 ? -tilt : tilt);
+                di_press_binding(lx < 0.0 ? DI_T_LEANL : DI_T_LEANR, keys, NULL, 0);
+                lean_active = TRUE;
+            }
+        } else {
+            int lean = di_analog_lean_key(cfg.pad_analog_lean, btn, lx, dz, di_lean_frame++);
+            if (lean != 0) {
+                if (lean > 0)
+                    di_press_binding(lean == 0x10 ? DI_T_LEANL : DI_T_LEANR, keys, NULL, 0);
+                lean_active = TRUE;
+            }
         }
     }
 
-    if (lean_active) {
-        pad_dir_on = 0;
-    } else {
-        double mag = sqrt(lx * lx + ly * ly);
-        BOOL moving = (mag > dz);
-        if (moving) {
-            double ax = fabs(lx);
-            double ay = fabs(ly);
-            double sx = ax > dz ? (ax - dz) / (1.0 - dz) : 0.0;
-            double sy = ay > dz ? (ay - dz) / (1.0 - dz) : 0.0;
-            if (sx > 1.0) sx = 1.0;
-            if (sy > 1.0) sy = 1.0;
-            if (sx > 0.0) {
-                if (lx < 0.0) di_press_binding(DI_T_LEFT, keys, NULL, 0);
-                else          di_press_binding(DI_T_RIGHT, keys, NULL, 0);
-            }
-            if (sy > 0.0) {
-                if (ly > 0.0) di_press_binding(DI_T_FWD, keys, NULL, 0);
-                else          di_press_binding(DI_T_BACK, keys, NULL, 0);
-            }
-            if (cfg.pad_analog_walk && walk_dir_patched && (sx > 0.0 || sy > 0.0)) {
-                double norm = (mag - dz) / (1.0 - dz);
-                if (norm > 1.0) norm = 1.0;
-                double smag = sqrt(sx * sx + sy * sy);
-                pad_dir_x = (float)((sx / smag) * norm);
-                pad_dir_y = (float)((sy / smag) * norm);
-                pad_dir_on = 1;
-            } else {
-                pad_dir_on = 0;
-            }
+    if (lean_active)
+        lx = 0.0;
+
+    double mag = sqrt(lx * lx + ly * ly);
+    BOOL moving = (mag > dz);
+    if (moving) {
+        double ax = fabs(lx);
+        double ay = fabs(ly);
+        double sx = ax > dz ? (ax - dz) / (1.0 - dz) : 0.0;
+        double sy = ay > dz ? (ay - dz) / (1.0 - dz) : 0.0;
+        if (sx > 1.0) sx = 1.0;
+        if (sy > 1.0) sy = 1.0;
+        if (sx > 0.0) {
+            if (lx < 0.0) di_press_binding(DI_T_LEFT, keys, NULL, 0);
+            else          di_press_binding(DI_T_RIGHT, keys, NULL, 0);
+        }
+        if (sy > 0.0) {
+            if (ly > 0.0) di_press_binding(DI_T_FWD, keys, NULL, 0);
+            else          di_press_binding(DI_T_BACK, keys, NULL, 0);
+        }
+        if (cfg.pad_analog_walk && walk_dir_patched && (sx > 0.0 || sy > 0.0)) {
+            double norm = (mag - dz) / (1.0 - dz);
+            if (norm > 1.0) norm = 1.0;
+            double smag = sqrt(sx * sx + sy * sy);
+            pad_dir_x = (float)((sx / smag) * norm);
+            pad_dir_y = (float)((sy / smag) * norm);
+            pad_dir_on = 1;
         } else {
             pad_dir_on = 0;
         }
-        if ((btn & XINPUT_GAMEPAD_LEFT_THUMB) && !(cfg.pad_analog_lean && lean_hook_installed))
-            di_press_binding(DI_T_SNEAK, keys, NULL, 0);
+    } else {
+        pad_dir_on = 0;
+    }
+
+    if ((btn & XINPUT_GAMEPAD_LEFT_THUMB) && !cfg.pad_analog_lean)
+        di_press_binding(DI_T_SNEAK, keys, NULL, 0);
+
+    if (pressed & XINPUT_GAMEPAD_BACK) {
+        di_view_inventory = TRUE;
+        di_view_pressed = now;
+    } else if ((now - di_view_pressed) > 1000) {
+        di_view_inventory = FALSE;
     }
 
     if (btn & XINPUT_GAMEPAD_A)              di_press_binding(DI_T_ACTION, keys, NULL, 0);

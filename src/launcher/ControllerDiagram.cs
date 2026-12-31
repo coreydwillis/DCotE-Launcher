@@ -342,7 +342,7 @@ namespace CoCHD
                     PlayStation ? "Share / Create" : "View", "Inventory");
                 DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     lsPt, leftTextRight, cy + 36f * scale, true,
-                    "Left Stick / L3", "Move (360°) · L3 Lean / Sneak");
+                    "Left Stick / L3", "Move (360°) · Hold L3 + Tilt Lean");
                 DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     dpadPt, leftTextRight, cy + 70f * scale, true,
                     "D-Pad", "L/R Lean · Up Skip · Down Holster");
@@ -362,7 +362,7 @@ namespace CoCHD
                     PlayStation ? "△ □ × ○" : "Y X A B", "Jump · Reload · Action · Crouch");
                 DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     rsPt, rightTextLeft, cy + 70f * scale, false,
-                    "Right Stick / R3", "Look / Aim · Hold R3 Sneak");
+                    "Right Stick / R3", "Look / Aim · R3 Toggle Sneak");
             }
 
             // Bottom hint bar

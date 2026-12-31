@@ -207,7 +207,7 @@ static void STDMETHODCALLTYPE Hook_SetGammaRamp(
 
 static void apply_borderless_window(HWND hwnd)
 {
-    if (!hwnd || cfg.mode != 1)
+    if (!hwnd || (cfg.mode != 0 && cfg.mode != 1))
         return;
     HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY);
     MONITORINFO mi;
@@ -225,22 +225,97 @@ static void apply_borderless_window(HWND hwnd)
                  SWP_FRAMECHANGED | SWP_SHOWWINDOW);
 }
 
+static void target_resolution(HWND hwnd, UINT *out_w, UINT *out_h)
+{
+    UINT w = 0, h = 0;
+    if (cfg.res_width > 0 && cfg.res_height > 0) {
+        w = (UINT)cfg.res_width;
+        h = (UINT)cfg.res_height;
+    } else if (cfg.resolution == 1280) { w = 1280; h = 720; }
+    else if (cfg.resolution == 1920) { w = 1920; h = 1080; }
+    else if (cfg.resolution == 2560) { w = 2560; h = 1440; }
+    else if (cfg.resolution == 3840) { w = 3840; h = 2160; }
+    else {
+        HMONITOR mon = MonitorFromWindow(hwnd ? hwnd : GetDesktopWindow(), MONITOR_DEFAULTTOPRIMARY);
+        MONITORINFO mi;
+        mi.cbSize = sizeof(mi);
+        if (GetMonitorInfoA(mon, &mi)) {
+            w = (UINT)(mi.rcMonitor.right - mi.rcMonitor.left);
+            h = (UINT)(mi.rcMonitor.bottom - mi.rcMonitor.top);
+        } else {
+            w = (UINT)GetSystemMetrics(SM_CXSCREEN);
+            h = (UINT)GetSystemMetrics(SM_CYSCREEN);
+        }
+    }
+    if (out_w) *out_w = w;
+    if (out_h) *out_h = h;
+}
+
 static void apply_present_params(D3DPRESENT_PARAMETERS *pp, HWND hwnd)
 {
     if (!pp)
         return;
-    if (!cfg.vsync)
-        pp->PresentationInterval = D3DPRESENT_INTERVAL_IMMEDIATE;
-    if (cfg.mode == 1 || cfg.mode == 2)
-        pp->Windowed = TRUE;
-    if (cfg.resolution == 1280) { pp->BackBufferWidth = 1280; pp->BackBufferHeight = 720; }
-    else if (cfg.resolution == 1920) { pp->BackBufferWidth = 1920; pp->BackBufferHeight = 1080; }
-    else if (cfg.resolution == 2560) { pp->BackBufferWidth = 2560; pp->BackBufferHeight = 1440; }
-    else if (cfg.resolution == 3840) { pp->BackBufferWidth = 3840; pp->BackBufferHeight = 2160; }
+    /* CoCMainWin32.exe resets without releasing D3DPOOL_DEFAULT resources, so
+     * exclusive fullscreen crashes on Alt+Tab. Always run windowed D3D9. */
+    pp->Windowed = TRUE;
+    pp->FullScreen_RefreshRateInHz = 0;
+    pp->PresentationInterval = cfg.vsync ? D3DPRESENT_INTERVAL_ONE : D3DPRESENT_INTERVAL_IMMEDIATE;
+    UINT w = 0, h = 0;
+    target_resolution(hwnd, &w, &h);
+    if (w > 0 && h > 0) {
+        pp->BackBufferWidth = w;
+        pp->BackBufferHeight = h;
+    }
     if (pp->BackBufferWidth > 0) ui_backbuffer_w = pp->BackBufferWidth;
     if (pp->BackBufferHeight > 0) ui_backbuffer_h = pp->BackBufferHeight;
-    if (cfg.mode == 1 && hwnd)
+    if ((cfg.mode == 0 || cfg.mode == 1) && hwnd)
         apply_borderless_window(hwnd);
+    logm("d3d9: apply_present_params -> %ux%u windowed=%d interval=0x%X mode=%d",
+         pp->BackBufferWidth, pp->BackBufferHeight, pp->Windowed, pp->PresentationInterval, cfg.mode);
+}
+
+typedef HRESULT (STDMETHODCALLTYPE *Present_t)(
+    IDirect3DDevice9 *, const RECT *, const RECT *, HWND, const RGNDATA *);
+static Present_t real_device_present;
+static LARGE_INTEGER qpc_freq;
+static LARGE_INTEGER qpc_next_frame;
+
+static void pace_frame(void)
+{
+    if (cfg.fps <= 0 || cfg.fps >= 240)
+        return;
+    if (qpc_freq.QuadPart == 0)
+        QueryPerformanceFrequency(&qpc_freq);
+    if (qpc_freq.QuadPart == 0)
+        return;
+    LONGLONG period = qpc_freq.QuadPart / cfg.fps;
+    LARGE_INTEGER now;
+    QueryPerformanceCounter(&now);
+    if (qpc_next_frame.QuadPart == 0 || now.QuadPart > qpc_next_frame.QuadPart + period * 2) {
+        qpc_next_frame.QuadPart = now.QuadPart + period;
+        return;
+    }
+    while (now.QuadPart < qpc_next_frame.QuadPart) {
+        LONGLONG left_ms = ((qpc_next_frame.QuadPart - now.QuadPart) * 1000) / qpc_freq.QuadPart;
+        if (left_ms > 2)
+            Sleep(1);
+        QueryPerformanceCounter(&now);
+    }
+    qpc_next_frame.QuadPart += period;
+}
+
+static HRESULT STDMETHODCALLTYPE Hook_DevicePresent(
+    IDirect3DDevice9 *dev, const RECT *src, const RECT *dst, HWND override_wnd, const RGNDATA *dirty)
+{
+    HWND fg = GetForegroundWindow();
+    DWORD fg_pid = 0;
+    if (fg)
+        GetWindowThreadProcessId(fg, &fg_pid);
+    BOOL focused = (fg_pid == GetCurrentProcessId());
+    if (cfg.pad && cfg.pad_rumble)
+        rumble_frame(focused);
+    pace_frame();
+    return real_device_present ? real_device_present(dev, src, dst, override_wnd, dirty) : D3DERR_INVALIDCALL;
 }
 
 static HRESULT STDMETHODCALLTYPE Hook_DeviceReset(IDirect3DDevice9 *dev, D3DPRESENT_PARAMETERS *pp)
@@ -258,6 +333,8 @@ static void display_install_device(IDirect3DDevice9 *dev)
         max_device_aniso = caps.MaxAnisotropy;
     if (!real_device_reset)
         real_device_reset = (Reset_t)patch_vtable(dev, 16, Hook_DeviceReset);
+    if (!real_device_present)
+        real_device_present = (Present_t)patch_vtable(dev, 17, Hook_DevicePresent);
     if (cfg.xbox_brightness && !real_set_gamma_ramp)
         real_set_gamma_ramp = (SetGammaRamp_t)patch_vtable(dev, 21, Hook_SetGammaRamp);
     if (cfg.anisotropy > 1 && !real_set_sampler_state)

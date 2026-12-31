@@ -47,17 +47,17 @@ namespace CoCHD
 
     public struct GameKey : IEquatable<GameKey>
     {
-        public const int MouseLeft = 0;
-        public const int MouseRight = 1;
-        public const int MouseMiddle = 2;
-        public const int Mouse4 = 3;
-        public const int WheelUp = 4;
-        public const int WheelDown = 5;
+        public const int WheelDown = 2;
+        public const int WheelUp = 5;
+        public const int MouseLeft = 6;
+        public const int MouseRight = 7;
+        public const int MouseMiddle = 8;
+        public const int Mouse4 = 9;
 
         public readonly byte Device; // 0 = mouse, 1 = keyboard, 255 = none
         public readonly uint Code;
 
-        public static readonly GameKey None = new GameKey(255, 0);
+        public static readonly GameKey None = new GameKey(1, 0);
 
         public GameKey(byte device, uint code)
         {
@@ -68,7 +68,7 @@ namespace CoCHD
         public static GameKey Key(int dik) { return new GameKey(1, (uint)dik); }
         public static GameKey Button(int mouseButton) { return new GameKey(0, (uint)mouseButton); }
 
-        public bool IsNone { get { return Device == 255; } }
+        public bool IsNone { get { return Device == 255 || (Device == 1 && Code == 0); } }
         public bool Equals(GameKey other) { return Device == other.Device && Code == other.Code; }
         public override bool Equals(object obj) { return obj is GameKey && Equals((GameKey)obj); }
         public override int GetHashCode() { return (Device << 16) ^ (int)Code; }

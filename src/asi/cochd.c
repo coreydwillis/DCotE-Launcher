@@ -7,6 +7,7 @@
 #include <ws2tcpip.h>
 #include <d3d9.h>
 #include <d3dcommon.h>
+#include <mmsystem.h>
 #include <xinput.h>
 #include <math.h>
 #include <stdarg.h>
@@ -55,7 +56,12 @@ static struct {
     int headphones;
     int surround;
     int czech_dub;
-} cfg = { 60, 1, 1, 0, 0, 2.0, 1.0, 0.15, 1.0, 0, 1, 3, 1, 1, 1, 0, 0, 100, 0, 1, 1, 0, 0, 1, 16, 1.0, 0.0, 1, 1, 2.0, 0, 0, 0 };
+    int audio_trace;
+    int modern_keys;
+    int res_width;
+    int res_height;
+    int single_core;
+} cfg = { 60, 1, 1, 0, 0, 1.0, 1.0, 0.15, 1.0, 0, 1, 3, 1, 1, 1, 0, 0, 100, 0, 1, 1, 0, 0, 1, 16, 1.0, 0.0, 1, 1, 1.0, 0, 0, 0, 0, 0, 0, 0, 0 };
 
 static int pad_index = -1;
 static HMODULE xinput_module;
@@ -63,6 +69,9 @@ typedef DWORD (WINAPI *XInputGetState_t)(DWORD, XINPUT_STATE *);
 static XInputGetState_t dyn_xinput_get;
 
 static DWORD sony_pad_poll(XINPUT_STATE *state);
+
+static void rumble_install(HMODULE xinput);
+static BOOL rumble_attempted;
 
 static HMODULE load_xinput_module(void)
 {
@@ -79,7 +88,13 @@ static DWORD pad_get(DWORD idx, XINPUT_STATE *state)
 {
     if (!dyn_xinput_get) {
         HMODULE xi = load_xinput_module();
-        if (xi) dyn_xinput_get = (XInputGetState_t)GetProcAddress(xi, "XInputGetState");
+        if (xi) {
+            dyn_xinput_get = (XInputGetState_t)GetProcAddress(xi, "XInputGetState");
+            if (cfg.pad_rumble && !rumble_attempted) {
+                rumble_attempted = TRUE;
+                rumble_install(xi);
+            }
+        }
     }
     DWORD res = dyn_xinput_get ? dyn_xinput_get(idx, state) : ERROR_DEVICE_NOT_CONNECTED;
     if (res != ERROR_SUCCESS && idx == 0 && cfg.pad)
@@ -153,49 +168,90 @@ static void init_paths(HMODULE mod)
     snprintf(mods_dir, sizeof(mods_dir), "%s\\mods", root);
 
     log_enabled = GetPrivateProfileIntA("Debug", "Log", 0, ini_path) != 0;
-    cfg.resolution = GetPrivateProfileIntA("Display", "Resolution", 0, ini_path);
-    cfg.mode = GetPrivateProfileIntA("Display", "Mode", 0, ini_path);
-    cfg.vsync = GetPrivateProfileIntA("Display", "VSync", 1, ini_path) != 0;
-    cfg.fps = GetPrivateProfileIntA("Display", "FPSLimit", 60, ini_path);
-    cfg.anisotropy = GetPrivateProfileIntA("Display", "Anisotropy", 16, ini_path);
-    cfg.film_grain = GetPrivateProfileIntA("Display", "FilmGrain", 1, ini_path) != 0;
-    cfg.pillarbox_videos = GetPrivateProfileIntA("Display", "PillarboxVideos", 1, ini_path) != 0;
-
-    cfg.lamp_glow = GetPrivateProfileIntA("Enhancements", "LampGlow", 1, ini_path) != 0;
-    cfg.xbox_lighting = GetPrivateProfileIntA("Enhancements", "Lighting", 0, ini_path) != 0;
-    cfg.character_lighting = GetPrivateProfileIntA("Enhancements", "CharacterLighting", 0, ini_path);
     {
-        int spec = GetPrivateProfileIntA("Enhancements", "CharacterSpecular", 100, ini_path);
-        cfg.character_specular = (unsigned int)(spec < 0 ? 0 : (spec > 100 ? 100 : spec));
-    }
-    cfg.xbox_brightness = GetPrivateProfileIntA("Enhancements", "Brightness", 0, ini_path) != 0;
-    cfg.fov_scale = ini_double("Enhancements", "FovScale", 1.0);
-    cfg.cursor_scale = ini_double("Enhancements", "CursorScale", 0.0);
+        char buf[64];
+        int rw = 0, rh = 0;
+        cfg.res_width = 0;
+        cfg.res_height = 0;
+        GetPrivateProfileStringA("Display", "Resolution", "0", buf, (DWORD)sizeof(buf), ini_path);
+        if (_stricmp(buf, "auto") == 0 || strcmp(buf, "0") == 0) {
+            cfg.resolution = 0;
+        } else if (sscanf(buf, "%dx%d", &rw, &rh) == 2 && rw > 0 && rh > 0) {
+            cfg.resolution = rw;
+            cfg.res_width = rw;
+            cfg.res_height = rh;
+        } else {
+            cfg.resolution = atoi(buf);
+        }
 
-    cfg.mouse_mode = GetPrivateProfileIntA("Mouse", "Mode", 1, ini_path);
+        GetPrivateProfileStringA("Display", "Mode", "0", buf, (DWORD)sizeof(buf), ini_path);
+        if (_stricmp(buf, "borderless") == 0) cfg.mode = 1;
+        else if (_stricmp(buf, "windowed") == 0) cfg.mode = 2;
+        else if (_stricmp(buf, "fullscreen") == 0) cfg.mode = 0;
+        else cfg.mode = atoi(buf);
+
+        cfg.vsync = GetPrivateProfileIntA("Display", "VSync", 1, ini_path) != 0;
+        cfg.fps = GetPrivateProfileIntA("Display", "FPSLimit", 60, ini_path);
+        cfg.anisotropy = GetPrivateProfileIntA("Display", "Anisotropy", 16, ini_path);
+        cfg.film_grain = GetPrivateProfileIntA("Display", "FilmGrain", 1, ini_path) != 0;
+        cfg.pillarbox_videos = GetPrivateProfileIntA("Display", "PillarboxVideos", 1, ini_path) != 0;
+
+        cfg.lamp_glow = GetPrivateProfileIntA("Enhancements", "LampGlow", 1, ini_path) != 0;
+        GetPrivateProfileStringA("Enhancements", "Lighting", "0", buf, (DWORD)sizeof(buf), ini_path);
+        cfg.xbox_lighting = (_stricmp(buf, "Xbox") == 0 || atoi(buf) == 1) ? 1 : 0;
+
+        GetPrivateProfileStringA("Enhancements", "CharacterLighting", "0", buf, (DWORD)sizeof(buf), ini_path);
+        if (_stricmp(buf, "Xbox") == 0) cfg.character_lighting = 2;
+        else if (_stricmp(buf, "PC") == 0) cfg.character_lighting = 1;
+        else if (_stricmp(buf, "Follow") == 0) cfg.character_lighting = 0;
+        else cfg.character_lighting = atoi(buf);
+
+        {
+            int spec = GetPrivateProfileIntA("Enhancements", "CharacterSpecular", 100, ini_path);
+            cfg.character_specular = (unsigned int)(spec < 0 ? 0 : (spec > 100 ? 100 : spec));
+        }
+        GetPrivateProfileStringA("Enhancements", "Brightness", "0", buf, (DWORD)sizeof(buf), ini_path);
+        cfg.xbox_brightness = (_stricmp(buf, "Xbox") == 0 || atoi(buf) == 1) ? 1 : 0;
+        cfg.single_core = GetPrivateProfileIntA("Enhancements", "SingleCore", 0, ini_path) != 0;
+        cfg.fov_scale = ini_double("Enhancements", "FovScale", 1.0);
+        cfg.cursor_scale = ini_double("Enhancements", "CursorScale", 0.0);
+
+        GetPrivateProfileStringA("Mouse", "Mode", "1", buf, (DWORD)sizeof(buf), ini_path);
+        if (_stricmp(buf, "off") == 0) cfg.mouse_mode = 0;
+        else if (_stricmp(buf, "sens") == 0 || _stricmp(buf, "scale") == 0 || _stricmp(buf, "cm360") == 0 || _stricmp(buf, "raw") == 0) cfg.mouse_mode = 1;
+        else cfg.mouse_mode = atoi(buf);
+    }
     cfg.frame_independent = GetPrivateProfileIntA("Mouse", "FrameIndependent", 1, ini_path) != 0;
-    cfg.mouse_sens = ini_double("Mouse", "Sens", 2.0);
+    cfg.mouse_sens = ini_double("Mouse", "Sens", 1.0);
+    if (cfg.mouse_sens <= 0.0) cfg.mouse_sens = 1.0;
 
     cfg.pad = GetPrivateProfileIntA("Pad", "Enabled", 1, ini_path) != 0;
     cfg.pad_rumble = GetPrivateProfileIntA("Pad", "Rumble", 1, ini_path) != 0;
     cfg.pad_invert_y = GetPrivateProfileIntA("Pad", "InvertY", 0, ini_path) != 0;
     cfg.pad_analog_lean = GetPrivateProfileIntA("Pad", "AnalogLean", 0, ini_path) != 0;
-    cfg.pad_look_speed = ini_double("Pad", "LookSpeed", 200.0);
+    cfg.pad_look_speed = ini_double("Pad", "LookSpeed", 1.0);
+    if (cfg.pad_look_speed > 10.0) cfg.pad_look_speed /= 200.0;
+    if (cfg.pad_look_speed < 0.2) cfg.pad_look_speed = 0.2;
+    if (cfg.pad_look_speed > 5.0) cfg.pad_look_speed = 5.0;
     cfg.rumble_strength = ini_double("Pad", "RumbleStrength", 1.0);
     if (cfg.rumble_strength < 0.0) cfg.rumble_strength = 0.0;
     if (cfg.rumble_strength > 2.0) cfg.rumble_strength = 2.0;
     cfg.deadzone = ini_double("Pad", "Deadzone", 0.15);
     cfg.curve = ini_double("Pad", "Curve", 1.0);
+    if (cfg.curve < 0.5) cfg.curve = 0.5;
+    if (cfg.curve > 3.0) cfg.curve = 3.0;
 
     cfg.save_time_24h = GetPrivateProfileIntA("Game", "SaveTime24h", 1, ini_path) != 0;
     cfg.allow_legal_skip = GetPrivateProfileIntA("Game", "AllowLegalSkip", 1, ini_path) != 0;
     cfg.skip_videos = GetPrivateProfileIntA("Game", "SkipVideos", 3, ini_path);
     cfg.loading_time = GetPrivateProfileIntA("Game", "LoadingScreenTime", 0, ini_path);
     cfg.save_notice_placement = GetPrivateProfileIntA("Game", "SaveNoticePlacement", 1, ini_path);
+    cfg.modern_keys = GetPrivateProfileIntA("Game", "ModernKeys", 1, ini_path) != 0;
 
     cfg.headphones = GetPrivateProfileIntA("Audio", "Headphones", 0, ini_path) != 0;
     cfg.surround = GetPrivateProfileIntA("Audio", "Surround", 0, ini_path) != 0;
     cfg.czech_dub = GetPrivateProfileIntA("Audio", "CzechDub", 0, ini_path) != 0;
+    cfg.audio_trace = GetPrivateProfileIntA("Debug", "AudioTrace", 0, ini_path) != 0;
 }
 
 static void logm(const char *fmt, ...)
@@ -216,11 +272,11 @@ static void logm(const char *fmt, ...)
     fclose(f);
 }
 
-static BOOL write_code(DWORD addr, const void *bytes, SIZE_T len)
+static BOOL write_code(void *addr, const void *bytes, SIZE_T len)
 {
     if (!addr || !bytes || len == 0)
         return FALSE;
-    BYTE *target = (BYTE *)(uintptr_t)addr;
+    BYTE *target = (BYTE *)addr;
     DWORD old_prot = 0;
     if (!VirtualProtect(target, len, PAGE_EXECUTE_READWRITE, &old_prot))
         return FALSE;
@@ -242,7 +298,7 @@ static BOOL put_call(BYTE *site, void *hook, SIZE_T nops)
     *(int32_t *)(patch + 1) = (int32_t)((BYTE *)hook - (site + 5));
     if (nops > 0)
         memset(patch + 5, 0x90, nops);
-    return write_code((DWORD)(uintptr_t)site, patch, total);
+    return write_code(site, patch, total);
 }
 
 static void *install_detour(DWORD addr, const BYTE *expected, SIZE_T len, void *hook)
@@ -370,7 +426,54 @@ static IDirect3DBaseTexture9 *ui_texture0;
 #include "pad_rumble.h"
 #include "xbox_lighting.h"
 #include "display_hooks.h"
+#include "dinput_pad.h"
 #include "gameplay_hooks.h"
+
+typedef LONG (WINAPI *SHGetValueA_t)(HKEY, LPCSTR, LPCSTR, DWORD *, void *, DWORD *);
+static SHGetValueA_t real_sh_get_value_a;
+
+static LONG WINAPI Hook_SHGetValueA(HKEY hkey, LPCSTR subkey, LPCSTR value,
+                                    DWORD *type, void *data, DWORD *data_len)
+{
+    if (subkey && value && data && data_len && *data_len >= sizeof(DWORD) &&
+        strstr(subkey, "Call Of Cthulhu DCoTE") != NULL) {
+        UINT w = 0, h = 0;
+        target_resolution(NULL, &w, &h);
+        if (_stricmp(value, "ScreenWidth") == 0 && w > 0) {
+            DWORD v = (DWORD)w;
+            ui_backbuffer_w = w;
+            memcpy(data, &v, sizeof(v));
+            if (type) *type = REG_DWORD;
+            *data_len = sizeof(v);
+            logm("registry: ScreenWidth -> %lu", (unsigned long)v);
+            return ERROR_SUCCESS;
+        }
+        if (_stricmp(value, "ScreenHeight") == 0 && h > 0) {
+            DWORD v = (DWORD)h;
+            ui_backbuffer_h = h;
+            memcpy(data, &v, sizeof(v));
+            if (type) *type = REG_DWORD;
+            *data_len = sizeof(v);
+            logm("registry: ScreenHeight -> %lu", (unsigned long)v);
+            return ERROR_SUCCESS;
+        }
+        if (_stricmp(value, "RefreshRate") == 0 && cfg.mode == 0) {
+            DWORD v = 60;
+            memcpy(data, &v, sizeof(v));
+            if (type) *type = REG_DWORD;
+            *data_len = sizeof(v);
+            return ERROR_SUCCESS;
+        }
+    }
+    return real_sh_get_value_a ? real_sh_get_value_a(hkey, subkey, value, type, data, data_len) : ERROR_FILE_NOT_FOUND;
+}
+
+static void patch_shgetvalue(void)
+{
+    real_sh_get_value_a = (SHGetValueA_t)patch_iat("SHLWAPI.dll", "SHGetValueA", Hook_SHGetValueA);
+    if (real_sh_get_value_a)
+        logm("registry: hooked SHLWAPI.dll!SHGetValueA");
+}
 
 typedef int (WINAPI *GetTimeFormatA_t)(LCID, DWORD, const SYSTEMTIME *, LPCSTR, LPSTR, int);
 static GetTimeFormatA_t real_get_time_format_a;
@@ -404,8 +507,21 @@ static HRESULT STDMETHODCALLTYPE Hook_CreateDevice(
     IDirect3D9 *d3d, UINT adapter, D3DDEVTYPE devtype, HWND hwnd,
     DWORD flags, D3DPRESENT_PARAMETERS *pp, IDirect3DDevice9 **out_dev)
 {
-    apply_present_params(pp, hwnd);
+    D3DPRESENT_PARAMETERS orig_pp;
+    BOOL have_orig = FALSE;
+    if (pp) {
+        orig_pp = *pp;
+        have_orig = TRUE;
+        apply_present_params(pp, hwnd);
+    }
     HRESULT hr = real_create_device(d3d, adapter, devtype, hwnd, flags, pp, out_dev);
+    if (FAILED(hr) && have_orig) {
+        logm("d3d9: CreateDevice failed (hr=0x%08lX) with modified params, retrying original", (unsigned long)hr);
+        *pp = orig_pp;
+        if (pp->BackBufferWidth > 0) ui_backbuffer_w = pp->BackBufferWidth;
+        if (pp->BackBufferHeight > 0) ui_backbuffer_h = pp->BackBufferHeight;
+        hr = real_create_device(d3d, adapter, devtype, hwnd, flags, pp, out_dev);
+    }
     if (SUCCEEDED(hr) && out_dev && *out_dev) {
         display_install_device(*out_dev);
         logm("d3d9: CreateDevice hooked (res=%ux%u, vsync=%d, mode=%d, aniso=%d, xbox_lighting=%d)",
@@ -422,11 +538,48 @@ static IDirect3D9 *WINAPI Hook_Direct3DCreate9(UINT sdk_version)
     return d3d;
 }
 
+static const char *d3d9_hook_mode = "none";
+
+static void write_status_marker(const char *status)
+{
+    char path[MAX_PATH];
+    DWORD n = GetModuleFileNameA(NULL, path, (DWORD)sizeof(path));
+    if (n > 0 && n < sizeof(path)) {
+        char *slash = strrchr(path, '\\');
+        if (slash) {
+            snprintf(slash + 1, sizeof(path) - (size_t)((slash + 1) - path), "scripts\\CoCHD.loaded");
+            FILE *f = fopen(path, "wb");
+            if (f) {
+                fprintf(f, "%s\n", status ? status : "ok");
+                fclose(f);
+            }
+        }
+    }
+}
+
 static void patch_d3d9_hooks(void)
 {
     real_d3d_create9 = (Direct3DCreate9_t)patch_iat("d3d9.dll", "Direct3DCreate9", Hook_Direct3DCreate9);
-    if (real_d3d_create9)
-        logm("d3d9: hooked Direct3DCreate9");
+    if (real_d3d_create9) {
+        d3d9_hook_mode = "iat";
+        logm("d3d9: hooked Direct3DCreate9 via IAT");
+        return;
+    }
+    HMODULE d3d = GetModuleHandleA("d3d9.dll");
+    if (d3d) {
+        void *proc = (void *)GetProcAddress(d3d, "Direct3DCreate9");
+        static const BYTE hotpatch[5] = { 0x8B, 0xFF, 0x55, 0x8B, 0xEC };
+        if (proc && !IsBadReadPtr(proc, sizeof(hotpatch)) && memcmp(proc, hotpatch, sizeof(hotpatch)) == 0) {
+            void *tramp = install_detour((DWORD)(uintptr_t)proc, hotpatch, sizeof(hotpatch), Hook_Direct3DCreate9);
+            if (tramp) {
+                real_d3d_create9 = (Direct3DCreate9_t)tramp;
+                d3d9_hook_mode = "detour";
+                logm("d3d9: hooked Direct3DCreate9 via export detour");
+                return;
+            }
+        }
+    }
+    logm("d3d9: WARNING failed to hook Direct3DCreate9");
 }
 
 static void signal_loaded_event(const char *what)
@@ -449,14 +602,26 @@ static void patch_skip_videos(void)
     static const BYTE video_jump[] = { 0x75, 0x76 };
     static const BYTE skip[] = { 0xEB };
     if (memcmp((const void *)(uintptr_t)MP_VIDEO_JUMP, video_jump, sizeof(video_jump)) == 0) {
-        write_code(MP_VIDEO_JUMP, skip, sizeof(skip));
+        write_code((void *)(uintptr_t)MP_VIDEO_JUMP, skip, sizeof(skip));
         logm("skip_videos: patched intro jump (mode=%d)", cfg.skip_videos);
     }
 }
 
 static void install_all_hooks(void)
 {
-    logm("CoCHD clean-room ASI initializing (ini=%s)", ini_path);
+    BYTE *base = (BYTE *)GetModuleHandleA(NULL);
+    IMAGE_NT_HEADERS *nt = NULL;
+    BOOL known = FALSE;
+    if (base) {
+        IMAGE_DOS_HEADER *dos = (IMAGE_DOS_HEADER *)base;
+        if (dos->e_magic == IMAGE_DOS_SIGNATURE) {
+            nt = (IMAGE_NT_HEADERS *)(base + dos->e_lfanew);
+            if (nt->Signature == IMAGE_NT_SIGNATURE)
+                known = known_game(nt);
+        }
+    }
+    logm("CoCHD clean-room ASI initializing (ini=%s, known=%d, same_code=%d, res=%d (%dx%d), mode=%d, vsync=%d, fps=%d)",
+         ini_path, known, same_code, cfg.resolution, cfg.res_width, cfg.res_height, cfg.mode, cfg.vsync, cfg.fps);
     init_crash_handler();
     load_accessibility();
     patch_accessibility();
@@ -468,12 +633,15 @@ static void install_all_hooks(void)
     patch_camera_aspect();
     patch_player_fov();
     patch_film_grain();
+    patch_shgetvalue();
     patch_save_time_24h();
     patch_save_notice();
     patch_legal_skip();
+    patch_default_keys();
     patch_audio_profile();
     patch_mod_redirection();
     patch_d3d9_hooks();
+    patch_dinput8_hooks();
     if (cfg.lamp_glow)
         patch_lamp_glow();
     if (cfg.pad) {
@@ -481,31 +649,132 @@ static void install_all_hooks(void)
         sony_pad_init();
         patch_xinput_proxy();
         if (cfg.pad_rumble) {
-            HMODULE xi = load_xinput_module();
-            if (xi)
+            HMODULE xi = GetModuleHandleA("xinput1_4.dll");
+            if (!xi) xi = GetModuleHandleA("xinput1_3.dll");
+            if (!xi) xi = GetModuleHandleA("xinput9_1_0.dll");
+            if (xi && !rumble_attempted) {
+                rumble_attempted = TRUE;
                 rumble_install(xi);
+            }
         }
     }
     mp_start();
     patch_skip_videos();
+    {
+        char status[256];
+        snprintf(status, sizeof(status),
+                 "ok known=%d same_code=%d d3d9=%s shget=%d di8=%d res=%d mode=%d vsync=%d fps=%d aniso=%d fov=%.2f pad=%d log=%d",
+                 known ? 1 : 0, same_code ? 1 : 0, d3d9_hook_mode,
+                 real_sh_get_value_a != NULL, real_dinput8_create != NULL,
+                 cfg.resolution, cfg.mode, cfg.vsync, cfg.fps, cfg.anisotropy,
+                 cfg.fov_scale, cfg.pad, log_enabled);
+        write_status_marker(status);
+    }
     signal_loaded_event("loaded");
-    logm("CoCHD clean-room ASI initialization complete");
+    signal_loaded_event("started");
+    logm("CoCHD clean-room ASI initialization complete (d3d9=%s, shget=%d, di8=%d)",
+         d3d9_hook_mode, real_sh_get_value_a != NULL, real_dinput8_create != NULL);
+}
+
+static volatile LONG code_waiting;
+static volatile LONG asi_started;
+typedef BOOL (WINAPI *GetVersionExA_t)(LPOSVERSIONINFOA);
+typedef void (WINAPI *GetStartupInfoA_t)(LPSTARTUPINFOA);
+static GetVersionExA_t real_get_version_ex_a;
+static GetStartupInfoA_t real_get_startup_info_a;
+
+static void code_ready(DWORD caller)
+{
+    BYTE *base = (BYTE *)GetModuleHandleA(NULL);
+    if (!base)
+        return;
+    IMAGE_DOS_HEADER *dos = (IMAGE_DOS_HEADER *)base;
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE)
+        return;
+    IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(base + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE)
+        return;
+    const IMAGE_SECTION_HEADER *text = game_section(nt, ".text");
+    if (!text || caller - (DWORD)(uintptr_t)base - text->VirtualAddress >= text->Misc.VirtualSize)
+        return;
+    if (!InterlockedExchange(&code_waiting, 0))
+        return;
+    same_code = check_code(base, nt);
+    logm("steam: .text unlocked (same_code=%d), installing hooks", same_code);
+    install_all_hooks();
+}
+
+static BOOL WINAPI Hook_GetVersionExA(LPOSVERSIONINFOA info)
+{
+    code_ready((DWORD)(uintptr_t)_ReturnAddress());
+    return real_get_version_ex_a ? real_get_version_ex_a(info) : FALSE;
+}
+
+static void WINAPI Hook_GetStartupInfoA(LPSTARTUPINFOA info)
+{
+    code_ready((DWORD)(uintptr_t)_ReturnAddress());
+    if (real_get_startup_info_a)
+        real_get_startup_info_a(info);
+}
+
+static void cochd_bootstrap(void)
+{
+    if (InterlockedExchange(&asi_started, 1) != 0)
+        return;
+    if (self_module)
+        init_paths(self_module);
+    SetProcessDPIAware();
+    timeBeginPeriod(1);
+    if (cfg.single_core) {
+        DWORD_PTR proc_mask = 0, sys_mask = 0;
+        if (GetProcessAffinityMask(GetCurrentProcess(), &proc_mask, &sys_mask) && proc_mask)
+            SetProcessAffinityMask(GetCurrentProcess(), proc_mask & (~proc_mask + 1));
+    }
+    write_marker();
+    BYTE *base = (BYTE *)GetModuleHandleA(NULL);
+    if (base) {
+        IMAGE_DOS_HEADER *dos = (IMAGE_DOS_HEADER *)base;
+        if (dos->e_magic == IMAGE_DOS_SIGNATURE) {
+            IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(base + dos->e_lfanew);
+            if (nt->Signature == IMAGE_NT_SIGNATURE && code_locked(nt)) {
+                code_waiting = 1;
+                real_get_version_ex_a = (GetVersionExA_t)patch_iat("KERNEL32.dll", "GetVersionExA", Hook_GetVersionExA);
+                real_get_startup_info_a = (GetStartupInfoA_t)patch_iat("KERNEL32.dll", "GetStartupInfoA", Hook_GetStartupInfoA);
+                if (real_get_version_ex_a || real_get_startup_info_a) {
+                    write_status_marker("deferred steam .bind waiting for game start");
+                    logm("steam: code locked (.bind), waiting (GetVersionExA=%d, GetStartupInfoA=%d)",
+                         real_get_version_ex_a != NULL, real_get_startup_info_a != NULL);
+                    return;
+                }
+                code_waiting = 0;
+                write_status_marker("error steam .bind imports missing");
+                logm("steam: code locked (.bind) and GetVersionExA/GetStartupInfoA imports not found; skipping hooks");
+                return;
+            }
+        }
+    }
+    install_all_hooks();
 }
 
 __declspec(dllexport) void InitializeASI(void)
 {
-    if (self_module)
-        init_paths(self_module);
-    write_marker();
-    install_all_hooks();
+    cochd_bootstrap();
 }
 
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID reserved)
 {
     (void)reserved;
     if (reason == DLL_PROCESS_ATTACH) {
+        HMODULE pinned = NULL;
         self_module = hModule;
         DisableThreadLibraryCalls(hModule);
+        GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+                           (LPCSTR)DllMain, &pinned);
+        cochd_bootstrap();
+    } else if (reason == DLL_PROCESS_DETACH) {
+        if (!reserved)
+            rumble_frame(FALSE);
+        timeEndPeriod(1);
     }
     return TRUE;
 }

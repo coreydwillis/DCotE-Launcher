@@ -18,7 +18,7 @@ namespace CoCHD
     {
         readonly string _gameDir;
         readonly string _snapshotDir;
-        readonly PatchSettings _settings;
+        PatchSettings _settings;
         readonly List<Control> _pages = new List<Control>();
         readonly List<string> _pageKeys = new List<string>();
         readonly List<NavItem> _navItems = new List<NavItem>();
@@ -210,6 +210,7 @@ namespace CoCHD
             AddPage("display", "Display", Theme.GlyphBright, BuildDisplayPage());
             AddPage("graphics", "Graphics", Theme.GlyphFilter, BuildGraphicsPage());
             AddPage("reshade", "ReShade", Theme.GlyphColor, BuildReShadePage());
+            AddPage("compatibility", "Compatibility", "\uE950", BuildCompatibilityPage());
             AddPage("sound", "Sound", "\uE767", BuildSoundPage());
             AddPage("mouse-keyboard", "Mouse & Keyboard", "\uE765", BuildMouseKeyboardPage());
             AddPage("controller", "Controller", Theme.GlyphGamepad, BuildControllerPage());
@@ -218,6 +219,7 @@ namespace CoCHD
             AddPage("cheats", "Cheats", Theme.GlyphCode, BuildCheatsPage());
             AddPage("mods", "Mods", Theme.GlyphPuzzle, BuildModsPage());
             AddPage("multiplayer", "Multiplayer", "\uE716", BuildMultiplayerPage());
+            AddPage("settings", "Settings", "\uE713", BuildSettingsPage());
             AddPage("about", "About", Theme.GlyphInfo, BuildAboutPage());
 
             for (int i = _navItems.Count - 1; i >= 0; i--)
@@ -956,15 +958,63 @@ namespace CoCHD
         {
             FlowLayoutPanel s;
             var p = NewPageShell("Graphics", out s);
+            int msaaIdx = _settings.Msaa == 2 ? 1 : _settings.Msaa == 4 ? 2 : _settings.Msaa == 8 ? 3 : 0;
+            s.Controls.Add(MakeComboCard(Theme.GlyphFilter, "Anti-aliasing (MSAA)", "Smooths jagged edges (writes MultisampleMode in the game registry).", new[] { "Off", "2x", "4x", "8x" }, msaaIdx, i => _settings.Msaa = i == 1 ? 2 : i == 2 ? 4 : i == 3 ? 8 : 0));
+            s.Controls.Add(MakeComboCard(Theme.GlyphFilter, "Anisotropic filtering", "Sharpens floor and wall textures viewed at an angle.", new[] { "Off", "4x", "8x", "16x" }, _settings.Anisotropy == 0 ? 0 : _settings.Anisotropy == 4 ? 1 : _settings.Anisotropy == 8 ? 2 : 3, i => _settings.Anisotropy = i == 0 ? 0 : i == 1 ? 4 : i == 2 ? 8 : 16));
             s.Controls.Add(MakeToggleCard(Theme.GlyphBright, "Lamp glow", "Improves lighting halos around lanterns and lamps.", _settings.LampGlow, v => _settings.LampGlow = v));
             s.Controls.Add(MakeToggleCard(Theme.GlyphBright, "Xbox brightness", "Uses the warmer contrast and brightness balance of the Xbox release.", _settings.Brightness == 1, v => _settings.Brightness = v ? 1 : 0));
             s.Controls.Add(MakeToggleCard(Theme.GlyphEye, "Xbox lighting", "Restores the Xbox release's world and prop lighting model.", _settings.Lighting == 1, v => _settings.Lighting = v ? 1 : 0));
             s.Controls.Add(MakeComboCard(Theme.GlyphColor, "Character lighting", "Controls how characters respond to lights in the scene.", new[] { "Automatic", "PC original", "Xbox" }, Math.Max(0, Math.Min(2, _settings.CharacterLighting)), i => _settings.CharacterLighting = i));
             s.Controls.Add(MakeSliderCard(Theme.GlyphColor, "Character specular", "Adjusts highlights on characters and clothing.", 0, 100, _settings.CharacterSpecular, v => v + "%", v => _settings.CharacterSpecular = v));
-            s.Controls.Add(MakeComboCard(Theme.GlyphFilter, "Anisotropic filtering", "Sharpens floor and wall textures viewed at an angle.", new[] { "Off", "4x", "8x", "16x" }, _settings.Anisotropy == 0 ? 0 : _settings.Anisotropy == 4 ? 1 : _settings.Anisotropy == 8 ? 2 : 3, i => _settings.Anisotropy = i == 0 ? 0 : i == 1 ? 4 : i == 2 ? 8 : 16));
             int fovPct = Math.Max(50, Math.Min(160, (int)Math.Round(_settings.FovScale * 100.0)));
             s.Controls.Add(MakeSliderCard(Theme.GlyphOpen, "Field of view", "Scales the horizontal camera field of view.", 50, 160, fovPct, v => v + "%", v => _settings.FovScale = v / 100.0));
-            s.Controls.Add(MakeToggleCard(Theme.GlyphCode, "Single CPU core affinity", "Prevents timing glitches on older multi-core systems.", _settings.SingleCore, v => _settings.SingleCore = v));
+            return p;
+        }
+
+        Panel BuildCompatibilityPage()
+        {
+            FlowLayoutPanel s;
+            var p = NewPageShell("Compatibility", out s);
+            s.Controls.Add(MakeToggleCard("\uE950", "Large Address Aware", "Lets the 32-bit game use 4 GB of memory instead of 2 GB. Backs up CoCMainWin32.exe before patching.", _settings.LargeAddressAware, v => _settings.LargeAddressAware = v));
+            s.Controls.Add(MakeToggleCard(Theme.GlyphCode, "Single CPU core affinity", "Limits the game to one CPU core to prevent timing glitches on older multi-core systems.", _settings.SingleCore, v => _settings.SingleCore = v));
+            return p;
+        }
+
+        Panel BuildSettingsPage()
+        {
+            FlowLayoutPanel s;
+            var p = NewPageShell("Settings", out s);
+            s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Launcher updates", "Running version " + Version.Text + ". Check GitHub Releases now and install newer versions automatically.", "Check now", () => UpdateCheck.Now(this, _gameDir)));
+            s.Controls.Add(MakeToggleCard(Theme.GlyphRefresh, "Check for updates automatically", "Checks GitHub Releases once a day when the launcher opens.", _settings.CheckUpdates, v => { _settings.CheckUpdates = v; UpdateCheck.SetEnabled(_gameDir, v); }));
+            s.Controls.Add(MakeToggleCard(Theme.GlyphWarning, "Crash report", "Writes Engine\\scripts\\CoCHD.crash.txt if the game crashes.", _settings.CrashReport, v => _settings.CrashReport = v));
+            s.Controls.Add(MakeToggleCard(Theme.GlyphDocument, "Crash dump", "Writes a minidump (CoCHD.dmp) alongside the crash report for debugging.", _settings.CrashDump, v => _settings.CrashDump = v));
+            s.Controls.Add(MakeToggleCard(Theme.GlyphDocument, "Diagnostic log", "Writes Engine\\scripts\\CoCHD.log with hook startup and runtime details.", _settings.Log, v => _settings.Log = v));
+            s.Controls.Add(MakeToggleCard("\uE767", "Audio trace", "Logs FMOD speaker setup and audio events to CoCHD.log.", _settings.AudioTrace, v => _settings.AudioTrace = v));
+            s.Controls.Add(MakeButtonCard(Theme.GlyphFolder, "Open game folder", "Opens your Call of Cthulhu: Dark Corners of the Earth installation folder.", "Open folder", () =>
+            {
+                if (string.IsNullOrEmpty(_gameDir)) return;
+                try { Process.Start(new ProcessStartInfo(WindowsFiles.Explorer, "\"" + _gameDir + "\"") { UseShellExecute = false }); }
+                catch (Exception) { }
+            }));
+            s.Controls.Add(MakeButtonCard(Theme.GlyphFolder, "Open saves folder", "Opens Documents\\Bethesda\\Call of Cthulhu\\Save.", "Open folder", () =>
+            {
+                string saveDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), @"Bethesda\Call of Cthulhu\Save");
+                if (!Directory.Exists(saveDir))
+                    saveDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), @"Bethesda\Call of Cthulhu");
+                if (!Directory.Exists(saveDir))
+                    saveDir = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+                try { Process.Start(new ProcessStartInfo(WindowsFiles.Explorer, "\"" + saveDir + "\"") { UseShellExecute = false }); }
+                catch (Exception) { }
+            }));
+            s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Reset all settings", "Resets launcher display, graphics, controller, gameplay, and debug settings back to defaults.", "Reset", () =>
+            {
+                if (!MessageDialog.Ask(this, Text, "Reset all launcher settings back to defaults?", Severity.Warning, "Reset"))
+                    return;
+                _settings = new PatchSettings();
+                SaveSettings();
+                RefreshHomeStatus();
+                SetStatus("Settings reset to defaults. Restart the launcher to refresh all controls.", Ink.Good);
+            }));
             return p;
         }
 
@@ -974,6 +1024,11 @@ namespace CoCHD
             var p = NewPageShell("Sound", out s);
             s.Controls.Add(MakeToggleCard("\uE767", "Headphone mix", "Optimizes stereo spatial balance for headphones.", _settings.Headphones, v => _settings.Headphones = v));
             s.Controls.Add(MakeToggleCard("\uE995", "Surround sound", "Enables multi-channel audio output when available.", _settings.Surround, v => _settings.Surround = v));
+            s.Controls.Add(MakeButtonCard("\uE767", "Windows Sound settings", "Opens the Windows Sound control panel to check speaker configuration.", "Open", () =>
+            {
+                try { Process.Start(new ProcessStartInfo("control.exe", "mmsys.cpl") { UseShellExecute = false }); }
+                catch (Exception) { }
+            }));
             CardPanel czToggleCard = MakeToggleCard(Theme.GlyphCaptions, "Czech dub support", "Uses Czech voice-over packs when installed.", _settings.CzechDub, v => _settings.CzechDub = v);
             s.Controls.Add(czToggleCard);
             bool czInstalled = !string.IsNullOrEmpty(_gameDir) && CzechDub.Available(_gameDir);

@@ -255,6 +255,30 @@ static HRESULT WINAPI Hook_D3DXCreateTextureFromFileExA(
     return real_d3dx_tex_ex_a(dev, file, w, h, mips, usage, fmt, pool, filter, mip_filter, key, info, pal, out_tex);
 }
 
+typedef HANDLE (WINAPI *CreateFileW_t)(LPCWSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
+static CreateFileW_t real_create_file_w;
+
+static HANDLE WINAPI Hook_CreateFileW(
+    LPCWSTR name, DWORD access, DWORD share, LPSECURITY_ATTRIBUTES sa,
+    DWORD disp, DWORD flags, HANDLE tmpl)
+{
+    if (name && (access & GENERIC_WRITE) == 0 && (disp == OPEN_EXISTING || disp == OPEN_ALWAYS)) {
+        char utf8[MAX_PATH];
+        int n = WideCharToMultiByte(CP_ACP, 0, name, -1, utf8, (int)sizeof(utf8), NULL, NULL);
+        if (n > 0) {
+            char alt[MAX_PATH];
+            if (resolve_mod_override(utf8, alt, sizeof(alt))) {
+                WCHAR walt[MAX_PATH];
+                if (MultiByteToWideChar(CP_ACP, 0, alt, -1, walt, MAX_PATH) > 0) {
+                    logm("mod redirect W: %s -> %s", utf8, alt);
+                    return real_create_file_w(walt, access, share, sa, disp, flags, tmpl);
+                }
+            }
+        }
+    }
+    return real_create_file_w(name, access, share, sa, disp, flags, tmpl);
+}
+
 static void patch_mod_redirection(void)
 {
     init_game_root_dir();
@@ -271,6 +295,7 @@ static void patch_mod_redirection(void)
     if (!has_mods && !cfg.czech_dub)
         return;
 
+    real_create_file_w = (CreateFileW_t)patch_iat("kernel32.dll", "CreateFileW", Hook_CreateFileW);
     real_get_file_attrs_a = (GetFileAttributesA_t)patch_iat("kernel32.dll", "GetFileAttributesA", Hook_GetFileAttributesA);
     real_find_first_file_a = (FindFirstFileA_t)patch_iat("kernel32.dll", "FindFirstFileA", Hook_FindFirstFileA);
     if (!has_mods)

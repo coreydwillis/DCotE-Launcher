@@ -743,6 +743,32 @@ static void patch_skip_videos(void)
     }
 }
 
+typedef LPTOP_LEVEL_EXCEPTION_FILTER (WINAPI *SetUEF_t)(LPTOP_LEVEL_EXCEPTION_FILTER);
+typedef void (WINAPI *OutputDebugStringA_t)(LPCSTR);
+static SetUEF_t real_set_uef;
+static OutputDebugStringA_t real_output_debug_string_a;
+
+static LPTOP_LEVEL_EXCEPTION_FILTER WINAPI Hook_SetUnhandledExceptionFilter(LPTOP_LEVEL_EXCEPTION_FILTER filter)
+{
+    (void)filter;
+    return NULL; /* Keep CoCHD.asi crash reporter installed */
+}
+
+static void WINAPI Hook_OutputDebugStringA(LPCSTR text)
+{
+    if (text && text[0] && log_enabled) {
+        char line[512];
+        lstrcpynA(line, text, sizeof(line));
+        size_t len = strlen(line);
+        while (len > 0 && (line[len - 1] == '\r' || line[len - 1] == '\n'))
+            line[--len] = '\0';
+        if (len > 0)
+            logm("game: %s", line);
+    }
+    if (real_output_debug_string_a)
+        real_output_debug_string_a(text);
+}
+
 static void install_all_hooks(void)
 {
     BYTE *base = (BYTE *)GetModuleHandleA(NULL);
@@ -759,6 +785,9 @@ static void install_all_hooks(void)
     logm("CoCHD clean-room ASI initializing (ini=%s, known=%d, same_code=%d, res=%d (%dx%d), mode=%d, vsync=%d, fps=%d)",
          ini_path, known, same_code, cfg.resolution, cfg.res_width, cfg.res_height, cfg.mode, cfg.vsync, cfg.fps);
     init_crash_handler();
+    real_set_uef = (SetUEF_t)patch_iat("kernel32.dll", "SetUnhandledExceptionFilter", Hook_SetUnhandledExceptionFilter);
+    if (log_enabled)
+        real_output_debug_string_a = (OutputDebugStringA_t)patch_iat("kernel32.dll", "OutputDebugStringA", Hook_OutputDebugStringA);
     load_accessibility();
     if (known) {
         patch_accessibility();

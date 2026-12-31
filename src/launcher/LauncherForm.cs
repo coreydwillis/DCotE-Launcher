@@ -1142,7 +1142,7 @@ namespace CoCHD
                         Top = Theme.S(6) + (i + 1) * rowH,
                         Width = customCard.Width - Theme.S(36),
                         Height = 1,
-                        BackColor = Theme.Stroke,
+                        BackColor = Theme.ControlStroke,
                         Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
                     });
                 }

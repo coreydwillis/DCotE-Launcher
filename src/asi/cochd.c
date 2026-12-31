@@ -624,20 +624,35 @@ static BOOL neutralize_video_tag(BYTE *base, DWORD size, const char *needle)
     if (!base || !needle || !needle[0])
         return FALSE;
     SIZE_T nlen = strlen(needle);
-    if (nlen == 0 || size <= nlen)
+    if (nlen == 0 || nlen > 64 || size <= nlen)
         return FALSE;
+    char spaces[64];
+    memset(spaces, ' ', nlen);
     BOOL changed = FALSE;
-    for (DWORD i = 0; i + nlen <= size; i++) {
-        if (is_readable_range(base + i, nlen) && memcmp(base + i, needle, nlen) == 0) {
-            char spaces[64];
-            if (nlen <= sizeof(spaces)) {
-                memset(spaces, ' ', nlen);
-                if (write_code(base + i, spaces, nlen)) {
-                    logm("skip_videos: neutralized %s", needle);
-                    changed = TRUE;
+    BYTE *end = base + size;
+    BYTE *p = base;
+    while (p < end) {
+        MEMORY_BASIC_INFORMATION mbi;
+        if (!VirtualQuery(p, &mbi, sizeof(mbi)))
+            break;
+        BYTE *region_end = (BYTE *)mbi.BaseAddress + mbi.RegionSize;
+        if (region_end <= p)
+            break;
+        if (region_end > end)
+            region_end = end;
+        if (mbi.State == MEM_COMMIT && !(mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD))) {
+            BYTE *scan_end = region_end - nlen;
+            for (BYTE *q = p; q <= scan_end; q++) {
+                if (q[0] == (BYTE)needle[0] && memcmp(q, needle, nlen) == 0) {
+                    if (write_code(q, spaces, nlen)) {
+                        logm("skip_videos: neutralized %s", needle);
+                        changed = TRUE;
+                    }
+                    q += nlen - 1;
                 }
             }
         }
+        p = region_end;
     }
     return changed;
 }

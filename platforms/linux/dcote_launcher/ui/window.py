@@ -60,6 +60,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         self._ctrl_last_name = ""
         self._ctrl_timer = None
         self.connect("close-request", self._close_controller)
+        self.connect("notify::focus-widget", lambda *_: self._update_controller_banner())
 
         # the game's menus write the same files
         self.connect("notify::is-active", lambda *_: self.reload() if self.is_active() else None)
@@ -89,7 +90,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         return False
 
     def _update_controller_banner(self) -> None:
-        if not hasattr(self, "_ctrl_banner") or not hasattr(self, "_ctrl_label"):
+        if not hasattr(self, "_ctrl_banner") or not hasattr(self, "_ctrl_label") or not hasattr(self, "controller"):
             return
         if not self.controller.connected:
             self._ctrl_banner.set_visible(False)
@@ -233,6 +234,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.refresh()
         self.show_page(page)
         self.root.set_visible_child_name("main" if self.ready else "welcome")
+        self._update_controller_banner()
 
     def _menu(self) -> Gtk.MenuButton:
         menu = Gio.Menu()

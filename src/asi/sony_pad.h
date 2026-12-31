@@ -9,6 +9,9 @@ typedef struct {
     int lt, rt;           /* 0..255 */
     uint8_t dpad;         /* 0..7 clockwise from N, 8+ = neutral */
     uint32_t buttons;     /* bit 0..3=Square/Cross/Circle/Triangle, 4..11=L1/R1/L2/R2/Share/Options/L3/R3, 12..13=PS/Touch */
+    int touch_active;     /* 1 when finger 0 is contacting the touchpad */
+    int touch_id;         /* 7-bit contact ID for delta tracking across lifts */
+    int touch_x, touch_y; /* 12-bit touchpad coordinates (0..1919 x 0..941/1079) */
 } SonyPadState;
 
 /* Standard button bit positions in SonyPadState.buttons */
@@ -108,17 +111,34 @@ static inline uint32_t sony_pack_buttons(uint8_t b0, uint8_t b1, uint8_t b2)
     return out;
 }
 
+/* Decodes one 4-byte Sony capacitive touchpad finger record (DS4 and DualSense).
+ * Byte 0 bit 7 is 0 when active, 1 when inactive; bits 0..6 are contact ID.
+ * Bytes 1..3 pack 12-bit X (low byte + low nibble) and 12-bit Y (high nibble + high byte). */
+static inline void sony_decode_touch(const uint8_t *tp, int *active, int *id, int *x, int *y)
+{
+    if (!tp)
+        return;
+    *active = (tp[0] & 0x80) == 0 ? 1 : 0;
+    *id = (int)(tp[0] & 0x7F);
+    *x = (int)tp[1] | ((int)(tp[2] & 0x0F) << 8);
+    *y = ((int)(tp[2] >> 4) & 0x0F) | ((int)tp[3] << 4);
+}
+
 static inline int sony_parse_ds4(const uint8_t *buf, int len, SonyPadState *out)
 {
     const uint8_t *p = NULL;
+    int hdr = 0;
     if (!buf || !out || len < 10)
         return 0;
-    if (buf[0] == 0x01 && len >= 10)
+    if (buf[0] == 0x01 && len >= 10) {
         p = buf + 1;
-    else if (buf[0] == 0x11 && len >= 12)
+        hdr = 1;
+    } else if (buf[0] == 0x11 && len >= 12) {
         p = buf + 3;
-    else
+        hdr = 3;
+    } else {
         return 0;
+    }
     memset(out, 0, sizeof(*out));
     out->lx = sony_axis_norm(p[0]);
     out->ly = sony_axis_norm(p[1]);
@@ -128,20 +148,27 @@ static inline int sony_parse_ds4(const uint8_t *buf, int len, SonyPadState *out)
     out->buttons = sony_pack_buttons(p[4], p[5], p[6]);
     out->lt = p[7];
     out->rt = p[8];
+    /* DS4 finger 0 starts at p[34] (USB buf[35], BT buf[37]). */
+    if (len >= hdr + 38)
+        sony_decode_touch(p + 34, &out->touch_active, &out->touch_id, &out->touch_x, &out->touch_y);
     return 1;
 }
 
 static inline int sony_parse_dualsense(const uint8_t *buf, int len, SonyPadState *out)
 {
     const uint8_t *p = NULL;
+    int hdr = 0;
     if (!buf || !out || len < 11)
         return 0;
-    if (buf[0] == 0x01 && len >= 11)
+    if (buf[0] == 0x01 && len >= 11) {
         p = buf + 1;
-    else if (buf[0] == 0x31 && len >= 12)
+        hdr = 1;
+    } else if (buf[0] == 0x31 && len >= 12) {
         p = buf + 2;
-    else
+        hdr = 2;
+    } else {
         return 0;
+    }
     memset(out, 0, sizeof(*out));
     out->lx = sony_axis_norm(p[0]);
     out->ly = sony_axis_norm(p[1]);
@@ -151,6 +178,9 @@ static inline int sony_parse_dualsense(const uint8_t *buf, int len, SonyPadState
     out->rt = p[5];
     out->dpad = (uint8_t)(p[7] & 0x0F);
     out->buttons = sony_pack_buttons(p[7], p[8], p[9]);
+    /* DualSense finger 0 starts at p[32] (USB buf[33], BT buf[34]). */
+    if (len >= hdr + 36)
+        sony_decode_touch(p + 32, &out->touch_active, &out->touch_id, &out->touch_x, &out->touch_y);
     return 1;
 }
 
@@ -171,6 +201,34 @@ static volatile LONG sony_pad_stop;
 static HANDLE sony_pad_thread;
 static SonyPadState sony_pad_latest;
 static char sony_pad_name[64];
+static int sony_touch_prev_active;
+static int sony_touch_prev_id;
+static int sony_touch_prev_x;
+static int sony_touch_prev_y;
+static LONG sony_touch_dx;
+static LONG sony_touch_dy;
+static int sony_touch_click;
+
+static void sony_touch_update(const SonyPadState *st)
+{
+    if (st->touch_active) {
+        if (sony_touch_prev_active && sony_touch_prev_id == st->touch_id) {
+            int dx = st->touch_x - sony_touch_prev_x;
+            int dy = st->touch_y - sony_touch_prev_y;
+            if (dx >= -400 && dx <= 400 && dy >= -400 && dy <= 400) {
+                sony_touch_dx += dx;
+                sony_touch_dy += dy;
+            }
+        }
+        sony_touch_prev_active = 1;
+        sony_touch_prev_id = st->touch_id;
+        sony_touch_prev_x = st->touch_x;
+        sony_touch_prev_y = st->touch_y;
+    } else {
+        sony_touch_prev_active = 0;
+    }
+    sony_touch_click = (st->buttons & SONY_BTN_TOUCH) ? 1 : 0;
+}
 
 static short sony_to_xinput_axis(int v, int invert)
 {
@@ -354,11 +412,18 @@ static DWORD WINAPI sony_pad_reader(LPVOID param)
             if (ok) {
                 EnterCriticalSection(&sony_pad_lock);
                 sony_pad_latest = st;
+                sony_touch_update(&st);
                 LeaveCriticalSection(&sony_pad_lock);
                 InterlockedIncrement(&sony_pad_packet);
             }
         }
         CloseHandle(h);
+        EnterCriticalSection(&sony_pad_lock);
+        sony_touch_prev_active = 0;
+        sony_touch_dx = 0;
+        sony_touch_dy = 0;
+        sony_touch_click = 0;
+        LeaveCriticalSection(&sony_pad_lock);
         InterlockedExchange(&sony_pad_connected, 0);
         logm("sony_pad: disconnected %s", name);
         Sleep(500);
@@ -374,6 +439,24 @@ static void sony_pad_init(void)
         InterlockedExchange(&sony_pad_stop, 0);
         sony_pad_thread = CreateThread(NULL, 0, sony_pad_reader, NULL, 0, NULL);
     }
+}
+
+static int sony_pad_take_touch(LONG *out_dx, LONG *out_dy, int *out_click)
+{
+    if (!InterlockedCompareExchange(&sony_pad_connected, 0, 0) ||
+        !InterlockedCompareExchange(&sony_pad_lock_init, 0, 0))
+        return 0;
+    EnterCriticalSection(&sony_pad_lock);
+    LONG dx = sony_touch_dx;
+    LONG dy = sony_touch_dy;
+    int click = sony_touch_click;
+    sony_touch_dx = 0;
+    sony_touch_dy = 0;
+    LeaveCriticalSection(&sony_pad_lock);
+    if (out_dx) *out_dx = dx;
+    if (out_dy) *out_dy = dy;
+    if (out_click) *out_click = click;
+    return (dx != 0 || dy != 0 || click != 0) ? 1 : 0;
 }
 
 static DWORD sony_pad_poll(XINPUT_STATE *state)

@@ -155,6 +155,85 @@ namespace CoCHD
                 return null;
             }
         }
+
+        const ushort IMAGE_FILE_MACHINE_I386 = 0x014C;
+        const ushort IMAGE_FILE_LARGE_ADDRESS_AWARE = 0x0020;
+
+        static int PeCharacteristicsOffset(byte[] pe)
+        {
+            if (pe == null || pe.Length < 0x40 || pe[0] != (byte)'M' || pe[1] != (byte)'Z')
+                return -1;
+            int peOff = BitConverter.ToInt32(pe, 0x3C);
+            if (peOff < 0 || peOff + 24 > pe.Length)
+                return -1;
+            if (pe[peOff] != (byte)'P' || pe[peOff + 1] != (byte)'E' || pe[peOff + 2] != 0 || pe[peOff + 3] != 0)
+                return -1;
+            ushort machine = BitConverter.ToUInt16(pe, peOff + 4);
+            if (machine != IMAGE_FILE_MACHINE_I386)
+                return -1;
+            return peOff + 22;
+        }
+
+        public static bool IsLargeAddressAware(byte[] pe)
+        {
+            int off = PeCharacteristicsOffset(pe);
+            if (off < 0) return false;
+            return (BitConverter.ToUInt16(pe, off) & IMAGE_FILE_LARGE_ADDRESS_AWARE) != 0;
+        }
+
+        public static bool IsLargeAddressAware(string gameDir)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(gameDir)) return false;
+                string exe = Path.Combine(gameDir, GameExe);
+                if (!File.Exists(exe)) return false;
+                using (var fs = File.OpenRead(exe))
+                {
+                    var hdr = new byte[Math.Min(4096, (int)fs.Length)];
+                    int n = fs.Read(hdr, 0, hdr.Length);
+                    if (n < 0x40) return false;
+                    return IsLargeAddressAware(hdr);
+                }
+            }
+            catch (Exception) { return false; }
+        }
+
+        public static bool SetLargeAddressAware(string gameDir, bool on)
+        {
+            if (string.IsNullOrEmpty(gameDir)) return false;
+            string exe = Path.Combine(gameDir, GameExe);
+            if (!File.Exists(exe)) return false;
+            byte[] pe = File.ReadAllBytes(exe);
+            int off = PeCharacteristicsOffset(pe);
+            if (off < 0) return false;
+            ushort cur = BitConverter.ToUInt16(pe, off);
+            ushort next = on ? (ushort)(cur | IMAGE_FILE_LARGE_ADDRESS_AWARE)
+                             : (ushort)(cur & ~IMAGE_FILE_LARGE_ADDRESS_AWARE);
+            if (cur == next) return true;
+
+            string backupDir = Path.Combine(gameDir, BackupDir);
+            string backupExe = Path.Combine(backupDir, "CoCMainWin32.exe");
+            if (!File.Exists(backupExe))
+            {
+                Directory.CreateDirectory(backupDir);
+                File.Copy(exe, backupExe, false);
+            }
+
+            pe[off] = (byte)(next & 0xFF);
+            pe[off + 1] = (byte)((next >> 8) & 0xFF);
+            // Clear PE optional header CheckSum (peOff + 88) if set, so Windows does not reject a stale checksum.
+            int checksumOff = off - 22 + 88;
+            if (checksumOff + 4 <= pe.Length)
+            {
+                pe[checksumOff] = 0;
+                pe[checksumOff + 1] = 0;
+                pe[checksumOff + 2] = 0;
+                pe[checksumOff + 3] = 0;
+            }
+            File.WriteAllBytes(exe, pe);
+            return true;
+        }
     }
 
     public static class Product

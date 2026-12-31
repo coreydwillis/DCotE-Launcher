@@ -68,6 +68,7 @@ namespace CoCHD
         public bool Log;
         public bool AudioTrace;
         public bool ControllerLog;
+        public bool LargeAddressAware;
 
         public static bool IsColor(string value)
         {
@@ -144,6 +145,7 @@ namespace CoCHD
             s.Log = Bool(hd, "Debug", "Log", s.Log);
             s.AudioTrace = Bool(hd, "Debug", "AudioTrace", s.AudioTrace);
             s.ControllerLog = Bool(hd, "Debug", "ControllerLog", s.ControllerLog);
+            s.LargeAddressAware = Game.IsLargeAddressAware(gameDir);
             return s;
         }
 
@@ -213,6 +215,7 @@ namespace CoCHD
             {
                 WriteRegistry();
                 SyncIntroVideos(gameDir, SkipVideos);
+                try { Game.SetLargeAddressAware(gameDir, LargeAddressAware); } catch (Exception) { }
             }
         }
 

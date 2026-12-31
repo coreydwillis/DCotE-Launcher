@@ -1173,8 +1173,9 @@ namespace CoCHD
                 _settings.FovScale = d.FovScale;
                 if (mods != null)
                 {
-                    foreach (var profile in mods.Packs.Where(pk => pk.IsShaderOnly))
-                        mods.SetEnabled(profile.Id, false);
+                    foreach (var profile in mods.Packs)
+                        if (profile.IsShaderOnly)
+                            mods.SetEnabled(profile.Id, false);
                     mods.Save();
                     LoadMods();
                 }

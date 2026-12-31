@@ -89,7 +89,19 @@ namespace CoCHD
             return map;
         }
 
+        const int InvertAt = 0x35;
+
         public bool IsValid { get { return _records.Count > 0; } }
+
+        public bool InvertMouse
+        {
+            get { return Raw != null && Raw.Length >= InvertAt + 4 && BitConverter.ToInt32(Raw, InvertAt) == 1; }
+            set
+            {
+                if (Raw != null && Raw.Length >= InvertAt + 4)
+                    BitConverter.GetBytes(value ? 1 : 0).CopyTo(Raw, InvertAt);
+            }
+        }
 
         public static string DefaultPath()
         {

@@ -1711,6 +1711,12 @@ namespace CoCHD
                 _cheats[key] = cur;
                 s.Controls.Add(MakeToggleCard(Theme.GlyphCode, it[1], it[2], cur, v => _cheats[key] = v));
             }
+            s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Reset Cheats defaults", "Turns off all cheats on this page.", "Reset", () => ResetPageDefaults("Cheats", () =>
+            {
+                var keys = new List<string>(_cheats.Keys);
+                foreach (var k in keys) _cheats[k] = false;
+                SaveCheats();
+            })));
             return p;
         }
 

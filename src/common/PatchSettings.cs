@@ -139,6 +139,13 @@ namespace CoCHD
             s.FrameIndependent = Bool(hd, "Mouse", "FrameIndependent", s.FrameIndependent);
             s.MouseSens = Double(hd, "Mouse", "Sens", s.MouseSens);
             s.MouseInvert = Bool(hd, "Mouse", "Invert", s.MouseInvert);
+            try
+            {
+                var opts = GameOptions.Load();
+                if (opts.IsValid)
+                    s.MouseInvert = opts.InvertMouse;
+            }
+            catch (Exception) { }
 
             s.PadEnabled = Bool(hd, "Pad", "Enabled", s.PadEnabled);
             s.PadLookSpeed = Double(hd, "Pad", "LookSpeed", s.PadLookSpeed);
@@ -256,6 +263,16 @@ namespace CoCHD
                 WriteRegistry();
                 SyncIntroVideos(gameDir, SkipVideos);
                 try { Game.SetLargeAddressAware(gameDir, LargeAddressAware); } catch (Exception) { }
+                try
+                {
+                    var opts = GameOptions.Load();
+                    if (opts.IsValid && opts.InvertMouse != MouseInvert)
+                    {
+                        opts.InvertMouse = MouseInvert;
+                        opts.Save();
+                    }
+                }
+                catch (Exception) { }
             }
         }
 

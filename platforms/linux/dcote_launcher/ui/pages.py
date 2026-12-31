@@ -215,16 +215,23 @@ def controllers():
 
 
 def _controller(page: Page):
+    from ..controller import is_playstation_name
+    from .controller_diagram import ControllerDiagramWidget
     win, rows = page.win, page.rows
 
     def used():
         return win.settings["controller"] == 1
 
     enable = rows.switch("controller", "pad_enable")
+    diagram = ControllerDiagramWidget(False)
+    last_names = [None]
 
     def status(*_):
         names = [] if win.demo else controllers()
         enable.set_subtitle(esc(", ".join(names) or t("pad_off")))
+        if names != last_names[0]:
+            last_names[0] = list(names)
+            diagram.set_playstation(any(is_playstation_name(n) for n in names))
 
     rows.on_refresh(status)
     # kept on the page: the watch ends with it
@@ -238,6 +245,7 @@ def _controller(page: Page):
         rows.shown_when(rows.enabled_when(rows.slider("controller_deadzone_percent", "pad_deadzone", step=1, shown=lambda v: f"{v}%"), used), lambda: not win.simple),
         rows.shown_when(rows.enabled_when(rows.slider("controller_curve_percent", "pad_curve", step=5, shown=lambda v: f"{v / 100:.2f}"), used), lambda: not win.simple),
         rows.shown_when(rows.enabled_when(rows.switch("controller_analog_lean", "pad_lean", "pad_lean_desc"), used), lambda: not win.simple)))
+    page.add(group("", "", Adw.PreferencesRow(child=diagram, activatable=False)))
     # as pad_buttons in DCoTE Recomp's pad.c
     layout = [("pad_lstick", "pad_move"), ("pad_rstick", "pad_lookaround"), ("pad_r3", "act_sneak"), ("LT / L2", "act_aim"),
               ("RT / R2", "act_fire"), ("LB / L1", "act_heal"), ("RB / R1", "pad_nextweapon"), ("pad_a", "act_action"), ("pad_b", "act_crouch"),

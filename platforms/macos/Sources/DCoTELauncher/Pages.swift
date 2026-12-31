@@ -243,6 +243,7 @@ struct MouseKeyboardPage: View {
 
 struct ControllerPage: View {
     @State private var names: [String] = []
+    @State private var playStation = false
 
     /// As pad_buttons in DCoTE Recomp's pad.c
     private static var layout: [(String, String)] {
@@ -261,6 +262,9 @@ struct ControllerPage: View {
     var body: some View {
         ControllerRows(status: status)
         Section {
+            ControllerDiagramView(playStation: $playStation)
+        }
+        Section {
             ForEach(Self.layout, id: \.0) { button, what in LabeledContent(button, value: what) }
         } header: {
             Text(t("pad_layout"))
@@ -273,7 +277,16 @@ struct ControllerPage: View {
     }
 
     private func refresh() {
-        names = GCController.controllers().map { $0.vendorName ?? $0.productCategory }
+        let ctrls = GCController.controllers()
+        names = ctrls.map { $0.vendorName ?? $0.productCategory }
+        playStation = ctrls.contains { c in
+            let low = "\(c.vendorName ?? "") \(c.productCategory)".lowercased()
+            if low.contains("xbox") || low.contains("microsoft") { return false }
+            return low.contains("dualshock") || low.contains("dualsense") ||
+                low.contains("playstation") || low.contains("sony") ||
+                (c.vendorName ?? "").lowercased().hasPrefix("wireless controller") ||
+                c.productCategory.lowercased().hasPrefix("wireless controller")
+        }
     }
 }
 

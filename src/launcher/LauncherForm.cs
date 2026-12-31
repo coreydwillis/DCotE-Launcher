@@ -229,6 +229,7 @@ namespace CoCHD
                 }
                 Pad.Start();
                 _padTimer.Start();
+                UpdateCheck.OnStart(this, _gameDir);
             };
             FormClosing += (s, e) =>
             {
@@ -835,12 +836,68 @@ namespace CoCHD
             ini.Save();
         }
 
+        CardPanel MakeButtonCard(string glyph, string title, string desc, string buttonText, Action onClick)
+        {
+            var card = new CardPanel
+            {
+                Width = Theme.S(700),
+                Height = Theme.S(72),
+                Margin = new Padding(0, 0, 0, Theme.S(10)),
+            };
+            var icon = new Label
+            {
+                Text = glyph,
+                Font = Theme.Icon16,
+                ForeColor = Theme.TextSecondary,
+                BackColor = Color.Transparent,
+                Left = Theme.S(18),
+                Top = Theme.S(22),
+                Width = Theme.S(28),
+                Height = Theme.S(26),
+            };
+            var lblTitle = new Label
+            {
+                Text = title,
+                Font = Theme.BodyStrong,
+                ForeColor = Theme.Text,
+                BackColor = Color.Transparent,
+                Left = Theme.S(54),
+                Top = Theme.S(14),
+                AutoSize = true,
+            };
+            var lblDesc = new Label
+            {
+                Text = desc,
+                Font = Theme.Caption,
+                ForeColor = Theme.TextSecondary,
+                BackColor = Color.Transparent,
+                Left = Theme.S(54),
+                Top = Theme.S(36),
+                Width = Theme.S(460),
+                Height = Theme.S(26),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+            };
+            var btn = new FluentButton
+            {
+                Text = buttonText,
+                Height = Theme.S(34),
+                Top = Theme.S(19),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+            };
+            btn.Fit(120);
+            btn.Left = card.Width - Theme.S(18) - btn.Width;
+            btn.Click += (s, e) => onClick();
+            card.Controls.AddRange(new Control[] { icon, lblTitle, lblDesc, btn });
+            return card;
+        }
+
         Panel BuildAboutPage()
         {
             FlowLayoutPanel s;
             var p = NewPageShell("About", out s);
             s.Controls.Add(MakeInfoCard(Theme.GlyphInfo, "Dark Corners of the Earth Launcher " + Version.Text, "Standalone clean-room MIT build. No game files are included. Supply your own legal copy of the game."));
-            s.Controls.Add(MakeToggleCard(Theme.GlyphRefresh, "Check for updates", "Checks GitHub Releases for newer versions on startup.", _settings.CheckUpdates, v => _settings.CheckUpdates = v));
+            s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Updates", "Check GitHub Releases now and install the latest version automatically.", "Check now", () => UpdateCheck.Now(this, _gameDir)));
+            s.Controls.Add(MakeToggleCard(Theme.GlyphRefresh, "Check for updates automatically", "Checks GitHub Releases once a day when the launcher opens.", _settings.CheckUpdates, v => { _settings.CheckUpdates = v; UpdateCheck.SetEnabled(_gameDir, v); }));
             s.Controls.Add(MakeToggleCard(Theme.GlyphWarning, "Crash report", "Saves diagnostic info if the game exits unexpectedly.", _settings.CrashReport, v => _settings.CrashReport = v));
             s.Controls.Add(MakeToggleCard(Theme.GlyphWarning, "Crash dump", "Writes a minidump file if the game crashes.", _settings.CrashDump, v => _settings.CrashDump = v));
             s.Controls.Add(MakeToggleCard(Theme.GlyphDocument, "Debug log", "Writes detailed hook startup logs to Engine\\scripts.", _settings.Log, v => _settings.Log = v));

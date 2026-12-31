@@ -432,6 +432,7 @@ static double mouse_rem_x, mouse_rem_y;
 
 static int di_log_mode = -1;
 static DWORD di_menu_back_until;
+static DWORD di_menu_inv_until;
 static BOOL di_view_inventory;
 static DWORD di_view_pressed;
 
@@ -439,8 +440,15 @@ static BOOL di_check_menu_mode(DWORD now)
 {
     BOOL menu_mode = di_is_menu_mode();
     if (di_log_mode != (menu_mode ? 1 : 0)) {
-        if (menu_mode)
+        if (menu_mode) {
             di_menu_use_keys = TRUE;
+            if (di_view_inventory && (now - di_view_pressed) > 1000)
+                di_view_inventory = FALSE;
+        } else {
+            di_view_inventory = FALSE;
+            di_menu_inv_until = 0;
+            di_menu_back_until = 0;
+        }
         di_log_mode = menu_mode ? 1 : 0;
         DWORD last_view = (DWORD)InterlockedCompareExchange(&player_view_tick, 0, 0);
         DWORD view_age = last_view ? (now - last_view) : 0xFFFFFFFFu;
@@ -698,6 +706,9 @@ static void di_apply_pad_keys(BYTE *keys)
         pad_dir_on = 0;
         pad_lean_mode = FALSE;
         pad_lean_amount = 0.0f;
+        di_view_inventory = FALSE;
+        di_menu_inv_until = 0;
+        di_menu_back_until = 0;
         return;
     }
 
@@ -750,7 +761,11 @@ static void di_apply_pad_keys(BYTE *keys)
         } else {
             di_menu_dpad = 0;
         }
-        if (di_view_inventory && (btn & XINPUT_GAMEPAD_BACK))
+        if (di_view_inventory && (pressed & XINPUT_GAMEPAD_BACK)) {
+            di_menu_inv_until = now + 60;
+            di_view_inventory = FALSE;
+        }
+        if ((LONG)(di_menu_inv_until - now) > 0)
             di_press_binding(DI_T_INVENTORY, keys, NULL, 0);
         if ((btn & XINPUT_GAMEPAD_A) && di_menu_use_keys)
             keys[0x1C] |= 0x80; /* Enter */

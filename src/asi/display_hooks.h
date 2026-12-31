@@ -252,6 +252,25 @@ static void target_resolution(HWND hwnd, UINT *out_w, UINT *out_h)
 }
 
 static HWND game_hwnd;
+static D3DPRESENT_PARAMETERS last_pp;
+static BOOL have_last_pp;
+
+static BOOL same_present_params(const D3DPRESENT_PARAMETERS *a, const D3DPRESENT_PARAMETERS *b)
+{
+    if (!a || !b)
+        return FALSE;
+    return a->BackBufferWidth == b->BackBufferWidth &&
+           a->BackBufferHeight == b->BackBufferHeight &&
+           a->BackBufferFormat == b->BackBufferFormat &&
+           a->BackBufferCount == b->BackBufferCount &&
+           a->MultiSampleType == b->MultiSampleType &&
+           a->MultiSampleQuality == b->MultiSampleQuality &&
+           a->SwapEffect == b->SwapEffect &&
+           a->Windowed == b->Windowed &&
+           a->EnableAutoDepthStencil == b->EnableAutoDepthStencil &&
+           a->AutoDepthStencilFormat == b->AutoDepthStencilFormat &&
+           a->PresentationInterval == b->PresentationInterval;
+}
 
 static void apply_present_params(D3DPRESENT_PARAMETERS *pp, HWND hwnd)
 {
@@ -333,17 +352,19 @@ static HRESULT STDMETHODCALLTYPE Hook_DevicePresent(
 
 static HRESULT STDMETHODCALLTYPE Hook_DeviceReset(IDirect3DDevice9 *dev, D3DPRESENT_PARAMETERS *pp)
 {
-    UINT prev_w = ui_backbuffer_w, prev_h = ui_backbuffer_h;
     apply_present_params(pp, pp && pp->hDeviceWindow ? pp->hDeviceWindow : game_hwnd);
     borderless_verified = FALSE;
-    if (dev && pp && prev_w > 0 && prev_h > 0 &&
-        pp->BackBufferWidth == prev_w && pp->BackBufferHeight == prev_h &&
-        pp->Windowed == TRUE &&
+    if (dev && pp && have_last_pp && same_present_params(&last_pp, pp) &&
         IDirect3DDevice9_TestCooperativeLevel(dev) == D3D_OK) {
-        logm("d3d9: skipped no-op Reset (%ux%u)", prev_w, prev_h);
+        logm("d3d9: skipped no-op Reset (%ux%u)", pp->BackBufferWidth, pp->BackBufferHeight);
         return D3D_OK;
     }
-    return real_device_reset ? real_device_reset(dev, pp) : D3DERR_INVALIDCALL;
+    HRESULT hr = real_device_reset ? real_device_reset(dev, pp) : D3DERR_INVALIDCALL;
+    if (SUCCEEDED(hr) && pp) {
+        last_pp = *pp;
+        have_last_pp = TRUE;
+    }
+    return hr;
 }
 
 static void display_install_device(IDirect3DDevice9 *dev)

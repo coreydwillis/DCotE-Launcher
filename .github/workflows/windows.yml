@@ -71,6 +71,8 @@ jobs:
           cmd /c "call `"$vcvars`" >nul 2>nul && dumpbin /nologo /dependents `"$scr\CoCHD.asi`" && dumpbin /nologo /exports `"$scr\CoCHD.asi`""
           cmd /c "call `"$vcvars`" >nul 2>nul && cd /d `"$eng`" && cl /nologo /W3 /O1 /MT /D_CRT_SECURE_NO_WARNINGS `"$PWD\tests\asi_smoke_test.c`" /Fe:asi_smoke_test.exe"
           if ($LASTEXITCODE -ne 0) { throw "asi_smoke_test compile failed" }
+          & "$eng\asi_smoke_test.exe" nomods
+          if ($LASTEXITCODE -ne 0) { throw "asi_smoke_test (nomods) failed" }
           & "$eng\asi_smoke_test.exe" int
           if ($LASTEXITCODE -ne 0) { throw "asi_smoke_test (int) failed" }
           & "$eng\asi_smoke_test.exe" legacy

@@ -65,6 +65,7 @@ int main(int argc, char **argv)
     char scripts_dir[MAX_PATH], mods_dir[MAX_PATH], tmp[MAX_PATH];
     const char *mode = argc > 1 ? argv[1] : "int";
     int legacy_mode = strcmp(mode, "legacy") == 0;
+    int nomods_mode = strcmp(mode, "nomods") == 0;
 
     DWORD n = GetModuleFileNameA(NULL, exe_path, sizeof(exe_path));
     if (n == 0 || n >= sizeof(exe_path)) {
@@ -81,28 +82,30 @@ int main(int argc, char **argv)
     snprintf(scripts_dir, sizeof(scripts_dir), "%s\\scripts", engine_dir);
     snprintf(mods_dir, sizeof(mods_dir), "%s\\mods", game_root);
     CreateDirectoryA(scripts_dir, NULL);
-    CreateDirectoryA(mods_dir, NULL);
-    snprintf(tmp, sizeof(tmp), "%s\\Data", mods_dir);
-    CreateDirectoryA(tmp, NULL);
-    snprintf(tmp, sizeof(tmp), "%s\\.VoicePacks", mods_dir);
-    CreateDirectoryA(tmp, NULL);
-    snprintf(tmp, sizeof(tmp), "%s\\.VoicePacks\\Czech", mods_dir);
-    CreateDirectoryA(tmp, NULL);
-    snprintf(tmp, sizeof(tmp), "%s\\.VoicePacks\\Czech\\Pc Sound", mods_dir);
-    CreateDirectoryA(tmp, NULL);
+    if (!nomods_mode) {
+        CreateDirectoryA(mods_dir, NULL);
+        snprintf(tmp, sizeof(tmp), "%s\\Data", mods_dir);
+        CreateDirectoryA(tmp, NULL);
+        snprintf(tmp, sizeof(tmp), "%s\\.VoicePacks", mods_dir);
+        CreateDirectoryA(tmp, NULL);
+        snprintf(tmp, sizeof(tmp), "%s\\.VoicePacks\\Czech", mods_dir);
+        CreateDirectoryA(tmp, NULL);
+        snprintf(tmp, sizeof(tmp), "%s\\.VoicePacks\\Czech\\Pc Sound", mods_dir);
+        CreateDirectoryA(tmp, NULL);
+        snprintf(tmp, sizeof(tmp), "%s\\Data\\test.txt", mods_dir);
+        write_file(tmp, "MODDED");
+        snprintf(tmp, sizeof(tmp), "%s\\.VoicePacks\\Czech\\Pc Sound\\line.ogg", mods_dir);
+        write_file(tmp, "CZ");
+    }
 
     snprintf(tmp, sizeof(tmp), "%s\\Data", game_root);
     CreateDirectoryA(tmp, NULL);
     snprintf(tmp, sizeof(tmp), "%s\\Data\\test.txt", game_root);
     write_file(tmp, "STOCK");
-    snprintf(tmp, sizeof(tmp), "%s\\Data\\test.txt", mods_dir);
-    write_file(tmp, "MODDED");
     snprintf(tmp, sizeof(tmp), "%s\\Pc Sound", game_root);
     CreateDirectoryA(tmp, NULL);
     snprintf(tmp, sizeof(tmp), "%s\\Pc Sound\\line.ogg", game_root);
     write_file(tmp, "EN");
-    snprintf(tmp, sizeof(tmp), "%s\\.VoicePacks\\Czech\\Pc Sound\\line.ogg", mods_dir);
-    write_file(tmp, "CZ");
     snprintf(tmp, sizeof(tmp), "%s\\secret.txt", game_root);
     write_file(tmp, "OUTSIDE");
 
@@ -110,6 +113,8 @@ int main(int argc, char **argv)
     snprintf(ini_path, sizeof(ini_path), "%s\\CoCHD.ini", scripts_dir);
     snprintf(loaded_path, sizeof(loaded_path), "%s\\CoCHD.loaded", scripts_dir);
     DeleteFileA(loaded_path);
+    snprintf(tmp, sizeof(tmp), "%s\\CoCHD.log", scripts_dir);
+    DeleteFileA(tmp);
 
     if (legacy_mode) {
         write_file(ini_path,
@@ -119,6 +124,12 @@ int main(int argc, char **argv)
             "[Pad]\r\nEnabled=1\r\nRumble=0\r\n"
             "[Game]\r\nSaveTime24h=1\r\n"
             "[Audio]\r\nCzechDub=1\r\n"
+            "[Debug]\r\nLog=1\r\n");
+    } else if (nomods_mode) {
+        write_file(ini_path,
+            "[Display]\r\nResolution=1920\r\nMode=1\r\nVSync=0\r\nFPSLimit=60\r\n"
+            "[Enhancements]\r\nLighting=1\r\nCharacterLighting=2\r\nBrightness=1\r\n"
+            "[Audio]\r\nCzechDub=0\r\n"
             "[Debug]\r\nLog=1\r\n");
     } else {
         write_file(ini_path,
@@ -153,6 +164,16 @@ int main(int argc, char **argv)
     check(strstr(status, "shget=1") != NULL, "SHLWAPI!SHGetValueA hooked");
     check(strstr(status, "di8=1") != NULL, "DINPUT8!DirectInput8Create hooked");
     check(strstr(status, "d3d9=iat") != NULL || strstr(status, "d3d9=detour") != NULL, "d3d9!Direct3DCreate9 hooked");
+
+    if (nomods_mode) {
+        char lbuf[4096] = "";
+        snprintf(tmp, sizeof(tmp), "%s\\CoCHD.log", scripts_dir);
+        check(read_file(tmp, lbuf, sizeof(lbuf)) &&
+              strstr(lbuf, "hooked kernel32!CreateFileA (mods=0") != NULL,
+              "CreateFileA hooked for Xbox lighting even with no mods directory");
+        printf("== %s (%d failures, mode=%s)\n", fails ? "FAILED" : "ALL PASSED", fails, mode);
+        return fails ? 1 : 0;
+    }
 
     /* 1. SHGetValueA resolution override */
     DWORD w = 0, h = 0, type = 0, sz = sizeof(DWORD);
@@ -211,12 +232,13 @@ int main(int argc, char **argv)
         HRESULT hm = ((DICreateDev_t)di_vt[3])(di, &TEST_GUID_SysMouse, &mouse, NULL);
         check(SUCCEEDED(hk) && kbd != NULL && SUCCEEDED(hm) && mouse != NULL,
               "DirectInput8 CreateDevice succeeded for keyboard and mouse");
+        HRESULT hks = E_FAIL, hms = E_FAIL;
         if (kbd) {
             typedef HRESULT (STDMETHODCALLTYPE *GetState_t)(void *, DWORD, void *);
             void **kvt = *(void ***)kbd;
             BYTE keys[256];
             ZeroMemory(keys, sizeof(keys));
-            ((GetState_t)kvt[9])(kbd, sizeof(keys), keys);
+            hks = ((GetState_t)kvt[9])(kbd, sizeof(keys), keys);
             ((Release_t)kvt[2])(kbd);
         }
         if (mouse) {
@@ -224,10 +246,13 @@ int main(int argc, char **argv)
             void **mvt = *(void ***)mouse;
             TEST_DIMOUSESTATE ms;
             ZeroMemory(&ms, sizeof(ms));
-            ((GetState_t)mvt[9])(mouse, sizeof(ms), &ms);
+            hms = ((GetState_t)mvt[9])(mouse, sizeof(ms), &ms);
             ((Release_t)mvt[2])(mouse);
         }
-        check(1, "Shared DirectInput8 vtable mouse+keyboard GetDeviceState ran without recursion/crash");
+        printf("  GetDeviceState kbd=0x%08lX mouse=0x%08lX\n", (unsigned long)hks, (unsigned long)hms);
+        /* Unacquired devices return DIERR_NOTACQUIRED (0x8007000C); E_FAIL means the hook lost real_di_get_device_state. */
+        check((SUCCEEDED(hks) || hks == (HRESULT)0x8007000CL) && (SUCCEEDED(hms) || hms == (HRESULT)0x8007000CL),
+              "Shared DirectInput8 vtable mouse+keyboard GetDeviceState dispatched through real device");
         ((Release_t)di_vt[2])(di);
     }
 

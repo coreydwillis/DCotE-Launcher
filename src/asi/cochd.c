@@ -547,6 +547,10 @@ static HRESULT STDMETHODCALLTYPE Hook_CreateDevice(
         hr = real_create_device(d3d, adapter, devtype, hwnd, flags, pp, out_dev);
     }
     if (SUCCEEDED(hr) && out_dev && *out_dev) {
+        if (pp) {
+            last_pp = *pp;
+            have_last_pp = TRUE;
+        }
         display_install_device(*out_dev);
         logm("d3d9: CreateDevice hooked (res=%ux%u, vsync=%d, mode=%d, aniso=%d, xbox_lighting=%d)",
              ui_backbuffer_w, ui_backbuffer_h, cfg.vsync, cfg.mode, cfg.anisotropy, cfg.xbox_lighting);

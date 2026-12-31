@@ -47,6 +47,21 @@ static void test_ban_list(void)
     assert(mp_ban_list_remove_by_name(&loaded, "TROLL") == 1);
     assert(mp_ban_list_is_banned(&loaded, "", "Troll", "") == 0);
     remove(path);
+
+    /* Corrupt ban file must fail without clearing active bans */
+    {
+        FILE *cf = fopen(path, "wb");
+        assert(cf != NULL);
+        fputs("not-a-valid-ban-line\n", cf);
+        fclose(cf);
+        assert(mp_ban_list_load(&loaded, path) == 0);
+        assert(loaded.count == 2);
+        assert(mp_ban_list_is_banned(&loaded, "id123", "", "") == 1);
+        remove(path);
+    }
+
+    mp_ban_list_clear(&loaded);
+    assert(loaded.count == 0);
 }
 
 static void test_coop_save(void)

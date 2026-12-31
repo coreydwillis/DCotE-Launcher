@@ -227,9 +227,13 @@ static int mp_ban_list_save(const MpBanList *list, const char *path)
                 b->address[0] ? b->address : "-",
                 b->name);
     }
-    if (ferror(f) || fclose(f) != 0) {
-        remove(tmp_path);
-        return 0;
+    {
+        int write_err = ferror(f);
+        int close_err = fclose(f);
+        if (write_err || close_err != 0) {
+            remove(tmp_path);
+            return 0;
+        }
     }
     return mp_ban_atomic_replace(tmp_path, path);
 }
@@ -238,12 +242,14 @@ static int mp_ban_list_load(MpBanList *list, const char *path)
 {
     FILE *f;
     char line[256];
+    MpBanList tmp;
+    int read_err;
     if (!list || !path || !path[0])
         return 0;
     f = fopen(path, "rb");
     if (!f)
         return 0;
-    mp_ban_list_clear(list);
+    mp_ban_list_init(&tmp);
     while (fgets(line, (int)sizeof(line), f)) {
         char id[MP_BAN_ID_MAX], addr[MP_BAN_ADDR_MAX], name[MP_BAN_NAME_MAX];
         char *p, *tok_end;
@@ -251,12 +257,18 @@ static int mp_ban_list_load(MpBanList *list, const char *path)
         len = strlen(line);
         while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r'))
             line[--len] = 0;
-        if (strncmp(line, "ban ", 4) != 0)
+        if (len == 0)
             continue;
+        if (strncmp(line, "ban ", 4) != 0) {
+            fclose(f);
+            return 0;
+        }
         p = line + 4;
         tok_end = strchr(p, ' ');
-        if (!tok_end)
-            continue;
+        if (!tok_end) {
+            fclose(f);
+            return 0;
+        }
         *tok_end = 0;
         mp_ban_copy(id, sizeof(id), strcmp(p, "-") == 0 ? "" : p);
         p = tok_end + 1;
@@ -269,9 +281,17 @@ static int mp_ban_list_load(MpBanList *list, const char *path)
             mp_ban_copy(addr, sizeof(addr), strcmp(p, "-") == 0 ? "" : p);
             name[0] = 0;
         }
-        mp_ban_list_add(list, id, addr, name);
+        if (!mp_ban_list_add(&tmp, id, addr, name)) {
+            fclose(f);
+            return 0;
+        }
     }
+    read_err = ferror(f);
     fclose(f);
+    if (read_err)
+        return 0;
+    memcpy(list->entries, tmp.entries, sizeof(list->entries));
+    list->count = tmp.count;
     return 1;
 }
 

@@ -170,9 +170,13 @@ static int mp_coop_save_write(const MpCoopSaveData *data, const char *path)
         if (!mp_coop_fact_is_transient(fact->type) && fact->key[0])
             fprintf(f, "fact=%d\t%d\t%s\n", fact->type, (int)fact->value, fact->key);
     }
-    if (ferror(f) || fclose(f) != 0) {
-        remove(tmp_path);
-        return 0;
+    {
+        int write_err = ferror(f);
+        int close_err = fclose(f);
+        if (write_err || close_err != 0) {
+            remove(tmp_path);
+            return 0;
+        }
     }
     return mp_coop_atomic_replace(tmp_path, path);
 }

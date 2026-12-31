@@ -279,36 +279,24 @@ namespace CoCHD
 
         public static void SyncIntroVideos(string gameDir, int skipMask)
         {
+            // CoCHD.asi skips intro videos cleanly by commenting out XML entries in memory.
+            // Restore any .wmv files that older launcher builds moved into _DCoTELauncher_Backup\pcvideo
+            // so the game's original video files remain intact on disk.
             try
             {
                 string videoDir = Path.Combine(gameDir, @"Development\pcvideo");
                 string backupDir = Path.Combine(gameDir, Game.BackupDir, "pcvideo");
-                if (!Directory.Exists(videoDir) && !Directory.Exists(backupDir))
+                if (!Directory.Exists(backupDir))
                     return;
 
                 for (int i = 0; i < IntroVideoFiles.Length; i++)
                 {
-                    bool skip = (skipMask & (1 << i)) != 0;
                     string live = Path.Combine(videoDir, IntroVideoFiles[i]);
                     string backup = Path.Combine(backupDir, IntroVideoFiles[i]);
-                    if (skip)
+                    if (!File.Exists(live) && File.Exists(backup))
                     {
-                        if (File.Exists(live))
-                        {
-                            Directory.CreateDirectory(backupDir);
-                            if (!File.Exists(backup))
-                                File.Move(live, backup);
-                            else
-                                File.Delete(live);
-                        }
-                    }
-                    else
-                    {
-                        if (!File.Exists(live) && File.Exists(backup))
-                        {
-                            Directory.CreateDirectory(videoDir);
-                            File.Move(backup, live);
-                        }
+                        Directory.CreateDirectory(videoDir);
+                        File.Move(backup, live);
                     }
                 }
             }

@@ -627,10 +627,15 @@ static BOOL neutralize_video_tag(BYTE *base, DWORD size, const char *needle)
     if (!base || !needle || !needle[0])
         return FALSE;
     SIZE_T nlen = strlen(needle);
-    if (nlen == 0 || nlen > 64 || size <= nlen)
+    if (nlen < 7 || nlen > 96 || size <= nlen)
         return FALSE;
-    char spaces[64];
-    memset(spaces, ' ', nlen);
+    /* CoCMainWin32.exe's XML parser (0x421C50) counts spaces outside comments as
+     * text and traps (int 3 at 0x00421C06) if >= 128 text bytes appear before a tag.
+     * Hiding removed tags inside an XML comment keeps text count at zero. */
+    char comment[96];
+    memset(comment, ' ', nlen);
+    memcpy(comment, "<!--", 4);
+    memcpy(comment + nlen - 3, "-->", 3);
     BOOL changed = FALSE;
     BYTE *end = base + size;
     BYTE *p = base;
@@ -643,12 +648,13 @@ static BOOL neutralize_video_tag(BYTE *base, DWORD size, const char *needle)
             break;
         if (region_end > end)
             region_end = end;
-        if (mbi.State == MEM_COMMIT && !(mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD))) {
+        if (mbi.State == MEM_COMMIT && !(mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) &&
+            (SIZE_T)(region_end - p) >= nlen) {
             BYTE *scan_end = region_end - nlen;
             for (BYTE *q = p; q <= scan_end; q++) {
                 if (q[0] == (BYTE)needle[0] && memcmp(q, needle, nlen) == 0) {
-                    if (write_code(q, spaces, nlen)) {
-                        logm("skip_videos: neutralized %s", needle);
+                    if (write_code(q, comment, nlen)) {
+                        logm("skip_videos: commented out %s", needle);
                         changed = TRUE;
                     }
                     q += nlen - 1;
@@ -683,22 +689,25 @@ static void patch_skip_videos(void)
         }
         return;
     }
-    static const struct { int bit; const char *file; } intros[] = {
-        { 1,  "legal.xmv" },
-        { 2,  "beth_logo.xmv" },
-        { 4,  "hf_logo.xmv" },
-        { 8,  "warning.xmv" },
-        { 16, "cocdcote_logo.xmv" },
+    static const struct { int bit; const char *name; } intros[] = {
+        { 1,  "legal" },
+        { 2,  "beth_logo" },
+        { 4,  "hf_logo" },
+        { 8,  "warning" },
+        { 16, "cocdcote_logo" },
     };
+    static const char *const langs[] = { "", "_french", "_german" };
     DWORD size = nt->OptionalHeader.SizeOfImage;
     for (size_t i = 0; i < sizeof(intros) / sizeof(intros[0]); i++) {
         if (!(cfg.skip_videos & intros[i].bit))
             continue;
-        char tag[64];
-        snprintf(tag, sizeof(tag), "<VideoNoSkip>%s</VideoNoSkip>", intros[i].file);
-        neutralize_video_tag(base, size, tag);
-        snprintf(tag, sizeof(tag), "<Video>%s</Video>", intros[i].file);
-        neutralize_video_tag(base, size, tag);
+        for (size_t l = 0; l < sizeof(langs) / sizeof(langs[0]); l++) {
+            char tag[96];
+            snprintf(tag, sizeof(tag), "<VideoNoSkip>%s%s.xmv</VideoNoSkip>", intros[i].name, langs[l]);
+            neutralize_video_tag(base, size, tag);
+            snprintf(tag, sizeof(tag), "<Video>%s%s.xmv</Video>", intros[i].name, langs[l]);
+            neutralize_video_tag(base, size, tag);
+        }
     }
 }
 

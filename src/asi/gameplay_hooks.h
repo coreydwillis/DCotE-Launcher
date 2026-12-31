@@ -399,8 +399,7 @@ static void patch_legal_skip(void)
 {
     if (!cfg.allow_legal_skip)
         return;
-    static const char needle[] = "<VideoNoSkip>legal.xmv</VideoNoSkip>";
-    static const char repl[] = "<Video>legal.xmv</Video>";
+    static const char *const langs[] = { "", "_french", "_german" };
     BYTE *base = (BYTE *)GetModuleHandleA(NULL);
     if (!base)
         return;
@@ -410,34 +409,45 @@ static void patch_legal_skip(void)
     IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(base + dos->e_lfanew);
     if (nt->Signature != IMAGE_NT_SIGNATURE)
         return;
-    SIZE_T nlen = sizeof(needle) - 1;
     DWORD size = nt->OptionalHeader.SizeOfImage;
     BYTE *end = base + size;
-    BYTE *p = base;
-    while (p < end) {
-        MEMORY_BASIC_INFORMATION mbi;
-        if (!VirtualQuery(p, &mbi, sizeof(mbi)))
-            break;
-        BYTE *region_end = (BYTE *)mbi.BaseAddress + mbi.RegionSize;
-        if (region_end <= p)
-            break;
-        if (region_end > end)
-            region_end = end;
-        if (mbi.State == MEM_COMMIT && !(mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) &&
-            (SIZE_T)(region_end - p) >= nlen) {
-            BYTE *scan_end = region_end - nlen;
-            for (BYTE *q = p; q <= scan_end; q++) {
-                if (memcmp(q, needle, nlen) == 0) {
-                    char padded[sizeof(needle) - 1];
-                    memset(padded, ' ', nlen);
-                    memcpy(padded, repl, sizeof(repl) - 1);
-                    write_code((void *)q, padded, nlen);
-                    logm("legal_skip: made legal.xmv skippable");
-                    return;
+    for (size_t l = 0; l < sizeof(langs) / sizeof(langs[0]); l++) {
+        char needle[64], repl[64];
+        snprintf(needle, sizeof(needle), "<VideoNoSkip>legal%s.xmv</VideoNoSkip>", langs[l]);
+        snprintf(repl, sizeof(repl), "<Video>legal%s.xmv</Video>", langs[l]);
+        SIZE_T nlen = strlen(needle);
+        SIZE_T rlen = strlen(repl);
+        char padded[64];
+        memcpy(padded, repl, rlen);
+        SIZE_T pad = nlen - rlen;
+        memset(padded + rlen, ' ', pad);
+        if (pad >= 7) {
+            memcpy(padded + rlen, "<!--", 4);
+            memcpy(padded + nlen - 3, "-->", 3);
+        }
+        BYTE *p = base;
+        while (p < end) {
+            MEMORY_BASIC_INFORMATION mbi;
+            if (!VirtualQuery(p, &mbi, sizeof(mbi)))
+                break;
+            BYTE *region_end = (BYTE *)mbi.BaseAddress + mbi.RegionSize;
+            if (region_end <= p)
+                break;
+            if (region_end > end)
+                region_end = end;
+            if (mbi.State == MEM_COMMIT && !(mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) &&
+                (SIZE_T)(region_end - p) >= nlen) {
+                BYTE *scan_end = region_end - nlen;
+                for (BYTE *q = p; q <= scan_end; q++) {
+                    if (q[0] == '<' && memcmp(q, needle, nlen) == 0) {
+                        write_code((void *)q, padded, nlen);
+                        logm("legal_skip: made legal%s.xmv skippable", langs[l]);
+                        q += nlen - 1;
+                    }
                 }
             }
+            p = region_end;
         }
-        p = region_end;
     }
 }
 

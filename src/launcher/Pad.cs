@@ -285,16 +285,19 @@ namespace CoCHD
             return low.Contains("0ce6") || low.Contains("0df2");
         }
 
-        static bool IsGamePadHandle(SafeFileHandle handle)
+        static bool IsGamePadHandle(SafeFileHandle handle, out ushort inputReportLength)
         {
+            inputReportLength = 0;
             IntPtr ppd = IntPtr.Zero;
             try
             {
                 if (!HidD_GetPreparsedData(handle, out ppd) || ppd == IntPtr.Zero)
                     return false;
                 HIDP_CAPS caps;
-                return HidP_GetCaps(ppd, out caps) == 0x00110000 &&
-                       caps.UsagePage == 0x01 &&
+                if (HidP_GetCaps(ppd, out caps) != 0x00110000)
+                    return false;
+                inputReportLength = caps.InputReportByteLength;
+                return caps.UsagePage == 0x01 &&
                        (caps.Usage == 0x05 || caps.Usage == 0x04);
             }
             catch (Exception) { return false; }
@@ -356,14 +359,16 @@ namespace CoCHD
             return isDualSense || pid == 0x05C4 || pid == 0x09CC || pid == 0x0BA0;
         }
 
-        static SafeFileHandle OpenSonyDevice(out string chosenPath, out ushort chosenPid)
+        static SafeFileHandle OpenSonyDevice(out string chosenPath, out ushort chosenPid, out ushort chosenInputLen)
         {
             chosenPath = null;
             chosenPid = 0;
+            chosenInputLen = 0;
             var paths = FindSonyDevicePaths();
             SafeFileHandle fallback = null;
             string fallbackPath = null;
             ushort fallbackPid = 0;
+            ushort fallbackInputLen = 0;
             foreach (string path in paths)
             {
                 SafeFileHandle probe = null;
@@ -406,11 +411,13 @@ namespace CoCHD
                         if (handle != null) handle.Dispose();
                         continue;
                     }
-                    if (IsGamePadHandle(handle))
+                    ushort inputLen;
+                    if (IsGamePadHandle(handle, out inputLen))
                     {
                         if (fallback != null) fallback.Dispose();
                         chosenPath = path;
                         chosenPid = pid;
+                        chosenInputLen = inputLen;
                         return handle;
                     }
                     if (fallback == null)
@@ -418,6 +425,7 @@ namespace CoCHD
                         fallback = handle;
                         fallbackPath = path;
                         fallbackPid = pid;
+                        fallbackInputLen = inputLen;
                     }
                     else
                     {
@@ -431,17 +439,19 @@ namespace CoCHD
             }
             chosenPath = fallbackPath;
             chosenPid = fallbackPid;
+            chosenInputLen = fallbackInputLen;
             return fallback;
         }
 
         static void SonyReaderLoop()
         {
-            var buf = new byte[128];
+            var buf = new byte[1024];
             while (!_stop)
             {
                 string path;
                 ushort pid;
-                SafeFileHandle handle = OpenSonyDevice(out path, out pid);
+                ushort inputLen;
+                SafeFileHandle handle = OpenSonyDevice(out path, out pid, out inputLen);
                 if (handle == null || handle.IsInvalid || string.IsNullOrEmpty(path))
                 {
                     if (handle != null) handle.Dispose();
@@ -455,12 +465,13 @@ namespace CoCHD
                     bool isDs = pid != 0 ? (pid == 0x0CE6 || pid == 0x0DF2) : IsDualSensePath(path);
                     bool isBt = IsBluetoothPath(path);
                     string name = SonyDeviceName(path);
+                    uint readLen = (inputLen > 0 && inputLen <= buf.Length) ? (uint)inputLen : (uint)buf.Length;
                     lock (_lock) { _sonyConnected = true; _sonyName = name; }
 
                     while (!_stop)
                     {
                         uint read;
-                        if (!ReadFile(handle, buf, (uint)buf.Length, out read, IntPtr.Zero) || read == 0)
+                        if (!ReadFile(handle, buf, readLen, out read, IntPtr.Zero) || read == 0)
                             break;
                         PadButtons buttons;
                         float lx, ly;

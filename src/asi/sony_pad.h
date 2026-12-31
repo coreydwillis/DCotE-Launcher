@@ -124,7 +124,7 @@ static inline void sony_decode_touch(const uint8_t *tp, int *active, int *id, in
     *y = ((int)(tp[2] >> 4) & 0x0F) | ((int)tp[3] << 4);
 }
 
-static inline int sony_parse_ds4(const uint8_t *buf, int len, SonyPadState *out)
+static inline int sony_parse_ds4_ex(const uint8_t *buf, int len, int is_bt, SonyPadState *out)
 {
     const uint8_t *p = NULL;
     int hdr = 0;
@@ -148,10 +148,16 @@ static inline int sony_parse_ds4(const uint8_t *buf, int len, SonyPadState *out)
     out->buttons = sony_pack_buttons(p[4], p[5], p[6]);
     out->lt = p[7];
     out->rt = p[8];
-    /* DS4 finger 0 starts at p[34] (USB buf[35], BT buf[37]). */
-    if (len >= hdr + 38)
+    /* DS4 finger 0 starts at p[34] (USB 0x01 buf[35], BT extended 0x11 buf[37]).
+     * BT basic 0x01 reports are 10 bytes zero-padded to InputReportByteLength and carry no touch data. */
+    if ((!is_bt || buf[0] == 0x11) && len >= hdr + 38)
         sony_decode_touch(p + 34, &out->touch_active, &out->touch_id, &out->touch_x, &out->touch_y);
     return 1;
+}
+
+static inline int sony_parse_ds4(const uint8_t *buf, int len, SonyPadState *out)
+{
+    return sony_parse_ds4_ex(buf, len, 0, out);
 }
 
 static inline int sony_parse_dualsense_ex(const uint8_t *buf, int len, int is_bt, SonyPadState *out)
@@ -298,7 +304,7 @@ typedef BOOLEAN (WINAPI *SonyGetPreparsed_t)(HANDLE, void **);
 typedef BOOLEAN (WINAPI *SonyFreePreparsed_t)(void *);
 typedef LONG (WINAPI *SonyGetCaps_t)(void *, void *);
 
-static HANDLE sony_open_first(char *out_path, size_t out_path_sz, int *out_dualsense)
+static HANDLE sony_open_first(char *out_path, size_t out_path_sz, int *out_dualsense, DWORD *out_input_len)
 {
     static int resolved;
     static SonyHidGuid_t get_guid;
@@ -340,6 +346,7 @@ static HANDLE sony_open_first(char *out_path, size_t out_path_sz, int *out_duals
     HANDLE result = INVALID_HANDLE_VALUE;
     HANDLE fallback = INVALID_HANDLE_VALUE;
     char fallback_path[MAX_PATH] = "";
+    DWORD fallback_input_len = 0;
     SP_DEVICE_INTERFACE_DATA ifdata;
     memset(&ifdata, 0, sizeof(ifdata));
     ifdata.cbSize = sizeof(ifdata);
@@ -363,15 +370,18 @@ static HANDLE sony_open_first(char *out_path, size_t out_path_sz, int *out_duals
         if (h == INVALID_HANDLE_VALUE)
             continue;
         int is_gamepad = 0;
+        DWORD input_len = 0;
         if (get_preparsed && free_preparsed && get_caps) {
             void *ppd = NULL;
             if (get_preparsed(h, &ppd) && ppd) {
                 USHORT caps[32];
                 memset(caps, 0, sizeof(caps));
-                if (get_caps(ppd, caps) == 0x00110000L /* HIDP_STATUS_SUCCESS */ &&
-                    caps[1] == 0x01 /* UsagePage: Generic Desktop */ &&
-                    (caps[0] == 0x05 /* Game Pad */ || caps[0] == 0x04 /* Joystick */))
-                    is_gamepad = 1;
+                if (get_caps(ppd, caps) == 0x00110000L /* HIDP_STATUS_SUCCESS */) {
+                    input_len = caps[2]; /* HIDP_CAPS.InputReportByteLength */
+                    if (caps[1] == 0x01 /* UsagePage: Generic Desktop */ &&
+                        (caps[0] == 0x05 /* Game Pad */ || caps[0] == 0x04 /* Joystick */))
+                        is_gamepad = 1;
+                }
                 free_preparsed(ppd);
             }
         }
@@ -380,11 +390,14 @@ static HANDLE sony_open_first(char *out_path, size_t out_path_sz, int *out_duals
                 snprintf(out_path, out_path_sz, "%s", detail->DevicePath);
             if (out_dualsense)
                 *out_dualsense = sony_is_dualsense_path(detail->DevicePath);
+            if (out_input_len)
+                *out_input_len = input_len;
             result = h;
             break;
         }
         if (fallback == INVALID_HANDLE_VALUE) {
             fallback = h;
+            fallback_input_len = input_len;
             snprintf(fallback_path, sizeof(fallback_path), "%s", detail->DevicePath);
         } else {
             CloseHandle(h);
@@ -395,6 +408,8 @@ static HANDLE sony_open_first(char *out_path, size_t out_path_sz, int *out_duals
             snprintf(out_path, out_path_sz, "%s", fallback_path);
         if (out_dualsense)
             *out_dualsense = sony_is_dualsense_path(fallback_path);
+        if (out_input_len)
+            *out_input_len = fallback_input_len;
         result = fallback;
     } else if (fallback != INVALID_HANDLE_VALUE && fallback != result) {
         CloseHandle(fallback);
@@ -409,7 +424,8 @@ static DWORD WINAPI sony_pad_reader(LPVOID param)
     while (!InterlockedCompareExchange(&sony_pad_stop, 0, 0)) {
         char path[MAX_PATH] = "";
         int is_ds = 0;
-        HANDLE h = sony_open_first(path, sizeof(path), &is_ds);
+        DWORD input_len = 0;
+        HANDLE h = sony_open_first(path, sizeof(path), &is_ds, &input_len);
         if (h == INVALID_HANDLE_VALUE) {
             InterlockedExchange(&sony_pad_connected, 0);
             Sleep(1000);
@@ -423,16 +439,28 @@ static DWORD WINAPI sony_pad_reader(LPVOID param)
         InterlockedExchange(&sony_pad_connected, 1);
         if (pad_index < 0)
             pad_index = 0;
-        logm("sony_pad: connected %s (bt=%d, %s)", name, is_bt, path);
+        /* DualShock 4 v2 over Windows 11 Bluetooth exposes InputReportByteLength = 547 bytes.
+         * Passing a smaller buffer to ReadFile fails immediately with ERROR_INVALID_USER_BUFFER. */
+        BYTE report[1024];
+        DWORD read_len = (input_len > 0 && input_len <= sizeof(report)) ? input_len : sizeof(report);
+        logm("sony_pad: connected %s (bt=%d, in_len=%lu, read_len=%lu, %s)",
+             name, is_bt, (unsigned long)input_len, (unsigned long)read_len, path);
 
-        BYTE report[128];
+        int logged_first = 0;
         while (!InterlockedCompareExchange(&sony_pad_stop, 0, 0)) {
             DWORD read = 0;
-            if (!ReadFile(h, report, sizeof(report), &read, NULL) || read == 0)
+            if (!ReadFile(h, report, read_len, &read, NULL) || read == 0) {
+                logm("sony_pad: ReadFile ended (err=%lu, read=%lu)", (unsigned long)GetLastError(), (unsigned long)read);
                 break;
+            }
             SonyPadState st;
             int ok = is_ds ? sony_parse_dualsense_ex(report, (int)read, is_bt, &st)
-                           : sony_parse_ds4(report, (int)read, &st);
+                           : sony_parse_ds4_ex(report, (int)read, is_bt, &st);
+            if (!logged_first) {
+                logged_first = 1;
+                logm("sony_pad: first report id=0x%02X len=%lu parsed=%d",
+                     (unsigned)report[0], (unsigned long)read, ok);
+            }
             if (ok) {
                 EnterCriticalSection(&sony_pad_lock);
                 sony_pad_latest = st;

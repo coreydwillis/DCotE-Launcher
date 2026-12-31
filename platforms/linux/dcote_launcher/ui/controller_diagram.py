@@ -1,4 +1,4 @@
-"""Clean-room vector controller button mapping preview (Cairo / GTK 4) for Xbox and PlayStation layouts."""
+"""Clean-room contoured vector controller button mapping preview (Cairo / GTK 4) for Xbox and PlayStation layouts."""
 import math
 
 import gi
@@ -8,6 +8,11 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gtk  # noqa: E402
 
 from ..core.i18n import t  # noqa: E402
+
+try:
+    import cairo
+except ImportError:
+    cairo = None
 
 
 def _round_rect(cr, x, y, w, h, r):
@@ -21,7 +26,7 @@ def _round_rect(cr, x, y, w, h, r):
 
 
 class ControllerDiagramWidget(Gtk.Box):
-    """Xbox / PlayStation toggle + crisp Cairo vector diagram."""
+    """Xbox / PlayStation toggle + crisp contoured Cairo vector diagram."""
 
     def __init__(self, playstation: bool = False):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=8, margin_bottom=8, margin_start=12, margin_end=12)
@@ -63,156 +68,283 @@ class ControllerDiagramWidget(Gtk.Box):
         dark = Adw.StyleManager.get_default().get_dark()
         ps = self._playstation
 
-        body_fill = (0.18, 0.18, 0.21) if dark else (0.92, 0.93, 0.96)
-        body_stroke = (0.37, 0.37, 0.43) if dark else (0.67, 0.68, 0.73)
-        well_fill = (0.12, 0.12, 0.14) if dark else (0.84, 0.85, 0.89)
-        cap_fill = (0.28, 0.28, 0.33) if dark else (0.97, 0.98, 0.99)
-        cap_stroke = (0.49, 0.49, 0.56) if dark else (0.58, 0.60, 0.64)
-        line_col = (0.45, 0.45, 0.53) if dark else (0.61, 0.63, 0.68)
+        body_top = (0.24, 0.24, 0.29) if dark else (0.96, 0.97, 0.98)
+        body_bot = (0.14, 0.14, 0.17) if dark else (0.85, 0.87, 0.91)
+        body_stroke = (0.42, 0.42, 0.49) if dark else (0.61, 0.64, 0.70)
+        well_fill = (0.09, 0.09, 0.12) if dark else (0.79, 0.81, 0.86)
+        cap_top = (0.33, 0.33, 0.38) if dark else (0.98, 0.98, 0.99)
+        cap_bot = (0.20, 0.20, 0.24) if dark else (0.87, 0.89, 0.93)
+        cap_stroke = (0.52, 0.52, 0.60) if dark else (0.56, 0.58, 0.64)
+        line_col = (0.45, 0.45, 0.53) if dark else (0.59, 0.61, 0.67)
         accent = (0.87, 0.32, 0.91)
         text_primary = (0.95, 0.95, 0.97) if dark else (0.12, 0.12, 0.14)
         text_secondary = (0.70, 0.70, 0.74) if dark else (0.38, 0.38, 0.44)
 
         cx = width * 0.5
-        cy = height * 0.48
-        scale = max(0.55, min(width / 620.0, height / 215.0))
-        bw, bh = 228.0 * scale, 128.0 * scale
-        bx, by = cx - bw * 0.5, cy - bh * 0.5
+        cy = height * 0.45
+        s = max(0.55, min(width / 620.0, height / 215.0))
+
+        def p(x, y):
+            return (cx + x * s, cy + y * s)
+
+        def shoulder(x0, x1, y0, y1, fill):
+            cr.new_path()
+            cr.move_to(*p(x0, y1))
+            cr.curve_to(*p(x0 + 2, y0), *p(x1 - 2, y0), *p(x1, y1))
+            cr.close_path()
+            cr.set_source_rgb(*fill)
+            cr.fill_preserve()
+            cr.set_source_rgb(*body_stroke)
+            cr.set_line_width(1.2 * s)
+            cr.stroke()
 
         # Triggers and bumpers
-        cr.set_line_width(1.2 * scale)
-        for rx, ry, rw, rh in (
-            (bx + 28 * scale, by - 14 * scale, 48 * scale, 16 * scale),
-            (bx + bw - 76 * scale, by - 14 * scale, 48 * scale, 16 * scale),
-            (bx + 22 * scale, by - 4 * scale, 58 * scale, 12 * scale),
-            (bx + bw - 80 * scale, by - 4 * scale, 58 * scale, 12 * scale),
-        ):
-            _round_rect(cr, rx, ry, rw, rh, 4 * scale)
-            cr.set_source_rgb(*well_fill)
-            cr.fill_preserve()
-            cr.set_source_rgb(*body_stroke)
-            cr.stroke()
+        shoulder(-78, -44, -66, -54, well_fill)
+        shoulder(44, 78, -66, -54, well_fill)
+        bump_fill = (0.20, 0.20, 0.24) if dark else (0.83, 0.85, 0.89)
+        shoulder(-86, -38, -58, -44, bump_fill)
+        shoulder(38, 86, -58, -44, bump_fill)
 
-        # Grips + center shell
-        cr.set_line_width(1.5 * scale)
-        for gx, gy in ((bx + 21 * scale, by + 80 * scale), (bx + bw - 21 * scale, by + 80 * scale)):
-            cr.save()
-            cr.translate(gx, gy)
-            cr.scale(37 * scale, 54 * scale)
-            cr.arc(0, 0, 1, 0, 2 * math.pi)
-            cr.restore()
-            cr.set_source_rgb(*body_fill)
-            cr.fill_preserve()
-            cr.set_source_rgb(*body_stroke)
-            cr.stroke()
+        # Contoured Bezier body
+        def trace_body():
+            cr.new_path()
+            if ps:
+                cr.move_to(*p(-44, -54))
+                cr.curve_to(*p(-18, -54), *p(18, -54), *p(44, -54))
+                cr.curve_to(*p(72, -52), *p(96, -44), *p(102, -18))
+                cr.curve_to(*p(116, 20), *p(124, 56), *p(108, 74))
+                cr.curve_to(*p(96, 82), *p(78, 76), *p(66, 52))
+                cr.curve_to(*p(58, 36), *p(44, 32), *p(28, 32))
+                cr.curve_to(*p(10, 32), *p(-10, 32), *p(-28, 32))
+                cr.curve_to(*p(-44, 32), *p(-58, 36), *p(-66, 52))
+                cr.curve_to(*p(-78, 76), *p(-96, 82), *p(-108, 74))
+                cr.curve_to(*p(-124, 56), *p(-116, 20), *p(-102, -18))
+                cr.curve_to(*p(-96, -44), *p(-72, -52), *p(-44, -54))
+            else:
+                cr.move_to(*p(-42, -54))
+                cr.curve_to(*p(-16, -58), *p(16, -58), *p(42, -54))
+                cr.curve_to(*p(68, -52), *p(90, -44), *p(98, -20))
+                cr.curve_to(*p(112, 16), *p(122, 52), *p(108, 70))
+                cr.curve_to(*p(98, 80), *p(80, 76), *p(68, 58))
+                cr.curve_to(*p(58, 44), *p(50, 34), *p(38, 30))
+                cr.curve_to(*p(16, 26), *p(-16, 26), *p(-38, 30))
+                cr.curve_to(*p(-50, 34), *p(-58, 44), *p(-68, 58))
+                cr.curve_to(*p(-80, 76), *p(-98, 80), *p(-108, 70))
+                cr.curve_to(*p(-122, 52), *p(-112, 16), *p(-98, -20))
+                cr.curve_to(*p(-90, -44), *p(-68, -52), *p(-42, -54))
+            cr.close_path()
 
-        _round_rect(cr, bx + 10 * scale, by + 4 * scale, bw - 20 * scale, 88 * scale, 26 * scale)
-        cr.set_source_rgb(*body_fill)
-        cr.fill_preserve()
-        cr.set_source_rgb(*body_stroke)
-        cr.stroke()
-        _round_rect(cr, bx + 12 * scale, by + 6 * scale, bw - 24 * scale, 84 * scale, 24 * scale)
-        cr.set_source_rgb(*body_fill)
+        cr.save()
+        cr.translate(0.0, 3.5 * s)
+        trace_body()
+        cr.set_source_rgba(0.0, 0.0, 0.0, 0.35 if dark else 0.14)
         cr.fill()
+        cr.restore()
 
-        lt_pt = (bx + 52 * scale, by - 8 * scale)
-        lb_pt = (bx + 51 * scale, by + 2 * scale)
-        rt_pt = (bx + bw - 52 * scale, by - 8 * scale)
-        rb_pt = (bx + bw - 51 * scale, by + 2 * scale)
-        view_pt = (cx - 24 * scale, by + (22 if ps else 34) * scale)
-        menu_pt = (cx + 24 * scale, by + (22 if ps else 34) * scale)
-        ls_pt = (cx - 38 * scale, by + 70 * scale) if ps else (bx + 52 * scale, by + 38 * scale)
-        dpad_pt = (bx + 44 * scale, by + 38 * scale) if ps else (cx - 38 * scale, by + 70 * scale)
-        face_pt = (bx + bw - 48 * scale, by + 38 * scale)
-        rs_pt = (cx + 38 * scale, by + 70 * scale)
+        trace_body()
+
+        if cairo is not None:
+            grad = cairo.LinearGradient(*p(0, -56), *p(0, 78))
+            grad.add_color_stop_rgb(0.0, *body_top)
+            grad.add_color_stop_rgb(1.0, *body_bot)
+            cr.set_source(grad)
+        else:
+            cr.set_source_rgb(*body_top)
+        cr.fill_preserve()
+        cr.save()
+        cr.set_source_rgb(*body_stroke)
+        cr.set_line_width(1.6 * s)
+        cr.stroke()
+        cr.restore()
 
         if ps:
-            _round_rect(cr, cx - 28 * scale, by + 12 * scale, 56 * scale, 24 * scale, 5 * scale)
-            cr.set_source_rgb(*well_fill)
-            cr.fill_preserve()
-            cr.set_source_rgb(*accent)
-            cr.set_line_width(1.3 * scale)
-            cr.stroke()
-            cr.set_line_width(1.0 * scale)
-            for sx in (cx - 38 * scale, cx + 32 * scale):
-                _round_rect(cr, sx, by + 18 * scale, 6 * scale, 10 * scale, 3 * scale)
-                cr.set_source_rgb(*cap_fill)
-                cr.fill_preserve()
-                cr.set_source_rgb(*cap_stroke)
-                cr.stroke()
-        else:
-            cr.arc(cx, by + 23 * scale, 9 * scale, 0, 2 * math.pi)
-            cr.set_source_rgb(*cap_fill)
-            cr.fill_preserve()
-            cr.set_source_rgb(*accent)
-            cr.set_line_width(1.4 * scale)
-            cr.stroke()
-            cr.set_line_width(1.0 * scale)
-            for px, py in (view_pt, menu_pt):
-                cr.arc(px, py, 5 * scale, 0, 2 * math.pi)
-                cr.set_source_rgb(*cap_fill)
-                cr.fill_preserve()
-                cr.set_source_rgb(*cap_stroke)
-                cr.stroke()
-
-        # Sticks
-        for px, py in (ls_pt, rs_pt):
-            cr.arc(px, py, 16 * scale, 0, 2 * math.pi)
-            cr.set_source_rgb(*well_fill)
+            cr.new_path()
+            cr.move_to(*p(-44, -10))
+            cr.curve_to(*p(-24, -6), *p(24, -6), *p(44, -10))
+            cr.curve_to(*p(62, -4), *p(72, 20), *p(64, 38))
+            cr.curve_to(*p(48, 32), *p(24, 32), *p(0, 32))
+            cr.curve_to(*p(-24, 32), *p(-48, 32), *p(-64, 38))
+            cr.curve_to(*p(-72, 20), *p(-62, -4), *p(-44, -10))
+            cr.close_path()
+            cr.set_source_rgba(0.0, 0.0, 0.0, 0.42 if dark else 0.72)
             cr.fill()
-            cr.arc(px, py, 11 * scale, 0, 2 * math.pi)
-            cr.set_source_rgb(*cap_fill)
+
+        lt_pt = p(-60, -60)
+        lb_pt = p(-62, -50)
+        rt_pt = p(60, -60)
+        rb_pt = p(62, -50)
+        view_pt = p(-43, -34) if ps else p(-18, -18)
+        menu_pt = p(43, -34) if ps else p(18, -18)
+        ls_pt = p(-36, 12) if ps else p(-54, -14)
+        dpad_pt = p(-66, -16) if ps else p(-30, 18)
+        face_pt = p(66, -16) if ps else p(54, -14)
+        rs_pt = p(36, 12) if ps else p(30, 18)
+
+        if ps:
+            cr.new_path()
+            for idx, pt in enumerate((p(-34, -52), p(34, -52), p(29, -18), p(-29, -18))):
+                cr.move_to(*pt) if idx == 0 else cr.line_to(*pt)
+            cr.close_path()
+            cr.set_source_rgb(*well_fill)
+            cr.fill_preserve()
+            cr.set_source_rgb(*accent)
+            cr.set_line_width(1.5 * s)
+            cr.stroke()
+
+            for pt, deg in ((view_pt, -14.0), (menu_pt, 14.0)):
+                cr.save()
+                cr.translate(*pt)
+                cr.rotate(math.radians(deg))
+                _round_rect(cr, -2.5 * s, -5 * s, 5 * s, 10 * s, 2.5 * s)
+                cr.set_source_rgb(*cap_top)
+                cr.fill_preserve()
+                cr.set_source_rgb(*cap_stroke)
+                cr.set_line_width(1.0 * s)
+                cr.stroke()
+                cr.restore()
+
+            psb = p(0, 12)
+            cr.arc(psb[0], psb[1], 6 * s, 0, 2 * math.pi)
+            cr.set_source_rgb(*cap_top)
             cr.fill_preserve()
             cr.set_source_rgb(*cap_stroke)
-            cr.set_line_width(1.2 * scale)
+            cr.set_line_width(1.0 * s)
+            cr.stroke()
+
+            cr.set_source_rgb(*body_stroke)
+            for row in range(2):
+                for col in range(-2, 3):
+                    dp = p(col * 3.8, -6 + row * 3.5)
+                    cr.arc(dp[0], dp[1], 0.9 * s, 0, 2 * math.pi)
+                    cr.fill()
+        else:
+            gp = p(0, -38)
+            cr.arc(gp[0], gp[1], 10 * s, 0, 2 * math.pi)
+            cr.set_source_rgb(*(0.16, 0.16, 0.19) if dark else (1.0, 1.0, 1.0))
+            cr.fill_preserve()
+            cr.set_source_rgb(*accent)
+            cr.set_line_width(1.8 * s)
+            cr.stroke()
+            cr.set_line_width(1.0 * s)
+            for px, py in (view_pt, menu_pt):
+                cr.arc(px, py, 5.2 * s, 0, 2 * math.pi)
+                cr.set_source_rgb(*cap_top)
+                cr.fill_preserve()
+                cr.set_source_rgb(*cap_stroke)
+                cr.stroke()
+            sh = p(0, -6)
+            _round_rect(cr, sh[0] - 4.5 * s, sh[1] - 2.2 * s, 9 * s, 4.4 * s, 2.2 * s)
+            cr.set_source_rgb(*cap_top)
+            cr.fill_preserve()
+            cr.set_source_rgb(*cap_stroke)
+            cr.stroke()
+
+        # Sculpted thumbsticks
+        for px, py in (ls_pt, rs_pt):
+            ro, ri, rr = 16.5 * s, 11.2 * s, 7.4 * s
+            cr.arc(px, py, ro, 0, 2 * math.pi)
+            cr.set_source_rgb(*well_fill)
+            cr.fill_preserve()
+            cr.set_source_rgba(*cap_stroke, 0.35)
+            cr.set_line_width(1.0 * s)
+            cr.stroke()
+            cr.arc(px, py, ri, 0, 2 * math.pi)
+            if cairo is not None:
+                sg = cairo.LinearGradient(px, py - ri, px, py + ri)
+                sg.add_color_stop_rgb(0.0, *cap_top)
+                sg.add_color_stop_rgb(1.0, *cap_bot)
+                cr.set_source(sg)
+            else:
+                cr.set_source_rgb(*cap_top)
+            cr.fill_preserve()
+            cr.set_source_rgb(*cap_stroke)
+            cr.set_line_width(1.2 * s)
+            cr.stroke()
+            cr.arc(px, py, rr, 0, 2 * math.pi)
+            cr.set_source_rgba(*cap_stroke, 0.45)
+            cr.set_line_width(1.0 * s)
             cr.stroke()
 
         # D-pad
         dx, dy = dpad_pt
-        a, b = 5 * scale, 13 * scale
-        pts = [
-            (dx - a, dy - b), (dx + a, dy - b), (dx + a, dy - a), (dx + b, dy - a),
-            (dx + b, dy + a), (dx + a, dy + a), (dx + a, dy + b), (dx - a, dy + b),
-            (dx - a, dy + a), (dx - b, dy + a), (dx - b, dy - a), (dx - a, dy - a),
-        ]
-        cr.move_to(*pts[0])
-        for pt in pts[1:]:
-            cr.line_to(*pt)
-        cr.close_path()
-        cr.set_source_rgb(*cap_fill)
-        cr.fill_preserve()
-        cr.set_source_rgb(*cap_stroke)
-        cr.set_line_width(1.1 * scale)
-        cr.stroke()
-
-        # Face buttons
-        fx, fy = face_pt
-        fd = 13 * scale
-        cr.select_font_face("Sans", 0, 1)
-        cr.set_font_size(max(6.5, 7 * scale))
-        for bx_i, by_i, glyph in (
-            (fx, fy - fd, "△" if ps else "Y"),
-            (fx - fd, fy, "□" if ps else "X"),
-            (fx + fd, fy, "○" if ps else "B"),
-            (fx, fy + fd, "×" if ps else "A"),
-        ):
-            r = 6.5 * scale
-            cr.arc(bx_i, by_i, r, 0, 2 * math.pi)
-            cr.set_source_rgb(*cap_fill)
+        if ps:
+            cr.set_line_width(1.0 * s)
+            for pts in (
+                [(dx - 4.5 * s, dy - 14 * s), (dx + 4.5 * s, dy - 14 * s), (dx + 4.5 * s, dy - 6.5 * s), (dx, dy - 2.5 * s), (dx - 4.5 * s, dy - 6.5 * s)],
+                [(dx - 4.5 * s, dy + 14 * s), (dx + 4.5 * s, dy + 14 * s), (dx + 4.5 * s, dy + 6.5 * s), (dx, dy + 2.5 * s), (dx - 4.5 * s, dy + 6.5 * s)],
+                [(dx - 14 * s, dy - 4.5 * s), (dx - 14 * s, dy + 4.5 * s), (dx - 6.5 * s, dy + 4.5 * s), (dx - 2.5 * s, dy), (dx - 6.5 * s, dy - 4.5 * s)],
+                [(dx + 14 * s, dy - 4.5 * s), (dx + 14 * s, dy + 4.5 * s), (dx + 6.5 * s, dy + 4.5 * s), (dx + 2.5 * s, dy), (dx + 6.5 * s, dy - 4.5 * s)],
+            ):
+                cr.new_path()
+                cr.move_to(*pts[0])
+                for pt in pts[1:]:
+                    cr.line_to(*pt)
+                cr.close_path()
+                cr.set_source_rgb(*cap_top)
+                cr.fill_preserve()
+                cr.set_source_rgb(*cap_stroke)
+                cr.stroke()
+        else:
+            cr.arc(dx, dy, 15.5 * s, 0, 2 * math.pi)
+            cr.set_source_rgb(*well_fill)
+            cr.fill_preserve()
+            cr.set_source_rgba(*cap_stroke, 0.45)
+            cr.set_line_width(1.0 * s)
+            cr.stroke()
+            a, b = 4.6 * s, 12.2 * s
+            pts = [
+                (dx - a, dy - b), (dx + a, dy - b), (dx + a, dy - a), (dx + b, dy - a),
+                (dx + b, dy + a), (dx + a, dy + a), (dx + a, dy + b), (dx - a, dy + b),
+                (dx - a, dy + a), (dx - b, dy + a), (dx - b, dy - a), (dx - a, dy - a),
+            ]
+            cr.new_path()
+            cr.move_to(*pts[0])
+            for pt in pts[1:]:
+                cr.line_to(*pt)
+            cr.close_path()
+            cr.set_source_rgb(*cap_top)
             cr.fill_preserve()
             cr.set_source_rgb(*cap_stroke)
-            cr.set_line_width(1.0 * scale)
+            cr.stroke()
+
+        # Tinted face buttons
+        fx, fy = face_pt
+        fd = 13.5 * s
+        cr.select_font_face("Sans", 0, 1)
+        cr.set_font_size(max(7.5, 8.8 * s))
+        faces = (
+            [
+                (fx, fy - fd, "△", (0.25, 0.84, 0.70)),
+                (fx - fd, fy, "□", (0.89, 0.50, 0.82)),
+                (fx + fd, fy, "○", (0.93, 0.42, 0.46)),
+                (fx, fy + fd, "×", (0.45, 0.66, 0.96)),
+            ]
+            if ps
+            else [
+                (fx, fy - fd, "Y", (0.94, 0.78, 0.28)),
+                (fx - fd, fy, "X", (0.35, 0.65, 0.96)),
+                (fx + fd, fy, "B", (0.92, 0.37, 0.41)),
+                (fx, fy + fd, "A", (0.36, 0.80, 0.46)),
+            ]
+        )
+        for bx_i, by_i, glyph, ring in faces:
+            r = 7.2 * s
+            cr.arc(bx_i, by_i, r, 0, 2 * math.pi)
+            cr.set_source_rgb(*well_fill)
+            cr.fill_preserve()
+            cr.set_source_rgba(*ring, 0.82)
+            cr.set_line_width(1.3 * s)
             cr.stroke()
             xb, yb, tw, th, _xa, _ya = cr.text_extents(glyph)
-            cr.set_source_rgb(*text_primary)
+            cr.set_source_rgb(*ring)
             cr.move_to(bx_i - tw * 0.5 - xb, by_i - th * 0.5 - yb)
             cr.show_text(glyph)
 
         # Callouts
         def callout(anchor, edge_x, ly, left, title, sub):
             ax, ay = anchor
-            elbow_x = ax - 10 if left else ax + 10
-            end_x = edge_x + 6 if left else edge_x - 6
+            elbow_x = ax - 10 * s if left else ax + 10 * s
+            end_x = edge_x + 6 * s if left else edge_x - 6 * s
             cr.set_source_rgb(*line_col)
             cr.set_line_width(1.0)
             cr.move_to(ax, ay)
@@ -220,37 +352,37 @@ class ControllerDiagramWidget(Gtk.Box):
             cr.line_to(end_x, ly)
             cr.stroke()
             cr.set_source_rgb(*accent)
-            cr.arc(ax, ay, 2.5, 0, 2 * math.pi)
+            cr.arc(ax, ay, 2.5 * s, 0, 2 * math.pi)
             cr.fill()
 
             cr.select_font_face("Sans", 0, 1)
-            cr.set_font_size(max(8.5, 9 * scale))
+            cr.set_font_size(max(8.5, 9.5 * s))
             _xb, _yb, tw, _th, _xa, _ya = cr.text_extents(title)
             cr.set_source_rgb(*text_primary)
-            cr.move_to(edge_x - tw if left else edge_x, ly - 2)
+            cr.move_to(edge_x - tw if left else edge_x, ly - 2 * s)
             cr.show_text(title)
 
             cr.select_font_face("Sans", 0, 0)
-            cr.set_font_size(max(7.5, 8 * scale))
+            cr.set_font_size(max(7.5, 8.5 * s))
             _xb, _yb, tw, _th, _xa, _ya = cr.text_extents(sub)
             cr.set_source_rgb(*text_secondary)
-            cr.move_to(edge_x - tw if left else edge_x, ly + 10)
+            cr.move_to(edge_x - tw if left else edge_x, ly + 10 * s)
             cr.show_text(sub)
 
-        left_edge = bx - 24 * scale
-        right_edge = bx + bw + 24 * scale
-        callout(lt_pt, left_edge, by - 4 * scale, True, "L2" if ps else "LT", t("act_aim"))
-        callout(lb_pt, left_edge, by + 26 * scale, True, "L1" if ps else "LB", t("act_heal"))
-        callout(view_pt, left_edge, by + 56 * scale, True, "Share" if ps else "View", t("act_inv"))
-        callout(ls_pt, left_edge, by + 88 * scale, True, t("pad_lstick"), t("pad_move"))
-        callout(dpad_pt, left_edge, by + 122 * scale, True, "D-Pad", f"{t('act_leanl')} / {t('act_leanr')}")
+        left_edge = cx - 138 * s
+        right_edge = cx + 138 * s
+        callout(lt_pt, left_edge, cy - 64 * s, True, "L2" if ps else "LT", t("act_aim"))
+        callout(lb_pt, left_edge, cy - 32 * s, True, "L1" if ps else "LB", t("act_heal"))
+        callout(view_pt, left_edge, cy + 2 * s, True, "Share" if ps else "View", t("act_inv"))
+        callout(ls_pt, left_edge, cy + 36 * s, True, t("pad_lstick"), t("pad_move"))
+        callout(dpad_pt, left_edge, cy + 70 * s, True, "D-Pad", f"{t('act_leanl')} / {t('act_leanr')}")
 
-        callout(rt_pt, right_edge, by - 4 * scale, False, "R2" if ps else "RT", t("act_fire"))
-        callout(rb_pt, right_edge, by + 26 * scale, False, "R1" if ps else "RB", t("pad_nextweapon"))
-        callout(menu_pt, right_edge, by + 56 * scale, False, "Options" if ps else "Menu", t("pad_menu"))
+        callout(rt_pt, right_edge, cy - 64 * s, False, "R2" if ps else "RT", t("act_fire"))
+        callout(rb_pt, right_edge, cy - 32 * s, False, "R1" if ps else "RB", t("pad_nextweapon"))
+        callout(menu_pt, right_edge, cy + 2 * s, False, "Options" if ps else "Menu", t("pad_menu"))
         callout(
-            face_pt, right_edge, by + 88 * scale, False,
+            face_pt, right_edge, cy + 36 * s, False,
             "△ □ × ○" if ps else "Y X A B",
             f"{t('act_jump')} · {t('act_reload')} · {t('act_action')} · {t('act_crouch')}",
         )
-        callout(rs_pt, right_edge, by + 122 * scale, False, t("pad_rstick"), t("pad_lookaround"))
+        callout(rs_pt, right_edge, cy + 70 * s, False, t("pad_rstick"), t("pad_lookaround"))

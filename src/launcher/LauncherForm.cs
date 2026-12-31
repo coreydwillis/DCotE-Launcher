@@ -36,6 +36,7 @@ namespace CoCHD
         bool _padIsPlayStation;
         string _padLastName = "";
         string _padFocusedTitle = "";
+        ControllerDiagramCard _controllerDiagram;
         bool _dirty;
 
         public LauncherForm(string gameDir, string snapshotDir)
@@ -400,6 +401,8 @@ namespace CoCHD
                 _padWasConnected = st.Connected;
                 _padIsPlayStation = st.IsPlayStation;
                 _padLastName = st.DeviceName ?? "";
+                if (_controllerDiagram != null)
+                    _controllerDiagram.PlayStation = st.Connected && st.IsPlayStation;
                 if (st.Connected)
                 {
                     UpdatePadBanner();
@@ -1476,7 +1479,8 @@ namespace CoCHD
                 catch (Exception) { }
             }));
 
-            s.Controls.Add(new ControllerDiagramCard(_padIsPlayStation));
+            _controllerDiagram = new ControllerDiagramCard(_padIsPlayStation);
+            s.Controls.Add(_controllerDiagram);
 
             s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Reset Controller defaults", "Restores Controller settings on this page back to defaults.", "Reset", () => ResetPageDefaults("Controller", () =>
             {

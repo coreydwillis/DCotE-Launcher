@@ -281,7 +281,7 @@ namespace CoCHD
                     PlayStation ? "Share / Create" : "View", "Inventory");
                 DrawCallout(g, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     lsPt, leftTextRight, by + 88f * scale, true,
-                    "Left Stick / L3", "Move (360° analog) · Lean");
+                    "Left Stick / L3", "Move (360°) · L3 Lean / Sneak");
                 DrawCallout(g, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     dpadPt, leftTextRight, by + 122f * scale, true,
                     "D-Pad", "L/R Lean · Up Skip · Down Holster");
@@ -324,16 +324,18 @@ namespace CoCHD
             g.DrawLine(pen, elbowX, labelY, lineEndX, labelY);
             g.FillEllipse(dot, anchor.X - 2.5f, anchor.Y - 2.5f, 5f, 5f);
 
-            var fmt = new StringFormat
+            using (var fmt = new StringFormat
             {
                 Alignment = leftSide ? StringAlignment.Far : StringAlignment.Near,
                 LineAlignment = StringAlignment.Near,
                 Trimming = StringTrimming.EllipsisCharacter,
-            };
-            float boxW = Math.Max(80f, leftSide ? labelEdgeX : (g.VisibleClipBounds.Width - labelEdgeX));
-            float boxX = leftSide ? (labelEdgeX - boxW) : labelEdgeX;
-            g.DrawString(title, titleFont, titleBrush, new RectangleF(boxX, labelY - 13f, boxW, 14f), fmt);
-            g.DrawString(subtitle, subFont, subBrush, new RectangleF(boxX, labelY + 1f, boxW, 14f), fmt);
+            })
+            {
+                float boxW = Math.Max(80f, leftSide ? labelEdgeX : (g.VisibleClipBounds.Width - labelEdgeX));
+                float boxX = leftSide ? (labelEdgeX - boxW) : labelEdgeX;
+                g.DrawString(title, titleFont, titleBrush, new RectangleF(boxX, labelY - 13f, boxW, 14f), fmt);
+                g.DrawString(subtitle, subFont, subBrush, new RectangleF(boxX, labelY + 1f, boxW, 14f), fmt);
+            }
         }
 
         static void DrawStick(Graphics g, PointF c, float scale, Color well, Color cap, Color stroke)

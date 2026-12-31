@@ -395,19 +395,19 @@ namespace CoCHD
             // Right shoulder
             path.AddBezier(P(42f, -54f), P(68f, -52f), P(90f, -44f), P(98f, -20f));
             // Right outer grip
-            path.AddBezier(P(98f, -20f), P(112f, 16f), P(122f, 52f), P(108f, 70f));
+            path.AddBezier(P(98f, -20f), P(112f, 16f), P(122f, 54f), P(108f, 72f));
             // Right bottom tip
-            path.AddBezier(P(108f, 70f), P(98f, 80f), P(80f, 76f), P(68f, 58f));
+            path.AddBezier(P(108f, 72f), P(98f, 82f), P(80f, 78f), P(68f, 62f));
             // Right inner grip
-            path.AddBezier(P(68f, 58f), P(58f, 44f), P(50f, 34f), P(38f, 30f));
+            path.AddBezier(P(68f, 62f), P(59f, 50f), P(50f, 43f), P(38f, 41f));
             // Bottom center arch
-            path.AddBezier(P(38f, 30f), P(16f, 26f), P(-16f, 26f), P(-38f, 30f));
+            path.AddBezier(P(38f, 41f), P(16f, 39f), P(-16f, 39f), P(-38f, 41f));
             // Left inner grip
-            path.AddBezier(P(-38f, 30f), P(-50f, 34f), P(-58f, 44f), P(-68f, 58f));
+            path.AddBezier(P(-38f, 41f), P(-50f, 43f), P(-59f, 50f), P(-68f, 62f));
             // Left bottom tip
-            path.AddBezier(P(-68f, 58f), P(-80f, 76f), P(-98f, 80f), P(-108f, 70f));
+            path.AddBezier(P(-68f, 62f), P(-80f, 78f), P(-98f, 82f), P(-108f, 72f));
             // Left outer grip
-            path.AddBezier(P(-108f, 70f), P(-122f, 52f), P(-112f, 16f), P(-98f, -20f));
+            path.AddBezier(P(-108f, 72f), P(-122f, 54f), P(-112f, 16f), P(-98f, -20f));
             // Left shoulder back to top
             path.AddBezier(P(-98f, -20f), P(-90f, -44f), P(-68f, -52f), P(-42f, -54f));
             path.CloseFigure();

@@ -74,9 +74,19 @@ namespace CoCHD
             public ushort NumberFeatureDataIndices;
         }
 
+        [StructLayout(LayoutKind.Sequential)]
+        struct HIDD_ATTRIBUTES
+        {
+            public int Size;
+            public ushort VendorID;
+            public ushort ProductID;
+            public ushort VersionNumber;
+        }
+
         const int DIGCF_PRESENT = 0x02;
         const int DIGCF_DEVICEINTERFACE = 0x10;
         const uint GENERIC_READ = 0x80000000;
+        const uint GENERIC_WRITE = 0x40000000;
         const uint FILE_SHARE_READ = 1;
         const uint FILE_SHARE_WRITE = 2;
         const uint OPEN_EXISTING = 3;
@@ -92,6 +102,9 @@ namespace CoCHD
 
         [DllImport("hid.dll")]
         static extern void HidD_GetHidGuid(out Guid hidGuid);
+
+        [DllImport("hid.dll")]
+        static extern bool HidD_GetAttributes(SafeFileHandle hidDeviceObject, ref HIDD_ATTRIBUTES attributes);
 
         [DllImport("hid.dll")]
         static extern bool HidD_GetPreparsedData(SafeFileHandle hidDeviceObject, out IntPtr preparsedData);
@@ -337,18 +350,57 @@ namespace CoCHD
             return results;
         }
 
-        static SafeFileHandle OpenSonyDevice(out string chosenPath)
+        static bool IsKnownSonyPid(ushort pid, out bool isDualSense)
+        {
+            isDualSense = (pid == 0x0CE6 || pid == 0x0DF2);
+            return isDualSense || pid == 0x05C4 || pid == 0x09CC || pid == 0x0BA0;
+        }
+
+        static SafeFileHandle OpenSonyDevice(out string chosenPath, out ushort chosenPid)
         {
             chosenPath = null;
+            chosenPid = 0;
             var paths = FindSonyDevicePaths();
             SafeFileHandle fallback = null;
             string fallbackPath = null;
+            ushort fallbackPid = 0;
             foreach (string path in paths)
             {
+                SafeFileHandle probe = null;
+                ushort pid = 0;
+                try
+                {
+                    probe = CreateFileA(path, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero);
+                    if (probe != null && !probe.IsInvalid)
+                    {
+                        var attr = new HIDD_ATTRIBUTES { Size = Marshal.SizeOf(typeof(HIDD_ATTRIBUTES)) };
+                        bool ds;
+                        if (HidD_GetAttributes(probe, ref attr))
+                        {
+                            if (attr.VendorID != 0x054C || !IsKnownSonyPid(attr.ProductID, out ds))
+                            {
+                                probe.Dispose();
+                                continue;
+                            }
+                            pid = attr.ProductID;
+                        }
+                    }
+                }
+                catch (Exception) { }
+                finally
+                {
+                    if (probe != null) probe.Dispose();
+                }
+
                 SafeFileHandle handle = null;
                 try
                 {
-                    handle = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero);
+                    handle = CreateFileA(path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero);
+                    if (handle == null || handle.IsInvalid)
+                    {
+                        if (handle != null) handle.Dispose();
+                        handle = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero);
+                    }
                     if (handle == null || handle.IsInvalid)
                     {
                         if (handle != null) handle.Dispose();
@@ -358,12 +410,14 @@ namespace CoCHD
                     {
                         if (fallback != null) fallback.Dispose();
                         chosenPath = path;
+                        chosenPid = pid;
                         return handle;
                     }
                     if (fallback == null)
                     {
                         fallback = handle;
                         fallbackPath = path;
+                        fallbackPid = pid;
                     }
                     else
                     {
@@ -376,6 +430,7 @@ namespace CoCHD
                 }
             }
             chosenPath = fallbackPath;
+            chosenPid = fallbackPid;
             return fallback;
         }
 
@@ -385,7 +440,8 @@ namespace CoCHD
             while (!_stop)
             {
                 string path;
-                SafeFileHandle handle = OpenSonyDevice(out path);
+                ushort pid;
+                SafeFileHandle handle = OpenSonyDevice(out path, out pid);
                 if (handle == null || handle.IsInvalid || string.IsNullOrEmpty(path))
                 {
                     if (handle != null) handle.Dispose();
@@ -396,7 +452,7 @@ namespace CoCHD
 
                 try
                 {
-                    bool isDs = IsDualSensePath(path);
+                    bool isDs = pid != 0 ? (pid == 0x0CE6 || pid == 0x0DF2) : IsDualSensePath(path);
                     bool isBt = IsBluetoothPath(path);
                     string name = SonyDeviceName(path);
                     lock (_lock) { _sonyConnected = true; _sonyName = name; }
@@ -443,8 +499,8 @@ namespace CoCHD
                     lx = (buf[off + 0] - 128) / 128f;
                     ly = (buf[off + 1] - 128) / 128f;
                     // DualSense over Bluetooth in basic HID mode (report 0x01) places D-pad/buttons at off+4/off+5 (same as DS4),
-                    // whereas USB report 0x01 places L2/R2 at off+4/off+5 and D-pad/buttons at off+7/off+8.
-                    if (isBluetooth)
+                    // whereas USB report 0x01 (64 bytes) places L2/R2 at off+4/off+5 and D-pad/buttons at off+7/off+8.
+                    if (isBluetooth || len == 10)
                         buttons = DecodeFaceDpad(buf[off + 4], buf[off + 5]);
                     else if (len >= 11)
                         buttons = DecodeFaceDpad(buf[off + 7], buf[off + 8]);

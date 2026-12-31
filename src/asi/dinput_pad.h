@@ -211,6 +211,169 @@ static double di_stick_norm(SHORT raw, double dz, double curve)
     return n < 0.0 ? -scaled : scaled;
 }
 
+/* ---- Mouse frametime fix & pause/menu timer detection ---- */
+
+static BYTE *di_timers_obj;
+static BOOL di_frametime_fixed;
+
+static BYTE *di_singleton_from_getter(const BYTE *fn)
+{
+    if (!fn || !is_readable_range(fn, 16))
+        return NULL;
+    for (int i = 0; i < 12; i++) {
+        if (fn[i] == 0xA1) {
+            BYTE *const *slot = *(BYTE *const **)(fn + i + 1);
+            if (is_readable_range((const BYTE *)slot, sizeof(void *)))
+                return *slot;
+            return NULL;
+        }
+        if (fn[i] == 0xB8) {
+            return *(BYTE **)(fn + i + 1);
+        }
+    }
+    return NULL;
+}
+
+static void patch_mouse_frametime(void)
+{
+    BYTE *p = find_pattern(
+        "\x6A\x08\xE8????\x8B\xC8\xE8????\xD8\x0D????\xD9\x5C\x24\x08\xE8????\xF3\x0F\x10\x80\xA0\x01\x00\x00",
+        "xxx????xxx????xx????xxxxx????xxxxxxxx", 0);
+    if (!p)
+        return;
+    BYTE *timers_getter = rel_call_target(p + 2);
+    di_timers_obj = di_singleton_from_getter(timers_getter);
+    if (cfg.mouse_mode != 0 && cfg.frame_independent) {
+        const float *f60 = *(const float *const *)(p + 16);
+        if (is_readable_range((const BYTE *)f60, sizeof(float)) && *f60 == 60.0f) {
+            static const BYTE fld1[6] = { 0xDD, 0xD8, 0xD9, 0xE8, 0x90, 0x90 }; /* fstp st(0); fld1; nop; nop */
+            if (write_code(p + 14, fld1, sizeof(fld1)))
+                di_frametime_fixed = TRUE;
+        }
+    }
+    logm("mouse frametime: %s (timers=%p)", di_frametime_fixed ? "patched" : "unchanged", (void *)di_timers_obj);
+}
+
+static BOOL di_is_menu_mode(void)
+{
+    if (di_timers_obj && is_readable_range(di_timers_obj + 0x0C + 8 * 20 + 0x0C, 1)) {
+        if (*(di_timers_obj + 0x0C + 8 * 20 + 0x0C) != 0)
+            return TRUE;
+    }
+    CURSORINFO ci;
+    ci.cbSize = sizeof(ci);
+    if (GetCursorInfo(&ci) && (ci.flags & CURSOR_SHOWING))
+        return TRUE;
+    return FALSE;
+}
+
+/* ---- Player key bindings from Documents\Bethesda\Call of Cthulhu\Options\Configuration.Data ---- */
+
+#define DI_MAX_TEXT 700
+enum {
+    DI_T_FWD = 400, DI_T_BACK = 401, DI_T_LEFT = 402, DI_T_RIGHT = 403,
+    DI_T_JUMP = 408, DI_T_CROUCH = 410, DI_T_AIM = 411, DI_T_FIRE = 413,
+    DI_T_LEANL = 416, DI_T_LEANR = 417, DI_T_ACTION = 418, DI_T_RELOAD = 424,
+    DI_T_SNEAK = 526, DI_T_SKIP = 566, DI_T_HEAL = 585, DI_T_INVENTORY = 586,
+    DI_T_WEAPON = 605,
+};
+
+static const int di_default_binds[][3] = {
+    { 400, 1, 0x11 }, { 401, 1, 0x2D }, { 402, 1, 0x1E }, { 403, 1, 0x20 },
+    { 410, 1, 0x2E }, { 408, 1, 0x39 }, { 526, 1, 0x2A }, { 596, 1, 0x2A },
+    { 416, 1, 0x10 }, { 417, 1, 0x12 }, { 595, 1, 0x21 }, { 418, 1, 0x1F },
+    { 586, 1, 0x17 }, { 585, 1, 0x23 }, { 566, 1, 0x0E }, { 411, 0, 7 },
+    { 412, 0, 7 },    { 413, 0, 6 },    { 510, 0, 6 },    { 424, 1, 0x13 },
+    { 605, 1, 0x2C }, { 600, 1, 0x02 }, { 601, 1, 0x03 }, { 599, 1, 0x04 },
+    { 597, 1, 0x05 }, { 598, 1, 0x06 }, { 603, 1, 0x07 }, { 602, 1, 0x08 },
+    { 604, 1, 0x09 },
+};
+static const int di_weapon_texts[8] = { 600, 601, 599, 597, 598, 603, 602, 604 };
+
+static signed char di_bind_dev[DI_MAX_TEXT];
+static int di_bind_code[DI_MAX_TEXT];
+static BOOL di_binds_inited;
+static char di_options_path[MAX_PATH];
+static FILETIME di_options_time;
+static DWORD di_options_check_ms;
+
+static void di_load_bindings(void)
+{
+    DWORD now = GetTickCount();
+    if (di_binds_inited && (now - di_options_check_ms) < 2000)
+        return;
+    di_options_check_ms = now;
+    const int known = (int)(sizeof(di_default_binds) / sizeof(di_default_binds[0]));
+    if (!di_binds_inited) {
+        di_binds_inited = TRUE;
+        for (int i = 0; i < known; i++) {
+            di_bind_dev[di_default_binds[i][0]] = (signed char)di_default_binds[i][1];
+            di_bind_code[di_default_binds[i][0]] = di_default_binds[i][2];
+        }
+        if (cfg.modern_keys) {
+            for (int i = 0; i < MODERN_KEYS; i++)
+                di_bind_code[modern_keys[i][0]] = modern_keys[i][2];
+        }
+        if (SUCCEEDED(SHGetFolderPathA(NULL, CSIDL_PERSONAL, NULL, 0, di_options_path))) {
+            static const char tail[] = "\\Bethesda\\Call of Cthulhu\\Options\\Configuration.Data";
+            if (strlen(di_options_path) + sizeof(tail) <= sizeof(di_options_path))
+                lstrcatA(di_options_path, tail);
+            else
+                di_options_path[0] = 0;
+        }
+    }
+    if (!di_options_path[0])
+        return;
+    WIN32_FILE_ATTRIBUTE_DATA attr;
+    if (!GetFileAttributesExA(di_options_path, GetFileExInfoStandard, &attr))
+        return;
+    if (CompareFileTime(&attr.ftLastWriteTime, &di_options_time) == 0)
+        return;
+    HANDLE f = CreateFileA(di_options_path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                           NULL, OPEN_EXISTING, 0, NULL);
+    if (f == INVALID_HANDLE_VALUE)
+        return;
+    di_options_time = attr.ftLastWriteTime;
+    DWORD sz = GetFileSize(f, NULL), got = 0;
+    BYTE *b = (sz > 8 && sz < 65536) ? (BYTE *)malloc(sz) : NULL;
+    if (b && ReadFile(f, b, sz, &got, NULL) && got == sz &&
+        *(DWORD *)b == sz && *(DWORD *)(b + 4) == 0x87654321u) {
+        DWORD end = 0;
+        int n = 0;
+        for (DWORD at = find_key_table(b, sz, di_default_binds, known, &end); at && at < end; at += BIND_RECORD) {
+            int tid = (int)bind_u32(b, at + 13);
+            if (tid < DI_MAX_TEXT && b[at + 4] <= 1) {
+                di_bind_dev[tid] = (signed char)b[at + 4];
+                di_bind_code[tid] = (int)bind_u32(b, at + 5);
+                n += bind_is_known(tid, di_default_binds, known);
+            }
+        }
+        logm("pad bindings: loaded %d of %d actions from Configuration.Data", n, known);
+    }
+    free(b);
+    CloseHandle(f);
+}
+
+static void di_press_binding(int tid, BYTE *keys, BYTE *mouse_btns, int max_btns)
+{
+    if (tid <= 0 || tid >= DI_MAX_TEXT)
+        return;
+    int code = di_bind_code[tid];
+    if (di_bind_dev[tid] == 1 && keys && code > 0 && code < 256)
+        keys[code] |= 0x80;
+    else if (di_bind_dev[tid] == 0 && mouse_btns && code >= 6 && code - 6 < max_btns)
+        mouse_btns[code - 6] |= 0x80;
+}
+
+static WORD di_prev_buttons;
+static WORD di_menu_dpad;
+static DWORD di_menu_pulse_end;
+static DWORD di_menu_next_pulse;
+static BOOL di_menu_use_keys;
+static int di_weapon_slot;
+static int di_weapon_pulse_tid;
+static DWORD di_weapon_pulse_until;
+
 static void di_apply_mouse_and_pad(LONG *lx, LONG *ly, BYTE *buttons, int max_buttons)
 {
     if (cfg.mouse_mode == 1 && game_hwnd)
@@ -231,7 +394,7 @@ static void di_apply_mouse_and_pad(LONG *lx, LONG *ly, BYTE *buttons, int max_bu
 
     if (cfg.mouse_mode != 0) {
         double mult = (cfg.mouse_sens > 0.0) ? cfg.mouse_sens : 1.0;
-        if (cfg.frame_independent)
+        if (cfg.frame_independent && !di_frametime_fixed)
             mult *= di_frame_scale(dt, had_prev_dt);
         if (mult != 1.0) {
             double sx = (double)(*lx) * mult;
@@ -245,28 +408,50 @@ static void di_apply_mouse_and_pad(LONG *lx, LONG *ly, BYTE *buttons, int max_bu
     if (!di_pad_ok)
         return;
 
+    di_load_bindings();
     double dz = (cfg.deadzone >= 0.05 && cfg.deadzone < 0.8) ? cfg.deadzone : 0.15;
-    double rx = di_stick_norm(di_pad_state.Gamepad.sThumbRX, dz, cfg.curve);
-    double ry = di_stick_norm(di_pad_state.Gamepad.sThumbRY, dz, cfg.curve);
-    if (cfg.pad_invert_y)
-        ry = -ry;
+    BOOL in_menu = di_is_menu_mode();
 
-    /* Base right-stick rate in counts/sec scaled by Pad.LookSpeed (default 1.0x) */
-    double rate = 520.0 * (cfg.pad_look_speed > 0.0 ? cfg.pad_look_speed : 1.0);
-    di_rem_x += rx * rate * dt;
-    di_rem_y -= ry * rate * dt;
-    LONG dx = (LONG)di_rem_x;
-    LONG dy = (LONG)di_rem_y;
-    di_rem_x -= (double)dx;
-    di_rem_y -= (double)dy;
-    *lx += dx;
-    *ly += dy;
+    if (in_menu) {
+        double slx = di_stick_norm(di_pad_state.Gamepad.sThumbLX, dz, cfg.curve);
+        double sly = di_stick_norm(di_pad_state.Gamepad.sThumbLY, dz, cfg.curve);
+        double srx = di_stick_norm(di_pad_state.Gamepad.sThumbRX, dz, cfg.curve);
+        double sry = di_stick_norm(di_pad_state.Gamepad.sThumbRY, dz, cfg.curve);
+        double sx = fabs(slx) > fabs(srx) ? slx : srx;
+        double sy = fabs(sly) > fabs(sry) ? sly : sry;
+        double speed = (ui_backbuffer_h > 0 ? (double)ui_backbuffer_h : 1080.0) * 0.9;
+        di_rem_x += sx * speed * dt;
+        di_rem_y -= sy * speed * dt;
+        LONG dx = (LONG)di_rem_x;
+        LONG dy = (LONG)di_rem_y;
+        di_rem_x -= (double)dx;
+        di_rem_y -= (double)dy;
+        *lx += dx;
+        *ly += dy;
+        if (dx != 0 || dy != 0)
+            di_menu_use_keys = FALSE;
+        if (!di_menu_use_keys && (di_pad_state.Gamepad.wButtons & XINPUT_GAMEPAD_A) && buttons && max_buttons >= 1)
+            buttons[0] |= 0x80;
+    } else {
+        double rx = di_stick_norm(di_pad_state.Gamepad.sThumbRX, dz, cfg.curve);
+        double ry = di_stick_norm(di_pad_state.Gamepad.sThumbRY, dz, cfg.curve);
+        if (cfg.pad_invert_y)
+            ry = -ry;
 
-    if (buttons && max_buttons >= 2) {
+        double rate = 520.0 * (cfg.pad_look_speed > 0.0 ? cfg.pad_look_speed : 1.0);
+        di_rem_x += rx * rate * dt;
+        di_rem_y -= ry * rate * dt;
+        LONG dx = (LONG)di_rem_x;
+        LONG dy = (LONG)di_rem_y;
+        di_rem_x -= (double)dx;
+        di_rem_y -= (double)dy;
+        *lx += dx;
+        *ly += dy;
+
         if (di_pad_state.Gamepad.bRightTrigger > 48)
-            buttons[0] |= 0x80; /* Fire -> Mouse Left */
+            di_press_binding(DI_T_FIRE, NULL, buttons, max_buttons);
         if (di_pad_state.Gamepad.bLeftTrigger > 48)
-            buttons[1] |= 0x80; /* Aim -> Mouse Right */
+            di_press_binding(DI_T_AIM, NULL, buttons, max_buttons);
     }
 
     if (cfg.pad) {
@@ -274,7 +459,6 @@ static void di_apply_mouse_and_pad(LONG *lx, LONG *ly, BYTE *buttons, int max_bu
         LONG tdx = 0, tdy = 0;
         int tclick = 0;
         if (sony_pad_take_touch(&tdx, &tdy, &tclick)) {
-            /* Scale 12-bit touchpad units (~1920 wide) down to comfortable mouse counts, honoring Mouse.Sens. */
             const double tp_sens = (cfg.mouse_sens > 0.0) ? cfg.mouse_sens : 1.0;
             const double tp_scale = 0.35 * tp_sens;
             tp_rem_x += (double)tdx * tp_scale;
@@ -285,8 +469,10 @@ static void di_apply_mouse_and_pad(LONG *lx, LONG *ly, BYTE *buttons, int max_bu
             tp_rem_y -= (double)my;
             *lx += mx;
             *ly += my;
+            if (mx != 0 || my != 0)
+                di_menu_use_keys = FALSE;
             if (tclick && buttons && max_buttons >= 1)
-                buttons[0] |= 0x80; /* Touchpad click -> Mouse Left */
+                buttons[0] |= 0x80;
         }
     }
 }
@@ -299,7 +485,50 @@ static void di_apply_pad_keys(BYTE *keys)
     if (!di_pad_ok)
         return;
 
+    di_load_bindings();
+    DWORD now = GetTickCount();
     WORD btn = di_pad_state.Gamepad.wButtons;
+    WORD pressed = btn & ~di_prev_buttons;
+    di_prev_buttons = btn;
+
+    if (btn & XINPUT_GAMEPAD_START)
+        keys[0x01] |= 0x80; /* Esc: Pause / Back */
+
+    if (di_is_menu_mode()) {
+        static const struct { WORD mask; BYTE dik; } arrows[4] = {
+            { XINPUT_GAMEPAD_DPAD_UP,    0xC8 },
+            { XINPUT_GAMEPAD_DPAD_DOWN,  0xD0 },
+            { XINPUT_GAMEPAD_DPAD_LEFT,  0xCB },
+            { XINPUT_GAMEPAD_DPAD_RIGHT, 0xCD },
+        };
+        WORD dpad = btn & (XINPUT_GAMEPAD_DPAD_UP | XINPUT_GAMEPAD_DPAD_DOWN |
+                           XINPUT_GAMEPAD_DPAD_LEFT | XINPUT_GAMEPAD_DPAD_RIGHT);
+        if (dpad) {
+            if (dpad != di_menu_dpad) {
+                di_menu_dpad = dpad;
+                di_menu_pulse_end = now + 60;
+                di_menu_next_pulse = now + 400;
+            } else if ((LONG)(now - di_menu_next_pulse) >= 0) {
+                di_menu_pulse_end = now + 60;
+                di_menu_next_pulse = now + 120;
+            }
+            if ((LONG)(di_menu_pulse_end - now) > 0) {
+                for (int i = 0; i < 4; i++)
+                    if (dpad & arrows[i].mask)
+                        keys[arrows[i].dik] |= 0x80;
+            }
+            di_menu_use_keys = TRUE;
+        } else {
+            di_menu_dpad = 0;
+        }
+        if ((btn & XINPUT_GAMEPAD_A) && di_menu_use_keys)
+            keys[0x1C] |= 0x80; /* Enter */
+        if (pressed & XINPUT_GAMEPAD_B)
+            keys[0x01] |= 0x80; /* Esc */
+        return;
+    }
+
+    di_menu_dpad = 0;
     double dz = (cfg.deadzone >= 0.05 && cfg.deadzone < 0.8) ? cfg.deadzone : 0.20;
     double lx = (double)di_pad_state.Gamepad.sThumbLX / 32767.0;
     double ly = (double)di_pad_state.Gamepad.sThumbLY / 32767.0;
@@ -307,36 +536,51 @@ static void di_apply_pad_keys(BYTE *keys)
     int lean = di_analog_lean_key(cfg.pad_analog_lean, btn, lx, dz, di_lean_frame++);
     if (lean != 0) {
         if (lean > 0)
-            keys[lean] |= 0x80; /* Q or E smooth analog lean */
+            di_press_binding(lean == 0x10 ? DI_T_LEANL : DI_T_LEANR, keys, NULL, 0);
     } else {
-        if (lx < -dz) keys[0x1E] |= 0x80; /* A */
-        if (lx > dz)  keys[0x20] |= 0x80; /* D */
-        if (btn & XINPUT_GAMEPAD_LEFT_THUMB) keys[0x2A] |= 0x80; /* LShift: Sneak */
+        if (lx < -dz) di_press_binding(DI_T_LEFT, keys, NULL, 0);
+        if (lx > dz)  di_press_binding(DI_T_RIGHT, keys, NULL, 0);
+        if (btn & XINPUT_GAMEPAD_LEFT_THUMB) di_press_binding(DI_T_SNEAK, keys, NULL, 0);
     }
 
-    /* Forward/back movement (DirectInput scan codes) */
-    if (ly > dz)  keys[0x11] |= 0x80; /* W */
-    if (ly < -dz) keys[0x1F] |= 0x80; /* S */
+    if (ly > dz)  di_press_binding(DI_T_FWD, keys, NULL, 0);
+    if (ly < -dz) di_press_binding(DI_T_BACK, keys, NULL, 0);
 
-    if (btn & XINPUT_GAMEPAD_A)              keys[0x39] |= 0x80; /* Space: Jump */
-    if (btn & XINPUT_GAMEPAD_B)              keys[0x2E] |= 0x80; /* C: Crouch */
-    if (btn & XINPUT_GAMEPAD_X)              keys[0x13] |= 0x80; /* R: Reload */
-    if (btn & XINPUT_GAMEPAD_Y)              keys[0x21] |= 0x80; /* F: Action */
-    if (btn & XINPUT_GAMEPAD_LEFT_SHOULDER)  keys[0x10] |= 0x80; /* Q: Lean left */
-    if (btn & XINPUT_GAMEPAD_RIGHT_SHOULDER) keys[0x12] |= 0x80; /* E: Lean right */
-    if (btn & XINPUT_GAMEPAD_START)          keys[0x01] |= 0x80; /* Esc: Menu */
-    if (btn & XINPUT_GAMEPAD_BACK)           keys[0x0F] |= 0x80; /* Tab: Inventory */
-    if (btn & XINPUT_GAMEPAD_DPAD_UP)        keys[0x0E] |= 0x80; /* Backspace: Skip/Journal */
-    if (btn & XINPUT_GAMEPAD_DPAD_DOWN)      keys[0x2D] |= 0x80; /* X: Weapon */
-    if (btn & XINPUT_GAMEPAD_DPAD_LEFT)      keys[0x10] |= 0x80; /* Q: Lean left */
-    if (btn & XINPUT_GAMEPAD_DPAD_RIGHT)     keys[0x12] |= 0x80; /* E: Lean right */
+    if (btn & XINPUT_GAMEPAD_A)              di_press_binding(DI_T_ACTION, keys, NULL, 0);
+    if (btn & XINPUT_GAMEPAD_B)              di_press_binding(DI_T_CROUCH, keys, NULL, 0);
+    if (btn & XINPUT_GAMEPAD_X)              di_press_binding(DI_T_RELOAD, keys, NULL, 0);
+    if (btn & XINPUT_GAMEPAD_Y)              di_press_binding(DI_T_JUMP, keys, NULL, 0);
+    if (btn & XINPUT_GAMEPAD_LEFT_SHOULDER)  di_press_binding(DI_T_HEAL, keys, NULL, 0);
+    if (btn & XINPUT_GAMEPAD_BACK)           di_press_binding(DI_T_INVENTORY, keys, NULL, 0);
+    if (btn & XINPUT_GAMEPAD_RIGHT_THUMB)    di_press_binding(DI_T_SNEAK, keys, NULL, 0);
+    if (btn & XINPUT_GAMEPAD_DPAD_UP)        di_press_binding(DI_T_SKIP, keys, NULL, 0);
+    if (btn & XINPUT_GAMEPAD_DPAD_DOWN)      di_press_binding(DI_T_WEAPON, keys, NULL, 0);
+    if (btn & XINPUT_GAMEPAD_DPAD_LEFT)      di_press_binding(DI_T_LEANL, keys, NULL, 0);
+    if (btn & XINPUT_GAMEPAD_DPAD_RIGHT)     di_press_binding(DI_T_LEANR, keys, NULL, 0);
+    if (di_pad_state.Gamepad.bRightTrigger > 48)
+        di_press_binding(DI_T_FIRE, keys, NULL, 0);
+    if (di_pad_state.Gamepad.bLeftTrigger > 48)
+        di_press_binding(DI_T_AIM, keys, NULL, 0);
+
+    if (pressed & XINPUT_GAMEPAD_RIGHT_SHOULDER) {
+        di_weapon_slot = (di_weapon_slot + 1) % 8;
+        di_weapon_pulse_tid = di_weapon_texts[di_weapon_slot];
+        di_weapon_pulse_until = now + 120;
+    }
+    if (di_weapon_pulse_tid && (LONG)(di_weapon_pulse_until - now) > 0)
+        di_press_binding(di_weapon_pulse_tid, keys, NULL, 0);
 }
 
 static DI8_GetDeviceState_t real_di_get_device_state;
+static DI8_GetDeviceState_t real_di_alt_get_device_state;
+static void *di_alt_vtable;
 
 static HRESULT STDMETHODCALLTYPE Hook_DIGetDeviceState(void *dev, DWORD size, void *data)
 {
-    HRESULT hr = real_di_get_device_state ? real_di_get_device_state(dev, size, data) : E_FAIL;
+    DI8_GetDeviceState_t fn = real_di_get_device_state;
+    if (dev && di_alt_vtable && *(void **)dev == di_alt_vtable && real_di_alt_get_device_state)
+        fn = real_di_alt_get_device_state;
+    HRESULT hr = fn ? fn(dev, size, data) : E_FAIL;
     if (FAILED(hr) || !data)
         return hr;
     if (size == sizeof(CoCHD_DIMOUSESTATE)) {
@@ -354,12 +598,21 @@ static HRESULT STDMETHODCALLTYPE Hook_DIGetDeviceState(void *dev, DWORD size, vo
 static HRESULT STDMETHODCALLTYPE Hook_DICreateDevice(void *di, REFGUID guid, void **out_dev, void *unk)
 {
     HRESULT hr = real_di_create_device ? real_di_create_device(di, guid, out_dev, unk) : E_FAIL;
-    if (SUCCEEDED(hr) && guid && out_dev && *out_dev && !real_di_get_device_state) {
+    if (SUCCEEDED(hr) && guid && out_dev && *out_dev) {
         if (memcmp(guid, &COCHD_GUID_SysMouse, sizeof(GUID)) == 0 ||
             memcmp(guid, &COCHD_GUID_SysKeyboard, sizeof(GUID)) == 0) {
-            real_di_get_device_state = (DI8_GetDeviceState_t)patch_vtable(*out_dev, 9, Hook_DIGetDeviceState);
-            logm("dinput8: hooked IDirectInputDevice8::GetDeviceState (mode=%d, fi=%d, sens=%.2f, pad=%d, lean=%d)",
-                 cfg.mouse_mode, cfg.frame_independent, cfg.mouse_sens, cfg.pad, cfg.pad_analog_lean);
+            void **vt = *(void ***)(*out_dev);
+            if (vt && vt[9] != (void *)Hook_DIGetDeviceState) {
+                DI8_GetDeviceState_t orig = (DI8_GetDeviceState_t)patch_vtable(*out_dev, 9, Hook_DIGetDeviceState);
+                if (!real_di_get_device_state) {
+                    real_di_get_device_state = orig;
+                } else if (orig && orig != real_di_get_device_state) {
+                    di_alt_vtable = (void *)vt;
+                    real_di_alt_get_device_state = orig;
+                }
+                logm("dinput8: hooked IDirectInputDevice8::GetDeviceState (mode=%d, fi=%d, sens=%.2f, pad=%d, lean=%d)",
+                     cfg.mouse_mode, cfg.frame_independent, cfg.mouse_sens, cfg.pad, cfg.pad_analog_lean);
+            }
         }
     }
     return hr;

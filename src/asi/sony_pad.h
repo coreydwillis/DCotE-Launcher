@@ -163,7 +163,7 @@ static inline int sony_parse_dualsense_ex(const uint8_t *buf, int len, int is_bt
     if (buf[0] == 0x01 && len >= 10) {
         p = buf + 1;
         hdr = 1;
-        if (is_bt) {
+        if (is_bt || len == 10) {
             /* DualSense over Bluetooth basic HID report 0x01 uses DS4 button/trigger offsets. */
             memset(out, 0, sizeof(*out));
             out->lx = sony_axis_norm(p[0]);
@@ -355,8 +355,11 @@ static HANDLE sony_open_first(char *out_path, size_t out_path_sz, int *out_duals
             continue;
         if (!sony_is_device_path(detail->DevicePath))
             continue;
-        HANDLE h = CreateFileA(detail->DevicePath, GENERIC_READ,
+        HANDLE h = CreateFileA(detail->DevicePath, GENERIC_READ | GENERIC_WRITE,
                                FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+        if (h == INVALID_HANDLE_VALUE)
+            h = CreateFileA(detail->DevicePath, GENERIC_READ,
+                            FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
         if (h == INVALID_HANDLE_VALUE)
             continue;
         int is_gamepad = 0;

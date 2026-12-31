@@ -397,6 +397,7 @@ namespace CoCHD
                 try
                 {
                     bool isDs = IsDualSensePath(path);
+                    bool isBt = IsBluetoothPath(path);
                     string name = SonyDeviceName(path);
                     lock (_lock) { _sonyConnected = true; _sonyName = name; }
 
@@ -407,7 +408,7 @@ namespace CoCHD
                             break;
                         PadButtons buttons;
                         float lx, ly;
-                        if (ParseSonyReport(buf, (int)read, isDs, out buttons, out lx, out ly))
+                        if (ParseSonyReport(buf, (int)read, isDs, isBt, out buttons, out lx, out ly))
                         {
                             lock (_lock)
                             {
@@ -428,7 +429,7 @@ namespace CoCHD
             }
         }
 
-        static bool ParseSonyReport(byte[] buf, int len, bool isDualSense, out PadButtons buttons, out float lx, out float ly)
+        static bool ParseSonyReport(byte[] buf, int len, bool isDualSense, bool isBluetooth, out PadButtons buttons, out float lx, out float ly)
         {
             buttons = PadButtons.None;
             lx = 0f;
@@ -436,13 +437,30 @@ namespace CoCHD
             int off;
             if (isDualSense)
             {
-                if (buf[0] == 0x01 && len >= 11) off = 1;
-                else if (buf[0] == 0x31 && len >= 12) off = 2;
-                else return false;
-                lx = (buf[off + 0] - 128) / 128f;
-                ly = (buf[off + 1] - 128) / 128f;
-                buttons = DecodeFaceDpad(buf[off + 7], buf[off + 8]);
-                return true;
+                if (buf[0] == 0x01 && len >= 10)
+                {
+                    off = 1;
+                    lx = (buf[off + 0] - 128) / 128f;
+                    ly = (buf[off + 1] - 128) / 128f;
+                    // DualSense over Bluetooth in basic HID mode (report 0x01) places D-pad/buttons at off+4/off+5 (same as DS4),
+                    // whereas USB report 0x01 places L2/R2 at off+4/off+5 and D-pad/buttons at off+7/off+8.
+                    if (isBluetooth)
+                        buttons = DecodeFaceDpad(buf[off + 4], buf[off + 5]);
+                    else if (len >= 11)
+                        buttons = DecodeFaceDpad(buf[off + 7], buf[off + 8]);
+                    else
+                        return false;
+                    return true;
+                }
+                if (buf[0] == 0x31 && len >= 12)
+                {
+                    off = 2;
+                    lx = (buf[off + 0] - 128) / 128f;
+                    ly = (buf[off + 1] - 128) / 128f;
+                    buttons = DecodeFaceDpad(buf[off + 7], buf[off + 8]);
+                    return true;
+                }
+                return false;
             }
             if (buf[0] == 0x01 && len >= 10) off = 1;
             else if (buf[0] == 0x11 && len >= 12) off = 3;

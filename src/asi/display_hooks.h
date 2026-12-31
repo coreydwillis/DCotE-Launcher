@@ -31,17 +31,34 @@ static BYTE *find_pattern(const char *pat, const char *mask, int nth)
     if (size <= mlen)
         return NULL;
     int found = 0;
-    for (DWORD i = 0; i + mlen < size; i++) {
-        SIZE_T j;
-        for (j = 0; j < mlen; j++) {
-            if (mask[j] != '?' && base[i + j] != (BYTE)pat[j])
-                break;
+    BYTE *end = base + size;
+    BYTE *p = base;
+    while (p < end) {
+        MEMORY_BASIC_INFORMATION mbi;
+        if (!VirtualQuery(p, &mbi, sizeof(mbi)))
+            break;
+        BYTE *region_end = (BYTE *)mbi.BaseAddress + mbi.RegionSize;
+        if (region_end <= p)
+            break;
+        if (region_end > end)
+            region_end = end;
+        if (mbi.State == MEM_COMMIT && !(mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) &&
+            (SIZE_T)(region_end - p) >= mlen) {
+            BYTE *scan_end = region_end - mlen;
+            for (BYTE *q = p; q <= scan_end; q++) {
+                SIZE_T j;
+                for (j = 0; j < mlen; j++) {
+                    if (mask[j] != '?' && q[j] != (BYTE)pat[j])
+                        break;
+                }
+                if (j == mlen) {
+                    if (found == nth)
+                        return q;
+                    found++;
+                }
+            }
         }
-        if (j == mlen) {
-            if (found == nth)
-                return base + i;
-            found++;
-        }
+        p = region_end;
     }
     return NULL;
 }

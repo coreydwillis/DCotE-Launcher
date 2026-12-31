@@ -1308,6 +1308,7 @@ namespace CoCHD
             var lblTitle = new Label
             {
                 Text = title,
+                UseMnemonic = false,
                 Font = Theme.BodyStrong,
                 ForeColor = Theme.Text,
                 BackColor = Color.Transparent,
@@ -1318,6 +1319,7 @@ namespace CoCHD
             var lblDesc = new Label
             {
                 Text = desc,
+                UseMnemonic = false,
                 Font = Theme.Caption,
                 ForeColor = Theme.TextSecondary,
                 BackColor = Color.Transparent,

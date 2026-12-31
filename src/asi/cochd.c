@@ -77,6 +77,7 @@ static HMODULE load_xinput_module(void)
 {
     if (!xinput_module) {
         xinput_module = GetModuleHandleA("xinput1_4.dll");
+        if (!xinput_module) xinput_module = LoadLibraryA("xinput1_4.dll");
         if (!xinput_module) xinput_module = GetModuleHandleA("xinput1_3.dll");
         if (!xinput_module) xinput_module = LoadLibraryA("xinput1_3.dll");
         if (!xinput_module) xinput_module = LoadLibraryA("xinput9_1_0.dll");

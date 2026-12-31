@@ -412,15 +412,32 @@ static void patch_legal_skip(void)
         return;
     SIZE_T nlen = sizeof(needle) - 1;
     DWORD size = nt->OptionalHeader.SizeOfImage;
-    for (DWORD i = 0; i + nlen < size; i++) {
-        if (memcmp(base + i, needle, nlen) == 0) {
-            char padded[sizeof(needle) - 1];
-            memset(padded, ' ', nlen);
-            memcpy(padded, repl, sizeof(repl) - 1);
-            write_code((void *)(base + i), padded, nlen);
-            logm("legal_skip: made legal.xmv skippable");
-            return;
+    BYTE *end = base + size;
+    BYTE *p = base;
+    while (p < end) {
+        MEMORY_BASIC_INFORMATION mbi;
+        if (!VirtualQuery(p, &mbi, sizeof(mbi)))
+            break;
+        BYTE *region_end = (BYTE *)mbi.BaseAddress + mbi.RegionSize;
+        if (region_end <= p)
+            break;
+        if (region_end > end)
+            region_end = end;
+        if (mbi.State == MEM_COMMIT && !(mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) &&
+            (SIZE_T)(region_end - p) >= nlen) {
+            BYTE *scan_end = region_end - nlen;
+            for (BYTE *q = p; q <= scan_end; q++) {
+                if (memcmp(q, needle, nlen) == 0) {
+                    char padded[sizeof(needle) - 1];
+                    memset(padded, ' ', nlen);
+                    memcpy(padded, repl, sizeof(repl) - 1);
+                    write_code((void *)q, padded, nlen);
+                    logm("legal_skip: made legal.xmv skippable");
+                    return;
+                }
+            }
         }
+        p = region_end;
     }
 }
 

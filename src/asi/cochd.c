@@ -369,6 +369,7 @@ static IDirect3DBaseTexture9 *ui_texture0;
 #include "sony_pad.h"
 #include "pad_rumble.h"
 #include "xbox_lighting.h"
+#include "display_hooks.h"
 
 typedef int (WINAPI *GetTimeFormatA_t)(LCID, DWORD, const SYSTEMTIME *, LPCSTR, LPSTR, int);
 static GetTimeFormatA_t real_get_time_format_a;
@@ -402,18 +403,12 @@ static HRESULT STDMETHODCALLTYPE Hook_CreateDevice(
     IDirect3D9 *d3d, UINT adapter, D3DDEVTYPE devtype, HWND hwnd,
     DWORD flags, D3DPRESENT_PARAMETERS *pp, IDirect3DDevice9 **out_dev)
 {
-    if (pp) {
-        if (!cfg.vsync)
-            pp->PresentationInterval = D3DPRESENT_INTERVAL_IMMEDIATE;
-        if (cfg.mode == 2)
-            pp->Windowed = TRUE;
-    }
+    apply_present_params(pp);
     HRESULT hr = real_create_device(d3d, adapter, devtype, hwnd, flags, pp, out_dev);
     if (SUCCEEDED(hr) && out_dev && *out_dev) {
-        if (cfg.xbox_lighting || cfg.character_lighting > 0)
-            lighting_install(*out_dev);
-        logm("d3d9: CreateDevice hooked (vsync=%d, mode=%d, xbox_lighting=%d, char_lighting=%d, spec=%u)",
-             cfg.vsync, cfg.mode, cfg.xbox_lighting, cfg.character_lighting, cfg.character_specular);
+        display_install_device(*out_dev);
+        logm("d3d9: CreateDevice hooked (res=%ux%u, vsync=%d, mode=%d, aniso=%d, xbox_lighting=%d)",
+             ui_backbuffer_w, ui_backbuffer_h, cfg.vsync, cfg.mode, cfg.anisotropy, cfg.xbox_lighting);
     }
     return hr;
 }
@@ -468,6 +463,9 @@ static void install_all_hooks(void)
     init_cheats();
     patch_loading_screens();
     init_script_fixes();
+    patch_camera_aspect();
+    patch_player_fov();
+    patch_film_grain();
     patch_save_time_24h();
     patch_d3d9_hooks();
     if (cfg.lamp_glow)

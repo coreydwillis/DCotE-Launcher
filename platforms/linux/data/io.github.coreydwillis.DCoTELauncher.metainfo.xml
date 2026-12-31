@@ -67,6 +67,11 @@
   </requires>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.7.17" date="2026-12-31">
+      <description>
+        <p>Add clean-room vector Xbox / PlayStation controller button previews on macOS and Linux (matching Windows), fix Windows controller diagram text clipping and oversized face-button glyphs on high-DPI displays, eliminate wobbly diagonal left-stick movement with axial deadzone filtering, raise default right-stick look speed baseline to 2000 counts/sec, and improve pause menu D-pad/X key focus.</p>
+      </description>
+    </release>
     <release version="0.7.16" date="2026-12-31">
       <description>
         <p>Add the full-window Brain Tumbler-style Home screen across Windows, macOS, and Linux (localized in all 6 languages), fix overly fast mouse look and pause menu D-pad navigation on Windows, add DualShock 4 and DualSense Bluetooth extended HID mode support on Windows, speed up Flatpak and CI PR workflows, and refresh launcher screenshots.</p>

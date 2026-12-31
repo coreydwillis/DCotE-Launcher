@@ -4,15 +4,16 @@ import SwiftUI
 struct RootView: View {
     @Environment(LauncherModel.self) private var model
     @Environment(\.openSettings) private var openSettings
+    @State private var controller = ControllerMonitor()
 
     var body: some View {
         @Bindable var model = model
         Group {
             if model.ready {
                 if model.showingHome {
-                    HomeView()
+                    HomeView(controller: controller)
                 } else {
-                    MainView()
+                    MainView(controller: controller)
                 }
             } else {
                 WelcomeView()
@@ -20,8 +21,10 @@ struct RootView: View {
         }
         .task {
             Snapshot.openSettings = { openSettings() }
+            controller.attach(model: model)
             await model.start()
         }
+        .onDisappear { controller.detach() }
         .id(model.language)   // every text again in the new language
         .sheet(isPresented: $model.working) { WorkView() }
         // the game's menus write the same file
@@ -53,7 +56,8 @@ struct RootView: View {
 
 struct HomeView: View {
     @Environment(LauncherModel.self) private var model
-    @State private var controller = ControllerMonitor()
+    let controller: ControllerMonitor
+    @AppStorage("multiplayerServer") private var server = PsyNet.defaultServer
 
     private func open(_ target: Page) {
         model.page = target
@@ -90,13 +94,23 @@ struct HomeView: View {
                                     .opacity(0.88)
                             }
                         }
-                        .frame(maxWidth: .infinity, minHeight: 68)
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 72)
+                        .background(
+                            Color.accentColor.opacity(model.canPlay ? 1 : 0.45),
+                            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        )
+                        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.plain)
                     .disabled(!model.canPlay)
 
-                    homeRow(icon: "globe", title: t("home_join"), subtitle: t("home_join_sub"), badge: t("home_join_badge")) {
+                    homeRow(
+                        icon: "globe",
+                        title: t("home_join"),
+                        subtitle: t("home_join_sub"),
+                        badge: model.onlinePlayers.map(PsyNet.onlinePlayersLabel) ?? t("home_join_badge")
+                    ) {
                         open(.multiplayer)
                     }
                     homeRow(icon: "person.2.fill", title: t("home_host"), subtitle: t("home_host_sub")) {
@@ -123,7 +137,7 @@ struct HomeView: View {
                                 .truncationMode(.middle)
                         }
                         Spacer()
-                        Button(t("info_check_now")) {
+                        Button(t("mac_check_updates")) {
                             Task { await model.checkForUpdates(asked: true) }
                         }
                     }
@@ -154,7 +168,21 @@ struct HomeView: View {
                 .background(.regularMaterial)
             }
         }
-        .onAppear { controller.attach(model: model) }
+        .task {
+            guard model.demo == nil, model.options.snapshot == nil else { return }
+            while !Task.isCancelled {
+                if model.showingHome && !model.playing && NSApp.isActive {
+                    let target = server.trimmingCharacters(in: .whitespaces)
+                    let host = target.isEmpty ? PsyNet.defaultServer : target
+                    let count = await Task.detached { PsyNet.onlinePlayerCount(server: host) }.value
+                    model.onlinePlayers = count
+                    let waitSeconds: UInt64 = count == 0 ? 10 : 30
+                    try? await Task.sleep(for: .seconds(waitSeconds))
+                } else {
+                    try? await Task.sleep(for: .seconds(5))
+                }
+            }
+        }
     }
 
     private func homeRow(icon: String, title: String, subtitle: String, badge: String? = nil, action: @escaping () -> Void) -> some View {
@@ -210,7 +238,7 @@ struct WorkView: View {
 
 struct MainView: View {
     @Environment(LauncherModel.self) private var model
-    @State private var controller = ControllerMonitor()
+    let controller: ControllerMonitor
 
     var body: some View {
         @Bindable var model = model
@@ -225,7 +253,8 @@ struct MainView: View {
                 .toolbar {
                     ToolbarItem(placement: .navigation) {
                         Button { model.showingHome = true } label: {
-                            Label(t("home_title"), systemImage: "house")
+                            Label(t("home_title"), systemImage: "chevron.left")
+                                .labelStyle(.titleAndIcon)
                         }
                         .help(t("home_back"))
                     }
@@ -270,7 +299,6 @@ struct MainView: View {
                     }
                 }
         }
-        .onAppear { controller.attach(model: model) }
     }
 }
 

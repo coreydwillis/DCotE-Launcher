@@ -74,6 +74,18 @@ namespace CoCHD
             LayoutChildren();
         }
 
+        public static string FormatOnlinePlayers(int players)
+        {
+            if (players <= 0) return "No players online";
+            if (players == 1) return "1 player online";
+            return players + " players online";
+        }
+
+        public void SetOnlinePlayers(int? players)
+        {
+            _rowJoin.Badge = players.HasValue ? FormatOnlinePlayers(players.Value) : "Online & LAN";
+        }
+
         public void SetStatus(string title, string subtitle, bool ready)
         {
             _statusTitle = title ?? "";

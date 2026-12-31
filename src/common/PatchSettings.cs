@@ -49,11 +49,12 @@ namespace CoCHD
         public bool SaveTime24h = true;
         public bool AllowLegalSkip = true;
         public int SkipVideos = 3;
-        public int BodyFadeSeconds;
-        public int LoadingScreenTime;
+        public int BodyFadeSeconds = 300;
+        public int LoadingScreenTime = 10;
+        public int GameLanguage;
 
         public bool Subtitles = true;
-        public string SubtitleColor = "FFFFFF";
+        public string SubtitleColor = GameColor;
         public int SubtitleSize = 100;
         public int SubtitleBackground = 80;
         public int ScreenShake = 100;
@@ -163,10 +164,11 @@ namespace CoCHD
             s.SkipVideos = Math.Max(0, Math.Min(31, Int(hd, "Game", "SkipVideos", s.SkipVideos)));
             s.BodyFadeSeconds = Int(hd, "Game", "BodyFadeSeconds", s.BodyFadeSeconds);
             s.LoadingScreenTime = Int(hd, "Game", "LoadingScreenTime", s.LoadingScreenTime);
+            s.GameLanguage = ReadRegistryLanguage(s.GameLanguage);
 
             s.Subtitles = ReadRegistrySubtitles(true);
             string color = hd.Get("Accessibility", "SubtitleColor", s.SubtitleColor);
-            s.SubtitleColor = IsColor(color) ? color.Trim().ToUpperInvariant() : "FFFFFF";
+            s.SubtitleColor = IsColor(color) ? color.Trim().ToUpperInvariant() : GameColor;
             s.SubtitleSize = Percent(hd, "SubtitleSize", s.SubtitleSize);
             s.SubtitleBackground = ClampPercent(Int(hd, "Accessibility", "SubtitleBackground", 80), 100);
             s.ScreenShake = Percent(hd, "ScreenShake", s.ScreenShake);
@@ -237,7 +239,7 @@ namespace CoCHD
             hd.Set("Game", "BodyFadeSeconds", BodyFadeSeconds.ToString(CultureInfo.InvariantCulture));
             hd.Set("Game", "LoadingScreenTime", LoadingScreenTime.ToString(CultureInfo.InvariantCulture));
 
-            hd.Set("Accessibility", "SubtitleColor", IsColor(SubtitleColor) ? SubtitleColor.Trim().ToUpperInvariant() : "FFFFFF");
+            hd.Set("Accessibility", "SubtitleColor", IsColor(SubtitleColor) ? SubtitleColor.Trim().ToUpperInvariant() : "default");
             hd.Set("Accessibility", "SubtitleSize", SubtitleSize.ToString(CultureInfo.InvariantCulture));
             hd.Set("Accessibility", "SubtitleBackground", ClampPercent(SubtitleBackground, 100).ToString(CultureInfo.InvariantCulture));
             hd.Set("Accessibility", "ScreenShake", ScreenShake.ToString(CultureInfo.InvariantCulture));
@@ -312,11 +314,32 @@ namespace CoCHD
                     key.SetValue("MultisampleMode", msaa, RegistryValueKind.DWord);
                     key.SetValue("Executable", "CoCMainWin32.exe", RegistryValueKind.String);
                     key.SetValue("ActivateSubtitles", Subtitles ? 1 : 0, RegistryValueKind.DWord);
+                    key.SetValue("Language", Math.Max(0, Math.Min(2, GameLanguage)), RegistryValueKind.DWord);
                     if (key.GetValue("Adapter") == null)
                         key.SetValue("Adapter", 0, RegistryValueKind.DWord);
                 }
             }
             catch (Exception) { }
+        }
+
+        static int ReadRegistryLanguage(int fallback)
+        {
+            try
+            {
+                using (var baseKey = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry32))
+                using (var key = baseKey.OpenSubKey(Game.RegSettings))
+                {
+                    if (key == null) return fallback;
+                    object val = key.GetValue("Language");
+                    if (val is int)
+                    {
+                        int v = (int)val;
+                        if (v >= 0 && v <= 2) return v;
+                    }
+                }
+            }
+            catch (Exception) { }
+            return fallback;
         }
 
         static int ReadRegistryMsaa(int fallback)

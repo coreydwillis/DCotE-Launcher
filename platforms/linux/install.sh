@@ -34,12 +34,12 @@ if [ "$uninstall" = 1 ]; then
 fi
 
 python3 -c '
-import gi
+import cairo, gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw
 assert (Adw.MAJOR_VERSION, Adw.MINOR_VERSION) >= (1, 5)' 2> /dev/null || {
-    echo "PyGObject with GTK 4 and libadwaita 1.5 or later is missing. See the top of this script for the packages." >&2
+    echo "PyGObject with pycairo, GTK 4 and libadwaita 1.5 or later is missing. See the top of this script for the packages." >&2
     exit 1
 }
 

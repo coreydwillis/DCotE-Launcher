@@ -59,16 +59,22 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.controller = controller.ControllerMonitor()
         self._ctrl_last_name = ""
         self._ctrl_timer = None
+        self._online_players = None
+        self._online_checking = False
+        self._online_checked = 0.0
+        self._online_timer = None
         self.connect("close-request", self._close_controller)
         self.connect("notify::focus-widget", lambda *_: self._update_controller_banner())
 
         # the game's menus write the same files
-        self.connect("notify::is-active", lambda *_: self.reload() if self.is_active() else None)
+        self.connect("notify::is-active", self._on_window_active)
         if args.snapshot:
             shots = self._snapshots(args.snapshot)
             GLib.timeout_add(1200, lambda: next(shots, False))
         else:
             self._ctrl_timer = GLib.timeout_add(33, self._poll_controller)
+            self._online_timer = GLib.timeout_add_seconds(5, self._tick_online_players)
+            GLib.idle_add(lambda: self._refresh_online_players() or False)
             if not self.ready:
                 self.search()
             self.play_only = args.play and self.can_play
@@ -82,11 +88,54 @@ class LauncherWindow(Adw.ApplicationWindow):
                 else:
                     self.check_updates(asked=False)
 
+    def _on_window_active(self, *_args) -> None:
+        if self.is_active():
+            self.reload()
+            if not self.demo:
+                self._refresh_online_players()
+
     def _close_controller(self, *_args) -> bool:
         if self._ctrl_timer is not None:
             GLib.source_remove(self._ctrl_timer)
             self._ctrl_timer = None
+        if self._online_timer is not None:
+            GLib.source_remove(self._online_timer)
+            self._online_timer = None
         self.controller.close()
+        return False
+
+    def _tick_online_players(self) -> bool:
+        if not self.demo and self.is_active() and not self.playing and hasattr(self, "root") and self.root.get_visible_child_name() == "home":
+            wait = 10 if self._online_players == 0 else 30
+            if time.monotonic() - self._online_checked >= wait:
+                self._refresh_online_players()
+        return True
+
+    def _refresh_online_players(self) -> None:
+        if self.demo or self._online_checking or self.playing:
+            return
+        if not hasattr(self, "root") or self.root.get_visible_child_name() != "home":
+            return
+        if self._online_checked and time.monotonic() - self._online_checked < 5:
+            return
+        self._online_checking = True
+        self._online_checked = time.monotonic()
+        server = self.multiplayer_prefs().get("server") or tools.PSYNET_SERVER
+
+        def work():
+            try:
+                count = tools.online_player_count(server)
+            except Exception:
+                count = None
+            GLib.idle_add(self._show_online_players, count)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _show_online_players(self, count) -> bool:
+        self._online_checking = False
+        self._online_players = count
+        if hasattr(self, "home_join_badge"):
+            self.home_join_badge.set_text(t("home_join_badge") if count is None else tools.online_players_label(count))
         return False
 
     def _update_controller_banner(self) -> None:
@@ -271,7 +320,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         ))
         body.append(banner)
 
-        self.home_play_button = Gtk.Button(css_classes=["suggested-action", "pill"])
+        self.home_play_button = Gtk.Button(css_classes=["suggested-action", "home-launch"])
         self.home_play_button.set_size_request(-1, 60)
         play_inner = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER, margin_top=8, margin_bottom=8)
         play_inner.append(Gtk.Image.new_from_icon_name("media-playback-start-symbolic"))
@@ -286,14 +335,22 @@ class LauncherWindow(Adw.ApplicationWindow):
         body.append(self.home_play_button)
 
         nav_list = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
-        for icon, title, subtitle, target in (
-            ("network-workgroup-symbolic", t("home_join"), t("home_join_sub"), "multiplayer"),
-            ("system-users-symbolic", t("home_host"), t("home_host_sub"), "multiplayer"),
-            ("emblem-system-symbolic", t("home_settings"), t("home_settings_sub"), "display"),
-            ("application-x-addon-symbolic", t("nav_mods"), t("home_mods_sub"), "mods"),
+        for icon, title, subtitle, target, is_join in (
+            ("network-workgroup-symbolic", t("home_join"), t("home_join_sub"), "multiplayer", True),
+            ("system-users-symbolic", t("home_host"), t("home_host_sub"), "multiplayer", False),
+            ("emblem-system-symbolic", t("home_settings"), t("home_settings_sub"), "display", False),
+            ("application-x-addon-symbolic", t("nav_mods"), t("home_mods_sub"), "mods", False),
         ):
             row = Adw.ActionRow(title=title, subtitle=subtitle, activatable=True)
+            row.set_use_markup(False)
             row.add_prefix(Gtk.Image.new_from_icon_name(icon))
+            if is_join:
+                self.home_join_badge = Gtk.Label(
+                    label=t("home_join_badge") if self._online_players is None else tools.online_players_label(self._online_players),
+                    css_classes=["home-badge"],
+                    valign=Gtk.Align.CENTER,
+                )
+                row.add_suffix(self.home_join_badge)
             row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
             row.connect("activated", lambda _r, target=target: self.open_settings(target))
             nav_list.append(row)
@@ -301,9 +358,10 @@ class LauncherWindow(Adw.ApplicationWindow):
 
         status_list = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
         self.home_status_row = Adw.ActionRow(title=t("home_ready"), subtitle=self.display(self.game_dir))
-        self.home_status_icon = Gtk.Image.new_from_icon_name("emblem-ok-symbolic")
-        self.home_status_row.add_prefix(self.home_status_icon)
-        check_btn = button(t("info_check_now"), lambda: self.check_updates(asked=True))
+        self.home_status_row.set_use_markup(False)
+        self.home_status_dot = Gtk.Label(label="●", css_classes=["status-dot-ready"], valign=Gtk.Align.CENTER)
+        self.home_status_row.add_prefix(self.home_status_dot)
+        check_btn = button(t("mac_check_updates"), lambda: self.check_updates(asked=True))
         check_btn.set_valign(Gtk.Align.CENTER)
         self.home_status_row.add_suffix(check_btn)
         status_list.append(self.home_status_row)
@@ -311,7 +369,7 @@ class LauncherWindow(Adw.ApplicationWindow):
 
         clamp = Adw.Clamp(child=body, maximum_size=640)
         view = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=clamp, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER))
-        header = Adw.HeaderBar(title_widget=Adw.WindowTitle(title="DCoTE Launcher"))
+        header = Adw.HeaderBar(title_widget=Adw.WindowTitle(title=t("app_title")))
         header.pack_end(self._menu())
         view.add_top_bar(header)
         return view
@@ -323,6 +381,7 @@ class LauncherWindow(Adw.ApplicationWindow):
     def show_home(self) -> None:
         if self.ready:
             self.root.set_visible_child_name("home")
+            self._refresh_online_players()
 
     def _build_main(self) -> Gtk.Widget:
         self.split = Adw.NavigationSplitView(min_sidebar_width=210, max_sidebar_width=250)
@@ -340,10 +399,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.nav.connect("row-selected", self._page_selected)
         self.nav.connect("row-activated", lambda *_: self.split.set_show_content(True))
         side = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=self.nav, hscrollbar_policy=Gtk.PolicyType.NEVER))
-        header = Adw.HeaderBar(title_widget=Adw.WindowTitle(title="DCoTE Launcher"))
-        home_btn = Gtk.Button(icon_name="go-home-symbolic", tooltip_text=t("home_title"))
-        home_btn.connect("clicked", lambda *_: self.show_home())
-        header.pack_start(home_btn)
+        header = Adw.HeaderBar(title_widget=Adw.WindowTitle(title=t("app_title")))
         header.pack_end(self._menu())
         side.add_top_bar(header)
         self.split.set_sidebar(Adw.NavigationPage(child=side, title=t("app_title")))
@@ -357,6 +413,8 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.kiss.append(kiss)
         self.page_title = Adw.WindowTitle()
         header = Adw.HeaderBar(title_widget=self.page_title)
+        home_btn = button(t("home_title"), self.show_home, "go-previous-symbolic")
+        header.pack_start(home_btn)
         header.pack_end(self.play_button)
         header.pack_end(self.kiss)
         content = Adw.ToolbarView(content=self.stack)
@@ -403,15 +461,15 @@ class LauncherWindow(Adw.ApplicationWindow):
             self.home_play_sub.set_text(t("home_running_sub") if self.playing else t("home_play_sub"))
             if self.playing:
                 status_title = t("home_running")
-                status_icon = "emblem-ok-symbolic"
+                ready = True
             elif self.can_play:
                 status_title = t("home_ready")
-                status_icon = "emblem-ok-symbolic"
+                ready = True
             else:
                 status_title = t("home_setup_required")
-                status_icon = "dialog-warning-symbolic"
+                ready = False
             self.home_status_row.set_title(status_title)
-            self.home_status_icon.set_from_icon_name(status_icon)
+            self.home_status_dot.set_css_classes(["status-dot-ready" if ready else "status-dot-warn"])
             self.home_status_row.set_subtitle(self.display(self.game_dir))
 
     def set_simple(self, on: bool) -> None:

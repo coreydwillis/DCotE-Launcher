@@ -49,6 +49,8 @@ namespace CoCHD
         CheckBox chkMpAllowMods, chkMpOnline, chkMpListed;
         CheckBox chkMpFriendlyFire;
         CheckBox chkMpCoopEnemies;
+        FluentButton _btnMpHost, _btnMpJoin;
+        InkLabel _lblMpLobbyDesc;
         DataGridView lobbyGrid;
         readonly Timer lobbyTimer = new Timer { Interval = 500 };
         readonly Stopwatch lobbyAsked = new Stopwatch();        // since the last question to the server
@@ -251,6 +253,18 @@ namespace CoCHD
             return rooms.Values.ToList();
         }
 
+        internal static int? QueryOnlinePlayerCount(string server)
+        {
+            string problem;
+            var rooms = QueryPublicRooms(server, out problem);
+            if (problem != null)
+                return null;
+            int total = 0;
+            foreach (var r in rooms)
+                total += Math.Max(0, r.Players);
+            return total;
+        }
+
         static Dictionary<string, string> ReadKeyValues(string path)
         {
             var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -342,14 +356,14 @@ namespace CoCHD
             tbMpServer.Box.MaxLength = 63;
             tbMpServer.Box.Text = prefs.TryGetValue("server", out value) && value.Length > 0 ? value : PsyNetServer;
             Card(p, ref y, Theme.GlyphGame, "PsyNet Server", "The server for online rooms and Public Games, as host:port.", tbMpServer);
-            var host = Theme.Button("Host", true, null).Fit(96);
-            var join = Theme.Button("Join", false, null).Fit(96);
-            var pair = new Panel { BackColor = Color.Transparent, Size = new Size(host.Width + Theme.S(8) + join.Width, Math.Max(host.Height, join.Height)) };
-            join.Location = new Point(host.Width + Theme.S(8), 0);
-            pair.Controls.Add(host);
-            pair.Controls.Add(join);
-            host.Click += (o, e) => PlayMultiplayer(true);
-            join.Click += (o, e) => PlayMultiplayer(false);
+            _btnMpHost = Theme.Button("Host", true, null).Fit(96);
+            _btnMpJoin = Theme.Button("Join", false, null).Fit(96);
+            var pair = new Panel { BackColor = Color.Transparent, Size = new Size(_btnMpHost.Width + Theme.S(8) + _btnMpJoin.Width, Math.Max(_btnMpHost.Height, _btnMpJoin.Height)) };
+            _btnMpJoin.Location = new Point(_btnMpHost.Width + Theme.S(8), 0);
+            pair.Controls.Add(_btnMpHost);
+            pair.Controls.Add(_btnMpJoin);
+            _btnMpHost.Click += (o, e) => PlayMultiplayer(true);
+            _btnMpJoin.Click += (o, e) => PlayMultiplayer(false);
             Card(p, ref y, Theme.GlyphGamepad, "Play Together",
                  (addresses.Count > 0 ? "Your address: " + string.Join(", ", addresses.ToArray()) + ". " : "") +
                  "Hosting uses UDP port " + MultiplayerPort + ": when Windows asks, let the game through its firewall.", pair);
@@ -383,7 +397,7 @@ namespace CoCHD
         {
             var refresh = Theme.Button("Refresh", false, null).Fit(90);
             refresh.Click += (o, e) => RefreshPublicRooms(true);
-            Card(p, ref y, Theme.GlyphGamepad, "Public Games", "Rooms that hosts listed on the PsyNet server. Joining one needs no address. The list updates by itself.", refresh);
+            Card(p, ref y, Theme.GlyphGamepad, "Public Games", "Rooms that hosts listed on the PsyNet server. Joining one needs no address. The list updates by itself.", refresh, out _lblMpLobbyDesc);
             lobbyGrid = new DataGridView
             {
                 AllowUserToAddRows = false,
@@ -507,7 +521,21 @@ namespace CoCHD
             if (problem != null && !asked && lobbyMisses < 2 && lobbyGrid.RowCount > 0 && server == lobbyServer)
                 return;
             lobbyServer = server;
-            lobbyText = problem ?? ("Connected to PsyNet (" + server + "). No public games right now. Host one and it shows here.");
+            int totalPlayers = rooms.Sum(r => Math.Max(0, r.Players));
+            string roomWord = rooms.Count == 1 ? "room" : "rooms";
+            lobbyText = problem ?? (rooms.Count == 0
+                ? "Connected to PsyNet (" + server + "). No public games right now. Host one and it shows here."
+                : "Connected to PsyNet (" + server + "). " + HomePagePanel.FormatOnlinePlayers(totalPlayers) + " in " + rooms.Count + " " + roomWord + ".");
+            if (_lblMpLobbyDesc != null && !_lblMpLobbyDesc.IsDisposed)
+            {
+                _lblMpLobbyDesc.Text = problem != null
+                    ? "Rooms that hosts listed on the PsyNet server. Joining one needs no address. The list updates by itself."
+                    : rooms.Count == 0
+                        ? "Connected to PsyNet (" + server + "). No players online right now."
+                        : "Connected to PsyNet (" + server + "). " + HomePagePanel.FormatOnlinePlayers(totalPlayers) + " in " + rooms.Count + " " + roomWord + ".";
+            }
+            if (_homePanel != null && !_homePanel.IsDisposed)
+                _homePanel.SetOnlinePlayers(problem == null ? (int?)totalPlayers : null);
             var sorted = rooms.OrderByDescending(r => r.Joinable).ThenBy(r => r.Code, StringComparer.Ordinal).ToList();
             string shown = string.Join("\n", sorted.Select(r => r.Code + "|" + r).ToArray());
             if (shown != lobbyShown)        // leave the selection and the scroll position alone when nothing changed

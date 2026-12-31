@@ -26,8 +26,9 @@ def group(title: str = "", description: str = "", *rows) -> Adw.PreferencesGroup
 
 
 def describe(row: Adw.ActionRow, title: str, detail: str = "") -> Adw.ActionRow:
-    row.set_title(esc(title))
-    row.set_subtitle(esc(detail))
+    row.set_use_markup(False)
+    row.set_title(title)
+    row.set_subtitle(detail)
     return row
 
 

@@ -176,6 +176,20 @@ def parse_lobby(line: str):
         return None
 
 
+def online_players_label(players: int) -> str:
+    if players == 0:
+        return "No players online"
+    return "1 player online" if players == 1 else f"{players} players online"
+
+
+def online_player_count(server: str = PSYNET_SERVER) -> Optional[int]:
+    """Total players across public DCotE rooms, or None when the server did not answer."""
+    rooms, problem = query_public_rooms(server, seconds=1.2)
+    if problem is not None:
+        return None
+    return sum(max(0, r.players) for r in rooms)
+
+
 def query_public_rooms(server: str = PSYNET_SERVER, seconds: float = 2.0):
     """The DCotE rooms in the server's public list (LIST3, psynet-server's docs/protocol.md): (rooms, None), or ([], why not)."""
     import select

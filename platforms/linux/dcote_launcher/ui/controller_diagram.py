@@ -42,6 +42,7 @@ class ControllerDiagramWidget(Gtk.Box):
         self._btn_ps.connect("toggled", self._on_toggled)
         toggle_box.append(self._btn_xbox)
         toggle_box.append(self._btn_ps)
+        self._sync_toggle_style()
         header.append(toggle_box)
         self.append(header)
 
@@ -51,6 +52,14 @@ class ControllerDiagramWidget(Gtk.Box):
 
         Adw.StyleManager.get_default().connect("notify::dark", lambda *_: self._area.queue_draw())
 
+    def _sync_toggle_style(self) -> None:
+        if self._playstation:
+            self._btn_ps.add_css_class("suggested-action")
+            self._btn_xbox.remove_css_class("suggested-action")
+        else:
+            self._btn_xbox.add_css_class("suggested-action")
+            self._btn_ps.remove_css_class("suggested-action")
+
     def set_playstation(self, playstation: bool) -> None:
         playstation = bool(playstation)
         if self._playstation == playstation:
@@ -58,10 +67,12 @@ class ControllerDiagramWidget(Gtk.Box):
         self._playstation = playstation
         self._btn_ps.set_active(playstation)
         self._btn_xbox.set_active(not playstation)
+        self._sync_toggle_style()
         self._area.queue_draw()
 
     def _on_toggled(self, _btn) -> None:
         self._playstation = self._btn_ps.get_active()
+        self._sync_toggle_style()
         self._area.queue_draw()
 
     def _draw(self, _area, cr, width, height) -> None:
@@ -76,7 +87,7 @@ class ControllerDiagramWidget(Gtk.Box):
         cap_bot = (0.20, 0.20, 0.24) if dark else (0.87, 0.89, 0.93)
         cap_stroke = (0.52, 0.52, 0.60) if dark else (0.56, 0.58, 0.64)
         line_col = (0.45, 0.45, 0.53) if dark else (0.59, 0.61, 0.67)
-        accent = (0.87, 0.32, 0.91)
+        accent = (0.21, 0.52, 0.89)
         text_primary = (0.95, 0.95, 0.97) if dark else (0.12, 0.12, 0.14)
         text_secondary = (0.70, 0.70, 0.74) if dark else (0.38, 0.38, 0.44)
 

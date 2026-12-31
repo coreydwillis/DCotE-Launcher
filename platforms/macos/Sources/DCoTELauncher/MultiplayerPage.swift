@@ -208,9 +208,12 @@ struct MultiplayerPage: View {
         if result.problem != nil, !asked, publicMisses < 2, !publicRooms.isEmpty, from == publicServer { return }
         publicServer = from
         publicRooms = result.rooms.sorted { ($0.joinable ? 0 : 1, $0.code) < ($1.joinable ? 0 : 1, $1.code) }
+        let totalPlayers = publicRooms.reduce(0) { $0 + max(0, $1.players) }
+        model.onlinePlayers = result.problem == nil ? totalPlayers : nil
+        let roomWord = publicRooms.count == 1 ? "public game" : "public games"
         publicNote = result.problem ?? (publicRooms.isEmpty
             ? "Connected to PsyNet (\(from)). No public games right now. Host one and it shows here."
-            : "Connected to PsyNet (\(from)).")
+            : "Connected to PsyNet (\(from)). \(PsyNet.onlinePlayersLabel(totalPlayers)) in \(publicRooms.count) \(roomWord).")
     }
 
     /// Checks that the host answers, then starts the game; else says why not, without starting it. A room code or an

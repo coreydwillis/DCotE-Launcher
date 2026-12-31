@@ -14,6 +14,7 @@ namespace CoCHD
         public const string CocHdIni = @"Engine\scripts\CoCHD.ini";
 
         public int Resolution;
+        public string CustomResolution = "";
         public int Mode;
         public bool VSync = true;
         public int FpsLimit = 60;
@@ -34,6 +35,7 @@ namespace CoCHD
         public int MouseMode = 1;
         public bool FrameIndependent = true;
         public double MouseSens = 1.0;
+        public bool MouseInvert;
 
         public bool PadEnabled = true;
         public double PadLookSpeed = 1.0;
@@ -64,12 +66,29 @@ namespace CoCHD
         public bool CzechDub;
 
         public bool CheckUpdates = true;
+        public string Language = "";
         public bool CrashReport = true;
         public bool CrashDump;
         public bool Log;
         public bool AudioTrace;
         public bool ControllerLog;
         public bool LargeAddressAware;
+
+        public static bool TryParseCustom(string value, out int width, out int height)
+        {
+            width = 0;
+            height = 0;
+            if (string.IsNullOrWhiteSpace(value)) return false;
+            var m = Regex.Match(value.Trim(), @"^(\d{3,4})\s*[xX]\s*(\d{3,4})$");
+            if (!m.Success) return false;
+            int w, h;
+            if (!int.TryParse(m.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out w)) return false;
+            if (!int.TryParse(m.Groups[2].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out h)) return false;
+            if (w < 640 || w > 7680 || h < 480 || h > 4320) return false;
+            width = w;
+            height = h;
+            return true;
+        }
 
         public static bool IsColor(string value)
         {
@@ -88,7 +107,18 @@ namespace CoCHD
         {
             var s = new PatchSettings();
             var hd = IniDoc.Load(Path.Combine(gameDir ?? "", CocHdIni));
-            s.Resolution = Int(hd, "Display", "Resolution", s.Resolution);
+            string rawRes = hd.Get("Display", "Resolution", "0");
+            int cw, ch;
+            if (TryParseCustom(rawRes, out cw, out ch))
+            {
+                s.CustomResolution = cw.ToString(CultureInfo.InvariantCulture) + "x" + ch.ToString(CultureInfo.InvariantCulture);
+                s.Resolution = cw;
+            }
+            else
+            {
+                s.CustomResolution = "";
+                s.Resolution = Int(hd, "Display", "Resolution", s.Resolution);
+            }
             s.Mode = Int(hd, "Display", "Mode", s.Mode);
             s.VSync = Bool(hd, "Display", "VSync", s.VSync);
             s.FpsLimit = Int(hd, "Display", "FPSLimit", s.FpsLimit);
@@ -108,6 +138,7 @@ namespace CoCHD
             s.MouseMode = Int(hd, "Mouse", "Mode", s.MouseMode);
             s.FrameIndependent = Bool(hd, "Mouse", "FrameIndependent", s.FrameIndependent);
             s.MouseSens = Double(hd, "Mouse", "Sens", s.MouseSens);
+            s.MouseInvert = Bool(hd, "Mouse", "Invert", s.MouseInvert);
 
             s.PadEnabled = Bool(hd, "Pad", "Enabled", s.PadEnabled);
             s.PadLookSpeed = Double(hd, "Pad", "LookSpeed", s.PadLookSpeed);
@@ -141,6 +172,7 @@ namespace CoCHD
             s.CzechDub = Bool(hd, "Audio", "CzechDub", s.CzechDub);
 
             s.CheckUpdates = Bool(hd, "Launcher", "CheckUpdates", s.CheckUpdates);
+            s.Language = (hd.Get("Launcher", "Language", "") ?? "").Trim();
             s.CrashReport = Bool(hd, "Debug", "CrashReport", s.CrashReport);
             s.CrashDump = Bool(hd, "Debug", "CrashDump", s.CrashDump);
             s.Log = Bool(hd, "Debug", "Log", s.Log);
@@ -157,7 +189,11 @@ namespace CoCHD
                 throw new InvalidOperationException("No game folder is selected.");
             string path = Path.Combine(gameDir, CocHdIni);
             var hd = IniDoc.Load(path);
-            hd.Set("Display", "Resolution", Resolution.ToString(CultureInfo.InvariantCulture));
+            int cw, ch;
+            string resVal = TryParseCustom(CustomResolution, out cw, out ch)
+                ? cw.ToString(CultureInfo.InvariantCulture) + "x" + ch.ToString(CultureInfo.InvariantCulture)
+                : Resolution.ToString(CultureInfo.InvariantCulture);
+            hd.Set("Display", "Resolution", resVal);
             hd.Set("Display", "Mode", Mode.ToString(CultureInfo.InvariantCulture));
             hd.Set("Display", "VSync", VSync ? "1" : "0");
             hd.Set("Display", "FPSLimit", FpsLimit.ToString(CultureInfo.InvariantCulture));
@@ -177,6 +213,7 @@ namespace CoCHD
             hd.Set("Mouse", "Mode", MouseMode.ToString(CultureInfo.InvariantCulture));
             hd.Set("Mouse", "FrameIndependent", FrameIndependent ? "1" : "0");
             hd.Set("Mouse", "Sens", MouseSens.ToString("0.00", CultureInfo.InvariantCulture));
+            hd.Set("Mouse", "Invert", MouseInvert ? "1" : "0");
 
             hd.Set("Pad", "Enabled", PadEnabled ? "1" : "0");
             hd.Set("Pad", "LookSpeed", PadLookSpeed.ToString("0.00", CultureInfo.InvariantCulture));
@@ -206,6 +243,8 @@ namespace CoCHD
             hd.Set("Audio", "CzechDub", CzechDub ? "1" : "0");
 
             hd.Set("Launcher", "CheckUpdates", CheckUpdates ? "1" : "0");
+            if (!string.IsNullOrWhiteSpace(Language))
+                hd.Set("Launcher", "Language", Language.Trim());
             hd.Set("Debug", "CrashReport", CrashReport ? "1" : "0");
             hd.Set("Debug", "CrashDump", CrashDump ? "1" : "0");
             hd.Set("Debug", "Log", Log ? "1" : "0");
@@ -225,10 +264,14 @@ namespace CoCHD
         {
             try
             {
-                int w = Resolution;
-                int h;
-                if (w > 0)
+                int w, h;
+                if (TryParseCustom(CustomResolution, out w, out h))
                 {
+                    // Custom WxH resolution parsed
+                }
+                else if (Resolution > 0)
+                {
+                    w = Resolution;
                     h = w == 1280 ? 720
                         : w == 1920 ? 1080
                         : w == 2560 ? 1440

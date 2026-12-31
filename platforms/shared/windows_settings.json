@@ -68,7 +68,9 @@
     "Debug.Log": "For finding bugs in CoCHD.asi",
     "Debug.AudioTrace": "For finding bugs in CoCHD.asi",
     "Debug.ControllerLog": "For diagnosing Windows controller detection and input",
-    "Launcher.CheckUpdates": "Windows launcher option"
+    "Mouse.Invert": "Windows mouse invert option (macOS/Linux invert mouse directly in Configuration.Data)",
+    "Launcher.CheckUpdates": "Windows launcher option",
+    "Launcher.Language": "Windows launcher language option"
   },
   "file_only": {
     "Display.RefreshRate": "The system chooses it",

@@ -49,6 +49,8 @@ namespace CoCHD
                 if (progress != null) progress("Backed up original " + Game.GogLauncherExe);
             }
 
+            RemoveLegacyWidescreenPlugin(root, backupDir, progress);
+
             foreach (string resName in asm.GetManifestResourceNames())
             {
                 if (!resName.StartsWith("payload/", StringComparison.Ordinal)) continue;
@@ -199,6 +201,31 @@ namespace CoCHD
                 shortcut.Save();
             }
             catch (Exception) { }
+        }
+
+        static void RemoveLegacyWidescreenPlugin(string root, string backupDir, Action<string> progress)
+        {
+            string[] legacyFiles =
+            {
+                @"Engine\scripts\CallOfCthulhu.WidescreenFix.asi",
+                @"Engine\scripts\CallOfCthulhu.WidescreenFix.ini",
+                @"Engine\scripts\CoCWidescreen.asi",
+                @"Engine\scripts\CoCWidescreen.ini",
+            };
+            foreach (string rel in legacyFiles)
+            {
+                try
+                {
+                    string src = Path.Combine(root, rel);
+                    if (!File.Exists(src)) continue;
+                    string dst = Path.Combine(backupDir, "legacy-plugins", Path.GetFileName(rel));
+                    Directory.CreateDirectory(Path.GetDirectoryName(dst));
+                    if (!File.Exists(dst)) File.Copy(src, dst, false);
+                    File.Delete(src);
+                    if (progress != null) progress("Moved conflicting legacy plugin " + Path.GetFileName(rel));
+                }
+                catch (Exception) { }
+            }
         }
 
         static void WriteUninstallEntry(string gameDir)

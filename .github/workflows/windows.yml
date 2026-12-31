@@ -91,13 +91,17 @@ jobs:
         run: |
           python platforms\tools\make_demo_game.py "$env:RUNNER_TEMP\game"
           $shots = "$env:RUNNER_TEMP\shots"
-          foreach ($exe in (Get-Item 'out\release\DCoTE_Launcher_*_Windows_Setup.exe').FullName, 'out\obj\DCotELauncher.exe') {
-            $p = Start-Process $exe -ArgumentList "/snapshot=$shots", "/demo=$env:RUNNER_TEMP\game", '/theme=dark', '/lang=en' -PassThru
-            if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "$exe didn't finish" }
+          foreach ($theme in 'dark', 'light') {
+            foreach ($exe in (Get-Item 'out\release\DCoTE_Launcher_*_Windows_Setup.exe').FullName, 'out\obj\DCotELauncher.exe') {
+              $p = Start-Process $exe -ArgumentList "/snapshot=$shots", "/demo=$env:RUNNER_TEMP\game", "/theme=$theme", '/lang=en' -PassThru
+              if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "$exe didn't finish" }
+            }
           }
           Get-ChildItem $shots | Select-Object Name, Length
-          if (-not (Test-Path "$shots\setup-dark.png")) { throw 'No picture of the setup' }
-          if (@(Get-ChildItem "$shots\launcher-*-dark.png").Count -lt 9) { throw 'Not a picture of every page' }
+          if (-not (Test-Path "$shots\setup-dark.png")) { throw 'No dark picture of the setup' }
+          if (-not (Test-Path "$shots\setup-light.png")) { throw 'No light picture of the setup' }
+          if (-not (Test-Path "$shots\launcher-controller-debug-dark.png")) { throw 'No controller debug screenshot' }
+          if (@(Get-ChildItem "$shots\launcher-*-dark.png").Count -lt 10) { throw 'Not a picture of every page' }
       - uses: actions/upload-artifact@v7
         with:
           name: windows-app

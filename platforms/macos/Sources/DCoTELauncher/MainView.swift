@@ -68,7 +68,7 @@ struct HomeView: View {
                     .foregroundStyle(.secondary)
                 Text("Dark Corners of the Earth")
                     .font(.largeTitle.bold())
-                Text("Launcher · Version \(Product.value("version"))")
+                Text(t("home_version", Product.value("version")))
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
@@ -83,9 +83,9 @@ struct HomeView: View {
                         HStack(spacing: 12) {
                             Image(systemName: "play.fill").font(.title2)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(model.playing ? "Running" : "Launch")
+                                Text(model.playing ? t("home_running") : t("btn_play"))
                                     .font(.title2.bold())
-                                Text(model.playing ? "Dark Corners of the Earth is running" : "Play Dark Corners of the Earth")
+                                Text(model.playing ? t("home_running_sub") : t("home_play_sub"))
                                     .font(.callout)
                                     .opacity(0.88)
                             }
@@ -96,25 +96,25 @@ struct HomeView: View {
                     .controlSize(.large)
                     .disabled(!model.canPlay)
 
-                    homeRow(icon: "globe", title: "Join a Game", subtitle: "Find a room online or on your network", badge: "Online & LAN") {
+                    homeRow(icon: "globe", title: t("home_join"), subtitle: t("home_join_sub"), badge: t("home_join_badge")) {
                         open(.multiplayer)
                     }
-                    homeRow(icon: "person.2.fill", title: "Host a Game", subtitle: "Set up your room, then start it") {
+                    homeRow(icon: "person.2.fill", title: t("home_host"), subtitle: t("home_host_sub")) {
                         open(.multiplayer)
                     }
-                    homeRow(icon: "gearshape.fill", title: "Settings", subtitle: "Display, controls, gameplay and fixes") {
+                    homeRow(icon: "gearshape.fill", title: t("home_settings"), subtitle: t("home_settings_sub")) {
                         open(.display)
                     }
-                    homeRow(icon: "puzzlepiece.extension.fill", title: "Mods", subtitle: "Manage mod packs and load order") {
+                    homeRow(icon: "puzzlepiece.extension.fill", title: t("nav_mods"), subtitle: t("home_mods_sub")) {
                         open(.mods)
                     }
 
                     HStack(spacing: 12) {
                         Circle()
-                            .fill(model.canPlay ? Color.green : Color.orange)
+                            .fill((model.playing || model.canPlay) ? Color.green : Color.orange)
                             .frame(width: 10, height: 10)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(model.canPlay ? "Ready to play" : "Game setup required")
+                            Text(model.playing ? t("home_running") : (model.canPlay ? t("home_ready") : t("home_setup_required")))
                                 .font(.headline)
                             Text(model.display(model.gameFolder))
                                 .font(.caption)
@@ -123,7 +123,7 @@ struct HomeView: View {
                                 .truncationMode(.middle)
                         }
                         Spacer()
-                        Button("Check Updates") {
+                        Button(t("info_check_now")) {
                             Task { await model.checkForUpdates(asked: true) }
                         }
                     }
@@ -225,9 +225,9 @@ struct MainView: View {
                 .toolbar {
                     ToolbarItem(placement: .navigation) {
                         Button { model.showingHome = true } label: {
-                            Label("Home", systemImage: "house")
+                            Label(t("home_title"), systemImage: "house")
                         }
-                        .help("Back to Home")
+                        .help(t("home_back"))
                     }
                     ToolbarItem(placement: .automatic) {
                         // a toolbar leaves out the toggle's own label, and draws its border right around the switch

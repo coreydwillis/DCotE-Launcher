@@ -265,7 +265,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         banner.append(Gtk.Label(label="CALL OF CTHULHU", xalign=0, css_classes=["caption-heading", "dim-label"]))
         banner.append(Gtk.Label(label="Dark Corners of the Earth", xalign=0, css_classes=["title-1"]))
         banner.append(Gtk.Label(
-            label=f"Launcher · Version {data.product()['version']}",
+            label=t("home_version", data.product()["version"]),
             xalign=0,
             css_classes=["dim-label"],
         ))
@@ -277,7 +277,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         play_inner.append(Gtk.Image.new_from_icon_name("media-playback-start-symbolic"))
         play_labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         self.home_play_title = Gtk.Label(label=t("btn_play"), xalign=0, css_classes=["title-3"])
-        self.home_play_sub = Gtk.Label(label="Play Dark Corners of the Earth", xalign=0, css_classes=["caption"])
+        self.home_play_sub = Gtk.Label(label=t("home_play_sub"), xalign=0, css_classes=["caption"])
         play_labels.append(self.home_play_title)
         play_labels.append(self.home_play_sub)
         play_inner.append(play_labels)
@@ -287,10 +287,10 @@ class LauncherWindow(Adw.ApplicationWindow):
 
         nav_list = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
         for icon, title, subtitle, target in (
-            ("network-workgroup-symbolic", "Join a Game", "Find a room online or on your network", "multiplayer"),
-            ("system-users-symbolic", "Host a Game", "Set up your room, then start it", "multiplayer"),
-            ("emblem-system-symbolic", "Settings", "Display, controls, gameplay and fixes", "display"),
-            ("application-x-addon-symbolic", "Mods", "Manage mod packs and load order", "mods"),
+            ("network-workgroup-symbolic", t("home_join"), t("home_join_sub"), "multiplayer"),
+            ("system-users-symbolic", t("home_host"), t("home_host_sub"), "multiplayer"),
+            ("emblem-system-symbolic", t("home_settings"), t("home_settings_sub"), "display"),
+            ("application-x-addon-symbolic", t("nav_mods"), t("home_mods_sub"), "mods"),
         ):
             row = Adw.ActionRow(title=title, subtitle=subtitle, activatable=True)
             row.add_prefix(Gtk.Image.new_from_icon_name(icon))
@@ -300,7 +300,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         body.append(nav_list)
 
         status_list = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
-        self.home_status_row = Adw.ActionRow(title="Ready to play", subtitle=self.display(self.game_dir))
+        self.home_status_row = Adw.ActionRow(title=t("home_ready"), subtitle=self.display(self.game_dir))
         self.home_status_row.add_prefix(Gtk.Image.new_from_icon_name("emblem-ok-symbolic"))
         check_btn = button(t("info_check_now"), lambda: self.check_updates(asked=True))
         check_btn.set_valign(Gtk.Align.CENTER)
@@ -340,7 +340,7 @@ class LauncherWindow(Adw.ApplicationWindow):
         self.nav.connect("row-activated", lambda *_: self.split.set_show_content(True))
         side = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=self.nav, hscrollbar_policy=Gtk.PolicyType.NEVER))
         header = Adw.HeaderBar(title_widget=Adw.WindowTitle(title="DCoTE Launcher"))
-        home_btn = Gtk.Button(icon_name="go-home-symbolic", tooltip_text="Home")
+        home_btn = Gtk.Button(icon_name="go-home-symbolic", tooltip_text=t("home_title"))
         home_btn.connect("clicked", lambda *_: self.show_home())
         header.pack_start(home_btn)
         header.pack_end(self._menu())
@@ -398,9 +398,15 @@ class LauncherWindow(Adw.ApplicationWindow):
         if hasattr(self, "home_play_button"):
             self.home_play_button.set_sensitive(self.can_play)
             self.home_play_button.set_tooltip_text(tooltip)
-            self.home_play_title.set_text("Running" if self.playing else t("btn_play"))
-            self.home_play_sub.set_text("Dark Corners of the Earth is running" if self.playing else "Play Dark Corners of the Earth")
-            self.home_status_row.set_title("Ready to play" if self.can_play else "Game setup required")
+            self.home_play_title.set_text(t("home_running") if self.playing else t("btn_play"))
+            self.home_play_sub.set_text(t("home_running_sub") if self.playing else t("home_play_sub"))
+            if self.playing:
+                status_title = t("home_running")
+            elif self.can_play:
+                status_title = t("home_ready")
+            else:
+                status_title = t("home_setup_required")
+            self.home_status_row.set_title(status_title)
             self.home_status_row.set_subtitle(self.display(self.game_dir))
 
     def set_simple(self, on: bool) -> None:

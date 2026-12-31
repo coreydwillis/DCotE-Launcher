@@ -2138,6 +2138,18 @@ namespace CoCHD
                     DrawToBitmap(bmp, new Rectangle(0, 0, Width, Height));
                     bmp.Save(Path.Combine(outDir, "launcher-" + _pageKeys[i] + suffix), ImageFormat.Png);
                 }
+                if (_pageKeys[i] == "controller" && _pages[i].Controls.Count > 0 && _pages[i].Controls[0] is Panel)
+                {
+                    var scroll = (Panel)_pages[i].Controls[0];
+                    scroll.AutoScrollPosition = new Point(0, Theme.S(480));
+                    Application.DoEvents();
+                    using (var bmp = new Bitmap(Width, Height))
+                    {
+                        DrawToBitmap(bmp, new Rectangle(0, 0, Width, Height));
+                        bmp.Save(Path.Combine(outDir, "launcher-controller-debug" + suffix), ImageFormat.Png);
+                    }
+                    scroll.AutoScrollPosition = new Point(0, 0);
+                }
             }
         }
 

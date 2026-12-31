@@ -243,7 +243,7 @@ jobs:
           apt() { sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Dir::Cache::archives="$HOME/apt-archives" "$@"; }
           sudo rm -f /etc/apt/sources.list.d/microsoft*
           apt update
-          apt install -y --no-install-recommends flatpak appstream appstream-compose librsvg2-bin librsvg2-common xvfb dbus desktop-file-utils
+          apt install -y --no-install-recommends flatpak ostree appstream appstream-compose librsvg2-bin librsvg2-common xvfb dbus desktop-file-utils
           sudo sysctl -q kernel.apparmor_restrict_unprivileged_userns=0
           sudo rm -rf ~/apt-archives/partial ~/apt-archives/lock
           sudo chown -R "$USER" ~/apt-archives

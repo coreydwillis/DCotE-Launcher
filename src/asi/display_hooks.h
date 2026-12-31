@@ -143,7 +143,89 @@ static HRESULT STDMETHODCALLTYPE Hook_SetSamplerState(
     return real_set_sampler_state(dev, sampler, type, value);
 }
 
-static void apply_present_params(D3DPRESENT_PARAMETERS *pp)
+typedef void (STDMETHODCALLTYPE *SetGammaRamp_t)(IDirect3DDevice9 *, UINT, DWORD, const D3DGAMMARAMP *);
+typedef HRESULT (STDMETHODCALLTYPE *Reset_t)(IDirect3DDevice9 *, D3DPRESENT_PARAMETERS *);
+static SetGammaRamp_t real_set_gamma_ramp;
+static Reset_t real_device_reset;
+
+static void gamma_remap_xbox_brightness(D3DGAMMARAMP *ramp)
+{
+    static BYTE pc[11][256], xbox[11][256];
+    static int ready;
+    if (!ramp)
+        return;
+    if (!ready) {
+        for (int notch = 0; notch <= 10; notch++) {
+            for (int i = 0; i < 256; i++) {
+                pc[notch][i] = (BYTE)(255.0 * pow((double)i / 255.0, 1.0 / (0.5 + notch * 0.10)));
+                xbox[notch][i] = (BYTE)(255.0 * pow((double)i / 255.0, 1.0 / (0.5 + notch * 0.07)));
+            }
+        }
+        ready = 1;
+    }
+    for (int i = 0; i < 256; i++) {
+        if (ramp->red[i] != ramp->green[i] || ramp->red[i] != ramp->blue[i])
+            return;
+    }
+    int best = -1, best_error = 513;
+    for (int notch = 0; notch <= 10; notch++) {
+        int error = 0, i;
+        for (i = 0; i < 256; i++) {
+            int delta = abs((int)(ramp->red[i] >> 8) - (int)pc[notch][i]);
+            if (delta > 2)
+                break;
+            error += delta;
+        }
+        if (i == 256 && error < best_error) {
+            best = notch;
+            best_error = error;
+        }
+    }
+    if (best >= 0) {
+        for (int i = 0; i < 256; i++) {
+            WORD v = (WORD)xbox[best][i] << 8;
+            ramp->red[i] = v;
+            ramp->green[i] = v;
+            ramp->blue[i] = v;
+        }
+    }
+}
+
+static void STDMETHODCALLTYPE Hook_SetGammaRamp(
+    IDirect3DDevice9 *dev, UINT chain, DWORD flags, const D3DGAMMARAMP *r)
+{
+    if (!real_set_gamma_ramp)
+        return;
+    if (chain == 0 && r && cfg.xbox_brightness) {
+        D3DGAMMARAMP remapped = *r;
+        gamma_remap_xbox_brightness(&remapped);
+        real_set_gamma_ramp(dev, chain, flags, &remapped);
+        return;
+    }
+    real_set_gamma_ramp(dev, chain, flags, r);
+}
+
+static void apply_borderless_window(HWND hwnd)
+{
+    if (!hwnd || cfg.mode != 1)
+        return;
+    HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY);
+    MONITORINFO mi;
+    mi.cbSize = sizeof(mi);
+    if (!GetMonitorInfoA(mon, &mi))
+        return;
+    LONG_PTR style = GetWindowLongPtrA(hwnd, GWL_STYLE);
+    style &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
+    style |= WS_POPUP;
+    SetWindowLongPtrA(hwnd, GWL_STYLE, style);
+    SetWindowPos(hwnd, HWND_TOP,
+                 mi.rcMonitor.left, mi.rcMonitor.top,
+                 mi.rcMonitor.right - mi.rcMonitor.left,
+                 mi.rcMonitor.bottom - mi.rcMonitor.top,
+                 SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+}
+
+static void apply_present_params(D3DPRESENT_PARAMETERS *pp, HWND hwnd)
 {
     if (!pp)
         return;
@@ -157,6 +239,14 @@ static void apply_present_params(D3DPRESENT_PARAMETERS *pp)
     else if (cfg.resolution == 3840) { pp->BackBufferWidth = 3840; pp->BackBufferHeight = 2160; }
     if (pp->BackBufferWidth > 0) ui_backbuffer_w = pp->BackBufferWidth;
     if (pp->BackBufferHeight > 0) ui_backbuffer_h = pp->BackBufferHeight;
+    if (cfg.mode == 1 && hwnd)
+        apply_borderless_window(hwnd);
+}
+
+static HRESULT STDMETHODCALLTYPE Hook_DeviceReset(IDirect3DDevice9 *dev, D3DPRESENT_PARAMETERS *pp)
+{
+    apply_present_params(pp, pp ? pp->hDeviceWindow : NULL);
+    return real_device_reset ? real_device_reset(dev, pp) : D3DERR_INVALIDCALL;
 }
 
 static void display_install_device(IDirect3DDevice9 *dev)
@@ -166,6 +256,10 @@ static void display_install_device(IDirect3DDevice9 *dev)
     D3DCAPS9 caps;
     if (SUCCEEDED(IDirect3DDevice9_GetDeviceCaps(dev, &caps)) && caps.MaxAnisotropy > 0)
         max_device_aniso = caps.MaxAnisotropy;
+    if (!real_device_reset)
+        real_device_reset = (Reset_t)patch_vtable(dev, 16, Hook_DeviceReset);
+    if (cfg.xbox_brightness && !real_set_gamma_ramp)
+        real_set_gamma_ramp = (SetGammaRamp_t)patch_vtable(dev, 21, Hook_SetGammaRamp);
     if (cfg.anisotropy > 1 && !real_set_sampler_state)
         real_set_sampler_state = (SetSamplerState_t)patch_vtable(dev, 69, Hook_SetSamplerState);
     if (cfg.xbox_lighting || cfg.character_lighting > 0)

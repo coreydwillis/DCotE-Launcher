@@ -404,7 +404,7 @@ static HRESULT STDMETHODCALLTYPE Hook_CreateDevice(
     IDirect3D9 *d3d, UINT adapter, D3DDEVTYPE devtype, HWND hwnd,
     DWORD flags, D3DPRESENT_PARAMETERS *pp, IDirect3DDevice9 **out_dev)
 {
-    apply_present_params(pp);
+    apply_present_params(pp, hwnd);
     HRESULT hr = real_create_device(d3d, adapter, devtype, hwnd, flags, pp, out_dev);
     if (SUCCEEDED(hr) && out_dev && *out_dev) {
         display_install_device(*out_dev);
@@ -469,6 +469,9 @@ static void install_all_hooks(void)
     patch_player_fov();
     patch_film_grain();
     patch_save_time_24h();
+    patch_save_notice();
+    patch_legal_skip();
+    patch_audio_profile();
     patch_mod_redirection();
     patch_d3d9_hooks();
     if (cfg.lamp_glow)

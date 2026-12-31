@@ -115,6 +115,9 @@ static void patch_mod_redirection(void)
 
 /* ---- #58: Minimal crash report / minidump registration ---- */
 
+typedef BOOL (WINAPI *MiniDumpWriteDump_t)(
+    HANDLE, DWORD, HANDLE, int, const void *, const void *, const void *);
+
 static LONG WINAPI CoCHD_UnhandledExceptionFilter(EXCEPTION_POINTERS *info)
 {
     if (!info || !log_path[0])
@@ -133,13 +136,158 @@ static LONG WINAPI CoCHD_UnhandledExceptionFilter(EXCEPTION_POINTERS *info)
         }
         fclose(f);
     }
+    if (GetPrivateProfileIntA("Debug", "CrashDump", 0, ini_path) != 0) {
+        HMODULE dbg = LoadLibraryA("dbghelp.dll");
+        if (dbg) {
+            MiniDumpWriteDump_t write_dump = (MiniDumpWriteDump_t)GetProcAddress(dbg, "MiniDumpWriteDump");
+            if (write_dump) {
+                char dmp[MAX_PATH];
+                snprintf(dmp, sizeof(dmp), "%s", log_path);
+                char *dd = strrchr(dmp, '.');
+                if (dd)
+                    snprintf(dd, sizeof(dmp) - (size_t)(dd - dmp), ".dmp");
+                HANDLE h = CreateFileA(dmp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+                if (h != INVALID_HANDLE_VALUE) {
+                    struct { DWORD ThreadId; EXCEPTION_POINTERS *ExceptionPointers; BOOL ClientPointers; } mei;
+                    mei.ThreadId = GetCurrentThreadId();
+                    mei.ExceptionPointers = info;
+                    mei.ClientPointers = FALSE;
+                    write_dump(GetCurrentProcess(), GetCurrentProcessId(), h, 0, &mei, NULL, NULL);
+                    CloseHandle(h);
+                }
+            }
+            FreeLibrary(dbg);
+        }
+    }
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
 static void init_crash_handler(void)
 {
-    if (GetPrivateProfileIntA("Debug", "CrashReport", 1, ini_path) != 0) {
+    if (GetPrivateProfileIntA("Debug", "CrashReport", 1, ini_path) != 0 ||
+        GetPrivateProfileIntA("Debug", "CrashDump", 0, ini_path) != 0) {
         SetUnhandledExceptionFilter(CoCHD_UnhandledExceptionFilter);
         logm("crash report: handler installed");
+    }
+}
+
+/* ---- #57: Save notice placement (adapted from CoCFix MIT) ---- */
+
+typedef void (__fastcall *OpenSaveNotice_t)(void *, void *, int);
+static OpenSaveNotice_t real_open_save_notice;
+
+static void __fastcall Hook_OpenSaveNotice(void *dialog, void *edx, int config)
+{
+    if (cfg.save_notice_placement && dialog) {
+        BYTE *fields = (BYTE *)dialog;
+        int text_id = *(int *)(fields + 0xAFC);
+        if (text_id == 0xF94 || text_id == 0xF95 || text_id == 0xF9D || text_id == 0xFA1) {
+            BYTE *menu = *(BYTE **)(uintptr_t)0x6C8590;
+            float top = 0.80f;
+            if (menu && !IsBadReadPtr(menu + 0x240, 0x1C)) {
+                float below = *(float *)(menu + 0x258) + 0.04f;
+                float header = *(float *)(menu + 0x240);
+                if (below > 0.85f)
+                    top = (header >= 0.14f && header <= 1.0f) ? (header - 0.12f) : 0.85f;
+                else if (below > top)
+                    top = below;
+            }
+            *(float *)(fields + 0x8D8) = top;
+        }
+    }
+    if (real_open_save_notice)
+        real_open_save_notice(dialog, edx, config);
+}
+
+static void patch_save_notice(void)
+{
+    static const BYTE entry[] = { 0x81, 0xEC, 0x0C, 0x02, 0x00, 0x00 };
+    if (!cfg.save_notice_placement || IsBadReadPtr((const void *)(uintptr_t)0x6C8590, sizeof(void *)))
+        return;
+    real_open_save_notice = (OpenSaveNotice_t)install_detour(0x41F5D0, entry, sizeof(entry), Hook_OpenSaveNotice);
+    if (real_open_save_notice)
+        logm("save_notice: installed");
+}
+
+/* ---- #57: Allow skipping legal.xmv when AllowLegalSkip=1 ---- */
+
+static void patch_legal_skip(void)
+{
+    if (!cfg.allow_legal_skip)
+        return;
+    static const char needle[] = "<VideoNoSkip>legal.xmv</VideoNoSkip>";
+    static const char repl[] = "<Video>legal.xmv</Video>";
+    BYTE *base = (BYTE *)GetModuleHandleA(NULL);
+    if (!base)
+        return;
+    IMAGE_DOS_HEADER *dos = (IMAGE_DOS_HEADER *)base;
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE)
+        return;
+    IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(base + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE)
+        return;
+    SIZE_T nlen = sizeof(needle) - 1;
+    DWORD size = nt->OptionalHeader.SizeOfImage;
+    for (DWORD i = 0; i + nlen < size; i++) {
+        if (memcmp(base + i, needle, nlen) == 0) {
+            char padded[sizeof(needle) - 1];
+            memset(padded, ' ', nlen);
+            memcpy(padded, repl, sizeof(repl) - 1);
+            write_code((DWORD)(uintptr_t)(base + i), padded, nlen);
+            logm("legal_skip: made legal.xmv skippable");
+            return;
+        }
+    }
+}
+
+/* ---- #58: FMOD audio output profile (Headphones stereo / Surround 5.1) ---- */
+
+typedef int (WINAPI *FMOD_System_Init_t)(void *, int, unsigned, void *);
+typedef int (WINAPI *FMOD_SetSpeakerMode_t)(void *, int);
+typedef int (WINAPI *FMOD_GetVersion_t)(void *, unsigned *);
+typedef int (WINAPI *FMOD_Close_t)(void *);
+typedef int (WINAPI *FMOD_GetSoftwareFormat_t)(void *, int *, int *, int *, int *, int *, int *);
+static FMOD_System_Init_t real_fmod_init;
+
+static int WINAPI Hook_FMOD_System_Init(void *sys, int channels, unsigned flags, void *extra)
+{
+    HMODULE fm = GetModuleHandleA("fmodex.dll");
+    if (fm && sys && (cfg.headphones || cfg.surround)) {
+        FMOD_SetSpeakerMode_t set_mode = (FMOD_SetSpeakerMode_t)GetProcAddress(fm, "FMOD_System_SetSpeakerMode");
+        FMOD_GetVersion_t get_ver = (FMOD_GetVersion_t)GetProcAddress(fm, "FMOD_System_GetVersion");
+        FMOD_Close_t close_audio = (FMOD_Close_t)GetProcAddress(fm, "FMOD_System_Close");
+        FMOD_GetSoftwareFormat_t get_fmt = (FMOD_GetSoftwareFormat_t)GetProcAddress(fm, "FMOD_System_GetSoftwareFormat");
+        unsigned ver = 0;
+        if (set_mode && get_ver && get_ver(sys, &ver) == 0 && ver == 0x00040105) {
+            if (cfg.headphones) {
+                set_mode(sys, 2); /* FMOD_SPEAKERMODE_STEREO */
+                logm("audio: requested headphone stereo mode");
+                return real_fmod_init(sys, channels, flags, extra);
+            }
+            if (cfg.surround && set_mode(sys, 4) == 0) { /* FMOD_SPEAKERMODE_5POINT1 */
+                int rc = real_fmod_init(sys, channels, flags, extra);
+                int out_ch = 0;
+                if (rc == 0 && get_fmt && get_fmt(sys, NULL, NULL, &out_ch, NULL, NULL, NULL) == 0 && out_ch == 6) {
+                    logm("audio: 5.1 surround active");
+                    return 0;
+                }
+                if (rc == 0 && close_audio)
+                    close_audio(sys);
+                set_mode(sys, 2);
+                logm("audio: 5.1 fallback to stereo");
+            }
+        }
+    }
+    return real_fmod_init ? real_fmod_init(sys, channels, flags, extra) : -1;
+}
+
+static void patch_audio_profile(void)
+{
+    if (!cfg.headphones && !cfg.surround)
+        return;
+    void *orig = patch_iat("fmodex.dll", "FMOD_System_Init", Hook_FMOD_System_Init);
+    if (orig) {
+        real_fmod_init = (FMOD_System_Init_t)orig;
+        logm("audio: hooked fmodex!FMOD_System_Init (headphones=%d, surround=%d)", cfg.headphones, cfg.surround);
     }
 }

@@ -370,6 +370,7 @@ static IDirect3DBaseTexture9 *ui_texture0;
 #include "pad_rumble.h"
 #include "xbox_lighting.h"
 #include "display_hooks.h"
+#include "gameplay_hooks.h"
 
 typedef int (WINAPI *GetTimeFormatA_t)(LCID, DWORD, const SYSTEMTIME *, LPCSTR, LPSTR, int);
 static GetTimeFormatA_t real_get_time_format_a;
@@ -456,6 +457,7 @@ static void patch_skip_videos(void)
 static void install_all_hooks(void)
 {
     logm("CoCHD clean-room ASI initializing (ini=%s)", ini_path);
+    init_crash_handler();
     load_accessibility();
     patch_accessibility();
     init_frame_rate();
@@ -467,12 +469,14 @@ static void install_all_hooks(void)
     patch_player_fov();
     patch_film_grain();
     patch_save_time_24h();
+    patch_mod_redirection();
     patch_d3d9_hooks();
     if (cfg.lamp_glow)
         patch_lamp_glow();
     if (cfg.pad) {
         pad_index = 0;
         sony_pad_init();
+        patch_xinput_proxy();
         if (cfg.pad_rumble) {
             HMODULE xi = load_xinput_module();
             if (xi)

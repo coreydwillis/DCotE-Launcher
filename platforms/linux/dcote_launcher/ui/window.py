@@ -301,7 +301,8 @@ class LauncherWindow(Adw.ApplicationWindow):
 
         status_list = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
         self.home_status_row = Adw.ActionRow(title=t("home_ready"), subtitle=self.display(self.game_dir))
-        self.home_status_row.add_prefix(Gtk.Image.new_from_icon_name("emblem-ok-symbolic"))
+        self.home_status_icon = Gtk.Image.new_from_icon_name("emblem-ok-symbolic")
+        self.home_status_row.add_prefix(self.home_status_icon)
         check_btn = button(t("info_check_now"), lambda: self.check_updates(asked=True))
         check_btn.set_valign(Gtk.Align.CENTER)
         self.home_status_row.add_suffix(check_btn)
@@ -402,11 +403,15 @@ class LauncherWindow(Adw.ApplicationWindow):
             self.home_play_sub.set_text(t("home_running_sub") if self.playing else t("home_play_sub"))
             if self.playing:
                 status_title = t("home_running")
+                status_icon = "emblem-ok-symbolic"
             elif self.can_play:
                 status_title = t("home_ready")
+                status_icon = "emblem-ok-symbolic"
             else:
                 status_title = t("home_setup_required")
+                status_icon = "dialog-warning-symbolic"
             self.home_status_row.set_title(status_title)
+            self.home_status_icon.set_from_icon_name(status_icon)
             self.home_status_row.set_subtitle(self.display(self.game_dir))
 
     def set_simple(self, on: bool) -> None:

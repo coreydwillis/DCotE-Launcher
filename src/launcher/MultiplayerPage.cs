@@ -364,7 +364,7 @@ namespace CoCHD
             bool answered = false, unsupported = false;
             using (var udp = new UdpClient(AddressFamily.InterNetwork))
             {
-                udp.Client.IOControl(-1744830452, new byte[] { 0 }, null);
+                udp.Client.IOControl(-1744830452, new byte[] { 0, 0, 0, 0 }, null);
                 for (int attempt = 0; attempt < 2; attempt++)
                 {
                     var ask = Encoding.ASCII.GetBytes("PSYRELAY1|LIST3|" + PsyNetGame);
@@ -598,23 +598,34 @@ namespace CoCHD
         {
             if (_lanClient != null || snapshot)
                 return;
+            UdpClient client = null;
             try
             {
-                var client = new UdpClient();
+                client = new UdpClient();
                 client.ExclusiveAddressUse = false;
                 client.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
-                client.Client.IOControl(-1744830452, new byte[] { 0 }, null);
+                client.Client.IOControl(-1744830452, new byte[] { 0, 0, 0, 0 }, null);
                 client.Client.Bind(new IPEndPoint(IPAddress.Any, MultiplayerLanPort));
                 _lanClient = client;
                 _lanBindFailed = false;
             }
             catch (SocketException)
             {
+                if (client != null)
+                {
+                    try { client.Close(); }
+                    catch (Exception) { }
+                }
                 _lanBindFailed = true;
                 _lanClient = null;
             }
             catch (ObjectDisposedException)
             {
+                if (client != null)
+                {
+                    try { client.Close(); }
+                    catch (Exception) { }
+                }
                 _lanBindFailed = true;
                 _lanClient = null;
             }
@@ -1317,7 +1328,7 @@ namespace CoCHD
             using (var udp = new UdpClient(AddressFamily.InterNetwork))
             {
                 // without this, a "port unreachable" answer makes every later read fail
-                udp.Client.IOControl(-1744830452, new byte[] { 0 }, null);
+                udp.Client.IOControl(-1744830452, new byte[] { 0, 0, 0, 0 }, null);
                 var until = DateTime.UtcNow.AddSeconds(3);
                 var next = DateTime.MinValue;
                 while (DateTime.UtcNow < until)

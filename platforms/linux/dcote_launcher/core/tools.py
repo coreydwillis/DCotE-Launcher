@@ -186,6 +186,7 @@ class LanDiscovery:
     def start(self, port: int = MULTIPLAYER_LAN_PORT) -> bool:
         import socket
         self.stop()
+        s = None
         try:
             s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -199,6 +200,11 @@ class LanDiscovery:
             self._sock = s
             return True
         except OSError:
+            if s is not None:
+                try:
+                    s.close()
+                except OSError:
+                    pass
             return False
 
     def stop(self) -> None:

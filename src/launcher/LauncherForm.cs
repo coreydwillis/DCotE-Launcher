@@ -346,12 +346,23 @@ namespace CoCHD
             return base.ProcessCmdKey(ref msg, keyData);
         }
 
+        void UpdateCatchupButton()
+        {
+            if (_btnMpCatchup != null && !_btnMpCatchup.IsDisposed)
+            {
+                bool running = false;
+                try { running = playing != null && !playing.HasExited; }
+                catch (InvalidOperationException) { }
+                _btnMpCatchup.Enabled = running;
+            }
+        }
+
         void SetGameButtonsEnabled(bool enabled)
         {
             if (_btnPlay != null && !_btnPlay.IsDisposed) _btnPlay.Enabled = enabled;
             if (_btnMpHost != null && !_btnMpHost.IsDisposed) _btnMpHost.Enabled = enabled;
             if (_btnMpJoin != null && !_btnMpJoin.IsDisposed) _btnMpJoin.Enabled = enabled;
-            if (_btnMpCatchup != null && !_btnMpCatchup.IsDisposed) _btnMpCatchup.Enabled = !enabled;
+            UpdateCatchupButton();
         }
 
         void RefreshOnlinePlayers(bool force = false)
@@ -2179,6 +2190,7 @@ namespace CoCHD
         {
             if (proc == null) return;
             playing = proc;
+            UpdateCatchupButton();
             try
             {
                 proc.EnableRaisingEvents = true;

@@ -55,6 +55,21 @@ namespace CoCHD
             slFlashes = Percent(p, ref y, Theme.GlyphBright, T.Get("acc_flash"), 0, 100, T.Get("acc_flash_desc"));
             slDistortion = Percent(p, ref y, Theme.GlyphEye, T.Get("acc_distort"), 0, 100, T.Get("acc_distort_desc"));
             slDrift = Percent(p, ref y, Theme.GlyphSwap, T.Get("acc_drift"), 0, 100, T.Get("acc_drift_desc"));
+            var resetBtn = Theme.Button("Reset", false).Fit(96);
+            resetBtn.Click += (sender, e) => ResetPageDefaults("Accessibility", () =>
+            {
+                var d = new PatchSettings();
+                _settings.Subtitles = d.Subtitles;
+                _settings.SubtitleColor = d.SubtitleColor;
+                _settings.SubtitleSize = d.SubtitleSize;
+                _settings.SubtitleBackground = d.SubtitleBackground;
+                _settings.ScreenShake = d.ScreenShake;
+                _settings.Flashes = d.Flashes;
+                _settings.ViewDistortion = d.ViewDistortion;
+                _settings.ControlDrift = d.ControlDrift;
+                LoadAccessibility();
+            });
+            Card(p, ref y, Theme.GlyphRefresh, "Reset Accessibility defaults", "Restores subtitle and visual comfort settings on this page back to defaults.", resetBtn);
             return p;
         }
 

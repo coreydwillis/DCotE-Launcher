@@ -49,6 +49,8 @@ namespace CoCHD
                 if (progress != null) progress("Backed up original " + Game.GogLauncherExe);
             }
 
+            RemoveLegacyWidescreenPlugin(root, backupDir, progress);
+
             foreach (string resName in asm.GetManifestResourceNames())
             {
                 if (!resName.StartsWith("payload/", StringComparison.Ordinal)) continue;
@@ -197,6 +199,32 @@ namespace CoCHD
                 shortcut.Description = description;
                 shortcut.Arguments = arguments ?? "";
                 shortcut.Save();
+            }
+            catch (Exception) { }
+        }
+
+        static void RemoveLegacyWidescreenPlugin(string root, string backupDir, Action<string> progress)
+        {
+            const string rel = @"Engine\scripts\CallOfCthulhu.WidescreenFix.asi";
+            const string bundledSha256 = "72AB2F28A0F69C188895AC9B13F1715F3E5817F805410F242B199D0A984BBC0F";
+            try
+            {
+                string src = Path.Combine(root, rel);
+                if (!File.Exists(src)) return;
+                string hash;
+                using (var sha = System.Security.Cryptography.SHA256.Create())
+                using (var stream = File.OpenRead(src))
+                    hash = BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "");
+                if (!string.Equals(hash, bundledSha256, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (progress != null) progress("Kept modified " + Path.GetFileName(rel));
+                    return;
+                }
+                string dst = Path.Combine(backupDir, rel);
+                Directory.CreateDirectory(Path.GetDirectoryName(dst));
+                if (!File.Exists(dst)) File.Copy(src, dst, false);
+                File.Delete(src);
+                if (progress != null) progress("Backed up and removed conflicting " + Path.GetFileName(rel));
             }
             catch (Exception) { }
         }

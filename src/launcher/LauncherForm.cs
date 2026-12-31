@@ -535,8 +535,20 @@ namespace CoCHD
             return !_dirty || SaveSettings();
         }
 
+        TextBox _customResBox;
+
         bool SaveSettings()
         {
+            if (_customResBox != null)
+            {
+                string raw = (_customResBox.Text ?? "").Trim();
+                int cw, ch;
+                if (!string.IsNullOrEmpty(raw) && !PatchSettings.TryParseCustom(raw, out cw, out ch))
+                {
+                    SetStatus("Invalid custom resolution. Enter WxH (640x480 to 7680x4320) or leave blank.", Ink.Warn);
+                    return false;
+                }
+            }
             try
             {
                 TakeAccessibility();
@@ -941,16 +953,166 @@ namespace CoCHD
             return _homePanel;
         }
 
+        void ResetPageDefaults(string pageName, Action resetAction)
+        {
+            if (!MessageDialog.Ask(this, Text, "Reset " + pageName + " settings back to defaults?", Severity.Warning, "Reset"))
+                return;
+            resetAction();
+            if (!SaveSettings())
+                return;
+            RefreshHomeStatus();
+            SetStatus(pageName + " settings reset to defaults. Reopen the launcher to refresh controls.", Ink.Good);
+        }
+
+        void OpenSavesFolder()
+        {
+            string saveDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), @"Bethesda\Call of Cthulhu\Save");
+            if (!Directory.Exists(saveDir))
+                saveDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), @"Bethesda\Call of Cthulhu");
+            if (!Directory.Exists(saveDir))
+                saveDir = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            try { Process.Start(new ProcessStartInfo(WindowsFiles.Explorer, "\"" + saveDir + "\"") { UseShellExecute = false }); }
+            catch (Exception) { }
+        }
+
         Panel BuildDisplayPage()
         {
             FlowLayoutPanel s;
             var p = NewPageShell("Display", out s);
-            s.Controls.Add(MakeComboCard(Theme.GlyphOpen, "Resolution", "Automatic uses your monitor's native resolution.", new[] { "Automatic", "1280 x 720", "1920 x 1080", "2560 x 1440", "3840 x 2160" }, ResolutionIndex(_settings.Resolution), i => _settings.Resolution = ResolutionWidths[i]));
+            int selectedPresetIdx = ResolutionIndex(_settings.Resolution);
+            TextBox customBox = null;
+            Label cDesc = null;
+            bool syncingRes = false;
+
+            s.Controls.Add(MakeComboCard(Theme.GlyphOpen, "Resolution", "Automatic uses your monitor's native resolution.", new[] { "Automatic", "1280 x 720", "1920 x 1080", "2560 x 1440", "3840 x 2160" }, selectedPresetIdx, i =>
+            {
+                selectedPresetIdx = i;
+                _settings.Resolution = ResolutionWidths[i];
+                _settings.CustomResolution = "";
+                if (!syncingRes && customBox != null)
+                {
+                    syncingRes = true;
+                    customBox.Text = "";
+                    if (cDesc != null)
+                    {
+                        cDesc.ForeColor = Theme.TextSecondary;
+                        cDesc.Text = "Optional override such as 2560x1080 or 3440x1440. Leave blank to use the preset above.";
+                    }
+                    syncingRes = false;
+                }
+            }));
+
+            var customCard = new CardPanel
+            {
+                Width = Theme.S(700),
+                Height = Theme.S(72),
+                Margin = new Padding(0, 0, 0, Theme.S(10)),
+            };
+            var cIcon = new Label
+            {
+                Text = Theme.GlyphOpen,
+                Font = Theme.Icon16,
+                ForeColor = Theme.Accent,
+                BackColor = Color.Transparent,
+                Left = Theme.S(16),
+                Top = Theme.S(22),
+                Width = Theme.S(28),
+                Height = Theme.S(28),
+                TextAlign = ContentAlignment.MiddleCenter,
+            };
+            var cTitle = new Label
+            {
+                Text = "Custom resolution (WxH)",
+                Font = Theme.Body,
+                ForeColor = Theme.Text,
+                BackColor = Color.Transparent,
+                Left = Theme.S(54),
+                Top = Theme.S(14),
+                Width = Theme.S(430),
+                Height = Theme.S(22),
+            };
+            cDesc = new Label
+            {
+                Text = "Optional override such as 2560x1080 or 3440x1440. Leave blank to use the preset above.",
+                Font = Theme.Caption,
+                ForeColor = Theme.TextSecondary,
+                BackColor = Color.Transparent,
+                Left = Theme.S(54),
+                Top = Theme.S(38),
+                Width = Theme.S(430),
+                Height = Theme.S(22),
+            };
+            customBox = new TextBox
+            {
+                Text = _settings.CustomResolution ?? "",
+                Font = Theme.Body,
+                BackColor = Theme.Control,
+                ForeColor = Theme.Text,
+                BorderStyle = BorderStyle.FixedSingle,
+                Left = customCard.Width - Theme.S(18) - Theme.S(160),
+                Top = Theme.S(22),
+                Width = Theme.S(160),
+                Height = Theme.S(28),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+            };
+            _customResBox = customBox;
+            customBox.TextChanged += (sender, e) =>
+            {
+                if (syncingRes) return;
+                string val = (customBox.Text ?? "").Trim();
+                int cw, ch;
+                if (string.IsNullOrEmpty(val))
+                {
+                    _settings.CustomResolution = "";
+                    _settings.Resolution = ResolutionWidths[selectedPresetIdx];
+                    cDesc.ForeColor = Theme.TextSecondary;
+                    cDesc.Text = "Optional override such as 2560x1080 or 3440x1440. Leave blank to use the preset above.";
+                    MarkDirty();
+                }
+                else if (PatchSettings.TryParseCustom(val, out cw, out ch))
+                {
+                    _settings.CustomResolution = cw + "x" + ch;
+                    _settings.Resolution = cw;
+                    cDesc.ForeColor = Theme.Good;
+                    cDesc.Text = "Custom resolution active: " + cw + " x " + ch;
+                    MarkDirty();
+                }
+                else
+                {
+                    _settings.CustomResolution = "";
+                    _settings.Resolution = ResolutionWidths[selectedPresetIdx];
+                    cDesc.ForeColor = Theme.Warn;
+                    cDesc.Text = "Enter width x height (for example 2560x1080, between 640x480 and 7680x4320).";
+                }
+            };
+            customCard.Controls.AddRange(new Control[] { cIcon, cTitle, cDesc, customBox });
+            WireCardFocus(customCard, customBox, "Custom resolution");
+            s.Controls.Add(customCard);
+
             s.Controls.Add(MakeComboCard(Theme.GlyphBright, "Display mode", "Choose fullscreen, borderless window, or windowed.", new[] { "Fullscreen", "Borderless Window", "Windowed" }, Math.Max(0, Math.Min(2, _settings.Mode)), i => _settings.Mode = i));
             s.Controls.Add(MakeToggleCard(Theme.GlyphRefresh, "VSync", "Syncs frames to the display. Recommended at 60 FPS.", _settings.VSync, v => _settings.VSync = v));
             s.Controls.Add(MakeComboCard(Theme.GlyphSwap, "Frame rate limit", "Caps the frame rate. 60 FPS matches the game's original scripts.", new[] { "60 FPS (recommended)", "30 FPS", "120 FPS (experimental)" }, _settings.FpsLimit == 30 ? 1 : _settings.FpsLimit == 120 ? 2 : 0, i => _settings.FpsLimit = i == 1 ? 30 : i == 2 ? 120 : 60));
             s.Controls.Add(MakeToggleCard(Theme.GlyphEye, "Film grain", "Enables the original atmospheric film grain filter.", _settings.FilmGrain, v => _settings.FilmGrain = v));
             s.Controls.Add(MakeToggleCard(Theme.GlyphDocument, "Pillarbox videos", "Keeps cutscenes in their original 4:3 aspect ratio.", _settings.PillarboxVideos, v => _settings.PillarboxVideos = v));
+            s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Reset Display defaults", "Restores Display settings on this page back to defaults.", "Reset", () => ResetPageDefaults("Display", () =>
+            {
+                var d = new PatchSettings();
+                _settings.Resolution = d.Resolution;
+                _settings.CustomResolution = d.CustomResolution;
+                if (customBox != null)
+                {
+                    syncingRes = true;
+                    customBox.Text = "";
+                    cDesc.ForeColor = Theme.TextSecondary;
+                    cDesc.Text = "Optional override such as 2560x1080 or 3440x1440. Leave blank to use the preset above.";
+                    syncingRes = false;
+                }
+                _settings.Mode = d.Mode;
+                _settings.VSync = d.VSync;
+                _settings.FpsLimit = d.FpsLimit;
+                _settings.FilmGrain = d.FilmGrain;
+                _settings.PillarboxVideos = d.PillarboxVideos;
+            })));
             return p;
         }
 
@@ -961,6 +1123,60 @@ namespace CoCHD
             int msaaIdx = _settings.Msaa == 2 ? 1 : _settings.Msaa == 4 ? 2 : _settings.Msaa == 8 ? 3 : 0;
             s.Controls.Add(MakeComboCard(Theme.GlyphFilter, "Anti-aliasing (MSAA)", "Smooths jagged edges (writes MultisampleMode in the game registry).", new[] { "Off", "2x", "4x", "8x" }, msaaIdx, i => _settings.Msaa = i == 1 ? 2 : i == 2 ? 4 : i == 3 ? 8 : 0));
             s.Controls.Add(MakeComboCard(Theme.GlyphFilter, "Anisotropic filtering", "Sharpens floor and wall textures viewed at an angle.", new[] { "Off", "4x", "8x", "16x" }, _settings.Anisotropy == 0 ? 0 : _settings.Anisotropy == 4 ? 1 : _settings.Anisotropy == 8 ? 2 : 3, i => _settings.Anisotropy = i == 0 ? 0 : i == 1 ? 4 : i == 2 ? 8 : 16));
+
+            var shaderCard = new CardPanel
+            {
+                Width = Theme.S(700),
+                Height = Theme.S(72),
+                Margin = new Padding(0, 0, 0, Theme.S(10)),
+            };
+            var shIcon = new Label
+            {
+                Text = Theme.GlyphColor,
+                Font = Theme.Icon16,
+                ForeColor = Theme.Accent,
+                BackColor = Color.Transparent,
+                Left = Theme.S(16),
+                Top = Theme.S(22),
+                Width = Theme.S(28),
+                Height = Theme.S(28),
+                TextAlign = ContentAlignment.MiddleCenter,
+            };
+            var shTitle = new Label
+            {
+                Text = "Shader / ReShade profile",
+                Font = Theme.Body,
+                ForeColor = Theme.Text,
+                BackColor = Color.Transparent,
+                Left = Theme.S(54),
+                Top = Theme.S(14),
+                Width = Theme.S(390),
+                Height = Theme.S(22),
+            };
+            var shDesc = new Label
+            {
+                Text = "Select an installed ReShade preset from Mods & ReShade.",
+                Font = Theme.Caption,
+                ForeColor = Theme.TextSecondary,
+                BackColor = Color.Transparent,
+                Left = Theme.S(54),
+                Top = Theme.S(38),
+                Width = Theme.S(390),
+                Height = Theme.S(22),
+            };
+            shaderProfile = new FluentCombo
+            {
+                Left = shaderCard.Width - Theme.S(18) - Theme.S(210),
+                Top = Theme.S(20),
+                Width = Theme.S(210),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+            };
+            shaderProfile.SelectedIndexChanged += (sender, e) => SelectShaderProfile();
+            shaderCard.Controls.AddRange(new Control[] { shIcon, shTitle, shDesc, shaderProfile });
+            WireCardFocus(shaderCard, shaderProfile, "Shader / ReShade profile");
+            s.Controls.Add(shaderCard);
+            LoadShaderProfiles();
+
             s.Controls.Add(MakeToggleCard(Theme.GlyphBright, "Lamp glow", "Improves lighting halos around lanterns and lamps.", _settings.LampGlow, v => _settings.LampGlow = v));
             s.Controls.Add(MakeToggleCard(Theme.GlyphBright, "Xbox brightness", "Uses the warmer contrast and brightness balance of the Xbox release.", _settings.Brightness == 1, v => _settings.Brightness = v ? 1 : 0));
             s.Controls.Add(MakeToggleCard(Theme.GlyphEye, "Xbox lighting", "Restores the Xbox release's world and prop lighting model.", _settings.Lighting == 1, v => _settings.Lighting = v ? 1 : 0));
@@ -968,6 +1184,26 @@ namespace CoCHD
             s.Controls.Add(MakeSliderCard(Theme.GlyphColor, "Character specular", "Adjusts highlights on characters and clothing.", 0, 100, _settings.CharacterSpecular, v => v + "%", v => _settings.CharacterSpecular = v));
             int fovPct = Math.Max(50, Math.Min(160, (int)Math.Round(_settings.FovScale * 100.0)));
             s.Controls.Add(MakeSliderCard(Theme.GlyphOpen, "Field of view", "Scales the horizontal camera field of view.", 50, 160, fovPct, v => v + "%", v => _settings.FovScale = v / 100.0));
+            s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Reset Graphics defaults", "Restores Graphics settings on this page back to defaults.", "Reset", () => ResetPageDefaults("Graphics", () =>
+            {
+                var d = new PatchSettings();
+                _settings.Msaa = d.Msaa;
+                _settings.Anisotropy = d.Anisotropy;
+                _settings.LampGlow = d.LampGlow;
+                _settings.Brightness = d.Brightness;
+                _settings.Lighting = d.Lighting;
+                _settings.CharacterLighting = d.CharacterLighting;
+                _settings.CharacterSpecular = d.CharacterSpecular;
+                _settings.FovScale = d.FovScale;
+                if (mods != null)
+                {
+                    foreach (var profile in mods.Packs)
+                        if (profile.IsShaderOnly)
+                            mods.SetEnabled(profile.Id, false);
+                    mods.Save();
+                    LoadMods();
+                }
+            })));
             return p;
         }
 
@@ -977,6 +1213,12 @@ namespace CoCHD
             var p = NewPageShell("Compatibility", out s);
             s.Controls.Add(MakeToggleCard("\uE950", "Large Address Aware", "Lets the 32-bit game use 4 GB of memory instead of 2 GB. Backs up CoCMainWin32.exe before patching.", _settings.LargeAddressAware, v => _settings.LargeAddressAware = v));
             s.Controls.Add(MakeToggleCard(Theme.GlyphCode, "Single CPU core affinity", "Limits the game to one CPU core to prevent timing glitches on older multi-core systems.", _settings.SingleCore, v => _settings.SingleCore = v));
+            s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Reset Compatibility defaults", "Restores Compatibility settings on this page back to defaults.", "Reset", () => ResetPageDefaults("Compatibility", () =>
+            {
+                var d = new PatchSettings();
+                _settings.LargeAddressAware = d.LargeAddressAware;
+                _settings.SingleCore = d.SingleCore;
+            })));
             return p;
         }
 
@@ -984,6 +1226,56 @@ namespace CoCHD
         {
             FlowLayoutPanel s;
             var p = NewPageShell("Settings", out s);
+
+            var langLabels = new string[T.Languages.Length];
+            int langIdx = 1;
+            string curLang = string.IsNullOrWhiteSpace(_settings.Language) ? T.Lang : _settings.Language;
+            for (int i = 0; i < T.Languages.Length; i++)
+            {
+                langLabels[i] = T.Languages[i][1];
+                if (string.Equals(T.Languages[i][0], curLang, StringComparison.OrdinalIgnoreCase))
+                    langIdx = i;
+            }
+            s.Controls.Add(MakeComboCard(Theme.GlyphCaptions, T.Get("info_lang"), "Sets the launcher display language (restart the launcher to apply).", langLabels, langIdx, i =>
+            {
+                if (i >= 0 && i < T.Languages.Length)
+                {
+                    _settings.Language = T.Languages[i][0];
+                    T.Lang = T.Languages[i][0];
+                }
+            }));
+
+            GameCopy other = Game.OtherCopy(_gameDir);
+            if (other != null && !string.IsNullOrEmpty(other.Dir))
+            {
+                string otherLabel = other.Steam ? "Steam edition" : "GOG edition";
+                s.Controls.Add(MakeButtonCard(Theme.GlyphSwap, "Switch to " + otherLabel, other.Dir, "Switch", () =>
+                {
+                    string otherLauncher = Path.Combine(other.Dir, @"Engine\DCotELauncher.exe");
+                    string setupExe = Path.Combine(_gameDir ?? "", Game.PatchDir, Game.SetupFileName);
+                    try
+                    {
+                        if (File.Exists(otherLauncher))
+                        {
+                            Process.Start(new ProcessStartInfo(otherLauncher) { WorkingDirectory = Path.GetDirectoryName(otherLauncher), UseShellExecute = false });
+                            Close();
+                        }
+                        else if (File.Exists(setupExe))
+                        {
+                            Process.Start(new ProcessStartInfo(setupExe, "/dir=\"" + other.Dir + "\"") { UseShellExecute = false });
+                        }
+                        else
+                        {
+                            MessageDialog.Show(this, Text, "Install DCoTE Launcher into the " + otherLabel + " folder first:\n" + other.Dir, Severity.Info);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageDialog.Show(this, Text, ex.Message, Severity.Error);
+                    }
+                }));
+            }
+
             s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Launcher updates", "Running version " + Version.Text + ". Check GitHub Releases now and install newer versions automatically.", "Check now", () => UpdateCheck.Now(this, _gameDir)));
             s.Controls.Add(MakeToggleCard(Theme.GlyphRefresh, "Check for updates automatically", "Checks GitHub Releases once a day when the launcher opens.", _settings.CheckUpdates, v => { _settings.CheckUpdates = v; UpdateCheck.SetEnabled(_gameDir, v); }));
             s.Controls.Add(MakeToggleCard(Theme.GlyphWarning, "Crash report", "Writes Engine\\scripts\\CoCHD.crash.txt if the game crashes.", _settings.CrashReport, v => _settings.CrashReport = v));
@@ -996,24 +1288,38 @@ namespace CoCHD
                 try { Process.Start(new ProcessStartInfo(WindowsFiles.Explorer, "\"" + _gameDir + "\"") { UseShellExecute = false }); }
                 catch (Exception) { }
             }));
-            s.Controls.Add(MakeButtonCard(Theme.GlyphFolder, "Open saves folder", "Opens Documents\\Bethesda\\Call of Cthulhu\\Save.", "Open folder", () =>
-            {
-                string saveDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), @"Bethesda\Call of Cthulhu\Save");
-                if (!Directory.Exists(saveDir))
-                    saveDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), @"Bethesda\Call of Cthulhu");
-                if (!Directory.Exists(saveDir))
-                    saveDir = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-                try { Process.Start(new ProcessStartInfo(WindowsFiles.Explorer, "\"" + saveDir + "\"") { UseShellExecute = false }); }
-                catch (Exception) { }
-            }));
+            s.Controls.Add(MakeButtonCard(Theme.GlyphFolder, "Open saves folder", "Opens Documents\\Bethesda\\Call of Cthulhu\\Save.", "Open folder", OpenSavesFolder));
             s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Reset all settings", "Resets launcher display, graphics, controller, gameplay, and debug settings back to defaults.", "Reset", () =>
             {
                 if (!MessageDialog.Ask(this, Text, "Reset all launcher settings back to defaults?", Severity.Warning, "Reset"))
                     return;
                 _settings = new PatchSettings();
-                SaveSettings();
+                if (_customResBox != null) _customResBox.Text = "";
+                LoadAccessibility();
+                if (!SaveSettings())
+                    return;
                 RefreshHomeStatus();
                 SetStatus("Settings reset to defaults. Restart the launcher to refresh all controls.", Ink.Good);
+            }));
+            s.Controls.Add(MakeButtonCard(Theme.GlyphWarning, "Uninstall DCoTE Launcher", "Removes launcher hooks and restores backed-up original game files.", "Uninstall...", () =>
+            {
+                if (!MessageDialog.Ask(this, Text, "Uninstall DCoTE Launcher from this game folder and restore original files?", Severity.Warning, "Uninstall"))
+                    return;
+                string setupExe = Path.Combine(_gameDir ?? "", Game.PatchDir, Game.SetupFileName);
+                if (!File.Exists(setupExe))
+                {
+                    MessageDialog.Show(this, Text, "Setup executable not found at:\n" + setupExe, Severity.Warning);
+                    return;
+                }
+                try
+                {
+                    Process.Start(new ProcessStartInfo(setupExe, "/uninstall /dir=\"" + (_gameDir ?? "").TrimEnd('\\') + "\"") { UseShellExecute = false });
+                    Close();
+                }
+                catch (Exception ex)
+                {
+                    MessageDialog.Show(this, Text, ex.Message, Severity.Error);
+                }
             }));
             return p;
         }
@@ -1083,6 +1389,13 @@ namespace CoCHD
                         }
                     }
                 }));
+            s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Reset Sound defaults", "Restores Sound settings on this page back to defaults.", "Reset", () => ResetPageDefaults("Sound", () =>
+            {
+                var d = new PatchSettings();
+                _settings.Headphones = d.Headphones;
+                _settings.Surround = d.Surround;
+                _settings.CzechDub = d.CzechDub;
+            })));
             return p;
         }
 
@@ -1094,6 +1407,7 @@ namespace CoCHD
             s.Controls.Add(MakeToggleCard(Theme.GlyphRefresh, "Frame-independent look", "Keeps turning speed consistent regardless of FPS.", _settings.FrameIndependent, v => _settings.FrameIndependent = v));
             int sensPct = Math.Max(10, Math.Min(300, (int)Math.Round(_settings.MouseSens * 100.0)));
             s.Controls.Add(MakeSliderCard(Theme.GlyphSwap, "Mouse sensitivity", "Scales camera turning speed with the mouse.", 10, 300, sensPct, v => (v / 100.0).ToString("0.00") + "x", v => _settings.MouseSens = v / 100.0));
+            s.Controls.Add(MakeToggleCard(Theme.GlyphSwap, T.Get("mo_invert"), "Inverts vertical mouse look during gameplay.", _settings.MouseInvert, v => _settings.MouseInvert = v));
             int curPct = Math.Max(0, Math.Min(300, (int)Math.Round(_settings.CursorScale * 100.0)));
             s.Controls.Add(MakeSliderCard(Theme.GlyphEye, "Cursor size", "Adjusts menu pointer scaling (0% = Auto).", 0, 300, curPct, v => v == 0 ? "Auto" : v + "%", v => _settings.CursorScale = v / 100.0));
             s.Controls.Add(MakeButtonCard("\uE765", T.Get("keys_title"), "Rebind game keys or switch between Modern (WASD) and Original layouts.", "Edit bindings...", () =>
@@ -1110,6 +1424,15 @@ namespace CoCHD
                         SetStatus("Key bindings saved to Configuration.Data.", Ink.Good);
                 }
             }));
+            s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Reset Mouse & Keyboard defaults", "Restores Mouse & Keyboard settings on this page back to defaults.", "Reset", () => ResetPageDefaults("Mouse & Keyboard", () =>
+            {
+                var d = new PatchSettings();
+                _settings.MouseMode = d.MouseMode;
+                _settings.FrameIndependent = d.FrameIndependent;
+                _settings.MouseSens = d.MouseSens;
+                _settings.MouseInvert = d.MouseInvert;
+                _settings.CursorScale = d.CursorScale;
+            })));
             return p;
         }
 
@@ -1128,7 +1451,7 @@ namespace CoCHD
             s.Controls.Add(MakeToggleCard(Theme.GlyphShake, "Rumble", "Enables vibration feedback on supported controllers.", _settings.PadRumble, v => _settings.PadRumble = v));
             int rumblePct = Math.Max(0, Math.Min(200, (int)Math.Round(_settings.PadRumbleStrength * 100.0)));
             s.Controls.Add(MakeSliderCard(Theme.GlyphShake, "Rumble strength", "Scales controller vibration intensity.", 0, 200, rumblePct, v => v + "%", v => _settings.PadRumbleStrength = v / 100.0));
-            s.Controls.Add(MakeToggleCard(Theme.GlyphOpen, "Analog lean", "Hold left stick click (L3) and tilt left or right for smooth corner leaning.", _settings.PadAnalogLean, v => _settings.PadAnalogLean = v));
+            s.Controls.Add(MakeToggleCard(Theme.GlyphOpen, "Analog lean", "Press left stick click (L3) and tilt left or right for smooth corner leaning.", _settings.PadAnalogLean, v => _settings.PadAnalogLean = v));
             s.Controls.Add(MakeToggleCard(Theme.GlyphDocument, "Controller debug log", "Writes Engine\\scripts\\controller-debug.log with detected controllers, HID reports, and in-game input actions.", _settings.ControllerLog, v => _settings.ControllerLog = v));
             s.Controls.Add(MakeButtonCard(Theme.GlyphFolder, "Open controller log folder", "Opens Engine\\scripts where controller-debug.log is written.", "Open folder", () =>
             {
@@ -1139,6 +1462,71 @@ namespace CoCHD
                 try { Process.Start(new ProcessStartInfo(WindowsFiles.Explorer, "\"" + scriptsDir + "\"") { UseShellExecute = false }); }
                 catch (Exception) { }
             }));
+
+            var layoutCard = new CardPanel
+            {
+                Width = Theme.S(700),
+                Height = Theme.S(212),
+                Margin = new Padding(0, 0, 0, Theme.S(10)),
+            };
+            layoutCard.Controls.Add(new Label
+            {
+                Text = Theme.GlyphGamepad,
+                Font = Theme.Icon16,
+                ForeColor = Theme.Accent,
+                BackColor = Color.Transparent,
+                Left = Theme.S(16),
+                Top = Theme.S(16),
+                Width = Theme.S(28),
+                Height = Theme.S(28),
+                TextAlign = ContentAlignment.MiddleCenter,
+            });
+            layoutCard.Controls.Add(new Label
+            {
+                Text = "Controller button layout",
+                Font = Theme.Subtitle,
+                ForeColor = Theme.Text,
+                BackColor = Color.Transparent,
+                Left = Theme.S(54),
+                Top = Theme.S(16),
+                Width = Theme.S(620),
+                Height = Theme.S(24),
+            });
+            layoutCard.Controls.Add(new Label
+            {
+                Text =
+                    "Left Stick: Move / Walk (360-degree analog)     Right Stick: Look / Aim\r\n" +
+                    "LT / L2: Aim / Iron Sights                      RT / R2: Fire / Attack\r\n" +
+                    "A / Cross: Action / Interact                    B / Circle: Crouch\r\n" +
+                    "X / Square: Reload                              Y / Triangle: Jump\r\n" +
+                    "LB / L1: Quick Heal                             RB / R1: Cycle Weapons\r\n" +
+                    "L3: Toggle Analog Lean / Sneak                  R3: Sneak\r\n" +
+                    "D-Pad Left / Right: Lean   Up: Skip Cutscene    Down: Holster / Draw\r\n" +
+                    "View / Share: Inventory   Menu / Options: Pause  PS Touchpad: Mouse Cursor\r\n" +
+                    "Menus: D-Pad or Stick navigates, A / Cross confirms, B / Circle goes back.",
+                Font = Theme.Caption,
+                ForeColor = Theme.TextSecondary,
+                BackColor = Color.Transparent,
+                Left = Theme.S(54),
+                Top = Theme.S(46),
+                Width = Theme.S(630),
+                Height = Theme.S(154),
+            });
+            s.Controls.Add(layoutCard);
+
+            s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Reset Controller defaults", "Restores Controller settings on this page back to defaults.", "Reset", () => ResetPageDefaults("Controller", () =>
+            {
+                var d = new PatchSettings();
+                _settings.PadEnabled = d.PadEnabled;
+                _settings.PadLookSpeed = d.PadLookSpeed;
+                _settings.PadDeadzone = d.PadDeadzone;
+                _settings.PadCurve = d.PadCurve;
+                _settings.PadInvertY = d.PadInvertY;
+                _settings.PadRumble = d.PadRumble;
+                _settings.PadRumbleStrength = d.PadRumbleStrength;
+                _settings.PadAnalogLean = d.PadAnalogLean;
+                _settings.ControllerLog = d.ControllerLog;
+            })));
             return p;
         }
 
@@ -1309,6 +1697,16 @@ namespace CoCHD
             s.Controls.Add(MakeToggleCard(Theme.GlyphDocument, "24-hour save timestamps", "Shows save times in 24-hour format.", _settings.SaveTime24h, v => _settings.SaveTime24h = v));
             s.Controls.Add(MakeComboCard(Theme.GlyphRefresh, "Enemy body fade delay", "Controls how long defeated enemies remain visible.", new[] { "Original", "1 minute", "5 minutes", "15 minutes", "Forever" }, _settings.BodyFadeSeconds == 60 ? 1 : _settings.BodyFadeSeconds == 300 ? 2 : _settings.BodyFadeSeconds == 900 ? 3 : _settings.BodyFadeSeconds == -1 ? 4 : 0, i => _settings.BodyFadeSeconds = i == 1 ? 60 : i == 2 ? 300 : i == 3 ? 900 : i == 4 ? -1 : 0));
             s.Controls.Add(MakeComboCard(Theme.GlyphOpen, "Minimum loading screen time", "Keeps loading hints visible longer on fast SSDs.", new[] { "Off", "3 seconds", "5 seconds", "8 seconds", "10 seconds" }, _settings.LoadingScreenTime == 3 ? 1 : _settings.LoadingScreenTime == 5 ? 2 : _settings.LoadingScreenTime == 8 ? 3 : _settings.LoadingScreenTime == 10 ? 4 : 0, i => _settings.LoadingScreenTime = i == 1 ? 3 : i == 2 ? 5 : i == 3 ? 8 : i == 4 ? 10 : 0));
+            s.Controls.Add(MakeButtonCard(Theme.GlyphFolder, "Open saves folder", "Opens Documents\\Bethesda\\Call of Cthulhu\\Save.", "Open folder", OpenSavesFolder));
+            s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Reset Game defaults", "Restores Game settings on this page back to defaults.", "Reset", () => ResetPageDefaults("Game", () =>
+            {
+                var d = new PatchSettings();
+                _settings.SkipVideos = d.SkipVideos;
+                _settings.AllowLegalSkip = d.AllowLegalSkip;
+                _settings.SaveTime24h = d.SaveTime24h;
+                _settings.BodyFadeSeconds = d.BodyFadeSeconds;
+                _settings.LoadingScreenTime = d.LoadingScreenTime;
+            })));
             return p;
         }
 
@@ -1340,6 +1738,12 @@ namespace CoCHD
                 _cheats[key] = cur;
                 s.Controls.Add(MakeToggleCard(Theme.GlyphCode, it[1], it[2], cur, v => _cheats[key] = v));
             }
+            s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Reset Cheats defaults", "Turns off all cheats on this page.", "Reset", () => ResetPageDefaults("Cheats", () =>
+            {
+                var keys = new List<string>(_cheats.Keys);
+                foreach (var k in keys) _cheats[k] = false;
+                SaveCheats();
+            })));
             return p;
         }
 
@@ -1414,13 +1818,43 @@ namespace CoCHD
         {
             FlowLayoutPanel s;
             var p = NewPageShell("About", out s);
-            s.Controls.Add(MakeInfoCard(Theme.GlyphInfo, "Dark Corners of the Earth Launcher " + Version.Text, "Standalone clean-room MIT build. No game files are included. Supply your own legal copy of the game."));
-            s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Updates", "Check GitHub Releases now and install the latest version automatically.", "Check now", () => UpdateCheck.Now(this, _gameDir)));
-            s.Controls.Add(MakeToggleCard(Theme.GlyphRefresh, "Check for updates automatically", "Checks GitHub Releases once a day when the launcher opens.", _settings.CheckUpdates, v => { _settings.CheckUpdates = v; UpdateCheck.SetEnabled(_gameDir, v); }));
-            s.Controls.Add(MakeToggleCard(Theme.GlyphWarning, "Crash report", "Saves diagnostic info if the game exits unexpectedly.", _settings.CrashReport, v => _settings.CrashReport = v));
-            s.Controls.Add(MakeToggleCard(Theme.GlyphWarning, "Crash dump", "Writes a minidump file if the game crashes.", _settings.CrashDump, v => _settings.CrashDump = v));
-            s.Controls.Add(MakeToggleCard(Theme.GlyphDocument, "Debug log", "Writes detailed hook startup logs to Engine\\scripts.", _settings.Log, v => _settings.Log = v));
-            s.Controls.Add(MakeToggleCard("\uE767", "Audio trace", "Logs audio device and mix initialization details.", _settings.AudioTrace, v => _settings.AudioTrace = v));
+            string edition = check != null && check.Steam ? "Steam edition" : "GOG / retail edition";
+            bool hasExe = !string.IsNullOrEmpty(_gameDir) && File.Exists(Path.Combine(_gameDir, Game.GameExe));
+            bool hasHook = !string.IsNullOrEmpty(_gameDir) &&
+                File.Exists(Path.Combine(_gameDir, @"Engine\dinput8.dll")) &&
+                File.Exists(Path.Combine(_gameDir, @"Engine\scripts\CoCHD.asi"));
+            string compatDesc = hasExe && hasHook
+                ? "Game executable and CoCHD.asi hook are installed and ready (" + edition + ")."
+                : "Game folder or hook files are incomplete. Re-run Setup to repair.";
+
+            s.Controls.Add(MakeInfoCard(Theme.GlyphInfo, "Dark Corners of the Earth Launcher " + Version.Text, "Clean-room MIT launcher and runtime patcher by Corey Willis. No copyrighted game files are included; supply your own legal copy of the game."));
+            s.Controls.Add(MakeInfoCard(hasExe && hasHook ? Theme.GlyphCheck : Theme.GlyphWarning, "Installation & compatibility", compatDesc + (string.IsNullOrEmpty(_gameDir) ? "" : "\n" + _gameDir)));
+            s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Check for updates", "Check GitHub Releases now and install newer versions automatically.", "Check now", () => UpdateCheck.Now(this, _gameDir)));
+            s.Controls.Add(MakeButtonCard(Theme.GlyphDocument, "README & documentation", "View setup instructions, controller reference, and troubleshooting on GitHub.", "Open README", () =>
+            {
+                try { Process.Start(new ProcessStartInfo("https://github.com/coreydwillis/DCotE-Launcher#readme") { UseShellExecute = true }); }
+                catch (Exception) { }
+            }));
+            s.Controls.Add(MakeButtonCard(Theme.GlyphCode, "Source code & releases", "Browse the open-source MIT repository and release history on GitHub.", "Open GitHub", () =>
+            {
+                try { Process.Start(new ProcessStartInfo("https://github.com/coreydwillis/DCotE-Launcher/releases") { UseShellExecute = true }); }
+                catch (Exception) { }
+            }));
+            s.Controls.Add(MakeButtonCard(Theme.GlyphFolder, "Open game folder", "Opens your Call of Cthulhu: Dark Corners of the Earth installation folder.", "Open folder", () =>
+            {
+                if (string.IsNullOrEmpty(_gameDir)) return;
+                try { Process.Start(new ProcessStartInfo(WindowsFiles.Explorer, "\"" + _gameDir + "\"") { UseShellExecute = false }); }
+                catch (Exception) { }
+            }));
+            s.Controls.Add(MakeButtonCard(Theme.GlyphFolder, "Open logs folder", "Opens Engine\\scripts containing CoCHD.ini, CoCHD.log, crash reports, and controller-debug.log.", "Open folder", () =>
+            {
+                if (string.IsNullOrEmpty(_gameDir)) return;
+                string scriptsDir = Path.Combine(_gameDir, @"Engine\scripts");
+                if (!Directory.Exists(scriptsDir)) scriptsDir = _gameDir;
+                try { Process.Start(new ProcessStartInfo(WindowsFiles.Explorer, "\"" + scriptsDir + "\"") { UseShellExecute = false }); }
+                catch (Exception) { }
+            }));
+            s.Controls.Add(MakeInfoCard(Theme.GlyphDocument, "License & credits", "Licensed under the MIT License. Multiplayer relay powered by PsyNet. Built independently without third-party proprietary patches."));
             return p;
         }
 

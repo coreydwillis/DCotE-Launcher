@@ -228,6 +228,8 @@ static double di_stick_norm(SHORT raw, double dz, double curve)
 /* ---- Mouse frametime fix & pause/menu timer detection ---- */
 
 static BYTE *di_timers_obj;
+static BYTE *di_settings_getter;
+static BYTE *settings_obj;
 static BOOL di_frametime_fixed;
 
 static BYTE *di_singleton_from_getter(const BYTE *fn)
@@ -248,6 +250,15 @@ static BYTE *di_singleton_from_getter(const BYTE *fn)
     return NULL;
 }
 
+static BOOL game_inverts_mouse(void)
+{
+    if (!settings_obj && di_settings_getter)
+        settings_obj = di_singleton_from_getter(di_settings_getter);
+    return settings_obj &&
+           is_readable_range(settings_obj + 0x1C, sizeof(int)) &&
+           *(const int *)(settings_obj + 0x1C) == 1;
+}
+
 static void patch_mouse_frametime(void)
 {
     BYTE *p = find_pattern(
@@ -257,6 +268,15 @@ static void patch_mouse_frametime(void)
         return;
     BYTE *timers_getter = rel_call_target(p + 2);
     di_timers_obj = di_singleton_from_getter(timers_getter);
+    for (int i = 0; i < 0x100; i++) {
+        BYTE *q = p - i;
+        if (is_readable_range(q, 12) &&
+            q[0] == 0x83 && q[1] == 0xEC && q[5] == 0x8B && q[6] == 0xF1 && q[7] == 0xE8) {
+            di_settings_getter = rel_call_target(q + 7);
+            settings_obj = di_singleton_from_getter(di_settings_getter);
+            break;
+        }
+    }
     if (cfg.mouse_mode != 0 && cfg.frame_independent) {
         const float *f60 = *(const float *const *)(p + 16);
         if (is_readable_range((const BYTE *)f60, sizeof(float)) && *f60 == 60.0f) {
@@ -265,7 +285,8 @@ static void patch_mouse_frametime(void)
                 di_frametime_fixed = TRUE;
         }
     }
-    logm("mouse frametime: %s (timers=%p)", di_frametime_fixed ? "patched" : "unchanged", (void *)di_timers_obj);
+    logm("mouse frametime: %s (timers=%p, settings=%p)",
+         di_frametime_fixed ? "patched" : "unchanged", (void *)di_timers_obj, (void *)settings_obj);
 }
 
 static BOOL di_is_menu_mode(void)
@@ -426,7 +447,7 @@ static void di_apply_mouse_and_pad(LONG *lx, LONG *ly, BYTE *buttons, int max_bu
             mult_x *= di_frame_scale(dt, had_prev_dt);
         double y_ratio = (cfg.mouse_y_ratio > 0.0) ? cfg.mouse_y_ratio : 1.0;
         double mult_y = mult_x * y_ratio;
-        if (cfg.mouse_invert && !di_is_menu_mode())
+        if (cfg.mouse_invert && !game_inverts_mouse() && !di_is_menu_mode())
             mult_y = -mult_y;
         if (mult_x != 1.0 || mult_y != 1.0) {
             double sx = (double)(*lx) * mult_x;
@@ -468,7 +489,7 @@ static void di_apply_mouse_and_pad(LONG *lx, LONG *ly, BYTE *buttons, int max_bu
     } else {
         double rx = di_stick_norm(di_pad_state.Gamepad.sThumbRX, dz, cfg.curve);
         double ry = di_stick_norm(di_pad_state.Gamepad.sThumbRY, dz, cfg.curve);
-        if (cfg.pad_invert_y)
+        if ((cfg.pad_invert_y != 0) != (game_inverts_mouse() != 0))
             ry = -ry;
 
         double rate = 520.0 * (cfg.pad_look_speed > 0.0 ? cfg.pad_look_speed : 1.0);

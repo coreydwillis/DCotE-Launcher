@@ -43,7 +43,15 @@ namespace CoCHD
                     else if (Game.IsGameDir(exeDir)) gameDir = exeDir;
                 }
             }
-            if (!string.IsNullOrEmpty(lang)) T.Lang = lang;
+            if (!string.IsNullOrEmpty(lang))
+            {
+                T.Lang = lang;
+            }
+            else if (!string.IsNullOrEmpty(gameDir))
+            {
+                string savedLang = IniDoc.Load(Path.Combine(gameDir, PatchSettings.CocHdIni)).Get("Launcher", "Language", "");
+                if (!string.IsNullOrWhiteSpace(savedLang)) T.Lang = savedLang.Trim();
+            }
 
             try { SetProcessDPIAware(); } catch (Exception) { }
             Application.EnableVisualStyles();

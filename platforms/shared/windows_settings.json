@@ -25,6 +25,7 @@
     "Pad.AnalogLean": ["controller_analog_lean", 1],
     "Game.SaveTime24h": ["save_time_24h", 1],
     "Game.AllowLegalSkip": ["skip_legal_video", 1],
+    "Game.SkipVideos": ["skip_intro_videos", 1],
     "Game.BodyFadeSeconds": ["body_fade_seconds", 1],
     "Game.LoadingScreenTime": ["loading_screen_time", 1],
     "Accessibility.SubtitleColor": ["subtitle_color"],
@@ -53,10 +54,13 @@
   },
   "elsewhere": {
     "Msaa": "anti_aliasing",
-    "Language": "language",
-    "SkippedIntros": "skip_intro_videos"
+    "Language": "language"
   },
-  "missing": {},
+  "missing": {
+    "Pad.RumbleStrength": "Exposed on Windows; pending DCoTE Recomp support on macOS and Linux",
+    "Pad.Deadzone": "Exposed on Windows; pending DCoTE Recomp support on macOS and Linux",
+    "Pad.Curve": "Exposed on Windows; pending DCoTE Recomp support on macOS and Linux"
+  },
   "not_needed": {
     "Enhancements.SingleCore": "For old Windows systems",
     "Debug.CrashReport": "The program always writes one",
@@ -72,9 +76,6 @@
     "Mouse.DPI": "Sensitivity has one scale",
     "Mouse.Scale": "Sensitivity has one scale",
     "Mouse.YRatio": "Not an option of the launcher",
-    "Pad.RumbleStrength": "Not an option of the launcher",
-    "Pad.Deadzone": "Not an option of the launcher",
-    "Pad.Curve": "Not an option of the launcher",
     "Pad.CursorSpeed": "Not an option of the launcher",
     "Pad.AnalogWalk": "Always on",
     "Game.SaveNoticePlacement": "Always on"

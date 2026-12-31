@@ -1010,8 +1010,164 @@ namespace CoCHD
         {
             FlowLayoutPanel s;
             var p = NewPageShell("Game", out s);
+
+            var lblStartup = new Label
+            {
+                Text = T.Get("ga_startup_group"),
+                Font = Theme.Subtitle,
+                ForeColor = Theme.Text,
+                BackColor = Color.Transparent,
+                Width = Theme.S(700),
+                Height = Theme.S(28),
+                Margin = new Padding(0, Theme.S(2), 0, Theme.S(4)),
+                TextAlign = ContentAlignment.BottomLeft,
+            };
+            s.Controls.Add(lblStartup);
+
+            var introEntries = new[]
+            {
+                new { Bit = 1,  Key = "intro_legal" },
+                new { Bit = 2,  Key = "intro_beth_logo" },
+                new { Bit = 4,  Key = "intro_hf_logo" },
+                new { Bit = 8,  Key = "intro_warning" },
+                new { Bit = 16, Key = "intro_cocdcote_logo" },
+            };
+            bool customMode = _settings.SkipVideos != 0 && _settings.SkipVideos != 3 && _settings.SkipVideos != 31;
+            bool syncingIntros = false;
+
+            Func<string> introDescText = () =>
+            {
+                if (customMode) return T.Get("ga_intro_desc_custom");
+                if (_settings.SkipVideos == 0) return T.Get("ga_intro_desc_none");
+                if (_settings.SkipVideos == 3) return T.Get("ga_intro_desc_recommended");
+                return T.Get("ga_intro_desc_all");
+            };
+
+            var introCard = new CardPanel
+            {
+                Width = Theme.S(700),
+                Height = Theme.S(82),
+                Margin = new Padding(0, 0, 0, Theme.S(8)),
+            };
+            var introIcon = new Label
+            {
+                Text = Theme.GlyphEye,
+                Font = Theme.Icon16,
+                ForeColor = Theme.TextSecondary,
+                BackColor = Color.Transparent,
+                Left = Theme.S(18),
+                Top = Theme.S(26),
+                Width = Theme.S(28),
+                Height = Theme.S(26),
+            };
+            var introTitle = new Label
+            {
+                Text = T.Get("ga_intro"),
+                Font = Theme.BodyStrong,
+                ForeColor = Theme.Text,
+                BackColor = Color.Transparent,
+                Left = Theme.S(54),
+                Top = Theme.S(13),
+                AutoSize = true,
+            };
+            var introDesc = new Label
+            {
+                Text = introDescText(),
+                Font = Theme.Caption,
+                ForeColor = Theme.TextSecondary,
+                BackColor = Color.Transparent,
+                Left = Theme.S(54),
+                Top = Theme.S(35),
+                Width = Theme.S(410),
+                Height = Theme.S(38),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+            };
+            var introCombo = new FluentCombo
+            {
+                AccessibleName = T.Get("ga_intro"),
+                Left = introCard.Width - Theme.S(220),
+                Top = Theme.S(25),
+                Width = Theme.S(200),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+            };
+            introCombo.Items.AddRange(new[]
+            {
+                T.Get("ga_intro_none"),
+                T.Get("ga_intro_rec"),
+                T.Get("ga_intro_all"),
+                T.Get("ga_intro_custom"),
+            });
+            introCombo.SelectedIndex = customMode ? 3 : _settings.SkipVideos == 0 ? 0 : _settings.SkipVideos == 3 ? 1 : 2;
+            introCard.Controls.AddRange(new Control[] { introIcon, introTitle, introDesc, introCombo });
+            WireCardFocus(introCard, introCombo, T.Get("ga_intro"));
+            s.Controls.Add(introCard);
+
+            int rowH = Theme.S(40);
+            var customCard = new CardPanel
+            {
+                Width = Theme.S(700),
+                Height = introEntries.Length * rowH + Theme.S(12),
+                Margin = new Padding(0, 0, 0, Theme.S(10)),
+                Visible = customMode,
+            };
+            var checks = new List<FluentCheckBox>();
+            for (int i = 0; i < introEntries.Length; i++)
+            {
+                var entry = introEntries[i];
+                var chk = new FluentCheckBox
+                {
+                    Text = T.Get(entry.Key),
+                    Checked = (_settings.SkipVideos & entry.Bit) != 0,
+                    AccessibleName = T.Get(entry.Key),
+                    Left = Theme.S(18),
+                    Top = Theme.S(6) + i * rowH + (rowH - Theme.S(28)) / 2,
+                    Width = customCard.Width - Theme.S(36),
+                    Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                };
+                chk.CheckedChanged += (sender, e) =>
+                {
+                    if (syncingIntros) return;
+                    _settings.SkipVideos = chk.Checked
+                        ? (_settings.SkipVideos | entry.Bit)
+                        : (_settings.SkipVideos & ~entry.Bit);
+                    MarkDirty();
+                };
+                customCard.Controls.Add(chk);
+                checks.Add(chk);
+                if (i < introEntries.Length - 1)
+                {
+                    customCard.Controls.Add(new Panel
+                    {
+                        Left = Theme.S(18),
+                        Top = Theme.S(6) + (i + 1) * rowH,
+                        Width = customCard.Width - Theme.S(36),
+                        Height = 1,
+                        BackColor = Theme.ControlStroke,
+                        Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                    });
+                }
+            }
+            s.Controls.Add(customCard);
+
+            introCombo.SelectedIndexChanged += (sender, e) =>
+            {
+                int idx = introCombo.SelectedIndex;
+                customMode = (idx == 3);
+                if (!customMode)
+                {
+                    _settings.SkipVideos = idx == 0 ? 0 : idx == 1 ? 3 : 31;
+                    syncingIntros = true;
+                    for (int i = 0; i < introEntries.Length; i++)
+                        checks[i].Checked = (_settings.SkipVideos & introEntries[i].Bit) != 0;
+                    syncingIntros = false;
+                }
+                introDesc.Text = introDescText();
+                customCard.Visible = customMode;
+                s.PerformLayout();
+                MarkDirty();
+            };
+
             s.Controls.Add(MakeToggleCard(Theme.GlyphGame, "Skip legal intro screens", "Allows pressing a key to skip startup logo screens.", _settings.AllowLegalSkip, v => _settings.AllowLegalSkip = v));
-            s.Controls.Add(MakeComboCard(Theme.GlyphEye, "Skip intro logos", "Skips startup publisher and developer logo videos.", new[] { "Play all logos", "Legal & Bethesda", "Skip all intro videos" }, _settings.SkipVideos >= 31 ? 2 : _settings.SkipVideos > 0 ? 1 : 0, i => _settings.SkipVideos = i == 2 ? 31 : i == 1 ? 3 : 0));
             s.Controls.Add(MakeToggleCard(Theme.GlyphDocument, "24-hour save timestamps", "Shows save times in 24-hour format.", _settings.SaveTime24h, v => _settings.SaveTime24h = v));
             s.Controls.Add(MakeComboCard(Theme.GlyphRefresh, "Enemy body fade delay", "Controls how long defeated enemies remain visible.", new[] { "Original", "30 seconds", "2 minutes", "5 minutes" }, _settings.BodyFadeSeconds == 30 ? 1 : _settings.BodyFadeSeconds == 120 ? 2 : _settings.BodyFadeSeconds == 300 ? 3 : 0, i => _settings.BodyFadeSeconds = i == 1 ? 30 : i == 2 ? 120 : i == 3 ? 300 : 0));
             s.Controls.Add(MakeComboCard(Theme.GlyphOpen, "Minimum loading screen time", "Keeps loading hints visible longer on fast SSDs.", new[] { "Off", "3 seconds", "5 seconds", "8 seconds" }, _settings.LoadingScreenTime == 3 ? 1 : _settings.LoadingScreenTime == 5 ? 2 : _settings.LoadingScreenTime == 8 ? 3 : 0, i => _settings.LoadingScreenTime = i == 1 ? 3 : i == 2 ? 5 : i == 3 ? 8 : 0));

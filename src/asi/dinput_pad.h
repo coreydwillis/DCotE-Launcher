@@ -485,7 +485,7 @@ static void di_apply_mouse_and_pad(LONG *lx, LONG *ly, BYTE *buttons, int max_bu
         di_rem_y -= (double)dy;
         *lx += dx;
         *ly += dy;
-        if (dx != 0 || dy != 0)
+        if (fabs(sx) > 0.15 || fabs(sy) > 0.15)
             di_menu_use_keys = FALSE;
         if (!di_menu_use_keys && (di_pad_state.Gamepad.wButtons & XINPUT_GAMEPAD_A) && buttons && max_buttons >= 1)
             buttons[0] |= 0x80;
@@ -495,7 +495,7 @@ static void di_apply_mouse_and_pad(LONG *lx, LONG *ly, BYTE *buttons, int max_bu
         if ((cfg.pad_invert_y != 0) != (game_inverts_mouse() != 0))
             ry = -ry;
 
-        double rate = 850.0 * (cfg.pad_look_speed > 0.0 ? cfg.pad_look_speed : 1.0);
+        double rate = 2000.0 * (cfg.pad_look_speed > 0.0 ? cfg.pad_look_speed : 1.0);
         di_rem_x += rx * rate * dt;
         di_rem_y -= ry * rate * dt;
         LONG dx = (LONG)di_rem_x;
@@ -681,6 +681,8 @@ static void di_apply_pad_keys(BYTE *keys)
     BOOL menu_mode = di_is_menu_mode();
     static int di_log_mode = -1;
     if (di_log_mode != (menu_mode ? 1 : 0)) {
+        if (menu_mode)
+            di_menu_use_keys = TRUE;
         di_log_mode = menu_mode ? 1 : 0;
         DWORD last_view = (DWORD)InterlockedCompareExchange(&player_view_tick, 0, 0);
         DWORD view_age = last_view ? (now - last_view) : 0xFFFFFFFFu;
@@ -690,8 +692,9 @@ static void di_apply_pad_keys(BYTE *keys)
                 menu_mode ? "MENU" : "GAMEPLAY", paused, (unsigned long)view_age);
     }
     if (pressed) {
-        pad_log("dinput_pad: pressed=0x%04X held=0x%04X mode=%s L=(%d,%d) R=(%d,%d) trig=(%u,%u)",
+        pad_log("dinput_pad: pressed=0x%04X held=0x%04X mode=%s use_keys=%d L=(%d,%d) R=(%d,%d) trig=(%u,%u)",
                 (unsigned)pressed, (unsigned)btn, menu_mode ? "MENU" : "GAMEPLAY",
+                di_menu_use_keys ? 1 : 0,
                 (int)di_pad_state.Gamepad.sThumbLX, (int)di_pad_state.Gamepad.sThumbLY,
                 (int)di_pad_state.Gamepad.sThumbRX, (int)di_pad_state.Gamepad.sThumbRY,
                 (unsigned)di_pad_state.Gamepad.bLeftTrigger, (unsigned)di_pad_state.Gamepad.bRightTrigger);
@@ -715,10 +718,10 @@ static void di_apply_pad_keys(BYTE *keys)
         if (dpad) {
             if (dpad != di_menu_dpad) {
                 di_menu_dpad = dpad;
-                di_menu_pulse_end = now + 60;
+                di_menu_pulse_end = now + 80;
                 di_menu_next_pulse = now + 400;
             } else if ((LONG)(now - di_menu_next_pulse) >= 0) {
-                di_menu_pulse_end = now + 60;
+                di_menu_pulse_end = now + 80;
                 di_menu_next_pulse = now + 120;
             }
             if ((LONG)(di_menu_pulse_end - now) > 0) {
@@ -773,15 +776,26 @@ static void di_apply_pad_keys(BYTE *keys)
         double mag = sqrt(lx * lx + ly * ly);
         BOOL moving = (mag > dz);
         if (moving) {
-            if (lx < -dz * 0.5) di_press_binding(DI_T_LEFT, keys, NULL, 0);
-            if (lx > dz * 0.5)  di_press_binding(DI_T_RIGHT, keys, NULL, 0);
-            if (ly > dz * 0.5)  di_press_binding(DI_T_FWD, keys, NULL, 0);
-            if (ly < -dz * 0.5) di_press_binding(DI_T_BACK, keys, NULL, 0);
-            if (cfg.pad_analog_walk && walk_dir_patched) {
+            double ax = fabs(lx);
+            double ay = fabs(ly);
+            double sx = ax > dz ? (ax - dz) / (1.0 - dz) : 0.0;
+            double sy = ay > dz ? (ay - dz) / (1.0 - dz) : 0.0;
+            if (sx > 1.0) sx = 1.0;
+            if (sy > 1.0) sy = 1.0;
+            if (sx > 0.0) {
+                if (lx < 0.0) di_press_binding(DI_T_LEFT, keys, NULL, 0);
+                else          di_press_binding(DI_T_RIGHT, keys, NULL, 0);
+            }
+            if (sy > 0.0) {
+                if (ly > 0.0) di_press_binding(DI_T_FWD, keys, NULL, 0);
+                else          di_press_binding(DI_T_BACK, keys, NULL, 0);
+            }
+            if (cfg.pad_analog_walk && walk_dir_patched && (sx > 0.0 || sy > 0.0)) {
                 double norm = (mag - dz) / (1.0 - dz);
                 if (norm > 1.0) norm = 1.0;
-                pad_dir_x = (float)((fabs(lx) / mag) * norm);
-                pad_dir_y = (float)((fabs(ly) / mag) * norm);
+                double smag = sqrt(sx * sx + sy * sy);
+                pad_dir_x = (float)((sx / smag) * norm);
+                pad_dir_y = (float)((sy / smag) * norm);
                 pad_dir_on = 1;
             } else {
                 pad_dir_on = 0;

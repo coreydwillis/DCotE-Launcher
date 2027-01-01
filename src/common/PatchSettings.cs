@@ -44,6 +44,10 @@ namespace CoCHD
         public bool PadAnalogLean = true;
         /// <summary>0 hold L3, 1 click L3 to toggle, 2 hold the aim trigger (LT/L2), while tilting the left stick.</summary>
         public int PadLeanMode = 0;
+        /// <summary>DualShock 4 / DualSense motion: 0 off, 1 lean by tilting the pad, 2 aim, 3 aim only while holding LT/L2.</summary>
+        public int PadGyroMode = 0;
+        public double PadGyroSensitivity = 1.0;
+        public bool PadGyroInvert;
         public double PadDeadzone = 0.15;
         public double PadCurve = 1.0;
         public double PadRumbleStrength = 1.0;
@@ -158,6 +162,9 @@ namespace CoCHD
             s.PadRumble = Bool(hd, "Pad", "Rumble", s.PadRumble);
             s.PadAnalogLean = Bool(hd, "Pad", "AnalogLean", s.PadAnalogLean);
             s.PadLeanMode = Math.Max(0, Math.Min(2, Int(hd, "Pad", "LeanMode", s.PadLeanMode)));
+            s.PadGyroMode = Math.Max(0, Math.Min(3, Int(hd, "Pad", "GyroMode", s.PadGyroMode)));
+            s.PadGyroSensitivity = Math.Max(0.25, Math.Min(4.0, Double(hd, "Pad", "GyroSensitivity", s.PadGyroSensitivity)));
+            s.PadGyroInvert = Bool(hd, "Pad", "GyroInvert", s.PadGyroInvert);
             s.PadDeadzone = Math.Max(0.05, Math.Min(0.60, Double(hd, "Pad", "Deadzone", s.PadDeadzone)));
             s.PadCurve = Math.Max(1.0, Math.Min(3.0, Double(hd, "Pad", "Curve", s.PadCurve)));
             s.PadRumbleStrength = Math.Max(0.0, Math.Min(2.0, Double(hd, "Pad", "RumbleStrength", s.PadRumbleStrength)));
@@ -233,6 +240,9 @@ namespace CoCHD
             hd.Set("Pad", "Rumble", PadRumble ? "1" : "0");
             hd.Set("Pad", "AnalogLean", PadAnalogLean ? "1" : "0");
             hd.Set("Pad", "LeanMode", Math.Max(0, Math.Min(2, PadLeanMode)).ToString(CultureInfo.InvariantCulture));
+            hd.Set("Pad", "GyroMode", Math.Max(0, Math.Min(3, PadGyroMode)).ToString(CultureInfo.InvariantCulture));
+            hd.Set("Pad", "GyroSensitivity", Math.Max(0.25, Math.Min(4.0, PadGyroSensitivity)).ToString("0.00", CultureInfo.InvariantCulture));
+            hd.Set("Pad", "GyroInvert", PadGyroInvert ? "1" : "0");
             hd.Set("Pad", "Deadzone", Math.Max(0.05, Math.Min(0.60, PadDeadzone)).ToString("0.00", CultureInfo.InvariantCulture));
             hd.Set("Pad", "Curve", Math.Max(1.0, Math.Min(3.0, PadCurve)).ToString("0.00", CultureInfo.InvariantCulture));
             hd.Set("Pad", "RumbleStrength", Math.Max(0.0, Math.Min(2.0, PadRumbleStrength)).ToString("0.00", CultureInfo.InvariantCulture));

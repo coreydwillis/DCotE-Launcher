@@ -126,6 +126,8 @@ after the pointer. Start sends Esc.
 
 With `[Pad] AnalogLean=1`, tilting the left stick leans the player, and the tilt sets how far. `[Pad] LeanMode` chooses what turns the left stick into a lean control: `0` hold L3 (default), `1` click L3 to toggle, `2` hold the aim trigger (LT or L2).
 
+`[Pad] GyroMode` turns on motion controls for DualShock 4 and DualSense (Windows only, USB or Bluetooth): `0` off (default), `1` lean by tilting the pad sideways, `2` aim, `3` aim only while holding LT or L2. Only one mode runs at a time. `GyroSensitivity` (0.25 to 4) scales aim speed or how little tilt gives a full lean, and `GyroInvert=1` flips the lean direction. Gyro aim follows `InvertY`. Motion comes from the HID input report (DualShock 4 USB 0x01 and Bluetooth 0x11, DualSense USB 0x01 and Bluetooth 0x31; the short Bluetooth 0x01 reports carry no motion, so the pad must be in full report mode). Gyro values are raw signed 16-bit counts (about 16.4 per degree per second) and accelerometer about 8192 per g, uncalibrated. Parsing and integration live in `src/asi/gyro_motion.h` with tests in `tests/gyro_motion_test.c`. Stick lean wins over gyro lean while it is active. Axis signs are unconfirmed on real hardware, so `GyroInvert` and the controller debug log help testers.
+
 ## Mods Folder
 
 `CoCHD.asi` hooks the exe's `CreateFileA` and `GetFileAttributesA`, the D3DX texture loaders and FMOD's sound loading,

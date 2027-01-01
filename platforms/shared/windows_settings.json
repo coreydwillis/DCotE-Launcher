@@ -62,6 +62,9 @@
   "missing": {},
   "not_needed": {
     "Enhancements.SingleCore": "For old Windows systems",
+    "Pad.GyroMode": "Windows only until the DCotE Recomp pad code can read gyro motion",
+    "Pad.GyroSensitivity": "Windows only until the DCotE Recomp pad code can read gyro motion",
+    "Pad.GyroInvert": "Windows only until the DCotE Recomp pad code can read gyro motion",
     "Pad.LeanMode": "Windows only until the DCotE Recomp pad code can read a lean mode",
     "Debug.CrashReport": "The program always writes one",
     "Debug.CrashDump": "Windows only",

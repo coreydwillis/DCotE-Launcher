@@ -41,6 +41,9 @@ static LARGE_INTEGER di_qpc_freq;
 static LARGE_INTEGER di_qpc_last;
 static BOOL di_has_dt;
 static unsigned int di_lean_frame;
+static double di_gyro_roll; /* sideways tilt in degrees, positive = right side down */
+static int di_gyro_have;
+static double di_gyro_rem_x, di_gyro_rem_y;
 static BOOL di_lean_latched; /* Pad LeanMode=1: L3 click turns leaning on or off */
 
 static volatile LONG raw_mouse_dx;
@@ -527,6 +530,7 @@ static void di_apply_mouse_and_pad(LONG *lx, LONG *ly, BYTE *buttons, int max_bu
             di_menu_use_keys = FALSE;
         if (!di_menu_use_keys && (di_pad_state.Gamepad.wButtons & XINPUT_GAMEPAD_A) && buttons && max_buttons >= 1)
             buttons[0] |= 0x80;
+        { double gy, gp, gr; (void)sony_pad_take_motion(&gy, &gp, &gr); di_gyro_have = 0; }
     } else {
         double rx = di_stick_norm(di_pad_state.Gamepad.sThumbRX, dz, cfg.curve);
         double ry = di_stick_norm(di_pad_state.Gamepad.sThumbRY, dz, cfg.curve);
@@ -542,6 +546,33 @@ static void di_apply_mouse_and_pad(LONG *lx, LONG *ly, BYTE *buttons, int max_bu
         di_rem_y -= (double)dy;
         *lx += dx;
         *ly += dy;
+
+        /* DualShock 4 / DualSense motion sensors: always drain, use for aim or lean (one mode at a time) */
+        {
+            double gy = 0.0, gp = 0.0, gr = 0.0;
+            int have = cfg.pad ? sony_pad_take_motion(&gy, &gp, &gr) : 0;
+            if (di_log_src != 100)
+                have = 0; /* an XInput pad is the active source, so ignore the Sony pad's motion */
+            di_gyro_have = have;
+            di_gyro_roll = gr;
+            BOOL aim_on = cfg.pad_gyro_mode == 2 ||
+                          (cfg.pad_gyro_mode == 3 && di_pad_state.Gamepad.bLeftTrigger > 48);
+            if (have && aim_on) {
+                double k = GYRO_COUNTS_PER_DEGREE * (cfg.pad_gyro_sens > 0.0 ? cfg.pad_gyro_sens : 1.0);
+                if ((cfg.pad_invert_y != 0) != (game_inverts_mouse() != 0))
+                    gp = -gp;
+                di_gyro_rem_x += gy * k;
+                di_gyro_rem_y -= gp * k;
+                LONG gdx = (LONG)di_gyro_rem_x;
+                LONG gdy = (LONG)di_gyro_rem_y;
+                di_gyro_rem_x -= (double)gdx;
+                di_gyro_rem_y -= (double)gdy;
+                *lx += gdx;
+                *ly += gdy;
+            } else {
+                di_gyro_rem_x = di_gyro_rem_y = 0.0;
+            }
+        }
 
         if (di_pad_state.Gamepad.bRightTrigger > 48)
             di_press_binding(DI_T_FIRE, NULL, buttons, max_buttons);
@@ -678,7 +709,7 @@ static float pad_lean_amount;
 static float __fastcall Hook_LeanSmoother(void *self_, void *unused, float dt)
 {
     float *target = (float *)((BYTE *)self_ + 0x18);
-    if (cfg.pad && cfg.pad_analog_lean && pad_lean_mode && (*target * pad_lean_amount) > 0.0f) {
+    if (cfg.pad && (cfg.pad_analog_lean || cfg.pad_gyro_mode == 1) && pad_lean_mode && (*target * pad_lean_amount) > 0.0f) {
         *target = pad_lean_amount;
         *(float *)((BYTE *)self_ + 0x90) = pad_lean_amount;
     }
@@ -811,6 +842,22 @@ static void di_apply_pad_keys(BYTE *keys)
                 if (lean > 0)
                     di_press_binding(lean == 0x10 ? DI_T_LEANL : DI_T_LEANR, keys, NULL, 0);
                 lean_active = TRUE;
+            }
+        }
+    }
+
+    /* Gyro lean: tilt the pad sideways. Stick lean wins when active; strafing stays available. */
+    if (!lean_active && cfg.pad_gyro_mode == 1 && di_gyro_have) {
+        double g = gyro_lean_amount(di_gyro_roll, cfg.pad_gyro_sens, cfg.pad_gyro_invert);
+        if (g != 0.0) {
+            if (lean_hook_installed) {
+                pad_lean_mode = TRUE;
+                pad_lean_amount = (float)g;
+                di_press_binding(g < 0.0 ? DI_T_LEANL : DI_T_LEANR, keys, NULL, 0);
+            } else {
+                int lean = di_analog_lean_key(1, XINPUT_GAMEPAD_LEFT_THUMB, g, 0.0, di_lean_frame++);
+                if (lean > 0)
+                    di_press_binding(lean == 0x10 ? DI_T_LEANL : DI_T_LEANR, keys, NULL, 0);
             }
         }
     }

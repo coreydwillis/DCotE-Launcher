@@ -3,6 +3,7 @@
 #pragma once
 #include <stdint.h>
 #include <string.h>
+#include "gyro_motion.h"
 
 typedef struct {
     int lx, ly, rx, ry;   /* -127..127 (up is negative, matching HID) */
@@ -12,6 +13,8 @@ typedef struct {
     int touch_active;     /* 1 when finger 0 is contacting the touchpad */
     int touch_id;         /* 7-bit contact ID for delta tracking across lifts */
     int touch_x, touch_y; /* 12-bit touchpad coordinates (0..1919 x 0..941/1079) */
+    int motion_valid;     /* 1 when this report carried gyro and accelerometer data (see gyro_motion.h) */
+    int gyro[3], accel[3];
 } SonyPadState;
 
 /* Standard button bit positions in SonyPadState.buttons */
@@ -152,6 +155,7 @@ static inline int sony_parse_ds4_ex(const uint8_t *buf, int len, int is_bt, Sony
      * BT basic 0x01 reports are 10 bytes zero-padded to InputReportByteLength and carry no touch data. */
     if ((!is_bt || buf[0] == 0x11) && len >= hdr + 38)
         sony_decode_touch(p + 34, &out->touch_active, &out->touch_id, &out->touch_x, &out->touch_y);
+    out->motion_valid = gyro_parse_ds4(buf, len, is_bt, out->gyro, out->accel);
     return 1;
 }
 
@@ -202,6 +206,7 @@ static inline int sony_parse_dualsense_ex(const uint8_t *buf, int len, int is_bt
     /* DualSense finger 0 starts at p[32] (USB buf[33], BT buf[34]). */
     if (len >= hdr + 36)
         sony_decode_touch(p + 32, &out->touch_active, &out->touch_id, &out->touch_x, &out->touch_y);
+    out->motion_valid = gyro_parse_dualsense(buf, len, is_bt, out->gyro, out->accel);
     return 1;
 }
 
@@ -234,6 +239,26 @@ static int sony_touch_prev_y;
 static LONG sony_touch_dx;
 static LONG sony_touch_dy;
 static int sony_touch_click;
+static GyroMotion sony_motion;
+static LARGE_INTEGER sony_motion_prev;
+static volatile LONG sony_motion_seen; /* 1 once this pad has sent motion data */
+
+static void sony_motion_update(const SonyPadState *st)
+{
+    LARGE_INTEGER now, freq;
+    if (!st->motion_valid)
+        return;
+    QueryPerformanceCounter(&now);
+    QueryPerformanceFrequency(&freq);
+    if (sony_motion_prev.QuadPart != 0 && freq.QuadPart > 0)
+        gyro_motion_update(&sony_motion, st->gyro, st->accel, (double)(now.QuadPart - sony_motion_prev.QuadPart) / (double)freq.QuadPart);
+    sony_motion_prev = now;
+    if (!sony_motion_seen) {
+        InterlockedExchange(&sony_motion_seen, 1);
+        pad_log("sony_pad: motion sensors available (gyro=%d,%d,%d accel=%d,%d,%d)",
+                st->gyro[0], st->gyro[1], st->gyro[2], st->accel[0], st->accel[1], st->accel[2]);
+    }
+}
 
 static void sony_touch_update(const SonyPadState *st)
 {
@@ -426,6 +451,9 @@ static void sony_reset_latest(void)
     sony_touch_dx = 0;
     sony_touch_dy = 0;
     sony_touch_click = 0;
+    gyro_motion_reset(&sony_motion);
+    sony_motion_prev.QuadPart = 0;
+    InterlockedExchange(&sony_motion_seen, 0);
 }
 
 typedef BOOLEAN (WINAPI *SonyGetFeature_t)(HANDLE, PVOID, ULONG);
@@ -543,6 +571,7 @@ static DWORD WINAPI sony_pad_reader(LPVOID param)
                 EnterCriticalSection(&sony_pad_lock);
                 sony_pad_latest = st;
                 sony_touch_update(&st);
+                sony_motion_update(&st);
                 LeaveCriticalSection(&sony_pad_lock);
                 InterlockedIncrement(&sony_pad_packet);
                 if (!announced_connected) {
@@ -609,6 +638,21 @@ static int sony_pad_take_touch(LONG *out_dx, LONG *out_dy, int *out_click)
     if (out_dy) *out_dy = dy;
     if (out_click) *out_click = click;
     return (dx != 0 || dy != 0 || click != 0) ? 1 : 0;
+}
+
+/* Motion since the last call (turn right and look up in degrees, and the sideways tilt). Returns 0 when no pad that
+ * has motion sensors (DualShock 4, DualSense) is connected. */
+static int sony_pad_take_motion(double *yaw_deg, double *pitch_deg, double *roll_deg)
+{
+    if (!InterlockedCompareExchange(&sony_pad_connected, 0, 0) ||
+        !InterlockedCompareExchange(&sony_pad_lock_init, 0, 0) ||
+        !InterlockedCompareExchange(&sony_motion_seen, 0, 0))
+        return 0;
+    EnterCriticalSection(&sony_pad_lock);
+    gyro_motion_take(&sony_motion, yaw_deg, pitch_deg);
+    if (roll_deg) *roll_deg = sony_motion.have_roll ? sony_motion.roll_deg : 0.0;
+    LeaveCriticalSection(&sony_pad_lock);
+    return 1;
 }
 
 static DWORD sony_pad_poll(XINPUT_STATE *state)

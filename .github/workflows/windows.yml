@@ -87,6 +87,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "asi_smoke_test (dinput8 autoload) failed" }
           cmd /c "call `"$vcvars`" >nul 2>nul && cd /d `"$tdir`" && cl /nologo /W3 /O1 /MT /D_CRT_SECURE_NO_WARNINGS `"$PWD\tests\key_bindings_test.c`" /Fe:key_bindings_test.exe && key_bindings_test.exe"
           if ($LASTEXITCODE -ne 0) { throw "key_bindings_test failed" }
+          cmd /c "call `"$vcvars`" >nul 2>nul && cd /d `"$tdir`" && cl /nologo /W3 /O1 /MT /D_CRT_SECURE_NO_WARNINGS `"$PWD\tests\gyro_motion_test.c`" /Fe:gyro_motion_test.exe && gyro_motion_test.exe"
+          if ($LASTEXITCODE -ne 0) { throw "gyro_motion_test failed" }
       - name: Open the setup and the launcher
         run: |
           python platforms\tools\make_demo_game.py "$env:RUNNER_TEMP\game"

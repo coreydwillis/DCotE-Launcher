@@ -73,6 +73,8 @@ class ControllerDiagramWidget(Gtk.Box):
         self.append(self._area)
         self._touch_label = Gtk.Label(css_classes=["dim-label", "caption"], visible=self._playstation)
         self.append(self._touch_label)
+        self._dpad_label = Gtk.Label(css_classes=["dim-label", "caption"], visible=False, wrap=True)
+        self.append(self._dpad_label)
         self._show_touchpad()
 
         Adw.StyleManager.get_default().connect("notify::dark", lambda *_: self._area.queue_draw())
@@ -104,6 +106,10 @@ class ControllerDiagramWidget(Gtk.Box):
         binds = list(binds)
         if binds != self._binds:
             self._binds = binds
+            custom = binds[8:12] != DEFAULT_BINDS[8:12]
+            self._dpad_label.set_visible(custom)
+            if custom:
+                self._dpad_label.set_label("D-Pad: " + ", ".join(f"{arrow} {action_name(n)}" for arrow, n in zip("↑↓←→", binds[8:12])))
             self._area.queue_draw()
 
     def set_playstation(self, playstation: bool) -> None:

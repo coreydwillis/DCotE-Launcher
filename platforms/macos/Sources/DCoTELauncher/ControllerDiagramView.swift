@@ -279,6 +279,11 @@ struct ControllerDiagramView: View {
             }
             .frame(height: 220)
 
+            if !dpadIsDefault {
+                Text("D-Pad: " + zip(["↑", "↓", "←", "→"], bound[8...]).map { "\($0) \(PadAction.name($1))" }.joined(separator: ", "))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             if playStation {
                 Text(touchpad)
                     .font(.caption)

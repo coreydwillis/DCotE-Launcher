@@ -3,7 +3,7 @@ name: macOS and Linux
 
 on:
   pull_request:
-    paths: [platforms/**, assets/**, .github/workflows/platforms.yml]
+    paths: [platforms/**, assets/**, src/multiplayer/**, .github/workflows/platforms.yml]
   workflow_dispatch:
     inputs:
       systems:

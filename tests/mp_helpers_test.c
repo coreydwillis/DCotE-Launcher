@@ -3,17 +3,19 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../src/multiplayer/mp_net.h"
 #include "../src/multiplayer/mp_ban_list.h"
 #include "../src/multiplayer/mp_chat_filter.h"
 #include "../src/multiplayer/mp_commands.h"
 #include "../src/multiplayer/mp_coop_save.h"
 #include "../src/multiplayer/mp_overlay.h"
+#include "../src/multiplayer/mp_shared_options.h"
 
 static void test_ban_list(void)
 {
     MpBanList list, loaded;
     char reason[128];
-    const char *path = "/tmp/dcote_test_bans.txt";
+    const char *path = "dcote_test_bans.txt";
 
     mp_ban_list_init(&list);
     assert(mp_ban_list_add(&list, "id123", "192.168.1.40", "Mallory") == 1);
@@ -70,12 +72,12 @@ static void test_coop_save(void)
 {
     MpCoopSaveData save, loaded;
     char path[256];
-    const char *bad_path = "/tmp/dcote_test_bad.save";
+    const char *bad_path = "dcote_test_bad.save";
     FILE *bf;
 
-    assert(mp_coop_slot_path("/tmp", 0, path, sizeof(path)) == 0);
-    assert(mp_coop_slot_path("/tmp", 4, path, sizeof(path)) == 0);
-    assert(mp_coop_slot_path("/tmp", 2, path, sizeof(path)) == 1);
+    assert(mp_coop_slot_path(".", 0, path, sizeof(path)) == 0);
+    assert(mp_coop_slot_path(".", 4, path, sizeof(path)) == 0);
+    assert(mp_coop_slot_path(".", 2, path, sizeof(path)) == 1);
 
     mp_coop_save_init(&save, 2, "04_JAIL_BREAK");
     save.saved_at = 1767225600LL;
@@ -244,6 +246,61 @@ static void test_commands(void)
     assert(mp_history_step(&h, -1) == NULL);
 }
 
+static void test_shared_options(void)
+{
+    size_t i, j, n = 0;
+    const MpSharedOption *tbl = mp_shared_options_table(&n);
+    assert(tbl != NULL && n >= 10);
+    /* Every key must be unique and non-empty; every non-empty command must be unique. */
+    for (i = 0; i < n; i++) {
+        assert(tbl[i].key && tbl[i].key[0]);
+        assert(tbl[i].label && tbl[i].label[0]);
+        assert(tbl[i].help && tbl[i].help[0]);
+        assert(tbl[i].min_value <= tbl[i].max_value);
+        assert(tbl[i].default_value >= tbl[i].min_value || tbl[i].min_value == 1024);
+        for (j = i + 1; j < n; j++) {
+            assert(strcmp(tbl[i].key, tbl[j].key) != 0);
+            if (tbl[i].command[0] && tbl[j].command[0])
+                assert(strcmp(tbl[i].command, tbl[j].command) != 0);
+        }
+    }
+    /* Host-authoritative vs local-only classification */
+    assert(mp_shared_option_is_host("difficulty") == 1);
+    assert(mp_shared_option_is_host("friendly_fire") == 1);
+    assert(mp_shared_option_is_host("coop_enemies") == 1);
+    assert(mp_shared_option_is_host("allow_mods") == 1);
+    assert(mp_shared_option_is_host("mode") == 1);
+    assert(mp_shared_option_is_host("name") == 0);
+    assert(mp_shared_option_is_host("port") == 0);
+    assert(mp_shared_option_is_host("coop_slot") == 0);
+    assert(mp_shared_option_is_host("unknown_key") == 0);
+    /* Command lookup */
+    assert(mp_shared_option_by_command("/difficulty") != NULL);
+    assert(strcmp(mp_shared_option_by_command("/difficulty")->key, "difficulty") == 0);
+    assert(strcmp(mp_shared_option_by_command("/save")->key, "coop_slot") == 0);
+    assert(mp_shared_option_by_command("/nope") == NULL);
+    /* Validation and clamping */
+    assert(mp_shared_option_validate("difficulty", 0) == 1);
+    assert(mp_shared_option_validate("difficulty", 4) == 1);
+    assert(mp_shared_option_validate("difficulty", 5) == 0);
+    assert(mp_shared_option_validate("coop_slot", 3) == 1);
+    assert(mp_shared_option_validate("coop_slot", 4) == 0);
+    assert(mp_shared_option_validate("port", 39741) == 1);
+    assert(mp_shared_option_validate("port", 80) == 0);
+    assert(mp_shared_option_validate("name", 0) == 1);
+    assert(mp_shared_option_clamp("difficulty", 9) == 4);
+    assert(mp_shared_option_clamp("difficulty", -2) == 0);
+    assert(mp_shared_option_clamp("port", 80) == 1024);
+    /* Keep bounds aligned with mp_net.h enums and wire widths */
+    assert(mp_shared_option_find("mode")->max_value == MP_MODE_COUNT - 1);
+    assert(mp_shared_option_find("weapon_set")->max_value == MP_WEAPONS_COUNT - 1);
+    assert(mp_shared_option_find("time_limit")->max_value == 65535);
+    assert(mp_shared_option_find("port")->default_value == MP_PORT);
+    assert(mp_shared_option_validate("mode", MP_MODE_COUNT) == 0);
+    assert(mp_shared_option_validate("weapon_set", MP_WEAPONS_COUNT) == 0);
+    assert(mp_shared_option_validate("time_limit", 65536) == 0);
+}
+
 int main(void)
 {
     test_ban_list();
@@ -251,6 +308,7 @@ int main(void)
     test_chat_filter();
     test_overlay();
     test_commands();
+    test_shared_options();
     puts("mp_helpers_test: all passed");
     return 0;
 }

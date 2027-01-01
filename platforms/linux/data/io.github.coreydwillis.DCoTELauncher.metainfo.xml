@@ -67,6 +67,11 @@
   </requires>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.7.20" date="2027-01-01">
+      <description>
+        <p>Add optional controller button layout (set each button to any game action) and PlayStation touchpad as buttons on Windows, macOS and Linux, and an optional weapon wheel on Windows. Defaults are unchanged.</p>
+      </description>
+    </release>
     <release version="0.7.19" date="2027-01-01">
       <description>
         <p>Add optional gyro lean and gyro aim for DualShock 4 and DualSense controllers on Windows, macOS and Linux, with a clear note on which controllers support it. Add a Lean control option (hold L3, click L3 to toggle, or hold the aim trigger) on Windows, always confirm menus with the A or Cross button, label R3 as Sneak, and add a co-op save slot picker and more multiplayer chat commands.</p>

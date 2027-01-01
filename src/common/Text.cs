@@ -7,7 +7,7 @@ namespace CoCHD
 {
     public static class Version
     {
-        public const string Text = "0.7.19";
+        public const string Text = "0.7.20";
     }
 
     public static class T
@@ -380,6 +380,13 @@ namespace CoCHD
             { "pad_menus", new[] { "In Menüs wählt das Steuerkreuz aus, der Stick bewegt den Zeiger, A oder Kreuz bestätigt, Menu oder Options geht zurück.", "In menus, the d-pad selects, the stick moves the pointer, A or Cross confirms, and Menu or Options goes back.", "En los menús, la cruceta selecciona, el stick mueve el puntero, A o Cruz confirma y Menu u Options vuelve atrás.", "Dans les menus, la croix directionnelle sélectionne, le stick déplace le pointeur, A ou Croix valide, et Menu ou Options revient en arrière.", "メニューでは、方向パッドで選択、スティックでポインター移動、A または × で決定、Menu または Options で戻ります。", "V nabídkách směrový kříž vybírá, páčka pohybuje ukazatelem, A nebo Křížek potvrzuje a Menu nebo Options se vrací zpět." } },
             { "pad_move", new[] { "Bewegen", "Move", "Moverse", "Se déplacer", "移動", "Pohyb" } },
             { "pad_nextweapon", new[] { "Nächste Waffe", "Next weapon", "Arma siguiente", "Arme suivante", "次の武器", "Další zbraň" } },
+            { "act_none", new[] { "Nichts", "Nothing", "Nada", "Rien", "なし", "Nic" } },
+            { "pad_bind_desc", new[] { "Lege fest, was jede Taste tut. Die Trigger, der Klick auf den linken Stick und Menü behalten ihre Aufgaben. Die Vorgabe ist das Layout unten.", "Choose what each button does. The triggers, left stick click and Menu keep their jobs. The default is the layout below.", "Elige qué hace cada botón. Los gatillos, el clic del stick izquierdo y Menú conservan su función. El valor predeterminado es la disposición de abajo.", "Choisissez ce que fait chaque bouton. Les gâchettes, le clic du stick gauche et Menu gardent leur rôle. Le réglage par défaut est la disposition ci-dessous.", "各ボタンの動作を選びます。トリガー、左スティック押し込み、メニューはそのままです。初期値は下のレイアウトです。", "Vyberte, co každé tlačítko dělá. Spouště, stisk levé páčky a Menu si své funkce ponechají. Výchozí je rozložení níže." } },
+            { "pad_bind_custom", new[] { "Eigene Belegung, siehe Liste unten", "Custom, see the list below", "Personalizado, mira la lista de abajo", "Personnalisé, voir la liste ci-dessous", "カスタム（下の一覧を参照）", "Vlastní, viz seznam níže" } },
+            { "pad_touch", new[] { "Touchpad als Tasten", "Touchpad as buttons", "Panel táctil como botones", "Pavé tactile comme boutons", "タッチパッドをボタンとして使う", "Touchpad jako tlačítka" } },
+            { "pad_touch_desc", new[] { "Funktioniert mit PlayStation DualShock 4 und DualSense. Ein Klick auf die linke oder rechte Hälfte des Touchpads drückt eine Taste. Andere Controller haben kein Touchpad. Standardmäßig aus.", "Works with PlayStation DualShock 4 and DualSense controllers. Clicking the left or right half of the touchpad presses a button. Other controllers have no touchpad. Off by default.", "Funciona con los mandos PlayStation DualShock 4 y DualSense. Al hacer clic en la mitad izquierda o derecha del panel táctil se pulsa un botón. Otros mandos no tienen panel táctil. Desactivado por defecto.", "Fonctionne avec les manettes PlayStation DualShock 4 et DualSense. Un clic sur la moitié gauche ou droite du pavé tactile appuie sur un bouton. Les autres manettes n'ont pas de pavé tactile. Désactivé par défaut.", "PlayStationのDualShock 4とDualSenseで使えます。タッチパッドの左半分か右半分を押すとボタンが押されます。他のコントローラーにはタッチパッドがありません。初期設定はオフです。", "Funguje s ovladači PlayStation DualShock 4 a DualSense. Kliknutí na levou nebo pravou polovinu touchpadu stiskne tlačítko. Jiné ovladače touchpad nemají. Ve výchozím stavu vypnuto." } },
+            { "pad_touch_left", new[] { "Touchpad links", "Touchpad left half", "Panel táctil, mitad izquierda", "Pavé tactile, moitié gauche", "タッチパッド左半分", "Touchpad vlevo" } },
+            { "pad_touch_right", new[] { "Touchpad rechts", "Touchpad right half", "Panel táctil, mitad derecha", "Pavé tactile, moitié droite", "タッチパッド右半分", "Touchpad vpravo" } },
             { "pad_off", new[] { "Kein Controller gefunden.", "No controller found.", "No se encontró ningún mando.", "Aucune manette détectée.", "コントローラーが見つかりません。", "Nebyl nalezen žádný ovladač." } },
             { "pad_r3", new[] { "Rechter Stick drücken", "Right stick click", "Pulsar stick derecho", "Appui stick droit", "右スティック押し込み", "Stisk pravé páčky" } },
             { "pad_rstick", new[] { "Rechter Stick", "Right stick", "Stick derecho", "Stick droit", "右スティック", "Pravá páčka" } },

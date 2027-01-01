@@ -44,6 +44,21 @@ public enum Setting: String, CaseIterable, Sendable {
     case controllerGyro = "controller_gyro_mode"
     case controllerGyroSens = "controller_gyro_sensitivity_percent"
     case controllerGyroInvert = "controller_gyro_invert"
+    case controllerBindA = "controller_bind_a"
+    case controllerBindB = "controller_bind_b"
+    case controllerBindX = "controller_bind_x"
+    case controllerBindY = "controller_bind_y"
+    case controllerBindLB = "controller_bind_lb"
+    case controllerBindRB = "controller_bind_rb"
+    case controllerBindR3 = "controller_bind_r3"
+    case controllerBindBack = "controller_bind_back"
+    case controllerBindDPadUp = "controller_bind_dpad_up"
+    case controllerBindDPadDown = "controller_bind_dpad_down"
+    case controllerBindDPadLeft = "controller_bind_dpad_left"
+    case controllerBindDPadRight = "controller_bind_dpad_right"
+    case controllerTouchpad = "controller_touchpad_mode"
+    case controllerTouchpadLeft = "controller_touchpad_left"
+    case controllerTouchpadRight = "controller_touchpad_right"
     // accessibility
     case subtitleColor = "subtitle_color"
     case subtitleSize = "subtitle_size_percent"
@@ -91,6 +106,8 @@ public enum Setting: String, CaseIterable, Sendable {
         case .controllerCurve: return 100...300
         case .controllerRumbleStrength: return 0...200
         case .controllerGyro: return 0...3
+        case .controllerBindA, .controllerBindB, .controllerBindX, .controllerBindY, .controllerBindLB, .controllerBindRB, .controllerBindR3, .controllerBindBack, .controllerBindDPadUp, .controllerBindDPadDown, .controllerBindDPadLeft, .controllerBindDPadRight: return 0...12
+        case .controllerTouchpadLeft, .controllerTouchpadRight: return 0...14
         case .controllerGyroSens: return 25...400
         case .subtitleColor: return -1...0xFFFFFF
         case .subtitleSize: return 50...200
@@ -103,10 +120,28 @@ public enum Setting: String, CaseIterable, Sendable {
         }
     }
 
+    /// The buttons of the controller that can be set to an action, as controller_bind_* in settings.json: A, B, X, Y, LB, RB, R3,
+    /// View or Share, and the D-pad up, down, left and right.
+    public static let binds: [Setting] = [.controllerBindA, .controllerBindB, .controllerBindX, .controllerBindY, .controllerBindLB, .controllerBindRB, .controllerBindR3, .controllerBindBack, .controllerBindDPadUp, .controllerBindDPadDown, .controllerBindDPadLeft, .controllerBindDPadRight]
+
     public var defaultValue: Int {
         switch self {
         case .vsync, .pillarbox, .modernMouse, .controller, .controllerRumble, .saveTime24, .legalSkip, .lampGlow: return 1
         case .controllerDeadzone: return 15
+        case .controllerBindA: return 1
+        case .controllerBindB: return 2
+        case .controllerBindX: return 3
+        case .controllerBindY: return 4
+        case .controllerBindLB: return 5
+        case .controllerBindRB: return 12
+        case .controllerBindR3: return 7
+        case .controllerBindBack: return 6
+        case .controllerBindDPadUp: return 8
+        case .controllerBindDPadDown: return 9
+        case .controllerBindDPadLeft: return 10
+        case .controllerBindDPadRight: return 11
+        case .controllerTouchpadLeft: return 1
+        case .controllerTouchpadRight: return 2
         case .frameRate: return 60
         case .fieldOfView, .controllerCurve, .controllerRumbleStrength, .controllerGyroSens, .subtitleSize, .screenShake, .flashes, .viewDistortion, .controlDrift, .characterSpecular: return 100
         case .textureFiltering: return 4

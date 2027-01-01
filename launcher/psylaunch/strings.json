@@ -341,7 +341,7 @@
     "ctrl.body_fade_seconds.opt.300": "5 Minutes",
     "ctrl.body_fade_seconds.opt.900": "15 Minutes",
     "ctrl.loading_screen_time.title": "Minimum Loading Screen Time",
-    "ctrl.loading_screen_time.subtitle": "Minimum duration for level loading screens",
+    "ctrl.loading_screen_time.subtitle": "Slow down fast modern SSD loading screens so you can read level lore, journal notes, and tips.",
     "ctrl.loading_screen_time.opt.0": "Original",
     "ctrl.loading_screen_time.opt.5": "5 Seconds",
     "ctrl.loading_screen_time.opt.10": "10 Seconds",

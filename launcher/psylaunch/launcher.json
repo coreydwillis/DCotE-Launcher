@@ -79,6 +79,18 @@
         "playstation": "hid_sony",
         "nintendo": "sdl_gamepad"
       }
+    },
+    "simpleMode": {
+      "enabled": true,
+      "default": false,
+      "hiddenTabs": [
+        "graphics",
+        "reshade",
+        "compatibility",
+        "cheats",
+        "mods"
+      ],
+      "hiddenControls": []
     }
   },
   "settingsSchema": {
@@ -311,10 +323,6 @@
       "icon": "graphics",
       "kind": "settings",
       "restoreDefaults": true,
-      "visibleWhen": {
-        "setting": "simple_mode",
-        "equals": false
-      },
       "sections": [
         {
           "id": "graphics_main",
@@ -510,10 +518,6 @@
         "windows"
       ],
       "platformReason": "Uses Direct3D ReShade shaders on Windows.",
-      "visibleWhen": {
-        "setting": "simple_mode",
-        "equals": false
-      },
       "sections": [
         {
           "id": "reshade_main",
@@ -782,10 +786,6 @@
         "windows"
       ],
       "platformReason": "Applies Windows DirectX compatibility flags.",
-      "visibleWhen": {
-        "setting": "simple_mode",
-        "equals": false
-      },
       "sections": [
         {
           "id": "compat_main",
@@ -1503,16 +1503,6 @@
           "titleKey": "section.game.main",
           "controls": [
             {
-              "id": "skip_intro",
-              "type": "toggle",
-              "titleKey": "ctrl.skip_intro.title",
-              "default": true,
-              "bind": {
-                "driver": "launcher_json",
-                "key": "game.skipIntro"
-              }
-            },
-            {
               "id": "quick_save_slots",
               "type": "number",
               "titleKey": "ctrl.quick_save_slots.title",
@@ -1681,7 +1671,7 @@
               "type": "choice",
               "titleKey": "ctrl.body_fade_seconds.title",
               "subtitleKey": "ctrl.body_fade_seconds.subtitle",
-              "default": "0",
+              "default": "300",
               "choices": [
                 {
                   "value": "0",
@@ -1909,10 +1899,6 @@
       "icon": "cheats",
       "kind": "settings",
       "restoreDefaults": true,
-      "visibleWhen": {
-        "setting": "simple_mode",
-        "equals": false
-      },
       "sections": [
         {
           "id": "cheats_main",
@@ -2079,10 +2065,6 @@
       "icon": "mods",
       "kind": "settings",
       "restoreDefaults": true,
-      "visibleWhen": {
-        "setting": "simple_mode",
-        "equals": false
-      },
       "sections": [
         {
           "id": "mods_main",
@@ -2161,17 +2143,6 @@
             {
               "id": "language",
               "use": "std.launcher.language"
-            },
-            {
-              "id": "simple_mode",
-              "type": "toggle",
-              "titleKey": "ctrl.simple_mode.title",
-              "subtitleKey": "ctrl.simple_mode.subtitle",
-              "default": false,
-              "bind": {
-                "driver": "launcher_json",
-                "key": "ui.simpleMode"
-              }
             },
             {
               "id": "check_updates_on_start",

@@ -59,10 +59,38 @@ static inline int sw_contains_ci(const char *haystack, const char *needle)
     return 0;
 }
 
-/* Matches USB (vid_057e&pid_2009) and Bluetooth (vid&0002057e&pid&2009) Switch Pro Controller paths. */
+static inline int switch_is_known_pid(uint16_t pid)
+{
+    return pid == 0x2009u || pid == 0x2006u || pid == 0x2007u ||
+           pid == 0x200Eu || pid == 0x2017u || pid == 0x2019u;
+}
+
+/* Matches USB (vid_057e&pid_XXXX) and Bluetooth (vid&0002057e_pid&XXXX) Nintendo Switch controller paths:
+ * Pro (2009), Joy-Con L (2006), Joy-Con R (2007), Charging Grip (200e), SNES (2017), N64 (2019). */
 static inline int switch_is_device_path(const char *path)
 {
-    return path && sw_contains_ci(path, "057e") && sw_contains_ci(path, "2009");
+    if (!path)
+        return 0;
+    if (!sw_contains_ci(path, "vid_057e") && !sw_contains_ci(path, "vid&0002057e"))
+        return 0;
+    return sw_contains_ci(path, "pid_2009") || sw_contains_ci(path, "pid&2009") ||
+           sw_contains_ci(path, "pid_2006") || sw_contains_ci(path, "pid&2006") ||
+           sw_contains_ci(path, "pid_2007") || sw_contains_ci(path, "pid&2007") ||
+           sw_contains_ci(path, "pid_200e") || sw_contains_ci(path, "pid&200e") ||
+           sw_contains_ci(path, "pid_2017") || sw_contains_ci(path, "pid&2017") ||
+           sw_contains_ci(path, "pid_2019") || sw_contains_ci(path, "pid&2019");
+}
+
+static inline const char *switch_device_base_name(const char *path)
+{
+    if (!path) return "Nintendo Controller";
+    if (sw_contains_ci(path, "pid_2009") || sw_contains_ci(path, "pid&2009")) return "Switch Pro";
+    if (sw_contains_ci(path, "pid_200e") || sw_contains_ci(path, "pid&200e")) return "Joy-Con Grip";
+    if (sw_contains_ci(path, "pid_2006") || sw_contains_ci(path, "pid&2006")) return "Joy-Con (L)";
+    if (sw_contains_ci(path, "pid_2007") || sw_contains_ci(path, "pid&2007")) return "Joy-Con (R)";
+    if (sw_contains_ci(path, "pid_2017") || sw_contains_ci(path, "pid&2017")) return "Nintendo SNES";
+    if (sw_contains_ci(path, "pid_2019") || sw_contains_ci(path, "pid&2019")) return "Nintendo N64";
+    return "Nintendo Controller";
 }
 
 static inline int switch_is_bluetooth_path(const char *path)
@@ -258,7 +286,7 @@ static void switch_send_subcmd(HANDLE h, uint8_t pkt_num, uint8_t subcmd, uint8_
     WriteFile(h, out, sizeof(out), &wrote, NULL);
 }
 
-static HANDLE switch_open_device(int *is_bt)
+static HANDLE switch_open_device(int *is_bt, const char **out_name)
 {
     GUID hid_guid;
     HDEVINFO info;
@@ -289,8 +317,16 @@ static HANDLE switch_open_device(int *is_bt)
                                        FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING,
                                        FILE_ATTRIBUTE_NORMAL, NULL);
                 if (h != INVALID_HANDLE_VALUE) {
+                    HIDD_ATTRIBUTES attr;
+                    attr.Size = sizeof(attr);
+                    if (!HidD_GetAttributes(h, &attr) || attr.VendorID != SWITCH_VID || !switch_is_known_pid(attr.ProductID)) {
+                        CloseHandle(h);
+                        continue;
+                    }
                     if (is_bt)
                         *is_bt = switch_is_bluetooth_path(det->DevicePath);
+                    if (out_name)
+                        *out_name = switch_device_base_name(det->DevicePath);
                     SetupDiDestroyDeviceInfoList(info);
                     return h;
                 }
@@ -307,7 +343,8 @@ static DWORD WINAPI switch_pad_thread(LPVOID param)
     (void)param;
     while (!InterlockedCompareExchange(&switch_pad_stop, 0, 0)) {
         int is_bt = 0;
-        HANDLE h = switch_open_device(&is_bt);
+        const char *base_name = "Switch Pro";
+        HANDLE h = switch_open_device(&is_bt, &base_name);
         if (h == INVALID_HANDLE_VALUE) {
             Sleep(1000);
             continue;
@@ -317,7 +354,7 @@ static DWORD WINAPI switch_pad_thread(LPVOID param)
         Sleep(20);
         switch_send_subcmd(h, pkt++, 0x03, 0x30); /* full 60Hz input reports */
         EnterCriticalSection(&switch_pad_lock);
-        snprintf(switch_pad_name, sizeof(switch_pad_name), "Switch Pro (%s)", is_bt ? "Bluetooth" : "USB");
+        snprintf(switch_pad_name, sizeof(switch_pad_name), "%s (%s)", base_name, is_bt ? "Bluetooth" : "USB");
         ZeroMemory(&switch_motion, sizeof(switch_motion));
         LeaveCriticalSection(&switch_pad_lock);
         InterlockedExchange(&switch_motion_seen, 0);

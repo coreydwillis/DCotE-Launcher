@@ -154,8 +154,7 @@ namespace CoCHD
         static bool _sonyConnected;
         static long _sonyLastReportMs;
         static string _sonyName = "";
-        static long _lastSwitchScanMs;
-        static string _switchName = "";
+        static bool _sonyIsNintendo;
         static PadButtons _sonyButtons;
         static float _sonyLX, _sonyLY;
 
@@ -266,28 +265,14 @@ namespace CoCHD
                     return new PadState
                     {
                         Connected = true,
-                        IsPlayStation = true,
+                        IsPlayStation = !_sonyIsNintendo,
+                        IsNintendo = _sonyIsNintendo,
                         DeviceName = _sonyName,
                         Buttons = _sonyButtons,
                         LX = _sonyLX,
                         LY = _sonyLY,
                     };
                 }
-            }
-            long nowMs = unchecked((uint)Environment.TickCount);
-            if (_lastSwitchScanMs == 0 || unchecked((uint)(nowMs - _lastSwitchScanMs)) >= 1500)
-            {
-                _lastSwitchScanMs = nowMs;
-                _switchName = FindSwitchDeviceName();
-            }
-            if (!string.IsNullOrEmpty(_switchName))
-            {
-                return new PadState
-                {
-                    Connected = true,
-                    IsNintendo = true,
-                    DeviceName = _switchName,
-                };
             }
             return default(PadState);
         }
@@ -305,44 +290,33 @@ namespace CoCHD
         {
             if (string.IsNullOrEmpty(path)) return false;
             string low = path.ToLowerInvariant();
-            return low.Contains("057e") && low.Contains("2009");
+            if (!low.Contains("vid_057e") && !low.Contains("vid&0002057e")) return false;
+            return low.Contains("pid_2009") || low.Contains("pid&2009")
+                || low.Contains("pid_2006") || low.Contains("pid&2006")
+                || low.Contains("pid_2007") || low.Contains("pid&2007")
+                || low.Contains("pid_200e") || low.Contains("pid&200e")
+                || low.Contains("pid_2017") || low.Contains("pid&2017")
+                || low.Contains("pid_2019") || low.Contains("pid&2019");
         }
 
-        static string FindSwitchDeviceName()
+        static bool IsKnownNintendoPid(ushort pid)
         {
-            IntPtr devs = IntPtr.Zero;
-            try
-            {
-                Guid hidGuid;
-                HidD_GetHidGuid(out hidGuid);
-                devs = SetupDiGetClassDevsA(ref hidGuid, IntPtr.Zero, IntPtr.Zero, DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
-                if (devs == IntPtr.Zero || devs == new IntPtr(-1)) return "";
-                var ifdata = new SP_DEVICE_INTERFACE_DATA();
-                ifdata.cbSize = Marshal.SizeOf(typeof(SP_DEVICE_INTERFACE_DATA));
-                int detailSize = 2048;
-                IntPtr detailBuf = Marshal.AllocHGlobal(detailSize);
-                try
-                {
-                    for (uint i = 0; SetupDiEnumDeviceInterfaces(devs, IntPtr.Zero, ref hidGuid, i, ref ifdata); i++)
-                    {
-                        Marshal.WriteInt32(detailBuf, IntPtr.Size == 8 ? 8 : 5);
-                        int required;
-                        if (!SetupDiGetDeviceInterfaceDetailA(devs, ref ifdata, detailBuf, detailSize, out required, IntPtr.Zero))
-                            continue;
-                        string devPath = Marshal.PtrToStringAnsi(IntPtr.Add(detailBuf, 4));
-                        if (IsSwitchDevicePath(devPath))
-                        {
-                            string low = devPath.ToLowerInvariant();
-                            bool bt = low.Contains("vid&0002057e") || low.Contains("bth") || low.Contains("{00001124-0000-1000-8000-00805f9b34fb}");
-                            return bt ? "Switch Pro (Bluetooth)" : "Switch Pro (USB)";
-                        }
-                    }
-                }
-                finally { Marshal.FreeHGlobal(detailBuf); }
-            }
-            catch (Exception) { }
-            finally { if (devs != IntPtr.Zero && devs != new IntPtr(-1)) SetupDiDestroyDeviceInfoList(devs); }
-            return "";
+            return pid == 0x2009 || pid == 0x2006 || pid == 0x2007
+                || pid == 0x200E || pid == 0x2017 || pid == 0x2019;
+        }
+
+        static string NintendoDeviceName(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return "Nintendo Controller";
+            string low = path.ToLowerInvariant();
+            string conn = IsBluetoothPath(low) ? " (Bluetooth)" : " (USB)";
+            if (low.Contains("pid_2009") || low.Contains("pid&2009")) return "Nintendo Switch Pro Controller" + conn;
+            if (low.Contains("pid_200e") || low.Contains("pid&200e")) return "Nintendo Joy-Con Charging Grip" + conn;
+            if (low.Contains("pid_2006") || low.Contains("pid&2006")) return "Nintendo Joy-Con (L)" + conn;
+            if (low.Contains("pid_2007") || low.Contains("pid&2007")) return "Nintendo Joy-Con (R)" + conn;
+            if (low.Contains("pid_2017") || low.Contains("pid&2017")) return "Nintendo SNES Controller" + conn;
+            if (low.Contains("pid_2019") || low.Contains("pid&2019")) return "Nintendo N64 Controller" + conn;
+            return "Nintendo Controller" + conn;
         }
 
         public static bool IsSonyDevicePath(string path)
@@ -358,7 +332,7 @@ namespace CoCHD
         {
             if (string.IsNullOrEmpty(path)) return false;
             string low = path.ToLowerInvariant();
-            return low.Contains("vid&0002054c") || low.Contains("bth") ||
+            return low.Contains("vid&0002054c") || low.Contains("vid&0002057e") || low.Contains("bth") ||
                    low.Contains("{00001124-0000-1000-8000-00805f9b34fb}");
         }
 
@@ -410,6 +384,7 @@ namespace CoCHD
         static System.Collections.Generic.List<string> FindSonyDevicePaths()
         {
             var results = new System.Collections.Generic.List<string>();
+            var nintendo = new System.Collections.Generic.List<string>();
             IntPtr devs = IntPtr.Zero;
             try
             {
@@ -434,6 +409,8 @@ namespace CoCHD
                         string devPath = Marshal.PtrToStringAnsi(IntPtr.Add(detailBuf, 4));
                         if (IsSonyDevicePath(devPath))
                             results.Add(devPath);
+                        else if (IsSwitchDevicePath(devPath))
+                            nintendo.Add(devPath);
                     }
                 }
                 finally
@@ -447,6 +424,7 @@ namespace CoCHD
                 if (devs != IntPtr.Zero && devs != new IntPtr(-1))
                     SetupDiDestroyDeviceInfoList(devs);
             }
+            results.AddRange(nintendo);
             return results;
         }
 
@@ -456,19 +434,22 @@ namespace CoCHD
             return isDualSense || pid == 0x05C4 || pid == 0x09CC || pid == 0x0BA0;
         }
 
-        static SafeFileHandle OpenSonyDevice(out string chosenPath, out ushort chosenPid, out ushort chosenInputLen)
+        static SafeFileHandle OpenSonyDevice(out string chosenPath, out ushort chosenVid, out ushort chosenPid, out ushort chosenInputLen)
         {
             chosenPath = null;
+            chosenVid = 0;
             chosenPid = 0;
             chosenInputLen = 0;
             var paths = FindSonyDevicePaths();
             SafeFileHandle fallback = null;
             string fallbackPath = null;
+            ushort fallbackVid = 0;
             ushort fallbackPid = 0;
             ushort fallbackInputLen = 0;
             foreach (string path in paths)
             {
                 SafeFileHandle probe = null;
+                ushort vid = 0;
                 ushort pid = 0;
                 try
                 {
@@ -479,11 +460,14 @@ namespace CoCHD
                         bool ds;
                         if (HidD_GetAttributes(probe, ref attr))
                         {
-                            if (attr.VendorID != 0x054C || !IsKnownSonyPid(attr.ProductID, out ds))
+                            bool okSony = attr.VendorID == 0x054C && IsKnownSonyPid(attr.ProductID, out ds);
+                            bool okNin = attr.VendorID == 0x057E && IsKnownNintendoPid(attr.ProductID);
+                            if (!okSony && !okNin)
                             {
                                 probe.Dispose();
                                 continue;
                             }
+                            vid = attr.VendorID;
                             pid = attr.ProductID;
                         }
                     }
@@ -513,6 +497,7 @@ namespace CoCHD
                     {
                         if (fallback != null) fallback.Dispose();
                         chosenPath = path;
+                        chosenVid = vid;
                         chosenPid = pid;
                         chosenInputLen = inputLen;
                         return handle;
@@ -521,6 +506,7 @@ namespace CoCHD
                     {
                         fallback = handle;
                         fallbackPath = path;
+                        fallbackVid = vid;
                         fallbackPid = pid;
                         fallbackInputLen = inputLen;
                     }
@@ -535,6 +521,7 @@ namespace CoCHD
                 }
             }
             chosenPath = fallbackPath;
+            chosenVid = fallbackVid;
             chosenPid = fallbackPid;
             chosenInputLen = fallbackInputLen;
             return fallback;
@@ -550,9 +537,10 @@ namespace CoCHD
             while (!_stop)
             {
                 string path;
+                ushort vid;
                 ushort pid;
                 ushort inputLen;
-                SafeFileHandle handle = OpenSonyDevice(out path, out pid, out inputLen);
+                SafeFileHandle handle = OpenSonyDevice(out path, out vid, out pid, out inputLen);
                 if (handle == null || handle.IsInvalid || string.IsNullOrEmpty(path))
                 {
                     if (handle != null) handle.Dispose();
@@ -563,9 +551,10 @@ namespace CoCHD
 
                 try
                 {
-                    bool isDs = pid != 0 ? (pid == 0x0CE6 || pid == 0x0DF2) : IsDualSensePath(path);
+                    bool isNin = vid != 0 ? (vid == 0x057E) : IsSwitchDevicePath(path);
+                    bool isDs = !isNin && (pid != 0 ? (pid == 0x0CE6 || pid == 0x0DF2) : IsDualSensePath(path));
                     bool isBt = IsBluetoothPath(path);
-                    string name = SonyDeviceName(path);
+                    string name = isNin ? NintendoDeviceName(path) : SonyDeviceName(path);
                     uint readLen = (inputLen > 0 && inputLen <= buf.Length) ? (uint)inputLen : (uint)buf.Length;
                     int lastReportTick = Environment.TickCount;
 
@@ -607,12 +596,16 @@ namespace CoCHD
                         Marshal.Copy(rawBuf, buf, 0, count);
                         PadButtons buttons;
                         float lx, ly;
-                        if (ParseSonyReport(buf, count, isDs, isBt, out buttons, out lx, out ly))
+                        bool parsed = isNin
+                            ? ParseNintendoReport(buf, count, out buttons, out lx, out ly)
+                            : ParseSonyReport(buf, count, isDs, isBt, out buttons, out lx, out ly);
+                        if (parsed)
                         {
                             lastReportTick = Environment.TickCount;
                             lock (_lock)
                             {
                                 _sonyConnected = true;
+                                _sonyIsNintendo = isNin;
                                 _sonyLastReportMs = lastReportTick;
                                 _sonyName = name;
                                 _sonyButtons = buttons;
@@ -635,6 +628,57 @@ namespace CoCHD
             {
                 Marshal.FreeHGlobal(rawBuf);
             }
+        }
+
+        static bool ParseNintendoReport(byte[] buf, int len, out PadButtons buttons, out float lx, out float ly)
+        {
+            buttons = PadButtons.None;
+            lx = 0f;
+            ly = 0f;
+            if (buf == null || len < 1) return false;
+            if (buf[0] == 0x3F && len >= 8)
+            {
+                byte b1 = buf[1], b2 = buf[2], hat = buf[3];
+                int rawLx = buf[4] | (buf[5] << 8);
+                int rawLy = buf[6] | (buf[7] << 8);
+                lx = Math.Max(-1f, Math.Min(1f, (rawLx - 32768) / 32768f));
+                ly = Math.Max(-1f, Math.Min(1f, (rawLy - 32768) / 32768f));
+                if ((b1 & 0x01) != 0) buttons |= PadButtons.A;
+                if ((b1 & 0x02) != 0) buttons |= PadButtons.B;
+                if ((b1 & 0x04) != 0) buttons |= PadButtons.X;
+                if ((b1 & 0x08) != 0) buttons |= PadButtons.Y;
+                if ((b1 & 0x10) != 0) buttons |= PadButtons.LB;
+                if ((b1 & 0x20) != 0) buttons |= PadButtons.RB;
+                if ((b2 & 0x01) != 0) buttons |= PadButtons.Back;
+                if ((b2 & 0x02) != 0) buttons |= PadButtons.Start;
+                if (hat == 0 || hat == 1 || hat == 7) buttons |= PadButtons.Up;
+                if (hat == 3 || hat == 4 || hat == 5) buttons |= PadButtons.Down;
+                if (hat == 5 || hat == 6 || hat == 7) buttons |= PadButtons.Left;
+                if (hat == 1 || hat == 2 || hat == 3) buttons |= PadButtons.Right;
+                return true;
+            }
+            if ((buf[0] == 0x30 || buf[0] == 0x21 || buf[0] == 0x31) && len >= 9)
+            {
+                byte br = buf[3], bs = buf[4], bl = buf[5];
+                int rawLx = buf[6] | ((buf[7] & 0x0F) << 8);
+                int rawLy = (buf[7] >> 4) | (buf[8] << 4);
+                lx = Math.Max(-1f, Math.Min(1f, (rawLx - 2048) / 1400f));
+                ly = Math.Max(-1f, Math.Min(1f, -(rawLy - 2048) / 1400f));
+                if ((br & 0x01) != 0) buttons |= PadButtons.X;
+                if ((br & 0x02) != 0) buttons |= PadButtons.Y;
+                if ((br & 0x04) != 0) buttons |= PadButtons.A;
+                if ((br & 0x08) != 0) buttons |= PadButtons.B;
+                if ((br & 0x40) != 0) buttons |= PadButtons.RB;
+                if ((bs & 0x01) != 0) buttons |= PadButtons.Back;
+                if ((bs & 0x02) != 0) buttons |= PadButtons.Start;
+                if ((bl & 0x01) != 0) buttons |= PadButtons.Down;
+                if ((bl & 0x02) != 0) buttons |= PadButtons.Up;
+                if ((bl & 0x04) != 0) buttons |= PadButtons.Right;
+                if ((bl & 0x08) != 0) buttons |= PadButtons.Left;
+                if ((bl & 0x40) != 0) buttons |= PadButtons.LB;
+                return true;
+            }
+            return false;
         }
 
         static bool ParseSonyReport(byte[] buf, int len, bool isDualSense, bool isBluetooth, out PadButtons buttons, out float lx, out float ly)

@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#define SWITCH_PAD_PORTABLE_ONLY
 #include "../src/asi/switch_pad.h"
 
 static void pack_stick12(uint8_t *dst, int x, int y)

@@ -28,6 +28,7 @@ namespace CoCHD
     {
         public bool Connected;
         public bool IsPlayStation;
+        public bool IsNintendo;
         public string DeviceName;
         public PadButtons Buttons;
         public float LX;
@@ -275,6 +276,14 @@ namespace CoCHD
         }
 
         // Sony DualShock 4 / DualSense match helper (handles both USB vid_054c and Bluetooth vid&0002054c)
+        public static bool IsNintendoDeviceName(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return false;
+            string low = name.ToLowerInvariant();
+            return low.Contains("nintendo") || low.Contains("switch pro") ||
+                   low.Contains("pro controller") || low.Contains("joy-con") || low.Contains("joycon");
+        }
+
         public static bool IsSonyDevicePath(string path)
         {
             if (string.IsNullOrEmpty(path)) return false;

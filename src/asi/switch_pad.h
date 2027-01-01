@@ -195,7 +195,7 @@ static inline int switch_parse_report(const uint8_t *buf, size_t len, SwitchPadS
     return 0;
 }
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(SWITCH_PAD_PORTABLE_ONLY)
 /* Maps Switch Pro physical button positions to XInput so south/east/west/north match Xbox & PlayStation layout. */
 static inline void switch_to_xinput(const SwitchPadState *st, XINPUT_STATE *xi, DWORD packet)
 {
@@ -337,15 +337,9 @@ static DWORD WINAPI switch_pad_thread(LPVOID param)
                     EnterCriticalSection(&switch_pad_lock);
                     switch_pad_latest = st;
                     if (st.motion_valid) {
-                        /* Switch Pro IMU defaults: ~0.061 deg/s per gyro LSB, ~0.000244 g per accel LSB. */
-                        gyro_motion_update(&switch_motion,
-                                           (double)st.gyro[2] * 0.061035,
-                                           (double)st.gyro[1] * 0.061035,
-                                           (double)st.gyro[0] * 0.061035,
-                                           (double)st.accel[1] / 4096.0,
-                                           (double)st.accel[0] / 4096.0,
-                                           (double)st.accel[2] / 4096.0,
-                                           dt);
+                        /* Switch Pro gyro is ~16.4 counts/dps (same as gyro_motion.h); accel is ~4096/g so double to match 8192/g. */
+                        int sw_accel[3] = { st.accel[0] * 2, st.accel[1] * 2, st.accel[2] * 2 };
+                        gyro_motion_update(&switch_motion, st.gyro, sw_accel, dt);
                     }
                     LeaveCriticalSection(&switch_pad_lock);
                     if (st.motion_valid)

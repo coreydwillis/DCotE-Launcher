@@ -1841,12 +1841,13 @@ namespace CoCHD
             s.Controls.Add(cardGyroSens);
             cardGyroInvert = MakeToggleCard(Theme.GlyphSwap, "Invert gyro lean", "Flips the lean direction if tilting the controller leans the wrong way. Gyro aim up and down follows Invert Y axis.", _settings.PadGyroInvert, v => _settings.PadGyroInvert = v);
             s.Controls.Add(cardGyroInvert);
-            string[] tpActs = { "None", "Back (Share)", "Start (Options)", "A (Cross)", "B (Circle)", "X (Square)", "Y (Triangle)", "LB (L1)", "RB (R1)", "L3", "R3", "D-pad up", "D-pad down", "D-pad left", "D-pad right" };
-            cardTpMode = MakeComboCard(Theme.GlyphGamepad, "Touchpad mode (DualShock 4 / DualSense)", "Use the touchpad as a mouse cursor (default), or click its left and right halves as controller buttons.", new[] { "Mouse cursor", "Buttons (click left or right half)" }, Math.Max(0, Math.Min(1, _settings.PadTouchpad)), i => { _settings.PadTouchpad = i; syncPadEnabled(); });
+            string[] tpActs = ControllerDiagramCard.TouchpadActions;
+            Action syncTpDiagram = () => { if (_controllerDiagram != null) _controllerDiagram.SetTouchpad(_settings.PadTouchpad, _settings.PadTouchpadLeft, _settings.PadTouchpadRight); };
+            cardTpMode = MakeComboCard(Theme.GlyphGamepad, "Touchpad mode (DualShock 4 / DualSense)", "Use the touchpad as a mouse cursor (default), or click its left and right halves as controller buttons.", new[] { "Mouse cursor", "Buttons (click left or right half)" }, Math.Max(0, Math.Min(1, _settings.PadTouchpad)), i => { _settings.PadTouchpad = i; syncPadEnabled(); syncTpDiagram(); });
             s.Controls.Add(cardTpMode);
-            cardTpLeft = MakeComboCard(Theme.GlyphGamepad, "Touchpad left half", "Button sent when you click the left half of the touchpad.", tpActs, Math.Max(0, Math.Min(14, _settings.PadTouchpadLeft)), i => _settings.PadTouchpadLeft = i);
+            cardTpLeft = MakeComboCard(Theme.GlyphGamepad, "Touchpad left half", "Button sent when you click the left half of the touchpad.", tpActs, Math.Max(0, Math.Min(14, _settings.PadTouchpadLeft)), i => { _settings.PadTouchpadLeft = i; syncTpDiagram(); });
             s.Controls.Add(cardTpLeft);
-            cardTpRight = MakeComboCard(Theme.GlyphGamepad, "Touchpad right half", "Button sent when you click the right half of the touchpad.", tpActs, Math.Max(0, Math.Min(14, _settings.PadTouchpadRight)), i => _settings.PadTouchpadRight = i);
+            cardTpRight = MakeComboCard(Theme.GlyphGamepad, "Touchpad right half", "Button sent when you click the right half of the touchpad.", tpActs, Math.Max(0, Math.Min(14, _settings.PadTouchpadRight)), i => { _settings.PadTouchpadRight = i; syncTpDiagram(); });
             s.Controls.Add(cardTpRight);
             syncPadEnabled();
 
@@ -1863,6 +1864,7 @@ namespace CoCHD
 
             _controllerDiagram = new ControllerDiagramCard(_padIsPlayStation);
             s.Controls.Add(_controllerDiagram);
+            syncTpDiagram();
 
             s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Reset Controller defaults", "Restores Controller settings on this page back to defaults.", "Reset", () => ResetPageDefaults("controller", "Controller", () =>
             {

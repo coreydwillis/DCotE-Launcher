@@ -1,6 +1,6 @@
 /* MIT License - Copyright (c) 2026 Corey Willis
- * Clean-room registry of DCotE multiplayer options: host-authoritative rules vs local-only settings.
- * Mirrors the single-source-of-truth table design of Brain Tumbler's shared_options.h / profile_settings_sync.h.
+ * Clean-room metadata registry of DCotE multiplayer options: host-authoritative rules vs local-only settings.
+ * Standalone helper mirroring Brain Tumbler's shared_options.h / profile_settings_sync.h; bounds are checked against mp_net.h in tests.
  * Portable C (C99/C11) with no platform dependencies. */
 #ifndef DCOTE_MP_SHARED_OPTIONS_H
 #define DCOTE_MP_SHARED_OPTIONS_H
@@ -32,11 +32,11 @@ static inline const MpSharedOption *mp_shared_options_table(size_t *count)
         { "friendly_fire", "Friendly Fire",     "/ff",         "Allow players' shots to hurt each other (0=off, 1=on).",                         MP_OPT_HOST, 0, 1, 0 },
         { "coop_enemies",  "Twice the Enemies", "/enemies",    "Spawn a second copy of each enemy in co-op (0=off, 1=on).",                      MP_OPT_HOST, 0, 1, 0 },
         { "allow_mods",    "Allow Mods",        "",            "Allow players with active mod packs to join (0=off, 1=on).",                      MP_OPT_HOST, 0, 1, 0 },
-        { "mode",          "Game Mode",         "/mode",       "Session mode id (co-op, FFA, TDM, arcade modes).",                               MP_OPT_HOST, 0, 15, 0 },
+        { "mode",          "Game Mode",         "/mode",       "Session mode id (co-op, FFA, TDM, arcade modes).",                               MP_OPT_HOST, 0, 13, 0 },
         { "score_limit",   "Score Limit",       "",            "Match score limit (0=no limit).",                                                MP_OPT_HOST, 0, 999, 0 },
-        { "time_limit",    "Time Limit",        "",            "Match time limit in seconds (0=no limit).",                                      MP_OPT_HOST, 0, 86400, 0 },
+        { "time_limit",    "Time Limit",        "",            "Match time limit in seconds (0=no limit).",                                      MP_OPT_HOST, 0, 65535, 0 },
         { "lives",         "Lives",             "",            "Lives per player in elimination modes (0=unlimited).",                           MP_OPT_HOST, 0, 99, 0 },
-        { "weapon_set",    "Weapon Set",        "",            "Starting weapon set index (0=default).",                                         MP_OPT_HOST, 0, 15, 0 },
+        { "weapon_set",    "Weapon Set",        "",            "Starting weapon set index (0=default).",                                         MP_OPT_HOST, 0, 6, 0 },
 
         /* Local-only settings */
         { "name",          "Player Name",       "",            "Display name shown to other players.",                                           MP_OPT_LOCAL, 0, 0, 0 },

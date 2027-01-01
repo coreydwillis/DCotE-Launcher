@@ -8,13 +8,14 @@
 #include "../src/multiplayer/mp_commands.h"
 #include "../src/multiplayer/mp_coop_save.h"
 #include "../src/multiplayer/mp_overlay.h"
+#include "../src/multiplayer/mp_net.h"
 #include "../src/multiplayer/mp_shared_options.h"
 
 static void test_ban_list(void)
 {
     MpBanList list, loaded;
     char reason[128];
-    const char *path = "/tmp/dcote_test_bans.txt";
+    const char *path = "dcote_test_bans.txt";
 
     mp_ban_list_init(&list);
     assert(mp_ban_list_add(&list, "id123", "192.168.1.40", "Mallory") == 1);
@@ -71,12 +72,12 @@ static void test_coop_save(void)
 {
     MpCoopSaveData save, loaded;
     char path[256];
-    const char *bad_path = "/tmp/dcote_test_bad.save";
+    const char *bad_path = "dcote_test_bad.save";
     FILE *bf;
 
-    assert(mp_coop_slot_path("/tmp", 0, path, sizeof(path)) == 0);
-    assert(mp_coop_slot_path("/tmp", 4, path, sizeof(path)) == 0);
-    assert(mp_coop_slot_path("/tmp", 2, path, sizeof(path)) == 1);
+    assert(mp_coop_slot_path(".", 0, path, sizeof(path)) == 0);
+    assert(mp_coop_slot_path(".", 4, path, sizeof(path)) == 0);
+    assert(mp_coop_slot_path(".", 2, path, sizeof(path)) == 1);
 
     mp_coop_save_init(&save, 2, "04_JAIL_BREAK");
     save.saved_at = 1767225600LL;
@@ -290,6 +291,14 @@ static void test_shared_options(void)
     assert(mp_shared_option_clamp("difficulty", 9) == 4);
     assert(mp_shared_option_clamp("difficulty", -2) == 0);
     assert(mp_shared_option_clamp("port", 80) == 1024);
+    /* Keep bounds aligned with mp_net.h enums and wire widths */
+    assert(mp_shared_option_find("mode")->max_value == MP_MODE_COUNT - 1);
+    assert(mp_shared_option_find("weapon_set")->max_value == MP_WEAPONS_COUNT - 1);
+    assert(mp_shared_option_find("time_limit")->max_value == 65535);
+    assert(mp_shared_option_find("port")->default_value == MP_PORT);
+    assert(mp_shared_option_validate("mode", MP_MODE_COUNT) == 0);
+    assert(mp_shared_option_validate("weapon_set", MP_WEAPONS_COUNT) == 0);
+    assert(mp_shared_option_validate("time_limit", 65536) == 0);
 }
 
 int main(void)

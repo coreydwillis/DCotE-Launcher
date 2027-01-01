@@ -154,6 +154,8 @@ namespace CoCHD
         static bool _sonyConnected;
         static long _sonyLastReportMs;
         static string _sonyName = "";
+        static long _lastSwitchScanMs;
+        static string _switchName = "";
         static PadButtons _sonyButtons;
         static float _sonyLX, _sonyLY;
 
@@ -272,6 +274,21 @@ namespace CoCHD
                     };
                 }
             }
+            long nowMs = unchecked((uint)Environment.TickCount);
+            if (_lastSwitchScanMs == 0 || unchecked((uint)(nowMs - _lastSwitchScanMs)) >= 1500)
+            {
+                _lastSwitchScanMs = nowMs;
+                _switchName = FindSwitchDeviceName();
+            }
+            if (!string.IsNullOrEmpty(_switchName))
+            {
+                return new PadState
+                {
+                    Connected = true,
+                    IsNintendo = true,
+                    DeviceName = _switchName,
+                };
+            }
             return default(PadState);
         }
 
@@ -282,6 +299,50 @@ namespace CoCHD
             string low = name.ToLowerInvariant();
             return low.Contains("nintendo") || low.Contains("switch pro") ||
                    low.Contains("pro controller") || low.Contains("joy-con") || low.Contains("joycon");
+        }
+
+        public static bool IsSwitchDevicePath(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return false;
+            string low = path.ToLowerInvariant();
+            return low.Contains("057e") && low.Contains("2009");
+        }
+
+        static string FindSwitchDeviceName()
+        {
+            IntPtr devs = IntPtr.Zero;
+            try
+            {
+                Guid hidGuid;
+                HidD_GetHidGuid(out hidGuid);
+                devs = SetupDiGetClassDevsA(ref hidGuid, IntPtr.Zero, IntPtr.Zero, DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
+                if (devs == IntPtr.Zero || devs == new IntPtr(-1)) return "";
+                var ifdata = new SP_DEVICE_INTERFACE_DATA();
+                ifdata.cbSize = Marshal.SizeOf(typeof(SP_DEVICE_INTERFACE_DATA));
+                int detailSize = 2048;
+                IntPtr detailBuf = Marshal.AllocHGlobal(detailSize);
+                try
+                {
+                    for (uint i = 0; SetupDiEnumDeviceInterfaces(devs, IntPtr.Zero, ref hidGuid, i, ref ifdata); i++)
+                    {
+                        Marshal.WriteInt32(detailBuf, IntPtr.Size == 8 ? 8 : 5);
+                        int required;
+                        if (!SetupDiGetDeviceInterfaceDetailA(devs, ref ifdata, detailBuf, detailSize, out required, IntPtr.Zero))
+                            continue;
+                        string devPath = Marshal.PtrToStringAnsi(IntPtr.Add(detailBuf, 4));
+                        if (IsSwitchDevicePath(devPath))
+                        {
+                            string low = devPath.ToLowerInvariant();
+                            bool bt = low.Contains("vid&0002057e") || low.Contains("bth") || low.Contains("{00001124-0000-1000-8000-00805f9b34fb}");
+                            return bt ? "Switch Pro (Bluetooth)" : "Switch Pro (USB)";
+                        }
+                    }
+                }
+                finally { Marshal.FreeHGlobal(detailBuf); }
+            }
+            catch (Exception) { }
+            finally { if (devs != IntPtr.Zero && devs != new IntPtr(-1)) SetupDiDestroyDeviceInfoList(devs); }
+            return "";
         }
 
         public static bool IsSonyDevicePath(string path)

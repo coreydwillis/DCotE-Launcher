@@ -390,6 +390,7 @@ static void mp_quit(void)
     if (!mpg.on)
         return;
     mpg_say("the game closes");
+    mpg_coop_save_now();
     mpg.on = 0;
     if (mpg.net.cfg.role == MP_JOIN && mpg.net.slot >= 0)
         mp_send_kind(&mpg.net, MSG_LEAVE, mpg.net.slot, &mpg.net.host);

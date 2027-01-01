@@ -2813,6 +2813,67 @@ static void test_beacon(void)
     CHECK(!mp_beacon_parse("DCOTELAN1|12|39741|1|8|coop|01_HOUSE|Ann|0|Room\x7f", &b), "rejects DEL control char");
 }
 
+static int test_coop_diff_set;
+static char test_coop_started_level[64];
+static uint32_t test_coop_rd32(uint32_t a) { (void)a; return 0; }
+static void test_coop_set_diff(int d) { test_coop_diff_set = d; }
+static void test_coop_start_level(const char *lv) { snprintf(test_coop_started_level, sizeof test_coop_started_level, "%s", lv ? lv : ""); }
+
+static void test_coop_save_lifecycle(void)
+{
+    MpGameOps ops = { 0 };
+    MpConfig cfg;
+    char why[128], slot_path[256];
+    FILE *f;
+    int32_t v = 0;
+    test_coop_diff_set = 0;
+    test_coop_started_level[0] = 0;
+    ops.rd32 = test_coop_rd32;
+    ops.set_difficulty = test_coop_set_diff;
+    ops.start_level = test_coop_start_level;
+    remove("dcote_test_coop_slot_3.save");
+    remove("dcote_test_session.ini");
+    mp_coop_slot_path(".", 3, slot_path, sizeof slot_path);
+    remove(slot_path);
+
+    /* 1. Start a host co-op session with slot 3, set a fact + transient fact, save on mpg_end */
+    f = fopen("dcote_test_session.ini", "wb");
+    CHECK(f != NULL, "create temp session file");
+    fprintf(f, "role=host\nport=39791\nname=Host\nlevel=01_HOUSE\nmode=coop\ndifficulty=3\nfriendly_fire=1\ncoop_enemies=1\ncoop_slot=3\ncreated=%lld\n", (long long)time(NULL));
+    fclose(f);
+    CHECK(mpg_read_session("dcote_test_session.ini", &cfg, why, sizeof why) == 1, "read session with coop_slot=3");
+    CHECK(mpg_begin(&ops, &cfg) == 1, "begin host co-op session");
+    snprintf(mpg.status_path, sizeof mpg.status_path, "dcote_test_status.txt");
+    mpg_menu_ready();
+    CHECK(mpg.coop_slot == 3 && mpg.coop_loaded == 1, "coop_slot=3 loaded lazily on menu ready");
+    mp_world_set(&mpg.net, MP_W_INT, "TEST_PERSIST", 42);
+    mp_world_set(&mpg.net, MP_W_LEVEL, "02_STREETS_ONE", 1);
+    mpg_notice("Test notice");
+    CHECK(strcmp(mpg.overlay.hud[0], "Test notice") == 0, "mpg_notice mirrors into overlay HUD");
+    CHECK(mpg.overlay.feed_count >= 1, "mpg_notice pushes into overlay feed");
+    mpg_end();
+
+    /* 2. Resume slot 3 in a fresh session with different launcher defaults */
+    f = fopen("dcote_test_session.ini", "wb");
+    CHECK(f != NULL, "create second temp session file");
+    fprintf(f, "role=host\nport=39792\nname=Host\nlevel=02_STREETS_ONE\nmode=coop\ndifficulty=1\nfriendly_fire=0\ncoop_enemies=0\ncoop_slot=3\ncreated=%lld\n", (long long)time(NULL));
+    fclose(f);
+    CHECK(mpg_read_session("dcote_test_session.ini", &cfg, why, sizeof why) == 1, "read resume session");
+    CHECK(mpg_begin(&ops, &cfg) == 1, "begin resume session");
+    snprintf(mpg.status_path, sizeof mpg.status_path, "dcote_test_status.txt");
+    mpg_frame(100);
+    CHECK(strcmp(mpg.net.cfg.level, "01_HOUSE") == 0, "resume restores saved level before start_level");
+    CHECK(mpg.net.cfg.difficulty == 3 && mpg.net.cfg.friendly_fire == 1 && mpg.net.cfg.coop_enemies == 1, "resume restores host rules");
+    CHECK(mp_world_value(&mpg.net, MP_W_INT, "TEST_PERSIST", &v) && v == 42, "resume restores persisted world fact");
+    CHECK(!mp_world_value(&mpg.net, MP_W_LEVEL, "02_STREETS_ONE", &v), "resume skips transient MP_W_LEVEL");
+    mpg_menu_ready();
+    CHECK(test_coop_diff_set == 3, "resume applies restored difficulty to engine");
+    CHECK(strcmp(test_coop_started_level, "01_HOUSE") == 0, "resume starts restored level");
+    mpg_end();
+    remove(slot_path);
+    remove("dcote_test_status.txt");
+}
+
 int main(void)
 {
     test_session_file();
@@ -2841,6 +2902,7 @@ int main(void)
     test_join_wait();
     test_level_files();
     test_level_unload();
+    test_coop_save_lifecycle();
     printf(fails ? "%d FAILED\n" : "all passed\n", fails);
     return fails != 0;
 }

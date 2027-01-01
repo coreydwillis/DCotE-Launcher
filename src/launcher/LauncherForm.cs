@@ -38,6 +38,7 @@ namespace CoCHD
         string _padFocusedTitle = "";
         ControllerDiagramCard _controllerDiagram;
         Label _lblPadStatusDesc;
+        Label _lblPadGyroDesc;
         readonly FluentButton _btnPlay;
         readonly FluentButton _btnApply;
         readonly FluentButton _btnClose;
@@ -570,6 +571,8 @@ namespace CoCHD
                     _controllerDiagram.PlayStation = st.Connected && st.IsPlayStation;
                 if (_lblPadStatusDesc != null && !_lblPadStatusDesc.IsDisposed)
                     _lblPadStatusDesc.Text = PadConnectedStatusText();
+                if (_lblPadGyroDesc != null && !_lblPadGyroDesc.IsDisposed)
+                    _lblPadGyroDesc.Text = PadGyroSupportText();
                 if (st.Connected)
                 {
                     UpdatePadBanner();
@@ -1762,6 +1765,14 @@ namespace CoCHD
             return "No controller connected. Connect an Xbox or PlayStation controller via USB or Bluetooth.";
         }
 
+        string PadGyroSupportText()
+        {
+            string t = "Gyro (motion) controls work with PlayStation DualShock 4 and DualSense controllers over USB or Bluetooth. Xbox and other controllers have no gyro, so the options below do nothing with them. Pick one mode: gyro lean or gyro aim, not both.";
+            if (_padWasConnected && !string.IsNullOrEmpty(_padLastName))
+                t += _padIsPlayStation ? " Detected controller: gyro supported." : " Detected controller: no gyro.";
+            return t;
+        }
+
         Panel BuildControllerPage()
         {
             FlowLayoutPanel s;
@@ -1776,6 +1787,9 @@ namespace CoCHD
             CardPanel cardRumbleStrength = null;
             CardPanel cardAnalogLean = null;
             CardPanel cardLeanMode = null;
+            CardPanel cardGyroMode = null;
+            CardPanel cardGyroSens = null;
+            CardPanel cardGyroInvert = null;
             Action syncPadEnabled = () =>
             {
                 bool on = _settings.PadEnabled;
@@ -1787,6 +1801,9 @@ namespace CoCHD
                 if (cardRumbleStrength != null) cardRumbleStrength.Enabled = on && _settings.PadRumble;
                 if (cardAnalogLean != null) cardAnalogLean.Enabled = on;
                 if (cardLeanMode != null) cardLeanMode.Enabled = on && _settings.PadAnalogLean;
+                if (cardGyroMode != null) cardGyroMode.Enabled = on;
+                if (cardGyroSens != null) cardGyroSens.Enabled = on && _settings.PadGyroMode != 0;
+                if (cardGyroInvert != null) cardGyroInvert.Enabled = on && _settings.PadGyroMode != 0;
             };
 
             s.Controls.Add(MakeToggleCard(Theme.GlyphGamepad, "Controller support", "Enables XInput and PlayStation controllers (USB and Bluetooth).", _settings.PadEnabled, v => { _settings.PadEnabled = v; syncPadEnabled(); }));
@@ -1810,6 +1827,14 @@ namespace CoCHD
             s.Controls.Add(cardAnalogLean);
             cardLeanMode = MakeComboCard(Theme.GlyphOpen, "Lean control", "How to lean with the left stick. The D-pad left and right always lean too.", new[] { "Hold L3 and tilt", "Click L3 to toggle, then tilt", "Hold aim trigger (LT/L2) and tilt" }, Math.Max(0, Math.Min(2, _settings.PadLeanMode)), i => _settings.PadLeanMode = i);
             s.Controls.Add(cardLeanMode);
+            s.Controls.Add(MakeInfoCard(Theme.GlyphGamepad, "Gyro support", PadGyroSupportText(), out _lblPadGyroDesc));
+            cardGyroMode = MakeComboCard(Theme.GlyphSwap, "Gyro mode (DualShock 4 / DualSense)", "Off, lean by tilting the controller left or right, or aim by turning the controller.", new[] { "Off", "Gyro lean (tilt left or right)", "Gyro aim", "Gyro aim only while holding LT/L2" }, Math.Max(0, Math.Min(3, _settings.PadGyroMode)), i => { _settings.PadGyroMode = i; syncPadEnabled(); });
+            s.Controls.Add(cardGyroMode);
+            int gyroPct = Math.Max(25, Math.Min(400, (int)Math.Round(_settings.PadGyroSensitivity * 100.0)));
+            cardGyroSens = MakeSliderCard(Theme.GlyphSwap, "Gyro sensitivity", "Gyro aim turning speed, or how little tilt is needed to lean fully.", 25, 400, gyroPct, v => (v / 100.0).ToString("0.00") + "x", v => _settings.PadGyroSensitivity = v / 100.0);
+            s.Controls.Add(cardGyroSens);
+            cardGyroInvert = MakeToggleCard(Theme.GlyphSwap, "Invert gyro lean", "Flips the lean direction if tilting the controller leans the wrong way. Gyro aim up and down follows Invert Y axis.", _settings.PadGyroInvert, v => _settings.PadGyroInvert = v);
+            s.Controls.Add(cardGyroInvert);
             syncPadEnabled();
 
             s.Controls.Add(MakeToggleCard(Theme.GlyphDocument, "Controller debug log", "Writes Engine\\scripts\\controller-debug.log with detected controllers, HID reports, and in-game input actions.", _settings.ControllerLog, v => _settings.ControllerLog = v));
@@ -1838,6 +1863,9 @@ namespace CoCHD
                 _settings.PadRumbleStrength = d.PadRumbleStrength;
                 _settings.PadAnalogLean = d.PadAnalogLean;
                 _settings.PadLeanMode = d.PadLeanMode;
+                _settings.PadGyroMode = d.PadGyroMode;
+                _settings.PadGyroSensitivity = d.PadGyroSensitivity;
+                _settings.PadGyroInvert = d.PadGyroInvert;
                 _settings.ControllerLog = d.ControllerLog;
             })));
             return p;

@@ -32,6 +32,9 @@ static struct {
     int pad_rumble;
     int pad_invert_y;
     int pad_analog_lean;
+    int pad_gyro_mode; /* 0 off, 1 lean, 2 aim, 3 aim only while holding LT/L2 (DualShock 4 / DualSense) */
+    double pad_gyro_sens;
+    int pad_gyro_invert;
     int pad_lean_mode; /* 0 hold L3, 1 click L3 to toggle, 2 hold the aim trigger */
     double pad_look_speed;
     double rumble_strength;
@@ -342,6 +345,12 @@ static void load_ini_settings(void)
     cfg.pad_analog_lean = GetPrivateProfileIntA("Pad", "AnalogLean", 0, ini_path) != 0;
     cfg.pad_lean_mode = (int)GetPrivateProfileIntA("Pad", "LeanMode", 0, ini_path);
     if (cfg.pad_lean_mode < 0 || cfg.pad_lean_mode > 2) cfg.pad_lean_mode = 0;
+    cfg.pad_gyro_mode = (int)GetPrivateProfileIntA("Pad", "GyroMode", 0, ini_path);
+    if (cfg.pad_gyro_mode < 0 || cfg.pad_gyro_mode > 3) cfg.pad_gyro_mode = 0;
+    cfg.pad_gyro_sens = ini_double("Pad", "GyroSensitivity", 1.0);
+    if (cfg.pad_gyro_sens < 0.25) cfg.pad_gyro_sens = 0.25;
+    if (cfg.pad_gyro_sens > 4.0) cfg.pad_gyro_sens = 4.0;
+    cfg.pad_gyro_invert = GetPrivateProfileIntA("Pad", "GyroInvert", 0, ini_path) != 0;
     cfg.pad_analog_walk = GetPrivateProfileIntA("Pad", "AnalogWalk", 1, ini_path) != 0;
     cfg.pad_look_speed = ini_double("Pad", "LookSpeed", 1.0);
     if (cfg.pad_look_speed > 10.0) cfg.pad_look_speed /= 200.0;

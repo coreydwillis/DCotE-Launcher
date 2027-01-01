@@ -762,7 +762,7 @@
     "pad_gyro": "Gyro-Steuerung",
     "pad_gyro_aim": "Gyro-Zielen",
     "pad_gyro_aim_lt": "Gyro-Zielen nur bei gehaltenem LT/L2",
-    "pad_gyro_desc": "Funktioniert mit PlayStation-Controllern (DualShock 4 und DualSense). Xbox- und andere Controller haben kein Gyro, dort bewirkt die Option nichts.",
+    "pad_gyro_desc": "Funktioniert mit PlayStation-Controllern (DualShock 4 und DualSense). Xbox- und andere Controller haben kein Gyro, dort bewirkt die Option nichts. Wähle einen Modus: Lehnen oder Zielen, nicht beides.",
     "pad_gyro_invert": "Gyro-Lehnen umkehren",
     "pad_gyro_invert_desc": "Kehrt die Richtung um, falls das Kippen in die falsche Richtung lehnt. Das Zielen folgt der Y-Achsen-Umkehr.",
     "pad_gyro_lean": "Gyro-Lehnen (Controller seitlich kippen)",

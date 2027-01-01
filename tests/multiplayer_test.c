@@ -2869,6 +2869,35 @@ static void test_coop_save_lifecycle(void)
     mpg_menu_ready();
     CHECK(test_coop_diff_set == 3, "resume applies restored difficulty to engine");
     CHECK(strcmp(test_coop_started_level, "01_HOUSE") == 0, "resume starts restored level");
+    /* Verify post-transition checkpoint saves the new level name */
+    snprintf(mpg.level_next, sizeof mpg.level_next, "02_STREETS_ONE");
+    mpg.level_files++;
+    mpg_level_begins();
+    { MpCoopSaveData snap; CHECK(mp_coop_save_load(&snap, slot_path) && strcmp(snap.level, "02_STREETS_ONE") == 0, "level_begins saves new level name"); }
+    mpg_end();
+    /* 3. Verify invalid level name and semantically invalid facts are skipped on load */
+    {
+        MpCoopSaveData bad;
+        mp_coop_save_init(&bad, 3, "NOT_A_LEVEL");
+        mp_coop_save_set_fact(&bad, MP_W_LOCK, "BAD_LOCK", 99);
+        mp_coop_save_set_fact(&bad, MP_W_ITEM, "BAD_ITEM", 2);
+        mp_coop_save_set_fact(&bad, 99, "BAD_TYPE", 1);
+        mp_coop_save_set_fact(&bad, MP_W_INT, "GOOD_FACT", 7);
+        CHECK(mp_coop_save_write(&bad, slot_path) == 1, "write malformed test save");
+    }
+    f = fopen("dcote_test_session.ini", "wb");
+    CHECK(f != NULL, "create third temp session file");
+    fprintf(f, "role=host\nport=39793\nname=Host\nlevel=01_HOUSE\nmode=coop\ndifficulty=2\ncoop_slot=3\ncreated=%lld\n", (long long)time(NULL));
+    fclose(f);
+    CHECK(mpg_read_session("dcote_test_session.ini", &cfg, why, sizeof why) == 1, "read validation session");
+    CHECK(mpg_begin(&ops, &cfg) == 1, "begin validation session");
+    snprintf(mpg.status_path, sizeof mpg.status_path, "dcote_test_status.txt");
+    mpg_frame(100);
+    CHECK(strcmp(mpg.net.cfg.level, "01_HOUSE") == 0, "invalid saved level name is rejected");
+    CHECK(!mp_world_value(&mpg.net, MP_W_LOCK, "BAD_LOCK", &v), "invalid MP_W_LOCK value skipped");
+    CHECK(!mp_world_value(&mpg.net, MP_W_ITEM, "BAD_ITEM", &v), "invalid MP_W_ITEM value skipped");
+    CHECK(!mp_world_value(&mpg.net, 99, "BAD_TYPE", &v), "out-of-range fact type skipped");
+    CHECK(mp_world_value(&mpg.net, MP_W_INT, "GOOD_FACT", &v) && v == 7, "valid fact still restored");
     mpg_end();
     remove(slot_path);
     remove("dcote_test_status.txt");

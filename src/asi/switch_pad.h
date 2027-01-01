@@ -59,18 +59,26 @@ static inline int sw_contains_ci(const char *haystack, const char *needle)
     return 0;
 }
 
-/* Matches USB (vid_057e) and Bluetooth (vid&0002057e) Nintendo Switch controller paths:
+static inline int switch_is_known_pid(uint16_t pid)
+{
+    return pid == 0x2009u || pid == 0x2006u || pid == 0x2007u ||
+           pid == 0x200Eu || pid == 0x2017u || pid == 0x2019u;
+}
+
+/* Matches USB (vid_057e&pid_XXXX) and Bluetooth (vid&0002057e_pid&XXXX) Nintendo Switch controller paths:
  * Pro (2009), Joy-Con L (2006), Joy-Con R (2007), Charging Grip (200e), SNES (2017), N64 (2019). */
 static inline int switch_is_device_path(const char *path)
 {
-    if (!path || !sw_contains_ci(path, "057e"))
+    if (!path)
         return 0;
-    return sw_contains_ci(path, "2009") ||
-           sw_contains_ci(path, "2006") ||
-           sw_contains_ci(path, "2007") ||
-           sw_contains_ci(path, "200e") ||
-           sw_contains_ci(path, "2017") ||
-           sw_contains_ci(path, "2019");
+    if (!sw_contains_ci(path, "vid_057e") && !sw_contains_ci(path, "vid&0002057e"))
+        return 0;
+    return sw_contains_ci(path, "pid_2009") || sw_contains_ci(path, "pid&2009") ||
+           sw_contains_ci(path, "pid_2006") || sw_contains_ci(path, "pid&2006") ||
+           sw_contains_ci(path, "pid_2007") || sw_contains_ci(path, "pid&2007") ||
+           sw_contains_ci(path, "pid_200e") || sw_contains_ci(path, "pid&200e") ||
+           sw_contains_ci(path, "pid_2017") || sw_contains_ci(path, "pid&2017") ||
+           sw_contains_ci(path, "pid_2019") || sw_contains_ci(path, "pid&2019");
 }
 
 static inline const char *switch_device_base_name(const char *path)
@@ -309,6 +317,12 @@ static HANDLE switch_open_device(int *is_bt, const char **out_name)
                                        FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING,
                                        FILE_ATTRIBUTE_NORMAL, NULL);
                 if (h != INVALID_HANDLE_VALUE) {
+                    HIDD_ATTRIBUTES attr;
+                    attr.Size = sizeof(attr);
+                    if (!HidD_GetAttributes(h, &attr) || attr.VendorID != SWITCH_VID || !switch_is_known_pid(attr.ProductID)) {
+                        CloseHandle(h);
+                        continue;
+                    }
                     if (is_bt)
                         *is_bt = switch_is_bluetooth_path(det->DevicePath);
                     if (out_name)

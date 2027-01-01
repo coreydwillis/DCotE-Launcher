@@ -30,6 +30,7 @@ static void test_device_match(void)
     assert(strcmp(switch_device_base_name("\\?\\hid#vid_057e&pid_200e#6&1234"), "Joy-Con Grip") == 0);
     assert(strcmp(switch_device_base_name("\\?\\hid#vid_057e&pid_2017#6&1234"), "Nintendo SNES") == 0);
     assert(strcmp(switch_device_base_name("\\?\\hid#vid_057e&pid_2019#6&1234"), "Nintendo N64") == 0);
+    assert(switch_is_device_path("\\\\?\\hid#vid_057e&pid_9999#6&2009&0&0000") == 0);
     assert(switch_is_device_path(NULL) == 0);
 }
 

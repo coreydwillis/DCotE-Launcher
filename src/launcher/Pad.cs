@@ -380,6 +380,7 @@ namespace CoCHD
         static System.Collections.Generic.List<string> FindSonyDevicePaths()
         {
             var results = new System.Collections.Generic.List<string>();
+            var nintendo = new System.Collections.Generic.List<string>();
             IntPtr devs = IntPtr.Zero;
             try
             {
@@ -402,8 +403,10 @@ namespace CoCHD
                             continue;
                         // SP_DEVICE_INTERFACE_DETAIL_DATA_A.DevicePath is a CHAR[1] immediately following the 4-byte DWORD cbSize
                         string devPath = Marshal.PtrToStringAnsi(IntPtr.Add(detailBuf, 4));
-                        if (IsSonyDevicePath(devPath) || IsSwitchDevicePath(devPath))
+                        if (IsSonyDevicePath(devPath))
                             results.Add(devPath);
+                        else if (IsSwitchDevicePath(devPath))
+                            nintendo.Add(devPath);
                     }
                 }
                 finally
@@ -417,6 +420,7 @@ namespace CoCHD
                 if (devs != IntPtr.Zero && devs != new IntPtr(-1))
                     SetupDiDestroyDeviceInfoList(devs);
             }
+            results.AddRange(nintendo);
             return results;
         }
 

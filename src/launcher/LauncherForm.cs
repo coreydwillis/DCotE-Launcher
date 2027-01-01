@@ -1775,6 +1775,7 @@ namespace CoCHD
             CardPanel cardRumble = null;
             CardPanel cardRumbleStrength = null;
             CardPanel cardAnalogLean = null;
+            CardPanel cardLeanMode = null;
             Action syncPadEnabled = () =>
             {
                 bool on = _settings.PadEnabled;
@@ -1785,6 +1786,7 @@ namespace CoCHD
                 if (cardRumble != null) cardRumble.Enabled = on;
                 if (cardRumbleStrength != null) cardRumbleStrength.Enabled = on && _settings.PadRumble;
                 if (cardAnalogLean != null) cardAnalogLean.Enabled = on;
+                if (cardLeanMode != null) cardLeanMode.Enabled = on && _settings.PadAnalogLean;
             };
 
             s.Controls.Add(MakeToggleCard(Theme.GlyphGamepad, "Controller support", "Enables XInput and PlayStation controllers (USB and Bluetooth).", _settings.PadEnabled, v => { _settings.PadEnabled = v; syncPadEnabled(); }));
@@ -1804,8 +1806,10 @@ namespace CoCHD
             int rumblePct = Math.Max(0, Math.Min(200, (int)Math.Round(_settings.PadRumbleStrength * 100.0)));
             cardRumbleStrength = MakeSliderCard(Theme.GlyphShake, "Rumble strength", "Scales controller vibration intensity.", 0, 200, rumblePct, v => v + "%", v => _settings.PadRumbleStrength = v / 100.0);
             s.Controls.Add(cardRumbleStrength);
-            cardAnalogLean = MakeToggleCard(Theme.GlyphOpen, "Analog lean", "Hold left stick click (L3) and tilt left or right for smooth corner leaning.", _settings.PadAnalogLean, v => _settings.PadAnalogLean = v);
+            cardAnalogLean = MakeToggleCard(Theme.GlyphOpen, "Analog lean", "Lean smoothly around corners by tilting the left stick. Pick how to start the lean below.", _settings.PadAnalogLean, v => { _settings.PadAnalogLean = v; syncPadEnabled(); });
             s.Controls.Add(cardAnalogLean);
+            cardLeanMode = MakeComboCard(Theme.GlyphOpen, "Lean control", "How to lean with the left stick. The D-pad left and right always lean too.", new[] { "Hold L3 and tilt", "Click L3 to toggle, then tilt", "Hold aim trigger (LT/L2) and tilt" }, Math.Max(0, Math.Min(2, _settings.PadLeanMode)), i => _settings.PadLeanMode = i);
+            s.Controls.Add(cardLeanMode);
             syncPadEnabled();
 
             s.Controls.Add(MakeToggleCard(Theme.GlyphDocument, "Controller debug log", "Writes Engine\\scripts\\controller-debug.log with detected controllers, HID reports, and in-game input actions.", _settings.ControllerLog, v => _settings.ControllerLog = v));
@@ -1833,6 +1837,7 @@ namespace CoCHD
                 _settings.PadRumble = d.PadRumble;
                 _settings.PadRumbleStrength = d.PadRumbleStrength;
                 _settings.PadAnalogLean = d.PadAnalogLean;
+                _settings.PadLeanMode = d.PadLeanMode;
                 _settings.ControllerLog = d.ControllerLog;
             })));
             return p;

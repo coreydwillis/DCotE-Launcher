@@ -124,7 +124,7 @@ While the pad walks, analog walking scales the movement speeds in the configurat
 In menus, the d-pad sends the arrow keys and both sticks move the pointer. A sends Enter after the d-pad, and a click
 after the pointer. Start sends Esc.
 
-With `[Pad] AnalogLean=1`, clicking the left stick switches it to leaning, and its tilt sets how far the player leans.
+With `[Pad] AnalogLean=1`, tilting the left stick leans the player, and the tilt sets how far. `[Pad] LeanMode` chooses what turns the left stick into a lean control: `0` hold L3 (default), `1` click L3 to toggle, `2` hold the aim trigger (LT or L2).
 
 ## Mods Folder
 

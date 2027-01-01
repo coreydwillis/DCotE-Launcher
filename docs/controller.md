@@ -24,7 +24,7 @@ The default layout follows current first-person games.
 |---|---|---|---|
 | Left stick | Move (speed follows the tilt) | LB / L1 | Quick heal |
 | Right stick | Look | RB / R1 | Next weapon |
-| RT / R2 | Fire | Right stick click | Sneak |
+| RT / R2 | Fire | Right stick click | Sneak (hold or toggle, follows the game's own setting) |
 | LT / L2 | Aim | View / Share / Create | Inventory |
 | A / Cross | Action | Start / Options | Menu |
 | B / Circle | Crouch | D-pad up | Skip scene |
@@ -43,8 +43,9 @@ have to hold the stick perfectly.
 
 ## Analog Lean
 
-The d-pad leans left and right. To lean with the stick instead, turn on **Analog lean** on the **Controller** page. Click
-the left stick to switch leaning on or off, then tilt it left or right. The tilt sets how far you lean.
+The d-pad leans left and right. To lean with the stick instead, turn on **Analog lean** on the **Controller** page.
+On Windows, then pick a **Lean control**: hold L3 and tilt (default), click L3 to switch leaning on or off and then tilt, or hold
+the aim trigger (LT or L2) and tilt the left stick left or right. The tilt sets how far you lean.
 
 ## Settings
 

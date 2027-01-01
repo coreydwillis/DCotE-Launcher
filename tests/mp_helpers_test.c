@@ -8,6 +8,7 @@
 #include "../src/multiplayer/mp_commands.h"
 #include "../src/multiplayer/mp_coop_save.h"
 #include "../src/multiplayer/mp_overlay.h"
+#include "../src/multiplayer/mp_shared_options.h"
 
 static void test_ban_list(void)
 {
@@ -244,6 +245,53 @@ static void test_commands(void)
     assert(mp_history_step(&h, -1) == NULL);
 }
 
+static void test_shared_options(void)
+{
+    size_t i, j, n = 0;
+    const MpSharedOption *tbl = mp_shared_options_table(&n);
+    assert(tbl != NULL && n >= 10);
+    /* Every key must be unique and non-empty; every non-empty command must be unique. */
+    for (i = 0; i < n; i++) {
+        assert(tbl[i].key && tbl[i].key[0]);
+        assert(tbl[i].label && tbl[i].label[0]);
+        assert(tbl[i].help && tbl[i].help[0]);
+        assert(tbl[i].min_value <= tbl[i].max_value);
+        assert(tbl[i].default_value >= tbl[i].min_value || tbl[i].min_value == 1024);
+        for (j = i + 1; j < n; j++) {
+            assert(strcmp(tbl[i].key, tbl[j].key) != 0);
+            if (tbl[i].command[0] && tbl[j].command[0])
+                assert(strcmp(tbl[i].command, tbl[j].command) != 0);
+        }
+    }
+    /* Host-authoritative vs local-only classification */
+    assert(mp_shared_option_is_host("difficulty") == 1);
+    assert(mp_shared_option_is_host("friendly_fire") == 1);
+    assert(mp_shared_option_is_host("coop_enemies") == 1);
+    assert(mp_shared_option_is_host("allow_mods") == 1);
+    assert(mp_shared_option_is_host("mode") == 1);
+    assert(mp_shared_option_is_host("name") == 0);
+    assert(mp_shared_option_is_host("port") == 0);
+    assert(mp_shared_option_is_host("coop_slot") == 0);
+    assert(mp_shared_option_is_host("unknown_key") == 0);
+    /* Command lookup */
+    assert(mp_shared_option_by_command("/difficulty") != NULL);
+    assert(strcmp(mp_shared_option_by_command("/difficulty")->key, "difficulty") == 0);
+    assert(strcmp(mp_shared_option_by_command("/save")->key, "coop_slot") == 0);
+    assert(mp_shared_option_by_command("/nope") == NULL);
+    /* Validation and clamping */
+    assert(mp_shared_option_validate("difficulty", 0) == 1);
+    assert(mp_shared_option_validate("difficulty", 4) == 1);
+    assert(mp_shared_option_validate("difficulty", 5) == 0);
+    assert(mp_shared_option_validate("coop_slot", 3) == 1);
+    assert(mp_shared_option_validate("coop_slot", 4) == 0);
+    assert(mp_shared_option_validate("port", 39741) == 1);
+    assert(mp_shared_option_validate("port", 80) == 0);
+    assert(mp_shared_option_validate("name", 0) == 1);
+    assert(mp_shared_option_clamp("difficulty", 9) == 4);
+    assert(mp_shared_option_clamp("difficulty", -2) == 0);
+    assert(mp_shared_option_clamp("port", 80) == 1024);
+}
+
 int main(void)
 {
     test_ban_list();
@@ -251,6 +299,7 @@ int main(void)
     test_chat_filter();
     test_overlay();
     test_commands();
+    test_shared_options();
     puts("mp_helpers_test: all passed");
     return 0;
 }

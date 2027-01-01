@@ -342,7 +342,7 @@ namespace CoCHD
                     PlayStation ? "Share / Create" : "View", "Inventory");
                 DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     lsPt, leftTextRight, cy + 36f * scale, true,
-                    "Left Stick / L3", "Move (360°) · Hold L3 + Tilt Lean");
+                    "Left Stick / L3", "Move (360°) · Tilt to Lean");
                 DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     dpadPt, leftTextRight, cy + 70f * scale, true,
                     "D-Pad", "L/R Lean · Up Skip · Down Holster");

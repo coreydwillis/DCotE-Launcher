@@ -32,6 +32,7 @@ static struct {
     int pad_rumble;
     int pad_invert_y;
     int pad_analog_lean;
+    int pad_lean_mode; /* 0 hold L3, 1 click L3 to toggle, 2 hold the aim trigger */
     double pad_look_speed;
     double rumble_strength;
     double deadzone;
@@ -339,6 +340,8 @@ static void load_ini_settings(void)
     cfg.pad_rumble = GetPrivateProfileIntA("Pad", "Rumble", 1, ini_path) != 0;
     cfg.pad_invert_y = GetPrivateProfileIntA("Pad", "InvertY", 0, ini_path) != 0;
     cfg.pad_analog_lean = GetPrivateProfileIntA("Pad", "AnalogLean", 0, ini_path) != 0;
+    cfg.pad_lean_mode = (int)GetPrivateProfileIntA("Pad", "LeanMode", 0, ini_path);
+    if (cfg.pad_lean_mode < 0 || cfg.pad_lean_mode > 2) cfg.pad_lean_mode = 0;
     cfg.pad_analog_walk = GetPrivateProfileIntA("Pad", "AnalogWalk", 1, ini_path) != 0;
     cfg.pad_look_speed = ini_double("Pad", "LookSpeed", 1.0);
     if (cfg.pad_look_speed > 10.0) cfg.pad_look_speed /= 200.0;

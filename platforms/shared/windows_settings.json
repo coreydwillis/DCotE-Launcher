@@ -26,6 +26,7 @@
     "Pad.Rumble": ["controller_rumble", 1],
     "Pad.RumbleStrength": ["controller_rumble_strength_percent", 100],
     "Pad.AnalogLean": ["controller_analog_lean", 1],
+    "Pad.LeanMode": ["controller_lean_mode", 1],
     "Game.SaveTime24h": ["save_time_24h", 1],
     "Game.AllowLegalSkip": ["skip_legal_video", 1],
     "Game.SkipVideos": ["skip_intro_videos", 1],

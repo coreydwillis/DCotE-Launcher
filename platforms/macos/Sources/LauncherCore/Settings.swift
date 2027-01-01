@@ -41,6 +41,7 @@ public enum Setting: String, CaseIterable, Sendable {
     case controllerRumble = "controller_rumble"
     case controllerRumbleStrength = "controller_rumble_strength_percent"
     case controllerLean = "controller_analog_lean"
+    case controllerLeanMode = "controller_lean_mode"
     // accessibility
     case subtitleColor = "subtitle_color"
     case subtitleSize = "subtitle_size_percent"

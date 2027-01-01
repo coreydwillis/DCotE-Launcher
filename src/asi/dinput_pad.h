@@ -41,6 +41,7 @@ static LARGE_INTEGER di_qpc_freq;
 static LARGE_INTEGER di_qpc_last;
 static BOOL di_has_dt;
 static unsigned int di_lean_frame;
+static BOOL di_lean_latched; /* Pad LeanMode=1: L3 click turns leaning on or off */
 
 static volatile LONG raw_mouse_dx;
 static volatile LONG raw_mouse_dy;
@@ -733,6 +734,7 @@ static void di_apply_pad_keys(BYTE *keys)
 
     if (menu_mode) {
         pad_dir_on = 0;
+        di_lean_latched = FALSE;
         pad_lean_mode = FALSE;
         pad_lean_amount = 0.0f;
         static const struct { WORD mask; BYTE dik; } arrows[4] = {
@@ -786,7 +788,13 @@ static void di_apply_pad_keys(BYTE *keys)
     pad_lean_mode = FALSE;
     pad_lean_amount = 0.0f;
     BOOL lean_active = FALSE;
-    if (cfg.pad_analog_lean && (btn & XINPUT_GAMEPAD_LEFT_THUMB)) {
+    /* Pad LeanMode: 0 hold L3, 1 click L3 to toggle, 2 hold the aim trigger (LT/L2) */
+    if (cfg.pad_lean_mode == 1 && (pressed & XINPUT_GAMEPAD_LEFT_THUMB))
+        di_lean_latched = !di_lean_latched;
+    BOOL lean_mod = cfg.pad_lean_mode == 1 ? di_lean_latched
+                  : cfg.pad_lean_mode == 2 ? (di_pad_state.Gamepad.bLeftTrigger > 48)
+                  : (btn & XINPUT_GAMEPAD_LEFT_THUMB) != 0;
+    if (cfg.pad_analog_lean && lean_mod) {
         if (lean_hook_installed) {
             pad_lean_mode = TRUE;
             double ah = fabs(lx);
@@ -798,7 +806,7 @@ static void di_apply_pad_keys(BYTE *keys)
                 lean_active = TRUE;
             }
         } else {
-            int lean = di_analog_lean_key(cfg.pad_analog_lean, btn, lx, dz, di_lean_frame++);
+            int lean = di_analog_lean_key(cfg.pad_analog_lean, XINPUT_GAMEPAD_LEFT_THUMB, lx, dz, di_lean_frame++);
             if (lean != 0) {
                 if (lean > 0)
                     di_press_binding(lean == 0x10 ? DI_T_LEANL : DI_T_LEANR, keys, NULL, 0);
@@ -841,7 +849,7 @@ static void di_apply_pad_keys(BYTE *keys)
         pad_dir_on = 0;
     }
 
-    if ((btn & XINPUT_GAMEPAD_LEFT_THUMB) && !cfg.pad_analog_lean)
+    if ((btn & XINPUT_GAMEPAD_LEFT_THUMB) && (!cfg.pad_analog_lean || cfg.pad_lean_mode == 2))
         di_press_binding(DI_T_SNEAK, keys, NULL, 0);
 
     if (pressed & XINPUT_GAMEPAD_BACK) {

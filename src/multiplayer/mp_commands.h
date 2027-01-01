@@ -10,7 +10,7 @@
 
 #include "mp_chat_filter.h"
 
-#define MP_CMD_ARG_MAX 96
+#define MP_CMD_ARG_MAX (MP_CHAT_MAX + 1)
 #define MP_CMD_HISTORY_MAX 16
 
 typedef enum {

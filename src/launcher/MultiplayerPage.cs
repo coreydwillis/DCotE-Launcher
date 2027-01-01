@@ -557,7 +557,7 @@ namespace CoCHD
                 Control c = _mpItems[i];
                 bool isJoin = _mpJoinItems.Contains(c);
                 bool isHost = _mpHostItems.Contains(c);
-                bool isConditional = c == _mpHostServerCard || c == _mpScoreCard || c == _mpTimeCard ||
+                bool isConditional = c == _mpHostServerCard || c == _mpCoopSlotCard || c == _mpScoreCard || c == _mpTimeCard ||
                                      c == _mpLivesCard || c == _mpFriendlyCard || c == _mpEnemiesCard;
                 if (isJoin)
                     c.Visible = !_mpIsHost;

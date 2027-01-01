@@ -201,6 +201,13 @@ static void test_commands(void)
     MpParsedCmd c;
     MpChatHistory h;
 
+    {
+        char longmsg[128];
+        memset(longmsg, 'a', 100);
+        longmsg[100] = 0;
+        c = mp_cmd_parse(longmsg, 0);
+        assert(c.kind == MP_CMD_CHAT && strlen(c.arg) == MP_CHAT_MAX);
+    }
     c = mp_cmd_parse("hello everyone", 0);
     assert(c.kind == MP_CMD_CHAT && strcmp(c.arg, "hello everyone") == 0);
     c = mp_cmd_parse("/help", 0);

@@ -84,12 +84,12 @@ static inline int switch_is_device_path(const char *path)
 static inline const char *switch_device_base_name(const char *path)
 {
     if (!path) return "Nintendo Controller";
-    if (sw_contains_ci(path, "2009")) return "Switch Pro";
-    if (sw_contains_ci(path, "200e")) return "Joy-Con Grip";
-    if (sw_contains_ci(path, "2006")) return "Joy-Con (L)";
-    if (sw_contains_ci(path, "2007")) return "Joy-Con (R)";
-    if (sw_contains_ci(path, "2017")) return "Nintendo SNES";
-    if (sw_contains_ci(path, "2019")) return "Nintendo N64";
+    if (sw_contains_ci(path, "pid_2009") || sw_contains_ci(path, "pid&2009")) return "Switch Pro";
+    if (sw_contains_ci(path, "pid_200e") || sw_contains_ci(path, "pid&200e")) return "Joy-Con Grip";
+    if (sw_contains_ci(path, "pid_2006") || sw_contains_ci(path, "pid&2006")) return "Joy-Con (L)";
+    if (sw_contains_ci(path, "pid_2007") || sw_contains_ci(path, "pid&2007")) return "Joy-Con (R)";
+    if (sw_contains_ci(path, "pid_2017") || sw_contains_ci(path, "pid&2017")) return "Nintendo SNES";
+    if (sw_contains_ci(path, "pid_2019") || sw_contains_ci(path, "pid&2019")) return "Nintendo N64";
     return "Nintendo Controller";
 }
 

@@ -290,9 +290,13 @@ namespace CoCHD
         {
             if (string.IsNullOrEmpty(path)) return false;
             string low = path.ToLowerInvariant();
-            if (!low.Contains("057e")) return false;
-            return low.Contains("2009") || low.Contains("2006") || low.Contains("2007")
-                || low.Contains("200e") || low.Contains("2017") || low.Contains("2019");
+            if (!low.Contains("vid_057e") && !low.Contains("vid&0002057e")) return false;
+            return low.Contains("pid_2009") || low.Contains("pid&2009")
+                || low.Contains("pid_2006") || low.Contains("pid&2006")
+                || low.Contains("pid_2007") || low.Contains("pid&2007")
+                || low.Contains("pid_200e") || low.Contains("pid&200e")
+                || low.Contains("pid_2017") || low.Contains("pid&2017")
+                || low.Contains("pid_2019") || low.Contains("pid&2019");
         }
 
         static bool IsKnownNintendoPid(ushort pid)
@@ -306,12 +310,12 @@ namespace CoCHD
             if (string.IsNullOrEmpty(path)) return "Nintendo Controller";
             string low = path.ToLowerInvariant();
             string conn = IsBluetoothPath(low) ? " (Bluetooth)" : " (USB)";
-            if (low.Contains("2009")) return "Nintendo Switch Pro Controller" + conn;
-            if (low.Contains("200e")) return "Nintendo Joy-Con Charging Grip" + conn;
-            if (low.Contains("2006")) return "Nintendo Joy-Con (L)" + conn;
-            if (low.Contains("2007")) return "Nintendo Joy-Con (R)" + conn;
-            if (low.Contains("2017")) return "Nintendo SNES Controller" + conn;
-            if (low.Contains("2019")) return "Nintendo N64 Controller" + conn;
+            if (low.Contains("pid_2009") || low.Contains("pid&2009")) return "Nintendo Switch Pro Controller" + conn;
+            if (low.Contains("pid_200e") || low.Contains("pid&200e")) return "Nintendo Joy-Con Charging Grip" + conn;
+            if (low.Contains("pid_2006") || low.Contains("pid&2006")) return "Nintendo Joy-Con (L)" + conn;
+            if (low.Contains("pid_2007") || low.Contains("pid&2007")) return "Nintendo Joy-Con (R)" + conn;
+            if (low.Contains("pid_2017") || low.Contains("pid&2017")) return "Nintendo SNES Controller" + conn;
+            if (low.Contains("pid_2019") || low.Contains("pid&2019")) return "Nintendo N64 Controller" + conn;
             return "Nintendo Controller" + conn;
         }
 

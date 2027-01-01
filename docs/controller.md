@@ -13,8 +13,9 @@ controller at any time.
 | Xbox One, Xbox Series, and other XInput controllers | Any that Windows supports |
 | DualShock 4 (PS4) | USB or Bluetooth |
 | DualSense and DualSense Edge (PS5) | USB or Bluetooth |
+| Nintendo Switch Pro Controller | USB or Bluetooth |
 
-PlayStation controllers don't need Steam Input or DS4Windows. If an XInput controller is also connected, it's used first.
+PlayStation and Nintendo Switch Pro controllers don't need Steam Input or DS4Windows. If an XInput controller is also connected, it's used first; then PlayStation, then Switch Pro. On Switch Pro, face buttons follow physical position (B=Action, A=Crouch, Y=Reload, X=Jump by default) and gyro lean/aim are supported over full 0x30 reports.
 
 ## Layout
 

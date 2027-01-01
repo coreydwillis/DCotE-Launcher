@@ -39,6 +39,11 @@ def read_transport(js_path: Path) -> str:
     return ""
 
 
+def is_nintendo_name(name: str) -> bool:
+    low = (name or "").lower()
+    return any(k in low for k in ("nintendo", "switch pro", "pro controller", "joy-con", "joycon"))
+
+
 def is_playstation_name(name: str) -> bool:
     low = (name or "").lower()
     if "xbox" in low or "microsoft" in low:

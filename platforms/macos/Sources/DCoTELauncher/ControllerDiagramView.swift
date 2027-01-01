@@ -1,9 +1,13 @@
 import LauncherCore
 import SwiftUI
 
-/// Clean-room contoured vector controller button mapping preview for Xbox and PlayStation layouts.
+enum PadLayoutStyle: Hashable { case xbox, playStation, nintendo }
+
+/// Clean-room contoured vector controller button mapping preview for Xbox, PlayStation, and Nintendo layouts.
 struct ControllerDiagramView: View {
-    @Binding var playStation: Bool
+    @Binding var style: PadLayoutStyle
+    private var playStation: Bool { style == .playStation }
+    private var nintendo: Bool { style == .nintendo }
     @Environment(\.colorScheme) private var scheme
     @Environment(LauncherModel.self) private var model
 
@@ -17,9 +21,10 @@ struct ControllerDiagramView: View {
                 Text(t("pad_layout"))
                     .font(.headline)
                 Spacer()
-                Picker("", selection: $playStation) {
-                    Text("Xbox").tag(false)
-                    Text("PlayStation").tag(true)
+                Picker("", selection: $style) {
+                    Text("Xbox").tag(PadLayoutStyle.xbox)
+                    Text("PlayStation").tag(PadLayoutStyle.playStation)
+                    Text("Nintendo").tag(PadLayoutStyle.nintendo)
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
@@ -231,6 +236,11 @@ struct ControllerDiagramView: View {
                     (facePt.x - fd, facePt.y, "□", Color(red: 0.89, green: 0.50, blue: 0.82)),
                     (facePt.x + fd, facePt.y, "○", Color(red: 0.93, green: 0.42, blue: 0.46)),
                     (facePt.x, facePt.y + fd, "×", Color(red: 0.45, green: 0.66, blue: 0.96)),
+                ] : nintendo ? [
+                    (facePt.x, facePt.y - fd, "X", Color(red: 0.71, green: 0.75, blue: 0.80)),
+                    (facePt.x - fd, facePt.y, "Y", Color(red: 0.71, green: 0.75, blue: 0.80)),
+                    (facePt.x + fd, facePt.y, "A", Color(red: 0.92, green: 0.37, blue: 0.41)),
+                    (facePt.x, facePt.y + fd, "B", Color(red: 0.94, green: 0.78, blue: 0.28)),
                 ] : [
                     (facePt.x, facePt.y - fd, "Y", Color(red: 0.94, green: 0.78, blue: 0.28)),
                     (facePt.x - fd, facePt.y, "X", Color(red: 0.35, green: 0.65, blue: 0.96)),
@@ -265,16 +275,16 @@ struct ControllerDiagramView: View {
 
                 let leftEdge = cx - 138 * s
                 let rightEdge = cx + 138 * s
-                callout(ltPt, edgeX: leftEdge, y: cy - 64 * s, left: true, title: playStation ? "L2" : "LT", sub: t("act_aim"))
-                callout(lbPt, edgeX: leftEdge, y: cy - 32 * s, left: true, title: playStation ? "L1" : "LB", sub: PadAction.name(bound[4]))
-                callout(viewPt, edgeX: leftEdge, y: cy + 2 * s, left: true, title: playStation ? "Share" : "View", sub: PadAction.name(bound[7]))
+                callout(ltPt, edgeX: leftEdge, y: cy - 64 * s, left: true, title: playStation ? "L2" : (nintendo ? "ZL" : "LT"), sub: t("act_aim"))
+                callout(lbPt, edgeX: leftEdge, y: cy - 32 * s, left: true, title: playStation ? "L1" : (nintendo ? "L" : "LB"), sub: PadAction.name(bound[4]))
+                callout(viewPt, edgeX: leftEdge, y: cy + 2 * s, left: true, title: playStation ? "Share" : (nintendo ? "-" : "View"), sub: PadAction.name(bound[7]))
                 callout(lsPt, edgeX: leftEdge, y: cy + 36 * s, left: true, title: t("pad_lstick"), sub: t("pad_move"))
                 callout(dpadPt, edgeX: leftEdge, y: cy + 70 * s, left: true, title: "D-Pad", sub: dpadIsDefault ? "\(t("act_leanl")) / \(t("act_leanr"))" : t("pad_bind_custom"))
 
-                callout(rtPt, edgeX: rightEdge, y: cy - 64 * s, left: false, title: playStation ? "R2" : "RT", sub: t("act_fire"))
-                callout(rbPt, edgeX: rightEdge, y: cy - 32 * s, left: false, title: playStation ? "R1" : "RB", sub: PadAction.name(bound[5]))
-                callout(menuPt, edgeX: rightEdge, y: cy + 2 * s, left: false, title: playStation ? "Options" : "Menu", sub: t("pad_menu"))
-                callout(facePt, edgeX: rightEdge, y: cy + 36 * s, left: false, title: playStation ? "△ □ × ○" : "Y X A B", sub: "\(PadAction.name(bound[3])) · \(PadAction.name(bound[2])) · \(PadAction.name(bound[0])) · \(PadAction.name(bound[1]))")
+                callout(rtPt, edgeX: rightEdge, y: cy - 64 * s, left: false, title: playStation ? "R2" : (nintendo ? "ZR" : "RT"), sub: t("act_fire"))
+                callout(rbPt, edgeX: rightEdge, y: cy - 32 * s, left: false, title: playStation ? "R1" : (nintendo ? "R" : "RB"), sub: PadAction.name(bound[5]))
+                callout(menuPt, edgeX: rightEdge, y: cy + 2 * s, left: false, title: playStation ? "Options" : (nintendo ? "+" : "Menu"), sub: t("pad_menu"))
+                callout(facePt, edgeX: rightEdge, y: cy + 36 * s, left: false, title: playStation ? "△ □ × ○" : (nintendo ? "X Y B A" : "Y X A B"), sub: "\(PadAction.name(bound[3])) · \(PadAction.name(bound[2])) · \(PadAction.name(bound[0])) · \(PadAction.name(bound[1]))")
                 callout(rsPt, edgeX: rightEdge, y: cy + 70 * s, left: false, title: t("pad_rstick"), sub: "\(t("pad_lookaround")) · R3: \(PadAction.name(bound[6]))")
             }
             .frame(height: 220)

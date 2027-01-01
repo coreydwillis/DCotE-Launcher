@@ -1,5 +1,5 @@
 // MIT License - Copyright (c) 2026 Corey Willis
-// Clean-room vector controller button mapping preview for Xbox and PlayStation layouts.
+// Clean-room vector controller button mapping preview for Xbox, PlayStation, and Nintendo layouts.
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -8,11 +8,14 @@ using System.Windows.Forms;
 
 namespace CoCHD
 {
+    enum PadLayoutStyle { Xbox = 0, PlayStation = 1, Nintendo = 2 }
+
     sealed class ControllerDiagramCard : CardPanel
     {
-        bool _playstation;
+        PadLayoutStyle _style;
         readonly Button _btnXbox;
         readonly Button _btnPlayStation;
+        readonly Button _btnNintendo;
         readonly ControllerDiagramCanvas _canvas;
 
         public static readonly string[] TouchpadActions = { "None", "Back (Share)", "Start (Options)", "A (Cross)", "B (Circle)", "X (Square)", "Y (Triangle)", "LB (L1)", "RB (R1)", "L3", "R3", "D-pad up", "D-pad down", "D-pad left", "D-pad right" };
@@ -32,22 +35,28 @@ namespace CoCHD
             _canvas.Invalidate();
         }
 
-        public bool PlayStation
+        public PadLayoutStyle Style
         {
-            get { return _playstation; }
+            get { return _style; }
             set
             {
-                if (_playstation == value) return;
-                _playstation = value;
-                _canvas.PlayStation = value;
+                if (_style == value) return;
+                _style = value;
+                _canvas.Style = value;
                 UpdateButtons();
                 _canvas.Invalidate();
             }
         }
 
+        public bool PlayStation
+        {
+            get { return _style == PadLayoutStyle.PlayStation; }
+            set { Style = value ? PadLayoutStyle.PlayStation : PadLayoutStyle.Xbox; }
+        }
+
         public ControllerDiagramCard(bool defaultPlayStation)
         {
-            _playstation = defaultPlayStation;
+            _style = defaultPlayStation ? PadLayoutStyle.PlayStation : PadLayoutStyle.Xbox;
             Width = Theme.S(700);
             Height = Theme.S(342);
             Margin = new Padding(0, 0, 0, Theme.S(10));
@@ -76,12 +85,14 @@ namespace CoCHD
                 Height = Theme.S(24),
             });
 
-            _btnXbox = MakeToggleBtn("Xbox", () => PlayStation = false);
-            _btnPlayStation = MakeToggleBtn("PlayStation", () => PlayStation = true);
+            _btnXbox = MakeToggleBtn("Xbox", () => Style = PadLayoutStyle.Xbox);
+            _btnPlayStation = MakeToggleBtn("PlayStation", () => Style = PadLayoutStyle.PlayStation);
+            _btnNintendo = MakeToggleBtn("Nintendo", () => Style = PadLayoutStyle.Nintendo);
             Controls.Add(_btnXbox);
             Controls.Add(_btnPlayStation);
+            Controls.Add(_btnNintendo);
 
-            _canvas = new ControllerDiagramCanvas(_playstation)
+            _canvas = new ControllerDiagramCanvas(_style)
             {
                 Left = Theme.S(16),
                 Top = Theme.S(50),
@@ -114,8 +125,9 @@ namespace CoCHD
 
         void UpdateButtons()
         {
-            StyleBtn(_btnXbox, !_playstation);
-            StyleBtn(_btnPlayStation, _playstation);
+            StyleBtn(_btnXbox, _style == PadLayoutStyle.Xbox);
+            StyleBtn(_btnPlayStation, _style == PadLayoutStyle.PlayStation);
+            StyleBtn(_btnNintendo, _style == PadLayoutStyle.Nintendo);
         }
 
         static void StyleBtn(Button b, bool active)
@@ -129,7 +141,9 @@ namespace CoCHD
         {
             int pad = Theme.S(16);
             int right = Width - pad;
-            _btnPlayStation.Left = right - _btnPlayStation.Width;
+            _btnNintendo.Left = right - _btnNintendo.Width;
+            _btnNintendo.Top = Theme.S(13);
+            _btnPlayStation.Left = _btnNintendo.Left - Theme.S(6) - _btnPlayStation.Width;
             _btnPlayStation.Top = Theme.S(13);
             _btnXbox.Left = _btnPlayStation.Left - Theme.S(6) - _btnXbox.Width;
             _btnXbox.Top = Theme.S(13);
@@ -140,7 +154,9 @@ namespace CoCHD
 
     sealed class ControllerDiagramCanvas : Control
     {
-        public bool PlayStation;
+        public PadLayoutStyle Style;
+        bool PlayStation { get { return Style == PadLayoutStyle.PlayStation; } }
+        bool Nintendo { get { return Style == PadLayoutStyle.Nintendo; } }
         public int TouchpadMode;
         /// <summary>What each button does (PatchSettings.PadBind), or null for the default layout.</summary>
         public int[] Binds;
@@ -152,6 +168,7 @@ namespace CoCHD
         // Buttons in the order of the bindings: A B X Y LB RB R3 Back, D-pad up down left right.
         static readonly string[] XboxButtons = { "A", "B", "X", "Y", "LB", "RB", "R3", "View", "D-pad up", "D-pad down", "D-pad left", "D-pad right" };
         static readonly string[] PlayStationButtons = { "Cross", "Circle", "Square", "Triangle", "L1", "R1", "R3", "Share / Create", "D-pad up", "D-pad down", "D-pad left", "D-pad right" };
+        static readonly string[] NintendoButtons = { "B", "A", "Y", "X", "L", "R", "R3", "Minus (-)", "D-pad up", "D-pad down", "D-pad left", "D-pad right" };
 
         string Act(int button)
         {
@@ -176,7 +193,7 @@ namespace CoCHD
 
         string WheelHint()
         {
-            string[] names = PlayStation ? PlayStationButtons : XboxButtons;
+            string[] names = PlayStation ? PlayStationButtons : Nintendo ? NintendoButtons : XboxButtons;
             return "Weapon wheel: hold " + names[Radial - 1] + ", point the right stick, let go";
         }
         public int TouchpadLeft = 1;
@@ -194,9 +211,9 @@ namespace CoCHD
             return "Touchpad: click left = " + TouchpadName(TouchpadLeft) + ", right = " + TouchpadName(TouchpadRight);
         }
 
-        public ControllerDiagramCanvas(bool playStation)
+        public ControllerDiagramCanvas(PadLayoutStyle style)
         {
-            PlayStation = playStation;
+            Style = style;
             DoubleBuffered = true;
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
         }
@@ -380,6 +397,13 @@ namespace CoCHD
                 DrawFaceButton(g, facePt.X + fd, facePt.Y, scale, "○", wellFill, Color.FromArgb(238, 108, 118));
                 DrawFaceButton(g, facePt.X, facePt.Y + fd, scale, "×", wellFill, Color.FromArgb(116, 168, 246));
             }
+            else if (Nintendo)
+            {
+                DrawFaceButton(g, facePt.X, facePt.Y - fd, scale, "X", wellFill, Color.FromArgb(180, 190, 205));
+                DrawFaceButton(g, facePt.X - fd, facePt.Y, scale, "Y", wellFill, Color.FromArgb(180, 190, 205));
+                DrawFaceButton(g, facePt.X + fd, facePt.Y, scale, "A", wellFill, Color.FromArgb(235, 95, 105));
+                DrawFaceButton(g, facePt.X, facePt.Y + fd, scale, "B", wellFill, Color.FromArgb(240, 200, 72));
+            }
             else
             {
                 DrawFaceButton(g, facePt.X, facePt.Y - fd, scale, "Y", wellFill, Color.FromArgb(240, 200, 72));
@@ -402,13 +426,13 @@ namespace CoCHD
                 // Left column
                 DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     ltPt, leftTextRight, cy - 64f * scale, true,
-                    PlayStation ? "L2" : "LT", "Aim / Iron Sights");
+                    PlayStation ? "L2" : Nintendo ? "ZL" : "LT", "Aim / Iron Sights");
                 DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     lbPt, leftTextRight, cy - 32f * scale, true,
-                    PlayStation ? "L1" : "LB", Act(4));
+                    PlayStation ? "L1" : Nintendo ? "L" : "LB", Act(4));
                 DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     viewPt, leftTextRight, cy + 2f * scale, true,
-                    PlayStation ? "Share / Create" : "View", Act(7));
+                    PlayStation ? "Share / Create" : Nintendo ? "Minus (-)" : "View", Act(7));
                 DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     lsPt, leftTextRight, cy + 36f * scale, true,
                     "Left Stick / L3", "Move (360°) · Tilt to Lean");
@@ -419,16 +443,16 @@ namespace CoCHD
                 // Right column
                 DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     rtPt, rightTextLeft, cy - 64f * scale, false,
-                    PlayStation ? "R2" : "RT", "Fire / Attack");
+                    PlayStation ? "R2" : Nintendo ? "ZR" : "RT", "Fire / Attack");
                 DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     rbPt, rightTextLeft, cy - 32f * scale, false,
-                    PlayStation ? "R1" : "RB", Act(5));
+                    PlayStation ? "R1" : Nintendo ? "R" : "RB", Act(5));
                 DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     menuPt, rightTextLeft, cy + 2f * scale, false,
-                    PlayStation ? "Options" : "Menu", "Pause / Menu");
+                    PlayStation ? "Options" : Nintendo ? "Plus (+)" : "Menu", "Pause / Menu");
                 DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     facePt, rightTextLeft, cy + 36f * scale, false,
-                    PlayStation ? "△ □ × ○" : "Y X A B", Act(3) + " · " + Act(2) + " · " + Act(0) + " · " + Act(1));
+                    PlayStation ? "△ □ × ○" : Nintendo ? "X Y B A" : "Y X A B", Act(3) + " · " + Act(2) + " · " + Act(0) + " · " + Act(1));
                 DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     rsPt, rightTextLeft, cy + 70f * scale, false,
                     "Right Stick / R3", "Look / Aim · R3 " + Act(6));
@@ -437,7 +461,9 @@ namespace CoCHD
             // Bottom hint bar
             string hint = PlayStation
                 ? TouchpadHint() + "   ·   Menus: D-Pad / Stick navigates, Cross confirms, Circle goes back"
-                : "Menus: D-Pad or Stick navigates, A confirms, B goes back   ·   LB / RB switches launcher tabs";
+                : Nintendo
+                    ? "Switch Pro: USB & Bluetooth (gyro supported)   ·   Menus: B confirms, A goes back"
+                    : "Menus: D-Pad or Stick navigates, A confirms, B goes back   ·   LB / RB switches launcher tabs";
             if (Radial >= 1 && Radial <= 12)
                 hint = (PlayStation ? TouchpadHint() + "   ·   " : "") + WheelHint();
             using (var hb = new SolidBrush(Theme.TextSecondary))

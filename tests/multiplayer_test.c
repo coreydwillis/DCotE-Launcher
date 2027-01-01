@@ -2815,6 +2815,7 @@ static void test_beacon(void)
 
 static int test_coop_diff_set;
 static char test_coop_started_level[64];
+static uint32_t test_coop_rd32(uint32_t a) { (void)a; return 0; }
 static void test_coop_set_diff(int d) { test_coop_diff_set = d; }
 static void test_coop_start_level(const char *lv) { snprintf(test_coop_started_level, sizeof test_coop_started_level, "%s", lv ? lv : ""); }
 
@@ -2827,6 +2828,7 @@ static void test_coop_save_lifecycle(void)
     int32_t v = 0;
     test_coop_diff_set = 0;
     test_coop_started_level[0] = 0;
+    ops.rd32 = test_coop_rd32;
     ops.set_difficulty = test_coop_set_diff;
     ops.start_level = test_coop_start_level;
     remove("dcote_test_coop_slot_3.save");

@@ -15,12 +15,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "Corey Willis"
             VALUE "FileDescription", "DCoTE Launcher Game Hook"
-            VALUE "FileVersion", "0.7.18.0"
+            VALUE "FileVersion", "0.7.19.0"
             VALUE "InternalName", "CoCHD.asi"
             VALUE "LegalCopyright", "Copyright (c) 2026 Corey Willis. MIT License."
             VALUE "OriginalFilename", "CoCHD.asi"
             VALUE "ProductName", "DCoTE Launcher"
-            VALUE "ProductVersion", "0.7.18"
+            VALUE "ProductVersion", "0.7.19"
         END
     END
     BLOCK "VarFileInfo"

@@ -1,6 +1,12 @@
 name: Psylaunch Windows Preview
 
 on:
+  push:
+    branches:
+      - psylaunch/windows-preview
+    paths:
+      - "launcher/psylaunch/**"
+      - ".github/workflows/psylaunch-windows-preview.yml"
   workflow_dispatch:
     inputs:
       psylaunch_ref:

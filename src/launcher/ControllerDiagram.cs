@@ -362,7 +362,7 @@ namespace CoCHD
                     PlayStation ? "△ □ × ○" : "Y X A B", "Jump · Reload · Action · Crouch");
                 DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     rsPt, rightTextLeft, cy + 70f * scale, false,
-                    "Right Stick / R3", "Look / Aim · R3 Toggle Sneak");
+                    "Right Stick / R3", "Look / Aim · R3 Sneak");
             }
 
             // Bottom hint bar

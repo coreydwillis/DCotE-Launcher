@@ -767,7 +767,9 @@ static void di_apply_pad_keys(BYTE *keys)
         }
         if ((LONG)(di_menu_inv_until - now) > 0)
             di_press_binding(DI_T_INVENTORY, keys, NULL, 0);
-        if ((btn & XINPUT_GAMEPAD_A) && di_menu_use_keys)
+        /* Cross/A confirms in every menu state. Moving the cursor with a stick used to switch this off
+         * until a D-pad press, so the button seemed dead; the mouse click above is sent alongside. */
+        if (btn & XINPUT_GAMEPAD_A)
             keys[0x1C] |= 0x80; /* Enter */
         if (pressed & XINPUT_GAMEPAD_B)
             di_menu_back_until = now + 60;

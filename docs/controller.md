@@ -24,7 +24,7 @@ The default layout follows current first-person games.
 |---|---|---|---|
 | Left stick | Move (speed follows the tilt) | LB / L1 | Quick heal |
 | Right stick | Look | RB / R1 | Next weapon |
-| RT / R2 | Fire | Right stick click | Sneak |
+| RT / R2 | Fire | Right stick click | Sneak (hold or toggle, follows the game's own setting) |
 | LT / L2 | Aim | View / Share / Create | Inventory |
 | A / Cross | Action | Start / Options | Menu |
 | B / Circle | Crouch | D-pad up | Skip scene |

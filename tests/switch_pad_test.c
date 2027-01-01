@@ -21,6 +21,15 @@ static void test_device_match(void)
     assert(switch_is_bluetooth_path("\\\\?\\hid#{00001124-0000-1000-8000-00805f9b34fb}_vid&0002057e_pid&2009#8&abcd") == 1);
     assert(switch_is_bluetooth_path("\\\\?\\hid#vid_057e&pid_2009#6&1234&0&0000") == 0);
     assert(switch_is_device_path("\\\\?\\hid#vid_054c&pid_0ce6#6&1234") == 0);
+    assert(switch_is_device_path("\\?\\hid#vid_057e&pid_2006#6&1234") == 1);
+    assert(switch_is_device_path("\\?\\hid#vid_057e&pid_2007#6&1234") == 1);
+    assert(switch_is_device_path("\\?\\hid#vid_057e&pid_200e#6&1234") == 1);
+    assert(switch_is_device_path("\\?\\hid#vid_057e&pid_2017#6&1234") == 1);
+    assert(switch_is_device_path("\\?\\hid#vid_057e&pid_2019#6&1234") == 1);
+    assert(strcmp(switch_device_base_name("\\?\\hid#vid_057e&pid_2009#6&1234"), "Switch Pro") == 0);
+    assert(strcmp(switch_device_base_name("\\?\\hid#vid_057e&pid_200e#6&1234"), "Joy-Con Grip") == 0);
+    assert(strcmp(switch_device_base_name("\\?\\hid#vid_057e&pid_2017#6&1234"), "Nintendo SNES") == 0);
+    assert(strcmp(switch_device_base_name("\\?\\hid#vid_057e&pid_2019#6&1234"), "Nintendo N64") == 0);
     assert(switch_is_device_path(NULL) == 0);
 }
 

@@ -261,7 +261,7 @@ namespace CoCHD
             }
 
             // Contoured controller silhouette
-            using (var body = PlayStation ? BuildPlayStationBody(P) : BuildXboxBody(P))
+            using (var body = PlayStation ? BuildPlayStationBody(P) : (Nintendo ? BuildNintendoBody(P) : BuildXboxBody(P)))
             {
                 // Subtle drop shadow
                 using (var shift = new Matrix())
@@ -479,6 +479,24 @@ namespace CoCHD
             float xm = (x0 + x1) * 0.5f;
             path.AddBezier(P(x0, y1), P(x0 + 2f, y0), P(x1 - 2f, y0), P(x1, y1));
             path.AddLine(P(x1, y1), P(xm, y1));
+            path.CloseFigure();
+            return path;
+        }
+
+        static GraphicsPath BuildNintendoBody(Func<float, float, PointF> P)
+        {
+            var path = new GraphicsPath();
+            path.StartFigure();
+            path.AddBezier(P(-46f, -52f), P(-18f, -55f), P(18f, -55f), P(46f, -52f));
+            path.AddBezier(P(46f, -52f), P(76f, -49f), P(96f, -38f), P(102f, -14f));
+            path.AddBezier(P(102f, -14f), P(112f, 18f), P(118f, 52f), P(103f, 69f));
+            path.AddBezier(P(103f, 69f), P(92f, 81f), P(76f, 77f), P(65f, 62f));
+            path.AddBezier(P(65f, 62f), P(56f, 50f), P(46f, 44f), P(34f, 42f));
+            path.AddBezier(P(34f, 42f), P(14f, 41f), P(-14f, 41f), P(-34f, 42f));
+            path.AddBezier(P(-34f, 42f), P(-46f, 44f), P(-56f, 50f), P(-65f, 62f));
+            path.AddBezier(P(-65f, 62f), P(-76f, 77f), P(-92f, 81f), P(-103f, 69f));
+            path.AddBezier(P(-103f, 69f), P(-118f, 52f), P(-112f, 18f), P(-102f, -14f));
+            path.AddBezier(P(-102f, -14f), P(-96f, -38f), P(-76f, -49f), P(-46f, -52f));
             path.CloseFigure();
             return path;
         }

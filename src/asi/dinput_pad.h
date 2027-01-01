@@ -551,6 +551,8 @@ static void di_apply_mouse_and_pad(LONG *lx, LONG *ly, BYTE *buttons, int max_bu
         {
             double gy = 0.0, gp = 0.0, gr = 0.0;
             int have = cfg.pad ? sony_pad_take_motion(&gy, &gp, &gr) : 0;
+            if (di_log_src != 100)
+                have = 0; /* an XInput pad is the active source, so ignore the Sony pad's motion */
             di_gyro_have = have;
             di_gyro_roll = gr;
             BOOL aim_on = cfg.pad_gyro_mode == 2 ||

@@ -654,6 +654,191 @@ static void draw_mp_notice_overlay(IDirect3DDevice9 *dev)
     IDirect3DSurface9_Release(bb);
 }
 
+/* ---- Optional weapon wheel (#123): drawn while the chosen pad button is held ---- */
+
+static IDirect3DTexture9 *radial_tex[RADIAL_SLOTS + 1]; /* index 0: nothing chosen, 1..8: that slot lit */
+static IDirect3DStateBlock9 *radial_sb;
+static int radial_tex_size;
+
+static void release_radial_resources(void)
+{
+    if (radial_sb) { IDirect3DStateBlock9_Release(radial_sb); radial_sb = NULL; }
+    for (int i = 0; i <= RADIAL_SLOTS; i++)
+        if (radial_tex[i]) { IDirect3DTexture9_Release(radial_tex[i]); radial_tex[i] = NULL; }
+    radial_tex_size = 0;
+}
+
+/* The ring with its eight numbered slots as a texture. lit is the slot to highlight, or -1. The middle and the gaps
+ * are left see-through so the game shows in them. */
+static IDirect3DTexture9 *radial_build_texture(IDirect3DDevice9 *dev, int size, int lit)
+{
+    const COLORREF key = RGB(1, 2, 3);
+    IDirect3DTexture9 *tex = NULL;
+    HDC hdc = CreateCompatibleDC(NULL);
+    if (!hdc)
+        return NULL;
+    BITMAPINFO bmi;
+    memset(&bmi, 0, sizeof(bmi));
+    bmi.bmiHeader.biSize = sizeof(bmi.bmiHeader);
+    bmi.bmiHeader.biWidth = size;
+    bmi.bmiHeader.biHeight = -size;
+    bmi.bmiHeader.biPlanes = 1;
+    bmi.bmiHeader.biBitCount = 32;
+    bmi.bmiHeader.biCompression = BI_RGB;
+    void *bits = NULL;
+    HBITMAP bmp = CreateDIBSection(hdc, &bmi, DIB_RGB_COLORS, &bits, NULL, 0);
+    if (bmp && bits) {
+        HGDIOBJ old_bmp = SelectObject(hdc, bmp);
+        RECT all = { 0, 0, size, size };
+        HBRUSH bg = CreateSolidBrush(key);
+        FillRect(hdc, &all, bg);
+        DeleteObject(bg);
+        const double pi = 3.14159265358979323846;
+        double c = size * 0.5, outer = size * 0.5 - 2.0, inner = outer * 0.36;
+        SetArcDirection(hdc, AD_CLOCKWISE);
+        HPEN none = (HPEN)GetStockObject(NULL_PEN);
+        HGDIOBJ old_pen = SelectObject(hdc, none);
+        for (int i = 0; i < RADIAL_SLOTS; i++) {
+            double a0 = ((double)i - 0.5) * 2.0 * pi / RADIAL_SLOTS, a1 = ((double)i + 0.5) * 2.0 * pi / RADIAL_SLOTS;
+            HBRUSH br = CreateSolidBrush(i == lit ? RGB(64, 128, 232) : RGB(30, 32, 42));
+            HGDIOBJ old_br = SelectObject(hdc, br);
+            Pie(hdc, (int)(c - outer), (int)(c - outer), (int)(c + outer), (int)(c + outer),
+                (int)(c + outer * 2.0 * sin(a0)), (int)(c - outer * 2.0 * cos(a0)),
+                (int)(c + outer * 2.0 * sin(a1)), (int)(c - outer * 2.0 * cos(a1)));
+            SelectObject(hdc, old_br);
+            DeleteObject(br);
+        }
+        /* the gaps between slots, then the see-through middle */
+        HPEN gap = CreatePen(PS_SOLID, size / 64 + 2, key);
+        SelectObject(hdc, gap);
+        for (int i = 0; i < RADIAL_SLOTS; i++) {
+            double a = ((double)i + 0.5) * 2.0 * pi / RADIAL_SLOTS;
+            MoveToEx(hdc, (int)c, (int)c, NULL);
+            LineTo(hdc, (int)(c + outer * sin(a)), (int)(c - outer * cos(a)));
+        }
+        HBRUSH hole = CreateSolidBrush(key);
+        HGDIOBJ old_br2 = SelectObject(hdc, hole);
+        Ellipse(hdc, (int)(c - inner), (int)(c - inner), (int)(c + inner), (int)(c + inner));
+        SelectObject(hdc, old_br2);
+        DeleteObject(hole);
+        SelectObject(hdc, old_pen);
+        DeleteObject(gap);
+        /* slot numbers */
+        int font_px = size / 9;
+        HFONT font = CreateFontA(-font_px, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                                 CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_SWISS, "Segoe UI");
+        HGDIOBJ old_font = font ? SelectObject(hdc, font) : NULL;
+        SetBkMode(hdc, TRANSPARENT);
+        SetTextColor(hdc, RGB(244, 244, 250));
+        for (int i = 0; i < RADIAL_SLOTS; i++) {
+            double a = (double)i * 2.0 * pi / RADIAL_SLOTS, r = (outer + inner) * 0.5;
+            char num[2] = { (char)('1' + i), 0 };
+            RECT box = { (int)(c + r * sin(a)) - font_px, (int)(c - r * cos(a)) - font_px,
+                         (int)(c + r * sin(a)) + font_px, (int)(c - r * cos(a)) + font_px };
+            DrawTextA(hdc, num, 1, &box, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+        }
+        if (font) { SelectObject(hdc, old_font); DeleteObject(font); }
+        GdiFlush();
+        if (SUCCEEDED(IDirect3DDevice9_CreateTexture(dev, (UINT)size, (UINT)size, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &tex, NULL))) {
+            D3DLOCKED_RECT lr;
+            if (SUCCEEDED(IDirect3DTexture9_LockRect(tex, 0, &lr, NULL, 0))) {
+                const DWORD *src_px = (const DWORD *)bits;
+                const DWORD key_bgr = 0x00010203u; /* RGB(1,2,3) as a 0x00RRGGBB DIB pixel */
+                for (int y = 0; y < size; y++) {
+                    DWORD *dst_px = (DWORD *)((BYTE *)lr.pBits + y * lr.Pitch);
+                    for (int x = 0; x < size; x++) {
+                        DWORD px = src_px[y * size + x] & 0x00FFFFFFu;
+                        dst_px[x] = (px == key_bgr) ? 0u : (0xE0000000u | px);
+                    }
+                }
+                IDirect3DTexture9_UnlockRect(tex, 0);
+            } else {
+                IDirect3DTexture9_Release(tex);
+                tex = NULL;
+            }
+        }
+        SelectObject(hdc, old_bmp);
+    }
+    if (bmp) DeleteObject(bmp);
+    DeleteDC(hdc);
+    return tex;
+}
+
+static void draw_radial_overlay(IDirect3DDevice9 *dev)
+{
+    if (!dev || !radial_state.open || ui_backbuffer_w == 0 || ui_backbuffer_h == 0)
+        return;
+    int size = (int)(ui_backbuffer_h * 0.5);
+    if (size < 240) size = 240;
+    if (size > 640) size = 640;
+    if (size != radial_tex_size)
+        release_radial_resources();
+    radial_tex_size = size;
+    if (!radial_sb && FAILED(IDirect3DDevice9_CreateStateBlock(dev, D3DSBT_ALL, &radial_sb)))
+        return;
+    int idx = radial_state.selected + 1;
+    if (idx < 0 || idx > RADIAL_SLOTS)
+        idx = 0;
+    if (!radial_tex[idx])
+        radial_tex[idx] = radial_build_texture(dev, size, idx - 1);
+    if (!radial_tex[idx])
+        return;
+
+    IDirect3DSurface9 *bb = NULL, *old_rt = NULL, *old_ds = NULL;
+    if (FAILED(IDirect3DDevice9_GetBackBuffer(dev, 0, 0, D3DBACKBUFFER_TYPE_MONO, &bb)) || !bb)
+        return;
+    D3DVIEWPORT9 vp = { 0, 0, ui_backbuffer_w, ui_backbuffer_h, 0.0f, 1.0f };
+    float x0 = ((float)ui_backbuffer_w - (float)size) * 0.5f - 0.5f;
+    float y0 = ((float)ui_backbuffer_h - (float)size) * 0.5f - 0.5f;
+    float x1 = x0 + (float)size, y1 = y0 + (float)size;
+    struct { float x, y, z, rhw, u, v; } quad[4] = {
+        { x0, y0, 0.0f, 1.0f, 0.0f, 0.0f },
+        { x1, y0, 0.0f, 1.0f, 1.0f, 0.0f },
+        { x0, y1, 0.0f, 1.0f, 0.0f, 1.0f },
+        { x1, y1, 0.0f, 1.0f, 1.0f, 1.0f },
+    };
+    IDirect3DStateBlock9_Capture(radial_sb);
+    IDirect3DDevice9_GetRenderTarget(dev, 0, &old_rt);
+    IDirect3DDevice9_GetDepthStencilSurface(dev, &old_ds);
+    IDirect3DDevice9_SetRenderTarget(dev, 0, bb);
+    IDirect3DDevice9_SetDepthStencilSurface(dev, NULL);
+    IDirect3DDevice9_SetViewport(dev, &vp);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_ZENABLE, D3DZB_FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_ZWRITEENABLE, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_ALPHABLENDENABLE, TRUE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_ALPHATESTENABLE, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_STENCILENABLE, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_SCISSORTESTENABLE, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_FOGENABLE, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_CULLMODE, D3DCULL_NONE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_LIGHTING, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_COLORWRITEENABLE, 0xF);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_SRGBWRITEENABLE, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_FILLMODE, D3DFILL_SOLID);
+    IDirect3DDevice9_SetTextureStageState(dev, 0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
+    IDirect3DDevice9_SetTextureStageState(dev, 0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+    IDirect3DDevice9_SetTextureStageState(dev, 0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+    IDirect3DDevice9_SetTextureStageState(dev, 0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+    IDirect3DDevice9_SetSamplerState(dev, 0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
+    IDirect3DDevice9_SetSamplerState(dev, 0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+    IDirect3DDevice9_SetVertexShader(dev, NULL);
+    IDirect3DDevice9_SetPixelShader(dev, NULL);
+    IDirect3DDevice9_SetFVF(dev, D3DFVF_XYZRHW | D3DFVF_TEX1);
+    IDirect3DDevice9_SetTexture(dev, 0, (IDirect3DBaseTexture9 *)radial_tex[idx]);
+    if (SUCCEEDED(IDirect3DDevice9_BeginScene(dev))) {
+        IDirect3DDevice9_DrawPrimitiveUP(dev, D3DPT_TRIANGLESTRIP, 2, quad, sizeof(quad[0]));
+        IDirect3DDevice9_EndScene(dev);
+    }
+    IDirect3DDevice9_SetRenderTarget(dev, 0, old_rt);
+    IDirect3DDevice9_SetDepthStencilSurface(dev, old_ds);
+    IDirect3DStateBlock9_Apply(radial_sb);
+    if (old_rt) IDirect3DSurface9_Release(old_rt);
+    if (old_ds) IDirect3DSurface9_Release(old_ds);
+    IDirect3DSurface9_Release(bb);
+}
+
 static void STDMETHODCALLTYPE Hook_SetGammaRamp(
     IDirect3DDevice9 *dev, UINT chain, DWORD flags, const D3DGAMMARAMP *r)
 {
@@ -939,6 +1124,7 @@ static HRESULT STDMETHODCALLTYPE Hook_DevicePresent(
     if (!cfg.post_effects_off)
         apply_windowed_gamma(dev);
     draw_mp_notice_overlay(dev);
+    draw_radial_overlay(dev);
     pace_frame();
     HRESULT hr = real_device_present ? real_device_present(dev, src, dst, override_wnd, dirty) : D3DERR_INVALIDCALL;
     mp_frame();
@@ -961,6 +1147,7 @@ static HRESULT STDMETHODCALLTYPE Hook_DeviceReset(IDirect3DDevice9 *dev, D3DPRES
     corona_draw_error = D3D_OK;
     release_gamma_resources();
     release_mp_notice_resources();
+    release_radial_resources();
     HRESULT hr = real_device_reset ? real_device_reset(dev, pp) : D3DERR_INVALIDCALL;
     if (SUCCEEDED(hr) && pp) {
         last_pp = *pp;

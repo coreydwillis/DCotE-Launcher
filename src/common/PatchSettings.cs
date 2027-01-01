@@ -51,6 +51,12 @@ namespace CoCHD
         /// <summary>The buttons of the touchpad's halves (0 none, 1 Back, 2 Start, 3 A, 4 B, 5 X, 6 Y, 7 LB, 8 RB, 9 L3, 10 R3, 11 to 14 D-pad up, down, left, right).</summary>
         public int PadTouchpadLeft = 1;
         public int PadTouchpadRight = 2;
+        /// <summary>The [Pad] keys of the rebindable buttons, in the order of PadBind (see src/asi/pad_bindings.h).</summary>
+        public static readonly string[] PadBindKeys = { "BindA", "BindB", "BindX", "BindY", "BindLB", "BindRB", "BindR3", "BindBack", "BindDUp", "BindDDown", "BindDLeft", "BindDRight" };
+        /// <summary>What each button does: 0 none, 1 Action, 2 Crouch, 3 Reload, 4 Jump, 5 Quick heal, 6 Inventory, 7 Sneak, 8 Skip, 9 Holster, 10 Lean left, 11 Lean right, 12 Cycle weapons. The default is the layout in the controller diagram.</summary>
+        public int[] PadBind = { 1, 2, 3, 4, 5, 12, 7, 6, 8, 9, 10, 11 };
+        /// <summary>The button that opens the weapon wheel: 0 off, or 1 to 12 in the order of PadBind.</summary>
+        public int PadRadial = 0;
         public double PadGyroSensitivity = 1.0;
         public bool PadGyroInvert;
         public double PadDeadzone = 0.15;
@@ -170,6 +176,9 @@ namespace CoCHD
             s.PadTouchpad = Math.Max(0, Math.Min(1, Int(hd, "Pad", "Touchpad", s.PadTouchpad)));
             s.PadTouchpadLeft = Math.Max(0, Math.Min(14, Int(hd, "Pad", "TouchpadLeft", s.PadTouchpadLeft)));
             s.PadTouchpadRight = Math.Max(0, Math.Min(14, Int(hd, "Pad", "TouchpadRight", s.PadTouchpadRight)));
+            for (int i = 0; i < PadBindKeys.Length; i++)
+                s.PadBind[i] = Math.Max(0, Math.Min(12, Int(hd, "Pad", PadBindKeys[i], s.PadBind[i])));
+            s.PadRadial = Math.Max(0, Math.Min(12, Int(hd, "Pad", "RadialButton", s.PadRadial)));
             s.PadGyroMode = Math.Max(0, Math.Min(3, Int(hd, "Pad", "GyroMode", s.PadGyroMode)));
             s.PadGyroSensitivity = Math.Max(0.25, Math.Min(4.0, Double(hd, "Pad", "GyroSensitivity", s.PadGyroSensitivity)));
             s.PadGyroInvert = Bool(hd, "Pad", "GyroInvert", s.PadGyroInvert);
@@ -251,6 +260,9 @@ namespace CoCHD
             hd.Set("Pad", "Touchpad", Math.Max(0, Math.Min(1, PadTouchpad)).ToString(CultureInfo.InvariantCulture));
             hd.Set("Pad", "TouchpadLeft", Math.Max(0, Math.Min(14, PadTouchpadLeft)).ToString(CultureInfo.InvariantCulture));
             hd.Set("Pad", "TouchpadRight", Math.Max(0, Math.Min(14, PadTouchpadRight)).ToString(CultureInfo.InvariantCulture));
+            for (int i = 0; i < PadBindKeys.Length; i++)
+                hd.Set("Pad", PadBindKeys[i], Math.Max(0, Math.Min(12, PadBind[i])).ToString(CultureInfo.InvariantCulture));
+            hd.Set("Pad", "RadialButton", Math.Max(0, Math.Min(12, PadRadial)).ToString(CultureInfo.InvariantCulture));
             hd.Set("Pad", "GyroMode", Math.Max(0, Math.Min(3, PadGyroMode)).ToString(CultureInfo.InvariantCulture));
             hd.Set("Pad", "GyroSensitivity", Math.Max(0.25, Math.Min(4.0, PadGyroSensitivity)).ToString("0.00", CultureInfo.InvariantCulture));
             hd.Set("Pad", "GyroInvert", PadGyroInvert ? "1" : "0");

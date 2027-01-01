@@ -91,6 +91,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "gyro_motion_test failed" }
           cmd /c "call `"$vcvars`" >nul 2>nul && cd /d `"$tdir`" && cl /nologo /W3 /O1 /MT /D_CRT_SECURE_NO_WARNINGS `"$PWD\tests\touchpad_buttons_test.c`" /Fe:touchpad_buttons_test.exe && touchpad_buttons_test.exe"
           if ($LASTEXITCODE -ne 0) { throw "touchpad_buttons_test failed" }
+          cmd /c "call `"$vcvars`" >nul 2>nul && cd /d `"$tdir`" && cl /nologo /W3 /O1 /MT /D_CRT_SECURE_NO_WARNINGS `"$PWD\tests\pad_bindings_test.c`" /Fe:pad_bindings_test.exe && pad_bindings_test.exe"
+          if ($LASTEXITCODE -ne 0) { throw "pad_bindings_test failed" }
       - name: Open the setup and the launcher
         run: |
           python platforms\tools\make_demo_game.py "$env:RUNNER_TEMP\game"

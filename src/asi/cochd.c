@@ -17,6 +17,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include "touchpad_buttons.h"
+#include "pad_bindings.h"
+#include "radial_menu.h"
 
 static char ini_path[MAX_PATH];
 static char log_path[MAX_PATH];
@@ -81,9 +83,12 @@ static struct {
     double pad_cursor_speed;
     int post_effects_off;
     int pad_analog_walk;
+    int pad_bind[PAD_BTN_COUNT]; /* the action of each rebindable button: PAD_ACT_* of pad_bindings.h */
+    int pad_radial;              /* 0 off, or the button (1 to 12) that opens the weapon wheel: radial_menu.h */
 } cfg = { 60, 1, 1, 0, 0, /* touchpad mode, left, right */ 0, 1, 2, /* gyro mode, sens, invert */ 0, 1.0, 0, /* lean mode */ 0, 1.0, 1.0, 0.15, 1.0, 0, 1, 3, 1, 1, 1, 0, 0, 100, 0, 1, 1, 0, 0, 1, 16, 1.0, 0.0, 1, 1, 1.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0, 0.0, 0.0, 1.0, 0, 1.0, 0, 1 };
 
 static int pad_index = -1;
+static RadialMenu radial_state; /* the weapon wheel, drawn by display_hooks.h and driven by dinput_pad.h */
 static HMODULE xinput_module;
 typedef DWORD (WINAPI *XInputGetState_t)(DWORD, XINPUT_STATE *);
 static XInputGetState_t dyn_xinput_get;
@@ -353,6 +358,14 @@ static void load_ini_settings(void)
     cfg.pad_touchpad_right = (int)GetPrivateProfileIntA("Pad", "TouchpadRight", 2, ini_path);
     if (cfg.pad_touchpad_left < 0 || cfg.pad_touchpad_left >= TOUCHPAD_ACT_COUNT) cfg.pad_touchpad_left = 1;
     if (cfg.pad_touchpad_right < 0 || cfg.pad_touchpad_right >= TOUCHPAD_ACT_COUNT) cfg.pad_touchpad_right = 2;
+    {
+        static const char *const bind_keys[PAD_BTN_COUNT] = { "BindA", "BindB", "BindX", "BindY", "BindLB", "BindRB", "BindR3",
+                                                              "BindBack", "BindDUp", "BindDDown", "BindDLeft", "BindDRight" };
+        for (int i = 0; i < PAD_BTN_COUNT; i++)
+            cfg.pad_bind[i] = pad_bindings_clean(i, (int)GetPrivateProfileIntA("Pad", bind_keys[i], pad_default_action(i), ini_path));
+        cfg.pad_radial = (int)GetPrivateProfileIntA("Pad", "RadialButton", 0, ini_path);
+        if (cfg.pad_radial < 0 || cfg.pad_radial > PAD_BTN_COUNT) cfg.pad_radial = 0;
+    }
     cfg.pad_gyro_mode = (int)GetPrivateProfileIntA("Pad", "GyroMode", 0, ini_path);
     if (cfg.pad_gyro_mode < 0 || cfg.pad_gyro_mode > 3) cfg.pad_gyro_mode = 0;
     cfg.pad_gyro_sens = ini_double("Pad", "GyroSensitivity", 1.0);

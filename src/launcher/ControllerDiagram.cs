@@ -17,6 +17,13 @@ namespace CoCHD
 
         public static readonly string[] TouchpadActions = { "None", "Back (Share)", "Start (Options)", "A (Cross)", "B (Circle)", "X (Square)", "Y (Triangle)", "LB (L1)", "RB (R1)", "L3", "R3", "D-pad up", "D-pad down", "D-pad left", "D-pad right" };
 
+        public void SetBindings(int[] binds, int radial)
+        {
+            _canvas.Binds = binds;
+            _canvas.Radial = radial;
+            _canvas.Invalidate();
+        }
+
         public void SetTouchpad(int mode, int left, int right)
         {
             _canvas.TouchpadMode = mode;
@@ -135,6 +142,43 @@ namespace CoCHD
     {
         public bool PlayStation;
         public int TouchpadMode;
+        /// <summary>What each button does (PatchSettings.PadBind), or null for the default layout.</summary>
+        public int[] Binds;
+        /// <summary>The weapon wheel's button: 0 off, or 1 to 12 in the order of Binds.</summary>
+        public int Radial;
+
+        static readonly string[] ActionLabels = { "None", "Action", "Crouch", "Reload", "Jump", "Quick Heal", "Inventory", "Sneak", "Skip", "Holster", "Lean Left", "Lean Right", "Cycle Weapons" };
+        static readonly int[] DefaultBinds = { 1, 2, 3, 4, 5, 12, 7, 6, 8, 9, 10, 11 };
+        // Buttons in the order of the bindings: A B X Y LB RB R3 Back, D-pad up down left right.
+        static readonly string[] XboxButtons = { "A", "B", "X", "Y", "LB", "RB", "R3", "View", "D-pad up", "D-pad down", "D-pad left", "D-pad right" };
+        static readonly string[] PlayStationButtons = { "Cross", "Circle", "Square", "Triangle", "L1", "R1", "R3", "Share / Create", "D-pad up", "D-pad down", "D-pad left", "D-pad right" };
+
+        string Act(int button)
+        {
+            int[] b = (Binds != null && Binds.Length == DefaultBinds.Length) ? Binds : DefaultBinds;
+            int a = b[button];
+            return ActionLabels[a >= 0 && a < ActionLabels.Length ? a : 0];
+        }
+
+        bool DefaultLayout()
+        {
+            if (Binds == null) return true;
+            if (Binds.Length != DefaultBinds.Length) return true;
+            for (int i = 0; i < DefaultBinds.Length; i++) if (Binds[i] != DefaultBinds[i]) return false;
+            return true;
+        }
+
+        string DPadText()
+        {
+            if (DefaultLayout()) return "L/R Lean · Up Skip · Down Holster";
+            return "Up " + Act(8) + " · Down " + Act(9) + " · Left " + Act(10) + " · Right " + Act(11);
+        }
+
+        string WheelHint()
+        {
+            string[] names = PlayStation ? PlayStationButtons : XboxButtons;
+            return "Weapon wheel: hold " + names[Radial - 1] + ", point the right stick, let go";
+        }
         public int TouchpadLeft = 1;
         public int TouchpadRight = 2;
 
@@ -361,16 +405,16 @@ namespace CoCHD
                     PlayStation ? "L2" : "LT", "Aim / Iron Sights");
                 DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     lbPt, leftTextRight, cy - 32f * scale, true,
-                    PlayStation ? "L1" : "LB", "Quick Heal");
+                    PlayStation ? "L1" : "LB", Act(4));
                 DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     viewPt, leftTextRight, cy + 2f * scale, true,
-                    PlayStation ? "Share / Create" : "View", "Inventory");
+                    PlayStation ? "Share / Create" : "View", Act(7));
                 DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     lsPt, leftTextRight, cy + 36f * scale, true,
                     "Left Stick / L3", "Move (360°) · Tilt to Lean");
                 DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     dpadPt, leftTextRight, cy + 70f * scale, true,
-                    "D-Pad", "L/R Lean · Up Skip · Down Holster");
+                    "D-Pad", DPadText());
 
                 // Right column
                 DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
@@ -378,22 +422,24 @@ namespace CoCHD
                     PlayStation ? "R2" : "RT", "Fire / Attack");
                 DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     rbPt, rightTextLeft, cy - 32f * scale, false,
-                    PlayStation ? "R1" : "RB", "Cycle Weapons");
+                    PlayStation ? "R1" : "RB", Act(5));
                 DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     menuPt, rightTextLeft, cy + 2f * scale, false,
                     PlayStation ? "Options" : "Menu", "Pause / Menu");
                 DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     facePt, rightTextLeft, cy + 36f * scale, false,
-                    PlayStation ? "△ □ × ○" : "Y X A B", "Jump · Reload · Action · Crouch");
+                    PlayStation ? "△ □ × ○" : "Y X A B", Act(3) + " · " + Act(2) + " · " + Act(0) + " · " + Act(1));
                 DrawCallout(g, w, scale, linePen, dotBrush, titleFont, subFont, titleBrush, subBrush,
                     rsPt, rightTextLeft, cy + 70f * scale, false,
-                    "Right Stick / R3", "Look / Aim · R3 Sneak");
+                    "Right Stick / R3", "Look / Aim · R3 " + Act(6));
             }
 
             // Bottom hint bar
             string hint = PlayStation
                 ? TouchpadHint() + "   ·   Menus: D-Pad / Stick navigates, Cross confirms, Circle goes back"
                 : "Menus: D-Pad or Stick navigates, A confirms, B goes back   ·   LB / RB switches launcher tabs";
+            if (Radial >= 1 && Radial <= 12)
+                hint = (PlayStation ? TouchpadHint() + "   ·   " : "") + WheelHint();
             using (var hb = new SolidBrush(Theme.TextSecondary))
             using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
             {

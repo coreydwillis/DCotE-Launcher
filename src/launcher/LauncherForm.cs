@@ -39,6 +39,7 @@ namespace CoCHD
         ControllerDiagramCard _controllerDiagram;
         Label _lblPadStatusDesc;
         Label _lblPadGyroDesc;
+        Label _lblPadBindDesc;
         readonly FluentButton _btnPlay;
         readonly FluentButton _btnApply;
         readonly FluentButton _btnClose;
@@ -1793,6 +1794,8 @@ namespace CoCHD
             CardPanel cardTpMode = null;
             CardPanel cardTpLeft = null;
             CardPanel cardTpRight = null;
+            var cardBind = new CardPanel[PatchSettings.PadBindKeys.Length];
+            CardPanel cardRadial = null;
             Action syncPadEnabled = () =>
             {
                 bool on = _settings.PadEnabled;
@@ -1810,6 +1813,8 @@ namespace CoCHD
                 if (cardTpMode != null) cardTpMode.Enabled = on;
                 if (cardTpLeft != null) cardTpLeft.Enabled = on && _settings.PadTouchpad == 1;
                 if (cardTpRight != null) cardTpRight.Enabled = on && _settings.PadTouchpad == 1;
+                for (int bi = 0; bi < cardBind.Length; bi++) if (cardBind[bi] != null) cardBind[bi].Enabled = on;
+                if (cardRadial != null) cardRadial.Enabled = on;
             };
 
             s.Controls.Add(MakeToggleCard(Theme.GlyphGamepad, "Controller support", "Enables XInput and PlayStation controllers (USB and Bluetooth).", _settings.PadEnabled, v => { _settings.PadEnabled = v; syncPadEnabled(); }));
@@ -1849,6 +1854,22 @@ namespace CoCHD
             s.Controls.Add(cardTpLeft);
             cardTpRight = MakeComboCard(Theme.GlyphGamepad, "Touchpad right half", "Button sent when you click the right half of the touchpad.", tpActs, Math.Max(0, Math.Min(14, _settings.PadTouchpadRight)), i => { _settings.PadTouchpadRight = i; syncTpDiagram(); });
             s.Controls.Add(cardTpRight);
+
+            string[] bindActions = { "None", "Action", "Crouch", "Reload", "Jump", "Quick heal", "Inventory", "Sneak", "Skip", "Holster", "Lean left", "Lean right", "Cycle weapons" };
+            string[] bindButtons = { "A (Cross)", "B (Circle)", "X (Square)", "Y (Triangle)", "LB (L1)", "RB (R1)", "R3 (right stick click)", "View (Share)", "D-pad up", "D-pad down", "D-pad left", "D-pad right" };
+            Action syncBindDiagram = () => { if (_controllerDiagram != null) _controllerDiagram.SetBindings(_settings.PadBind, _settings.PadRadial); };
+            s.Controls.Add(MakeInfoCard(Theme.GlyphGamepad, "Button layout", "Choose what each button does. The default is the layout in the diagram below. The triggers, L3 and Menu keep their jobs. Works with Xbox and PlayStation controllers.", out _lblPadBindDesc));
+            for (int bi = 0; bi < bindButtons.Length; bi++)
+            {
+                int which = bi;
+                cardBind[bi] = MakeComboCard(Theme.GlyphGamepad, bindButtons[bi], "What this button does in the game.", bindActions, Math.Max(0, Math.Min(12, _settings.PadBind[bi])), i => { _settings.PadBind[which] = i; syncBindDiagram(); });
+                s.Controls.Add(cardBind[bi]);
+            }
+            string[] radialChoices = new string[bindButtons.Length + 1];
+            radialChoices[0] = "Off";
+            for (int bi = 0; bi < bindButtons.Length; bi++) radialChoices[bi + 1] = bindButtons[bi];
+            cardRadial = MakeComboCard(Theme.GlyphGamepad, "Weapon wheel button", "Off by default. Hold this button, point the right stick at a numbered slot, and let go to pick that weapon. The view stops turning while it is open. That button does nothing else. Works with every controller.", radialChoices, Math.Max(0, Math.Min(12, _settings.PadRadial)), i => { _settings.PadRadial = i; syncBindDiagram(); });
+            s.Controls.Add(cardRadial);
             syncPadEnabled();
 
             s.Controls.Add(MakeToggleCard(Theme.GlyphDocument, "Controller debug log", "Writes Engine\\scripts\\controller-debug.log with detected controllers, HID reports, and in-game input actions.", _settings.ControllerLog, v => _settings.ControllerLog = v));
@@ -1865,6 +1886,7 @@ namespace CoCHD
             _controllerDiagram = new ControllerDiagramCard(_padIsPlayStation);
             s.Controls.Add(_controllerDiagram);
             syncTpDiagram();
+            syncBindDiagram();
 
             s.Controls.Add(MakeButtonCard(Theme.GlyphRefresh, "Reset Controller defaults", "Restores Controller settings on this page back to defaults.", "Reset", () => ResetPageDefaults("controller", "Controller", () =>
             {
@@ -1884,6 +1906,8 @@ namespace CoCHD
                 _settings.PadTouchpad = d.PadTouchpad;
                 _settings.PadTouchpadLeft = d.PadTouchpadLeft;
                 _settings.PadTouchpadRight = d.PadTouchpadRight;
+                _settings.PadBind = (int[])d.PadBind.Clone();
+                _settings.PadRadial = d.PadRadial;
                 _settings.ControllerLog = d.ControllerLog;
             })));
             return p;

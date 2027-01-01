@@ -584,7 +584,7 @@ static void di_apply_mouse_and_pad(LONG *lx, LONG *ly, BYTE *buttons, int max_bu
         static double tp_rem_x, tp_rem_y;
         LONG tdx = 0, tdy = 0;
         int tclick = 0;
-        if (sony_pad_take_touch(&tdx, &tdy, &tclick)) {
+        if (sony_pad_take_touch(&tdx, &tdy, &tclick) && cfg.pad_touchpad == 0) {
             const double tp_sens = (cfg.mouse_sens > 0.0) ? cfg.mouse_sens : 1.0;
             const double tp_scale = 0.35 * tp_sens;
             tp_rem_x += (double)tdx * tp_scale;

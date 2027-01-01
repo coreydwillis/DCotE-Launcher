@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "touchpad_buttons.h"
 
 static char ini_path[MAX_PATH];
 static char log_path[MAX_PATH];
@@ -32,6 +33,8 @@ static struct {
     int pad_rumble;
     int pad_invert_y;
     int pad_analog_lean;
+    int pad_touchpad;  /* 0 the touchpad moves the mouse cursor, 1 its two halves are buttons */
+    int pad_touchpad_left, pad_touchpad_right; /* the buttons of the halves: TOUCHPAD_ACT_* of touchpad_buttons.h */
     int pad_gyro_mode; /* 0 off, 1 lean, 2 aim, 3 aim only while holding LT/L2 (DualShock 4 / DualSense) */
     double pad_gyro_sens;
     int pad_gyro_invert;
@@ -78,7 +81,7 @@ static struct {
     double pad_cursor_speed;
     int post_effects_off;
     int pad_analog_walk;
-} cfg = { 60, 1, 1, 0, 0, /* gyro mode, sens, invert */ 0, 1.0, 0, /* lean mode */ 0, 1.0, 1.0, 0.15, 1.0, 0, 1, 3, 1, 1, 1, 0, 0, 100, 0, 1, 1, 0, 0, 1, 16, 1.0, 0.0, 1, 1, 1.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0, 0.0, 0.0, 1.0, 0, 1.0, 0, 1 };
+} cfg = { 60, 1, 1, 0, 0, /* touchpad mode, left, right */ 0, 1, 2, /* gyro mode, sens, invert */ 0, 1.0, 0, /* lean mode */ 0, 1.0, 1.0, 0.15, 1.0, 0, 1, 3, 1, 1, 1, 0, 0, 100, 0, 1, 1, 0, 0, 1, 16, 1.0, 0.0, 1, 1, 1.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0, 0.0, 0.0, 1.0, 0, 1.0, 0, 1 };
 
 static int pad_index = -1;
 static HMODULE xinput_module;
@@ -345,6 +348,11 @@ static void load_ini_settings(void)
     cfg.pad_analog_lean = GetPrivateProfileIntA("Pad", "AnalogLean", 0, ini_path) != 0;
     cfg.pad_lean_mode = (int)GetPrivateProfileIntA("Pad", "LeanMode", 0, ini_path);
     if (cfg.pad_lean_mode < 0 || cfg.pad_lean_mode > 2) cfg.pad_lean_mode = 0;
+    cfg.pad_touchpad = GetPrivateProfileIntA("Pad", "Touchpad", 0, ini_path) == 1;
+    cfg.pad_touchpad_left = (int)GetPrivateProfileIntA("Pad", "TouchpadLeft", 1, ini_path);
+    cfg.pad_touchpad_right = (int)GetPrivateProfileIntA("Pad", "TouchpadRight", 2, ini_path);
+    if (cfg.pad_touchpad_left < 0 || cfg.pad_touchpad_left >= TOUCHPAD_ACT_COUNT) cfg.pad_touchpad_left = 1;
+    if (cfg.pad_touchpad_right < 0 || cfg.pad_touchpad_right >= TOUCHPAD_ACT_COUNT) cfg.pad_touchpad_right = 2;
     cfg.pad_gyro_mode = (int)GetPrivateProfileIntA("Pad", "GyroMode", 0, ini_path);
     if (cfg.pad_gyro_mode < 0 || cfg.pad_gyro_mode > 3) cfg.pad_gyro_mode = 0;
     cfg.pad_gyro_sens = ini_double("Pad", "GyroSensitivity", 1.0);

@@ -43,8 +43,8 @@ have to hold the stick perfectly.
 
 ## Analog Lean
 
-The d-pad leans left and right. To lean with the stick instead, turn on **Analog lean** on the **Controller** page. Click
-then, on Windows, pick a **Lean control**: hold L3 and tilt (default), click L3 to switch leaning on or off and then tilt, or hold
+The d-pad leans left and right. To lean with the stick instead, turn on **Analog lean** on the **Controller** page.
+On Windows, then pick a **Lean control**: hold L3 and tilt (default), click L3 to switch leaning on or off and then tilt, or hold
 the aim trigger (LT or L2) and tilt the left stick left or right. The tilt sets how far you lean.
 
 ## Settings

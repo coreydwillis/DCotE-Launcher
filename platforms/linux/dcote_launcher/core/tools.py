@@ -417,7 +417,7 @@ def multiplayer_session(role: str, name: str, address: str = "", difficulty: int
                         allow_mods: bool = False, mods_active: bool = False, room: str = "", server: str = "",
                         listed: bool = False, room_name: str = "", weapon_set: str = "default",
                         score_limit: int = 0, time_limit: int = 0, lives: int = 0,
-                        port: int = MULTIPLAYER_PORT) -> str:
+                        port: int = MULTIPLAYER_PORT, coop_slot: int = 0) -> str:
     """The session file the game reads at its start (mp_game.h in DCoTE Recomp): it goes straight into the level.
     difficulty: the host's, 1 easy to 4 mythos; players who join get it from the host. allow_mods: when off,
     everyone's mods are turned off while in multiplayer."""
@@ -446,6 +446,8 @@ def multiplayer_session(role: str, name: str, address: str = "", difficulty: int
         lines.append(f"allow_mods={1 if allow_mods else 0}")
         lines.append(f"friendly_fire={1 if friendly_fire else 0}")
         lines.append(f"coop_enemies={1 if coop_enemies else 0}")
+        if mode == "coop" and coop_slot in (1, 2, 3):
+            lines.append(f"coop_slot={coop_slot}")
         if weapon_set != "default":
             lines.append(f"weapon_set={weapon_set}")
         if mode in SCORE_LIMIT_MODES and score_limit > 0:
@@ -456,6 +458,45 @@ def multiplayer_session(role: str, name: str, address: str = "", difficulty: int
             lines.append(f"lives={lives}")
     lines.append(f"created={int(time.time())}")
     return "\n".join(lines) + "\n"
+
+
+def coop_save_slot_labels(folder: Path) -> list:
+    """Display labels for New + Co-op save slots 1..3, reading coop-slotN.save headers if present."""
+    labels = ["New (unsaved)"]
+    for slot in (1, 2, 3):
+        label = f"Slot {slot} (empty)"
+        path = folder / f"coop-slot{slot}.save" if folder else None
+        if path is not None and path.is_file():
+            try:
+                lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+                if lines and lines[0].strip() == "DCOTECOOPSAVE1":
+                    info = {}
+                    for ln in lines[1:]:
+                        if "=" in ln and "\t" not in ln:
+                            k, v = ln.split("=", 1)
+                            info[k.strip()] = v.strip()
+                    lvl = info.get("level", "")
+                    ts = info.get("saved_at", "")
+                    when = ""
+                    if ts.isdigit():
+                        try:
+                            val = int(ts)
+                            if 0 < val <= 253402300799:
+                                when = time.strftime("%Y-%m-%d", time.gmtime(val))
+                        except (ValueError, OverflowError, OSError):
+                            when = ""
+                    if lvl and when:
+                        label = f"Slot {slot} ({lvl}, {when})"
+                    elif lvl:
+                        label = f"Slot {slot} ({lvl})"
+                    else:
+                        label = f"Slot {slot} (saved)"
+                else:
+                    label = f"Slot {slot} (unreadable)"
+            except OSError:
+                label = f"Slot {slot} (unreadable)"
+        labels.append(label)
+    return labels
 
 
 def request_catchup(folder: Path) -> None:

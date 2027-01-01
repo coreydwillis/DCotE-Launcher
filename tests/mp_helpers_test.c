@@ -5,7 +5,9 @@
 
 #include "../src/multiplayer/mp_ban_list.h"
 #include "../src/multiplayer/mp_chat_filter.h"
+#include "../src/multiplayer/mp_commands.h"
 #include "../src/multiplayer/mp_coop_save.h"
+#include "../src/multiplayer/mp_overlay.h"
 
 static void test_ban_list(void)
 {
@@ -160,11 +162,95 @@ static void test_chat_filter(void)
     assert(strcmp(buf, "Check this **** and *******.") == 0);
 }
 
+static void test_overlay(void)
+{
+    MpOverlayState ovl;
+    mp_ovl_init(&ovl);
+    mp_ovl_set_hud(&ovl, 0, "Co-op · 01_HOUSE");
+    mp_ovl_set_hud(&ovl, 1, "Players: 2");
+    assert(strcmp(ovl.hud[0], "Co-op · 01_HOUSE") == 0);
+    assert(strcmp(ovl.hud[1], "Players: 2") == 0);
+
+    mp_ovl_push_feed(&ovl, "Corey joined", 1, 1000u, 5000u);
+    mp_ovl_push_feed(&ovl, "Found study key", 2, 2000u, 5000u);
+    assert(ovl.feed_count == 2);
+    assert(mp_ovl_prune_feed(&ovl, 6000u) == 1);
+    assert(ovl.feed_count == 1);
+    assert(strcmp(ovl.feed[0].text, "Found study key") == 0);
+
+    /* Leave requires two consecutive confirms; moving resets confirm */
+    mp_ovl_build_menu(&ovl, 0);
+    assert(ovl.menu_count == 2);
+    ovl.show_menu = 1;
+    mp_ovl_menu_move(&ovl, 1); /* Leave */
+    assert(mp_ovl_menu_confirm(&ovl) == MP_OVL_ACT_NONE);
+    assert(ovl.leave_confirm == 1);
+    mp_ovl_menu_move(&ovl, -1); /* Back to Teleport resets leave_confirm */
+    assert(ovl.leave_confirm == 0);
+    mp_ovl_menu_move(&ovl, 1); /* Back to Leave */
+    assert(mp_ovl_menu_confirm(&ovl) == MP_OVL_ACT_NONE);
+    assert(mp_ovl_menu_confirm(&ovl) == MP_OVL_ACT_LEAVE);
+
+    /* Host menu exposes rule toggles and Save Co-op World */
+    mp_ovl_build_menu(&ovl, 1);
+    assert(ovl.menu_count == 8);
+}
+
+static void test_commands(void)
+{
+    MpParsedCmd c;
+    MpChatHistory h;
+
+    {
+        char longmsg[128];
+        memset(longmsg, 'a', 100);
+        longmsg[100] = 0;
+        c = mp_cmd_parse(longmsg, 0);
+        assert(c.kind == MP_CMD_CHAT && strlen(c.arg) == MP_CHAT_MAX);
+    }
+    c = mp_cmd_parse("hello everyone", 0);
+    assert(c.kind == MP_CMD_CHAT && strcmp(c.arg, "hello everyone") == 0);
+    c = mp_cmd_parse("/help", 0);
+    assert(c.kind == MP_CMD_HELP);
+    c = mp_cmd_parse("/tp Corey", 0);
+    assert(c.kind == MP_CMD_TP && strcmp(c.arg, "Corey") == 0);
+    c = mp_cmd_parse("/kick Bob", 0);
+    assert(c.kind == MP_CMD_HOST_ONLY);
+    c = mp_cmd_parse("/kick Bob", 1);
+    assert(c.kind == MP_CMD_KICK && strcmp(c.arg, "Bob") == 0);
+    c = mp_cmd_parse("/lock maybe", 1);
+    assert(c.kind == MP_CMD_BAD_ARG);
+    c = mp_cmd_parse("/lock on", 1);
+    assert(c.kind == MP_CMD_LOCK && strcmp(c.arg, "on") == 0);
+    c = mp_cmd_parse("/difficulty 99", 1);
+    assert(c.kind == MP_CMD_BAD_ARG);
+    c = mp_cmd_parse("/difficulty 3", 1);
+    assert(c.kind == MP_CMD_DIFFICULTY && strcmp(c.arg, "3") == 0);
+    c = mp_cmd_parse("/difficulty mythos", 1);
+    assert(c.kind == MP_CMD_DIFFICULTY);
+    c = mp_cmd_parse("/save", 1);
+    assert(c.kind == MP_CMD_SAVE);
+    c = mp_cmd_parse("/bogus", 1);
+    assert(c.kind == MP_CMD_UNKNOWN);
+
+    mp_history_init(&h);
+    mp_history_push(&h, "first");
+    mp_history_push(&h, "second");
+    mp_history_push(&h, "second"); /* dedupe consecutive */
+    assert(h.count == 2);
+    assert(strcmp(mp_history_step(&h, 1), "second") == 0);
+    assert(strcmp(mp_history_step(&h, 1), "first") == 0);
+    assert(strcmp(mp_history_step(&h, -1), "second") == 0);
+    assert(mp_history_step(&h, -1) == NULL);
+}
+
 int main(void)
 {
     test_ban_list();
     test_coop_save();
     test_chat_filter();
+    test_overlay();
+    test_commands();
     puts("mp_helpers_test: all passed");
     return 0;
 }

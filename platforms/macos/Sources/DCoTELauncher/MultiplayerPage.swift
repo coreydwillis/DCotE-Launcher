@@ -39,6 +39,7 @@ struct MultiplayerPage: View {
     @AppStorage("multiplayerMode") private var mode = "coop"
     @AppStorage("multiplayerMap") private var mapLevel = "01_HOUSE"
     @AppStorage("multiplayerDifficulty") private var difficulty = 2
+    @AppStorage("multiplayerCoopSlot") private var coopSlot = 0
     @AppStorage("multiplayerAllowMods") private var allowMods = false
     @AppStorage("multiplayerFriendlyFire") private var friendlyFire = false
     @AppStorage("multiplayerCoopEnemies") private var coopEnemies = false
@@ -244,6 +245,14 @@ struct MultiplayerPage: View {
                 Text("Mythos").tag(4)
             }
             Text("Everyone plays at this difficulty.").foregroundStyle(.secondary)
+            if mode == "coop" {
+                Picker("Co-op Save Slot", selection: $coopSlot) {
+                    ForEach(Recomp.coopSaveSlotLabels(folder: model.gameFolder?.appending(path: "Engine")), id: \.slot) { item in
+                        Text(item.label).tag(item.slot)
+                    }
+                }
+                Text("Reserves a shared world slot (1 to 3) for the host co-op save store.").foregroundStyle(.secondary)
+            }
         } header: {
             Text("Game")
         }
@@ -323,6 +332,7 @@ struct MultiplayerPage: View {
         mode = "coop"
         mapLevel = "01_HOUSE"
         difficulty = 2
+        coopSlot = 0
         whoCanJoin = "anyone"
         online = true
         listed = true
@@ -359,7 +369,7 @@ struct MultiplayerPage: View {
                                                       modsActive: modsActive, room: room, server: isOnline ? serverText : "",
                                                       listed: isListed, roomName: roomName,
                                                       weaponSet: weaponSet, scoreLimit: scoreLimit,
-                                                      timeLimit: timeLimit, lives: lives),
+                                                      timeLimit: timeLimit, lives: lives, coopSlot: coopSlot),
                    allowMods: allowMods)
     }
 

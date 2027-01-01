@@ -22,7 +22,7 @@ enum Recomp {
                                    server: String = "", listed: Bool = false, roomName: String = "",
                                    weaponSet: String = "default", scoreLimit: Int = 0,
                                    timeLimit: Int = 0, lives: Int = 0,
-                                   port: Int = multiplayerPort) -> String {
+                                   port: Int = multiplayerPort, coopSlot: Int = 0) -> String {
         var clean = String(name.trimmingCharacters(in: .whitespaces).unicodeScalars
             .filter { (32...126).contains($0.value) && $0 != "=" }.map(Character.init).prefix(23))
         if clean.isEmpty { clean = "Player" }
@@ -48,6 +48,7 @@ enum Recomp {
             lines.append("allow_mods=\(allowMods ? 1 : 0)")
             lines.append("friendly_fire=\(friendlyFire ? 1 : 0)")
             lines.append("coop_enemies=\(coopEnemies ? 1 : 0)")
+            if safeMode == "coop", (1...3).contains(coopSlot) { lines.append("coop_slot=\(coopSlot)") }
             if safeWeapon != "default" { lines.append("weapon_set=\(safeWeapon)") }
             if HostCheck.scoreLimitModes.contains(safeMode), scoreLimit > 0 { lines.append("score_limit=\(scoreLimit)") }
             if safeMode != "coop", safeMode != "last_stand", timeLimit > 0 { lines.append("time_limit=\(timeLimit)") }
@@ -55,6 +56,41 @@ enum Recomp {
         }
         lines.append("created=\(Int(Date().timeIntervalSince1970))")
         return lines.joined(separator: "\n") + "\n"
+    }
+
+    static func coopSaveSlotLabels(folder: URL?) -> [(slot: Int, label: String)] {
+        var out: [(slot: Int, label: String)] = [(0, "New (unsaved)")]
+        let fmt = DateFormatter()
+        fmt.dateFormat = "yyyy-MM-dd"
+        fmt.timeZone = TimeZone(secondsFromGMT: 0)
+        for slot in 1...3 {
+            var label = "Slot \(slot) (empty)"
+            if let path = folder?.appending(path: "coop-slot\(slot).save"),
+               FileManager.default.fileExists(atPath: path.path) {
+                guard let text = try? String(contentsOf: path, encoding: .utf8) else {
+                    out.append((slot, "Slot \(slot) (unreadable)"))
+                    continue
+                }
+                let lines = text.split(whereSeparator: \.isNewline).map(String.init)
+                if lines.first == "DCOTECOOPSAVE1" {
+                    var info: [String: String] = [:]
+                    for ln in lines.dropFirst() where ln.contains("=") && !ln.contains("\t") {
+                        let pair = ln.split(separator: "=", maxSplits: 1).map(String.init)
+                        if pair.count == 2 { info[pair[0]] = pair[1] }
+                    }
+                    let lvl = info["level"] ?? ""
+                    let ts = Int64(info["saved_at"] ?? "") ?? 0
+                    let when = (ts > 0 && ts <= 253_402_300_799) ? fmt.string(from: Date(timeIntervalSince1970: TimeInterval(ts))) : ""
+                    if !lvl.isEmpty, !when.isEmpty { label = "Slot \(slot) (\(lvl), \(when))" }
+                    else if !lvl.isEmpty { label = "Slot \(slot) (\(lvl))" }
+                    else { label = "Slot \(slot) (saved)" }
+                } else {
+                    label = "Slot \(slot) (unreadable)"
+                }
+            }
+            out.append((slot, label))
+        }
+        return out
     }
 
     /// This Mac's IPv4 addresses on its networks, for the host to tell the others.

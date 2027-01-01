@@ -797,7 +797,7 @@ class LauncherWindow(Adw.ApplicationWindow):
                           coop_enemies: bool = False, mode: str = "coop", level: str = "01_HOUSE",
                           allow_mods: bool = False, online: bool = False, listed: bool = True, room_name: str = "",
                           server: str = "", who_can_join: str = "", weapon_set: str = "default",
-                          score_limit: int = 0, time_limit: int = 0, lives: int = 0) -> None:
+                          score_limit: int = 0, time_limit: int = 0, lives: int = 0, coop_slot: int = 0) -> None:
         """Host or Join from the Multiplayer page: start the game as Play does, with a session file. online: host a
         room on the PsyNet server (#244); Join takes a room code or an invite there as well as an address."""
         if not self.can_play:
@@ -813,7 +813,7 @@ class LauncherWindow(Adw.ApplicationWindow):
             room_server = target[2] if target[0] == "room" else ""
         self._save_multiplayer_prefs(name.strip(), address, difficulty, friendly_fire, coop_enemies, mode, level, allow_mods,
                                      online, listed, room_name.strip(), server, room_server, who_can_join,
-                                     weapon_set, score_limit, time_limit, lives)
+                                     weapon_set, score_limit, time_limit, lives, coop_slot)
         if room_server:
             if not tools.parse_server(room_server):
                 self._multiplayer_problem(f"The PsyNet server {room_server} isn't an address. Use host:port, such as "
@@ -837,7 +837,7 @@ class LauncherWindow(Adw.ApplicationWindow):
                                                 level=level, mode=mode, allow_mods=allow_mods, mods_active=mods_active,
                                                 room=room, server=server if online else "", listed=listed,
                                                 room_name=room_name, weapon_set=weapon_set, score_limit=score_limit,
-                                                time_limit=time_limit, lives=lives)
+                                                time_limit=time_limit, lives=lives, coop_slot=coop_slot)
             if online:
                 self._multiplayer_note(f"Your room: {room}. Friends join with {tools.invite(room, server)}.")
             self._multiplayer_checked(session, tools.check_host_port(), None, allow_mods)
@@ -930,12 +930,12 @@ class LauncherWindow(Adw.ApplicationWindow):
                                 allow_mods: bool = False, online: bool = False, listed: bool = True, room_name: str = "",
                                 server: str = "", room_server: str = "", who_can_join: str = "anyone",
                                 weapon_set: str = "default", score_limit: int = 0, time_limit: int = 0,
-                                lives: int = 0) -> None:
+                                lives: int = 0, coop_slot: int = 0) -> None:
         try:
             tools.data_folder().mkdir(parents=True, exist_ok=True)
             (tools.data_folder() / "multiplayer.txt").write_text(
                 f"name={name}\naddress={address}\nmode={mode}\nlevel={level}\n"
-                f"difficulty={difficulty}\nallow_mods={1 if allow_mods else 0}\n"
+                f"difficulty={difficulty}\ncoop_slot={coop_slot}\nallow_mods={1 if allow_mods else 0}\n"
                 f"friendly_fire={1 if friendly_fire else 0}\n"
                 f"coop_enemies={1 if coop_enemies else 0}\n"
                 f"who_can_join={who_can_join}\n"

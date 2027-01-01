@@ -217,7 +217,7 @@ def controllers():
 
 def _controller(page: Page):
     from ..controller import is_playstation_name
-    from .controller_diagram import ACTION_NAMES, BIND_KEYS, ControllerDiagramWidget, action_name
+    from .controller_diagram import ACTION_NAMES, BIND_KEYS, ControllerDiagramWidget, action_name, touchpad_choices
     win, rows = page.win, page.rows
 
     def used():
@@ -226,6 +226,7 @@ def _controller(page: Page):
     enable = rows.switch("controller", "pad_enable")
     diagram = ControllerDiagramWidget(False)
     rows.on_refresh(lambda: diagram.set_bindings([win.settings[k] for k in BIND_KEYS]))
+    rows.on_refresh(lambda: diagram.set_touchpad(*[win.settings[k] for k in ("controller_touchpad_mode", "controller_touchpad_left", "controller_touchpad_right")]))
     last_names = [None]
 
     def status(*_):
@@ -257,9 +258,7 @@ def _controller(page: Page):
     bind_group = group(t("pad_layout"), t("pad_bind_desc"),
                        *[rows.enabled_when(rows.choice(key, title, "", actions), used) for key, title in zip(BIND_KEYS, titles)])
     page.add(rows.shown_when(bind_group, lambda: not win.simple))
-    touchpad = [(0, t("act_none")), (1, t("pad_view")), (2, t("pad_menu")), (3, t("pad_a")), (4, t("pad_b")), (5, t("pad_x")),
-                (6, t("pad_y")), (7, "LB / L1"), (8, "RB / R1"), (9, "L3"), (10, "R3"), (11, t("pad_dup")), (12, t("pad_ddown")),
-                (13, t("pad_dleft")), (14, t("pad_dright"))]
+    touchpad = touchpad_choices()
     touch_on = lambda: used() and win.settings["controller_touchpad_mode"] == 1
     page.add(rows.shown_when(group("", "",
         rows.enabled_when(rows.switch("controller_touchpad_mode", "pad_touch", "pad_touch_desc"), used),

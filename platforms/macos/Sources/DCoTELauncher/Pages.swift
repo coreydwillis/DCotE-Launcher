@@ -256,6 +256,13 @@ enum PadAction {
         [(0, t("act_none")), (1, t("pad_view")), (2, t("pad_menu")), (3, t("pad_a")), (4, t("pad_b")), (5, t("pad_x")), (6, t("pad_y")),
          (7, "LB / L1"), (8, "RB / R1"), (9, "L3"), (10, "R3"), (11, t("pad_dup")), (12, t("pad_ddown")), (13, t("pad_dleft")), (14, t("pad_dright"))]
     }
+
+    /// The line under the PlayStation diagram: what the touchpad does.
+    static func touchpadHint(mode: Int, left: Int, right: Int) -> String {
+        guard mode == 1 else { return "\(t("pad_touch")): \(t("pad_gyro_off"))" }
+        func name(_ number: Int) -> String { touchpad.first { $0.0 == number }?.1 ?? t("act_none") }
+        return "\(t("pad_touch_left")): \(name(left)), \(t("pad_touch_right")): \(name(right))"
+    }
 }
 
 struct ControllerPage: View {

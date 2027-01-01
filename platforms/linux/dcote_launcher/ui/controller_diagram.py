@@ -24,6 +24,13 @@ ACTION_NAMES = ["act_none", "act_action", "act_crouch", "act_reload", "act_jump"
 DEFAULT_BINDS = [1, 2, 3, 4, 5, 12, 7, 6, 8, 9, 10, 11]
 
 
+def touchpad_choices():
+    """What each half of the touchpad can press: the numbers of controller_touchpad_left and _right."""
+    return [(0, t("act_none")), (1, t("pad_view")), (2, t("pad_menu")), (3, t("pad_a")), (4, t("pad_b")), (5, t("pad_x")),
+            (6, t("pad_y")), (7, "LB / L1"), (8, "RB / R1"), (9, "L3"), (10, "R3"), (11, t("pad_dup")), (12, t("pad_ddown")),
+            (13, t("pad_dleft")), (14, t("pad_dright"))]
+
+
 def action_name(number: int) -> str:
     return t(ACTION_NAMES[number if 0 <= number < len(ACTION_NAMES) else 0])
 
@@ -45,6 +52,7 @@ class ControllerDiagramWidget(Gtk.Box):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=8, margin_bottom=8, margin_start=12, margin_end=12)
         self._playstation = bool(playstation)
         self._binds = list(DEFAULT_BINDS)
+        self._touchpad = (0, 1, 2)
 
         header = Gtk.Box(spacing=8)
         header.append(Gtk.Label(label=t("pad_layout"), xalign=0, hexpand=True, css_classes=["heading"]))
@@ -63,6 +71,9 @@ class ControllerDiagramWidget(Gtk.Box):
         self._area = Gtk.DrawingArea(content_height=220, hexpand=True)
         self._area.set_draw_func(self._draw)
         self.append(self._area)
+        self._touch_label = Gtk.Label(css_classes=["dim-label", "caption"], visible=self._playstation)
+        self.append(self._touch_label)
+        self._show_touchpad()
 
         Adw.StyleManager.get_default().connect("notify::dark", lambda *_: self._area.queue_draw())
 
@@ -73,6 +84,21 @@ class ControllerDiagramWidget(Gtk.Box):
         else:
             self._btn_xbox.add_css_class("suggested-action")
             self._btn_ps.remove_css_class("suggested-action")
+
+    def _show_touchpad(self) -> None:
+        mode, left, right = self._touchpad
+        names = dict(touchpad_choices())
+        if mode == 1:
+            text = f"{t('pad_touch_left')}: {names.get(left, names[0])}, {t('pad_touch_right')}: {names.get(right, names[0])}"
+        else:
+            text = f"{t('pad_touch')}: {t('pad_gyro_off')}"
+        self._touch_label.set_label(text)
+        self._touch_label.set_visible(self._playstation)
+
+    def set_touchpad(self, mode: int, left: int, right: int) -> None:
+        if (mode, left, right) != self._touchpad:
+            self._touchpad = (mode, left, right)
+            self._show_touchpad()
 
     def set_bindings(self, binds) -> None:
         binds = list(binds)
@@ -88,17 +114,19 @@ class ControllerDiagramWidget(Gtk.Box):
         self._btn_ps.set_active(playstation)
         self._btn_xbox.set_active(not playstation)
         self._sync_toggle_style()
+        self._show_touchpad()
         self._area.queue_draw()
 
     def _on_toggled(self, _btn) -> None:
         self._playstation = self._btn_ps.get_active()
         self._sync_toggle_style()
+        self._show_touchpad()
         self._area.queue_draw()
 
     def _draw(self, _area, cr, width, height) -> None:
         dark = Adw.StyleManager.get_default().get_dark()
         ps = self._playstation
-        b = self._binds
+        bound = self._binds
 
         body_top = (0.24, 0.24, 0.29) if dark else (0.96, 0.97, 0.98)
         body_bot = (0.14, 0.14, 0.17) if dark else (0.85, 0.87, 0.91)
@@ -404,18 +432,19 @@ class ControllerDiagramWidget(Gtk.Box):
         left_edge = cx - 138 * s
         right_edge = cx + 138 * s
         callout(lt_pt, left_edge, cy - 64 * s, True, "L2" if ps else "LT", t("act_aim"))
-        callout(lb_pt, left_edge, cy - 32 * s, True, "L1" if ps else "LB", action_name(b[4]))
-        callout(view_pt, left_edge, cy + 2 * s, True, "Share" if ps else "View", action_name(b[7]))
+        callout(lb_pt, left_edge, cy - 32 * s, True, "L1" if ps else "LB", action_name(bound[4]))
+        callout(view_pt, left_edge, cy + 2 * s, True, "Share" if ps else "View", action_name(bound[7]))
         callout(ls_pt, left_edge, cy + 36 * s, True, t("pad_lstick"), t("pad_move"))
         callout(dpad_pt, left_edge, cy + 70 * s, True, "D-Pad",
-                f"{t('act_leanl')} / {t('act_leanr')}" if b[8:12] == DEFAULT_BINDS[8:12] else t("pad_bind_custom"))
+                f"{t('act_leanl')} / {t('act_leanr')}" if bound[8:12] == DEFAULT_BINDS[8:12] else t("pad_bind_custom"))
 
         callout(rt_pt, right_edge, cy - 64 * s, False, "R2" if ps else "RT", t("act_fire"))
-        callout(rb_pt, right_edge, cy - 32 * s, False, "R1" if ps else "RB", action_name(b[5]))
+        callout(rb_pt, right_edge, cy - 32 * s, False, "R1" if ps else "RB", action_name(bound[5]))
         callout(menu_pt, right_edge, cy + 2 * s, False, "Options" if ps else "Menu", t("pad_menu"))
         callout(
             face_pt, right_edge, cy + 36 * s, False,
             "△ □ × ○" if ps else "Y X A B",
-            f"{action_name(b[3])} · {action_name(b[2])} · {action_name(b[0])} · {action_name(b[1])}",
+            f"{action_name(bound[3])} · {action_name(bound[2])} · {action_name(bound[0])} · {action_name(bound[1])}",
         )
-        callout(rs_pt, right_edge, cy + 70 * s, False, t("pad_rstick"), t("pad_lookaround"))
+        callout(rs_pt, right_edge, cy + 70 * s, False, t("pad_rstick"),
+                f"{t('pad_lookaround')} · R3: {action_name(bound[6])}")

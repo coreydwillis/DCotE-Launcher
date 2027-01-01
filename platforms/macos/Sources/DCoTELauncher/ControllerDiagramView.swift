@@ -10,6 +10,7 @@ struct ControllerDiagramView: View {
     var body: some View {
         // read here, so that the drawing follows the settings
         let bound = Setting.binds.map { model.settings[$0] }
+        let touchpad = PadAction.touchpadHint(mode: model.settings[.controllerTouchpad], left: model.settings[.controllerTouchpadLeft], right: model.settings[.controllerTouchpadRight])
         let dpadIsDefault = Array(bound[8...]) == Array(PadAction.defaults[8...])
         VStack(spacing: 10) {
             HStack {
@@ -274,10 +275,15 @@ struct ControllerDiagramView: View {
                 callout(rbPt, edgeX: rightEdge, y: cy - 32 * s, left: false, title: playStation ? "R1" : "RB", sub: PadAction.name(bound[5]))
                 callout(menuPt, edgeX: rightEdge, y: cy + 2 * s, left: false, title: playStation ? "Options" : "Menu", sub: t("pad_menu"))
                 callout(facePt, edgeX: rightEdge, y: cy + 36 * s, left: false, title: playStation ? "△ □ × ○" : "Y X A B", sub: "\(PadAction.name(bound[3])) · \(PadAction.name(bound[2])) · \(PadAction.name(bound[0])) · \(PadAction.name(bound[1]))")
-                callout(rsPt, edgeX: rightEdge, y: cy + 70 * s, left: false, title: t("pad_rstick"), sub: t("pad_lookaround"))
+                callout(rsPt, edgeX: rightEdge, y: cy + 70 * s, left: false, title: t("pad_rstick"), sub: "\(t("pad_lookaround")) · R3: \(PadAction.name(bound[6]))")
             }
             .frame(height: 220)
 
+            if playStation {
+                Text(touchpad)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             Text(t("pad_layout_hint") + " " + t("pad_menus"))
                 .font(.caption)
                 .foregroundStyle(.secondary)

@@ -237,6 +237,8 @@ static volatile LONG switch_pad_started;
 static volatile LONG switch_pad_stop;
 static volatile LONG switch_pad_connected;
 static volatile LONG switch_pad_packet;
+static volatile LONG switch_pad_last_ms;
+#define SWITCH_STALE_MS 2500u
 static volatile LONG switch_motion_seen;
 static SwitchPadState switch_pad_latest;
 static GyroMotion switch_motion;
@@ -319,6 +321,7 @@ static DWORD WINAPI switch_pad_thread(LPVOID param)
         ZeroMemory(&switch_motion, sizeof(switch_motion));
         LeaveCriticalSection(&switch_pad_lock);
         InterlockedExchange(&switch_motion_seen, 0);
+        InterlockedExchange(&switch_pad_last_ms, (LONG)GetTickCount());
         InterlockedExchange(&switch_pad_connected, 1);
 
         {
@@ -344,6 +347,7 @@ static DWORD WINAPI switch_pad_thread(LPVOID param)
                     LeaveCriticalSection(&switch_pad_lock);
                     if (st.motion_valid)
                         InterlockedExchange(&switch_motion_seen, 1);
+                    InterlockedExchange(&switch_pad_last_ms, (LONG)now);
                     InterlockedIncrement(&switch_pad_packet);
                 }
             }
@@ -366,9 +370,20 @@ static void switch_pad_init(void)
     }
 }
 
+static int switch_pad_is_fresh(void)
+{
+    DWORD last;
+    if (!InterlockedCompareExchange(&switch_pad_connected, 0, 0))
+        return 0;
+    last = (DWORD)InterlockedCompareExchange(&switch_pad_last_ms, 0, 0);
+    if ((DWORD)(GetTickCount() - last) > SWITCH_STALE_MS)
+        return 0;
+    return 1;
+}
+
 static int switch_pad_take_motion(double *yaw_deg, double *pitch_deg, double *roll_deg)
 {
-    if (!InterlockedCompareExchange(&switch_pad_connected, 0, 0) ||
+    if (!switch_pad_is_fresh() ||
         !InterlockedCompareExchange(&switch_pad_lock_init, 0, 0) ||
         !InterlockedCompareExchange(&switch_motion_seen, 0, 0))
         return 0;
@@ -382,7 +397,7 @@ static int switch_pad_take_motion(double *yaw_deg, double *pitch_deg, double *ro
 static DWORD switch_pad_poll(XINPUT_STATE *state)
 {
     SwitchPadState st;
-    if (!state || !InterlockedCompareExchange(&switch_pad_connected, 0, 0))
+    if (!state || !switch_pad_is_fresh())
         return ERROR_DEVICE_NOT_CONNECTED;
     EnterCriticalSection(&switch_pad_lock);
     st = switch_pad_latest;

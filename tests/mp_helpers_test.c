@@ -3,12 +3,12 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../src/multiplayer/mp_net.h"
 #include "../src/multiplayer/mp_ban_list.h"
 #include "../src/multiplayer/mp_chat_filter.h"
 #include "../src/multiplayer/mp_commands.h"
 #include "../src/multiplayer/mp_coop_save.h"
 #include "../src/multiplayer/mp_overlay.h"
-#include "../src/multiplayer/mp_net.h"
 #include "../src/multiplayer/mp_shared_options.h"
 
 static void test_ban_list(void)

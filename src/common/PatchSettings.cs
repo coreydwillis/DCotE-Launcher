@@ -46,6 +46,11 @@ namespace CoCHD
         public int PadLeanMode = 0;
         /// <summary>DualShock 4 / DualSense motion: 0 off, 1 lean by tilting the pad, 2 aim, 3 aim only while holding LT/L2.</summary>
         public int PadGyroMode = 0;
+        /// <summary>DualShock 4 / DualSense touchpad: 0 moves the mouse cursor, 1 its two halves are buttons.</summary>
+        public int PadTouchpad = 0;
+        /// <summary>The buttons of the touchpad's halves (0 none, 1 Back, 2 Start, 3 A, 4 B, 5 X, 6 Y, 7 LB, 8 RB, 9 L3, 10 R3, 11 to 14 D-pad up, down, left, right).</summary>
+        public int PadTouchpadLeft = 1;
+        public int PadTouchpadRight = 2;
         public double PadGyroSensitivity = 1.0;
         public bool PadGyroInvert;
         public double PadDeadzone = 0.15;
@@ -162,6 +167,9 @@ namespace CoCHD
             s.PadRumble = Bool(hd, "Pad", "Rumble", s.PadRumble);
             s.PadAnalogLean = Bool(hd, "Pad", "AnalogLean", s.PadAnalogLean);
             s.PadLeanMode = Math.Max(0, Math.Min(2, Int(hd, "Pad", "LeanMode", s.PadLeanMode)));
+            s.PadTouchpad = Math.Max(0, Math.Min(1, Int(hd, "Pad", "Touchpad", s.PadTouchpad)));
+            s.PadTouchpadLeft = Math.Max(0, Math.Min(14, Int(hd, "Pad", "TouchpadLeft", s.PadTouchpadLeft)));
+            s.PadTouchpadRight = Math.Max(0, Math.Min(14, Int(hd, "Pad", "TouchpadRight", s.PadTouchpadRight)));
             s.PadGyroMode = Math.Max(0, Math.Min(3, Int(hd, "Pad", "GyroMode", s.PadGyroMode)));
             s.PadGyroSensitivity = Math.Max(0.25, Math.Min(4.0, Double(hd, "Pad", "GyroSensitivity", s.PadGyroSensitivity)));
             s.PadGyroInvert = Bool(hd, "Pad", "GyroInvert", s.PadGyroInvert);
@@ -240,6 +248,9 @@ namespace CoCHD
             hd.Set("Pad", "Rumble", PadRumble ? "1" : "0");
             hd.Set("Pad", "AnalogLean", PadAnalogLean ? "1" : "0");
             hd.Set("Pad", "LeanMode", Math.Max(0, Math.Min(2, PadLeanMode)).ToString(CultureInfo.InvariantCulture));
+            hd.Set("Pad", "Touchpad", Math.Max(0, Math.Min(1, PadTouchpad)).ToString(CultureInfo.InvariantCulture));
+            hd.Set("Pad", "TouchpadLeft", Math.Max(0, Math.Min(14, PadTouchpadLeft)).ToString(CultureInfo.InvariantCulture));
+            hd.Set("Pad", "TouchpadRight", Math.Max(0, Math.Min(14, PadTouchpadRight)).ToString(CultureInfo.InvariantCulture));
             hd.Set("Pad", "GyroMode", Math.Max(0, Math.Min(3, PadGyroMode)).ToString(CultureInfo.InvariantCulture));
             hd.Set("Pad", "GyroSensitivity", Math.Max(0.25, Math.Min(4.0, PadGyroSensitivity)).ToString("0.00", CultureInfo.InvariantCulture));
             hd.Set("Pad", "GyroInvert", PadGyroInvert ? "1" : "0");

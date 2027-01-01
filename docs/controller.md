@@ -47,6 +47,10 @@ The d-pad leans left and right. To lean with the stick instead, turn on **Analog
 On Windows, then pick a **Lean control**: hold L3 and tilt (default), click L3 to switch leaning on or off and then tilt, or hold
 the aim trigger (LT or L2) and tilt the left stick left or right. The tilt sets how far you lean.
 
+### Touchpad (DualShock 4 and DualSense)
+
+On Windows, choose **Touchpad mode**. **Mouse cursor** (the default) moves the mouse with your finger. **Buttons** turns a click on the left or right half of the touchpad into a controller button, for example Back and Start, which are small on these pads. Pick the button for each half with **Touchpad left half** and **Touchpad right half** (Back, Start, A, B, X, Y, LB, RB, L3, R3 or a D-pad direction). A click near the middle does nothing. Xbox and other controllers have no touchpad. macOS and Linux do not have this option yet.
+
 ### Gyro (DualShock 4 and DualSense)
 
 PlayStation DualShock 4 and DualSense controllers can use their motion sensors, over USB or Bluetooth. Xbox and other controllers have no gyro, and the launcher says so on the Controller page. Choose one **Gyro mode**: **Gyro lean** (tilt the controller left or right to lean), **Gyro aim** (turn the controller to look), or **Gyro aim only while holding LT/L2**. You cannot use gyro lean and gyro aim at the same time. **Gyro sensitivity** scales aim speed, or how little tilt gives a full lean. If the lean goes the wrong way, turn on **Invert gyro lean**. Gyro aim up and down follows **Invert Y axis**. On macOS and Linux the options are on the Controller page in the full settings view (not Simple). Gyro is off by default and is new, so please report how it feels on your controller.

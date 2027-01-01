@@ -15,6 +15,16 @@ namespace CoCHD
         readonly Button _btnPlayStation;
         readonly ControllerDiagramCanvas _canvas;
 
+        public static readonly string[] TouchpadActions = { "None", "Back (Share)", "Start (Options)", "A (Cross)", "B (Circle)", "X (Square)", "Y (Triangle)", "LB (L1)", "RB (R1)", "L3", "R3", "D-pad up", "D-pad down", "D-pad left", "D-pad right" };
+
+        public void SetTouchpad(int mode, int left, int right)
+        {
+            _canvas.TouchpadMode = mode;
+            _canvas.TouchpadLeft = left;
+            _canvas.TouchpadRight = right;
+            _canvas.Invalidate();
+        }
+
         public bool PlayStation
         {
             get { return _playstation; }
@@ -124,6 +134,21 @@ namespace CoCHD
     sealed class ControllerDiagramCanvas : Control
     {
         public bool PlayStation;
+        public int TouchpadMode;
+        public int TouchpadLeft = 1;
+        public int TouchpadRight = 2;
+
+        static string TouchpadName(int i)
+        {
+            string[] n = ControllerDiagramCard.TouchpadActions;
+            return (i >= 0 && i < n.Length) ? n[i] : n[0];
+        }
+
+        string TouchpadHint()
+        {
+            if (TouchpadMode != 1) return "Touchpad: Mouse Cursor (Bluetooth & USB)";
+            return "Touchpad: click left = " + TouchpadName(TouchpadLeft) + ", right = " + TouchpadName(TouchpadRight);
+        }
 
         public ControllerDiagramCanvas(bool playStation)
         {
@@ -367,7 +392,7 @@ namespace CoCHD
 
             // Bottom hint bar
             string hint = PlayStation
-                ? "Touchpad: Mouse Cursor (Bluetooth & USB)   ·   Menus: D-Pad / Stick navigates, Cross confirms, Circle goes back"
+                ? TouchpadHint() + "   ·   Menus: D-Pad / Stick navigates, Cross confirms, Circle goes back"
                 : "Menus: D-Pad or Stick navigates, A confirms, B goes back   ·   LB / RB switches launcher tabs";
             using (var hb = new SolidBrush(Theme.TextSecondary))
             using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })

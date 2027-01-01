@@ -65,6 +65,9 @@
   "missing": {},
   "not_needed": {
     "Enhancements.SingleCore": "For old Windows systems",
+    "Pad.Touchpad": "Windows only until the DCotE Recomp pad code can read a touchpad mode",
+    "Pad.TouchpadLeft": "Windows only until the DCotE Recomp pad code can read a touchpad mode",
+    "Pad.TouchpadRight": "Windows only until the DCotE Recomp pad code can read a touchpad mode",
     "Pad.LeanMode": "Windows only until the DCotE Recomp pad code can read a lean mode",
     "Debug.CrashReport": "The program always writes one",
     "Debug.CrashDump": "Windows only",

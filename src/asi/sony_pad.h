@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <string.h>
 #include "gyro_motion.h"
+#include "touchpad_buttons.h"
 
 typedef struct {
     int lx, ly, rx, ry;   /* -127..127 (up is negative, matching HID) */
@@ -239,6 +240,8 @@ static int sony_touch_prev_y;
 static LONG sony_touch_dx;
 static LONG sony_touch_dy;
 static int sony_touch_click;
+static TouchpadButtons sony_touch_buttons;
+static volatile LONG sony_touch_mask; /* XINPUT_GAMEPAD_* bits a held touchpad half gives (touchpad buttons mode) */
 static GyroMotion sony_motion;
 static LARGE_INTEGER sony_motion_prev;
 static volatile LONG sony_motion_seen; /* 1 once this pad has sent motion data */
@@ -279,6 +282,13 @@ static void sony_touch_update(const SonyPadState *st)
         sony_touch_prev_active = 0;
     }
     sony_touch_click = (st->buttons & SONY_BTN_TOUCH) ? 1 : 0;
+    if (cfg.pad_touchpad == 1) {
+        int side = touchpad_buttons_update(&sony_touch_buttons, sony_touch_click, st->touch_active, st->touch_x);
+        InterlockedExchange(&sony_touch_mask, (LONG)touchpad_side_mask(side, cfg.pad_touchpad_left, cfg.pad_touchpad_right));
+    } else {
+        touchpad_buttons_reset(&sony_touch_buttons);
+        InterlockedExchange(&sony_touch_mask, 0);
+    }
 }
 
 static short sony_to_xinput_axis(int v, int invert)
@@ -316,6 +326,7 @@ static void sony_to_xinput(const SonyPadState *in, XINPUT_STATE *out, DWORD pack
     if (in->buttons & SONY_BTN_OPTIONS)  b |= XINPUT_GAMEPAD_START;
     if (in->buttons & SONY_BTN_L3)       b |= XINPUT_GAMEPAD_LEFT_THUMB;
     if (in->buttons & SONY_BTN_R3)       b |= XINPUT_GAMEPAD_RIGHT_THUMB;
+    b |= (WORD)InterlockedCompareExchange(&sony_touch_mask, 0, 0);
     out->Gamepad.wButtons = b;
     out->Gamepad.bLeftTrigger = (BYTE)(in->lt > 255 ? 255 : (in->lt < 0 ? 0 : in->lt));
     out->Gamepad.bRightTrigger = (BYTE)(in->rt > 255 ? 255 : (in->rt < 0 ? 0 : in->rt));
@@ -451,6 +462,8 @@ static void sony_reset_latest(void)
     sony_touch_dx = 0;
     sony_touch_dy = 0;
     sony_touch_click = 0;
+    touchpad_buttons_reset(&sony_touch_buttons);
+    InterlockedExchange(&sony_touch_mask, 0);
     gyro_motion_reset(&sony_motion);
     sony_motion_prev.QuadPart = 0;
     InterlockedExchange(&sony_motion_seen, 0);

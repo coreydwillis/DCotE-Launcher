@@ -576,7 +576,10 @@ def _multiplayer(page: Page):
     saved_diff = prefs.get("difficulty", "2")
     difficulty.set_selected(int(saved_diff) - 1 if saved_diff in ("1", "2", "3", "4") else 1)
 
-    save_folder = tools._engine(win.game_dir) if getattr(win, "game_dir", None) else None
+    try:
+        save_folder = tools._engine(win.game_dir) if getattr(win, "game_dir", None) else None
+    except OSError:
+        save_folder = None
     coop_slot = combo("Co-op Save Slot", "Reserves a shared world slot (1 to 3) for the host co-op save store.", tools.coop_save_slot_labels(save_folder))
     saved_slot = prefs.get("coop_slot", "0")
     coop_slot.set_selected(int(saved_slot) if saved_slot in ("1", "2", "3") else 0)

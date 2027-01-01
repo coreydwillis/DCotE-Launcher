@@ -534,6 +534,8 @@ static void di_apply_mouse_and_pad(LONG *lx, LONG *ly, BYTE *buttons, int max_bu
     } else {
         double rx = di_stick_norm(di_pad_state.Gamepad.sThumbRX, dz, cfg.curve);
         double ry = di_stick_norm(di_pad_state.Gamepad.sThumbRY, dz, cfg.curve);
+        if (radial_state.open)
+            rx = ry = 0.0; /* the right stick picks a weapon while the wheel is open */
         if ((cfg.pad_invert_y != 0) != (game_inverts_mouse() != 0))
             ry = -ry;
 
@@ -557,7 +559,7 @@ static void di_apply_mouse_and_pad(LONG *lx, LONG *ly, BYTE *buttons, int max_bu
             di_gyro_roll = gr;
             BOOL aim_on = cfg.pad_gyro_mode == 2 ||
                           (cfg.pad_gyro_mode == 3 && di_pad_state.Gamepad.bLeftTrigger > 48);
-            if (have && aim_on) {
+            if (have && aim_on && !radial_state.open) {
                 double k = GYRO_COUNTS_PER_DEGREE * (cfg.pad_gyro_sens > 0.0 ? cfg.pad_gyro_sens : 1.0);
                 if ((cfg.pad_invert_y != 0) != (game_inverts_mouse() != 0))
                     gp = -gp;
@@ -794,7 +796,9 @@ static void di_apply_pad_keys(BYTE *keys)
         } else {
             di_menu_dpad = 0;
         }
-        if (di_view_inventory && (pressed & XINPUT_GAMEPAD_BACK)) {
+        radial_state.open = 0;
+        radial_state.selected = -1;
+        if (di_view_inventory && (pressed & pad_action_buttons(cfg.pad_bind, PAD_ACT_INVENTORY, 0xFFFF))) {
             di_menu_inv_until = now + 60;
             di_view_inventory = FALSE;
         }
@@ -899,30 +903,42 @@ static void di_apply_pad_keys(BYTE *keys)
     if ((btn & XINPUT_GAMEPAD_LEFT_THUMB) && (!cfg.pad_analog_lean || cfg.pad_lean_mode == 2))
         di_press_binding(DI_T_SNEAK, keys, NULL, 0);
 
-    if (pressed & XINPUT_GAMEPAD_BACK) {
+    if (pressed & pad_action_buttons(cfg.pad_bind, PAD_ACT_INVENTORY, 0xFFFF)) {
         di_view_inventory = TRUE;
         di_view_pressed = now;
     } else if ((now - di_view_pressed) > 1000) {
         di_view_inventory = FALSE;
     }
 
-    if (btn & XINPUT_GAMEPAD_A)              di_press_binding(DI_T_ACTION, keys, NULL, 0);
-    if (btn & XINPUT_GAMEPAD_B)              di_press_binding(DI_T_CROUCH, keys, NULL, 0);
-    if (btn & XINPUT_GAMEPAD_X)              di_press_binding(DI_T_RELOAD, keys, NULL, 0);
-    if (btn & XINPUT_GAMEPAD_Y)              di_press_binding(DI_T_JUMP, keys, NULL, 0);
-    if (btn & XINPUT_GAMEPAD_LEFT_SHOULDER)  di_press_binding(DI_T_HEAL, keys, NULL, 0);
-    if (btn & XINPUT_GAMEPAD_BACK)           di_press_binding(DI_T_INVENTORY, keys, NULL, 0);
-    if (btn & XINPUT_GAMEPAD_RIGHT_THUMB)    di_press_binding(DI_T_SNEAK, keys, NULL, 0);
-    if (btn & XINPUT_GAMEPAD_DPAD_UP)        di_press_binding(DI_T_SKIP, keys, NULL, 0);
-    if (btn & XINPUT_GAMEPAD_DPAD_DOWN)      di_press_binding(DI_T_WEAPON, keys, NULL, 0);
-    if (btn & XINPUT_GAMEPAD_DPAD_LEFT)      di_press_binding(DI_T_LEANL, keys, NULL, 0);
-    if (btn & XINPUT_GAMEPAD_DPAD_RIGHT)     di_press_binding(DI_T_LEANR, keys, NULL, 0);
+    /* The weapon wheel (off unless a button is chosen): hold it, point the right stick at a slot, let go. It takes
+     * over its button, so that button does nothing else. */
+    unsigned radial_bit = radial_button_mask(cfg.pad_radial);
+    if (radial_bit) {
+        double rsx = (double)di_pad_state.Gamepad.sThumbRX / 32767.0;
+        double rsy = (double)di_pad_state.Gamepad.sThumbRY / 32767.0;
+        int pick = radial_update(&radial_state, (btn & radial_bit) != 0, rsx, rsy);
+        if (pick >= 0) {
+            di_weapon_slot = pick;
+            di_weapon_pulse_tid = di_weapon_texts[di_weapon_slot];
+            di_weapon_pulse_until = now + 120;
+        }
+    } else {
+        radial_state.open = 0;
+        radial_state.selected = -1;
+    }
+    unsigned usable = (unsigned)btn & ~radial_bit;
+    static const int act_tid[PAD_ACT_COUNT] = { 0, DI_T_ACTION, DI_T_CROUCH, DI_T_RELOAD, DI_T_JUMP, DI_T_HEAL,
+                                                DI_T_INVENTORY, DI_T_SNEAK, DI_T_SKIP, DI_T_WEAPON, DI_T_LEANL,
+                                                DI_T_LEANR, 0 };
+    for (int act = 1; act < PAD_ACT_COUNT; act++)
+        if (act_tid[act] && pad_action_buttons(cfg.pad_bind, act, usable))
+            di_press_binding(act_tid[act], keys, NULL, 0);
     if (di_pad_state.Gamepad.bRightTrigger > 48)
         di_press_binding(DI_T_FIRE, keys, NULL, 0);
     if (di_pad_state.Gamepad.bLeftTrigger > 48)
         di_press_binding(DI_T_AIM, keys, NULL, 0);
 
-    if (pressed & XINPUT_GAMEPAD_RIGHT_SHOULDER) {
+    if (pressed & pad_action_buttons(cfg.pad_bind, PAD_ACT_NEXT_SLOT, 0xFFFF) & ~radial_bit) {
         di_weapon_slot = (di_weapon_slot + 1) % 8;
         di_weapon_pulse_tid = di_weapon_texts[di_weapon_slot];
         di_weapon_pulse_until = now + 120;

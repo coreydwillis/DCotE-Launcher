@@ -15,6 +15,19 @@ except ImportError:
     cairo = None
 
 
+# The rebindable buttons, in the order of the controller_bind_* settings, and what they can do (0 is nothing).
+BIND_KEYS = ["controller_bind_a", "controller_bind_b", "controller_bind_x", "controller_bind_y", "controller_bind_lb",
+             "controller_bind_rb", "controller_bind_r3", "controller_bind_back", "controller_bind_dpad_up",
+             "controller_bind_dpad_down", "controller_bind_dpad_left", "controller_bind_dpad_right"]
+ACTION_NAMES = ["act_none", "act_action", "act_crouch", "act_reload", "act_jump", "act_heal", "act_inv", "act_sneak",
+                "act_skip", "act_weapon", "act_leanl", "act_leanr", "pad_nextweapon"]
+DEFAULT_BINDS = [1, 2, 3, 4, 5, 12, 7, 6, 8, 9, 10, 11]
+
+
+def action_name(number: int) -> str:
+    return t(ACTION_NAMES[number if 0 <= number < len(ACTION_NAMES) else 0])
+
+
 def _round_rect(cr, x, y, w, h, r):
     r = min(r, w * 0.5, h * 0.5)
     cr.new_sub_path()
@@ -31,6 +44,7 @@ class ControllerDiagramWidget(Gtk.Box):
     def __init__(self, playstation: bool = False):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=8, margin_bottom=8, margin_start=12, margin_end=12)
         self._playstation = bool(playstation)
+        self._binds = list(DEFAULT_BINDS)
 
         header = Gtk.Box(spacing=8)
         header.append(Gtk.Label(label=t("pad_layout"), xalign=0, hexpand=True, css_classes=["heading"]))
@@ -60,6 +74,12 @@ class ControllerDiagramWidget(Gtk.Box):
             self._btn_xbox.add_css_class("suggested-action")
             self._btn_ps.remove_css_class("suggested-action")
 
+    def set_bindings(self, binds) -> None:
+        binds = list(binds)
+        if binds != self._binds:
+            self._binds = binds
+            self._area.queue_draw()
+
     def set_playstation(self, playstation: bool) -> None:
         playstation = bool(playstation)
         if self._playstation == playstation:
@@ -78,6 +98,7 @@ class ControllerDiagramWidget(Gtk.Box):
     def _draw(self, _area, cr, width, height) -> None:
         dark = Adw.StyleManager.get_default().get_dark()
         ps = self._playstation
+        b = self._binds
 
         body_top = (0.24, 0.24, 0.29) if dark else (0.96, 0.97, 0.98)
         body_bot = (0.14, 0.14, 0.17) if dark else (0.85, 0.87, 0.91)
@@ -383,17 +404,18 @@ class ControllerDiagramWidget(Gtk.Box):
         left_edge = cx - 138 * s
         right_edge = cx + 138 * s
         callout(lt_pt, left_edge, cy - 64 * s, True, "L2" if ps else "LT", t("act_aim"))
-        callout(lb_pt, left_edge, cy - 32 * s, True, "L1" if ps else "LB", t("act_heal"))
-        callout(view_pt, left_edge, cy + 2 * s, True, "Share" if ps else "View", t("act_inv"))
+        callout(lb_pt, left_edge, cy - 32 * s, True, "L1" if ps else "LB", action_name(b[4]))
+        callout(view_pt, left_edge, cy + 2 * s, True, "Share" if ps else "View", action_name(b[7]))
         callout(ls_pt, left_edge, cy + 36 * s, True, t("pad_lstick"), t("pad_move"))
-        callout(dpad_pt, left_edge, cy + 70 * s, True, "D-Pad", f"{t('act_leanl')} / {t('act_leanr')}")
+        callout(dpad_pt, left_edge, cy + 70 * s, True, "D-Pad",
+                f"{t('act_leanl')} / {t('act_leanr')}" if b[8:12] == DEFAULT_BINDS[8:12] else t("pad_bind_custom"))
 
         callout(rt_pt, right_edge, cy - 64 * s, False, "R2" if ps else "RT", t("act_fire"))
-        callout(rb_pt, right_edge, cy - 32 * s, False, "R1" if ps else "RB", t("pad_nextweapon"))
+        callout(rb_pt, right_edge, cy - 32 * s, False, "R1" if ps else "RB", action_name(b[5]))
         callout(menu_pt, right_edge, cy + 2 * s, False, "Options" if ps else "Menu", t("pad_menu"))
         callout(
             face_pt, right_edge, cy + 36 * s, False,
             "△ □ × ○" if ps else "Y X A B",
-            f"{t('act_jump')} · {t('act_reload')} · {t('act_action')} · {t('act_crouch')}",
+            f"{action_name(b[3])} · {action_name(b[2])} · {action_name(b[0])} · {action_name(b[1])}",
         )
         callout(rs_pt, right_edge, cy + 70 * s, False, t("pad_rstick"), t("pad_lookaround"))

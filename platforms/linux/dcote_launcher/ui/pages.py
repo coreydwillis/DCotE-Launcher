@@ -217,7 +217,7 @@ def controllers():
 
 def _controller(page: Page):
     from ..controller import is_playstation_name
-    from .controller_diagram import ControllerDiagramWidget
+    from .controller_diagram import ACTION_NAMES, BIND_KEYS, ControllerDiagramWidget, action_name
     win, rows = page.win, page.rows
 
     def used():
@@ -225,6 +225,7 @@ def _controller(page: Page):
 
     enable = rows.switch("controller", "pad_enable")
     diagram = ControllerDiagramWidget(False)
+    rows.on_refresh(lambda: diagram.set_bindings([win.settings[k] for k in BIND_KEYS]))
     last_names = [None]
 
     def status(*_):
@@ -250,14 +251,31 @@ def _controller(page: Page):
                                                       [(0, t("pad_gyro_off")), (1, t("pad_gyro_lean")), (2, t("pad_gyro_aim")), (3, t("pad_gyro_aim_lt"))]), used), lambda: not win.simple),
         rows.shown_when(rows.enabled_when(rows.slider("controller_gyro_sensitivity_percent", "pad_gyro_sens", step=5, shown=lambda v: f"{v / 100:.2f}x"), lambda: used() and win.settings["controller_gyro_mode"] != 0), lambda: not win.simple),
         rows.shown_when(rows.enabled_when(rows.switch("controller_gyro_invert", "pad_gyro_invert", "pad_gyro_invert_desc"), lambda: used() and win.settings["controller_gyro_mode"] != 0), lambda: not win.simple)))
+    # what each rebindable button does (the defaults are the layout of pad.c in DCoTE Recomp)
+    titles = ["pad_a", "pad_b", "pad_x", "pad_y", "LB / L1", "RB / R1", "pad_r3", "pad_view", "pad_dup", "pad_ddown", "pad_dleft", "pad_dright"]
+    actions = [(i, t(name)) for i, name in enumerate(ACTION_NAMES)]
+    bind_group = group(t("pad_layout"), t("pad_bind_desc"),
+                       *[rows.enabled_when(rows.choice(key, title, "", actions), used) for key, title in zip(BIND_KEYS, titles)])
+    page.add(rows.shown_when(bind_group, lambda: not win.simple))
+    touchpad = [(0, t("act_none")), (1, t("pad_view")), (2, t("pad_menu")), (3, t("pad_a")), (4, t("pad_b")), (5, t("pad_x")),
+                (6, t("pad_y")), (7, "LB / L1"), (8, "RB / R1"), (9, "L3"), (10, "R3"), (11, t("pad_dup")), (12, t("pad_ddown")),
+                (13, t("pad_dleft")), (14, t("pad_dright"))]
+    touch_on = lambda: used() and win.settings["controller_touchpad_mode"] == 1
+    page.add(rows.shown_when(group("", "",
+        rows.enabled_when(rows.switch("controller_touchpad_mode", "pad_touch", "pad_touch_desc"), used),
+        rows.enabled_when(rows.choice("controller_touchpad_left", "pad_touch_left", "", touchpad), touch_on),
+        rows.enabled_when(rows.choice("controller_touchpad_right", "pad_touch_right", "", touchpad), touch_on)), lambda: not win.simple))
     page.add(group("", "", Adw.PreferencesRow(child=diagram, activatable=False)))
-    # as pad_buttons in DCoTE Recomp's pad.c
-    layout = [("pad_lstick", "pad_move"), ("pad_rstick", "pad_lookaround"), ("pad_r3", "act_sneak"), ("LT / L2", "act_aim"),
-              ("RT / R2", "act_fire"), ("LB / L1", "act_heal"), ("RB / R1", "pad_nextweapon"), ("pad_a", "act_action"), ("pad_b", "act_crouch"),
-              ("pad_x", "act_reload"), ("pad_y", "act_jump"), ("pad_dup", "act_skip"), ("pad_ddown", "act_weapon"), ("pad_dleft", "act_leanl"),
-              ("pad_dright", "act_leanr"), ("pad_view", "act_inv"), ("Menu / Options", "pad_menu")]
+    # 0..11 is the button of BIND_KEYS, a name is a fixed job
+    layout = [("pad_lstick", "pad_move"), ("pad_rstick", "pad_lookaround"), ("pad_r3", 6), ("LT / L2", "act_aim"),
+              ("RT / R2", "act_fire"), ("LB / L1", 4), ("RB / R1", 5), ("pad_a", 0), ("pad_b", 1),
+              ("pad_x", 2), ("pad_y", 3), ("pad_dup", 8), ("pad_ddown", 9), ("pad_dleft", 10),
+              ("pad_dright", 11), ("pad_view", 7), ("Menu / Options", "pad_menu")]
+    shown = [(Gtk.Label(label="", css_classes=["dim-label"]), what) for _, what in layout]
+    rows.on_refresh(lambda: [label.set_label(action_name(win.settings[BIND_KEYS[what]]) if isinstance(what, int) else t(what))
+                             for label, what in shown])
     page.add(group(t("pad_layout"), t("pad_layout_hint") + " " + t("pad_menus"),
-                   *[action(t(key), "", Gtk.Label(label=t(what), css_classes=["dim-label"])) for key, what in layout]))
+                   *[action(t(key), "", label) for (key, _), (label, _) in zip(layout, shown)]))
 
 
 # ---- game ----

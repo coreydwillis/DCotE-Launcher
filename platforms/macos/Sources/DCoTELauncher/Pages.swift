@@ -241,19 +241,38 @@ struct MouseKeyboardPage: View {
 
 // ---- controller ----
 
+/// What the buttons of the controller can be set to: the numbers of the controller_bind_* settings, 0 is nothing.
+enum PadAction {
+    static let names = ["act_none", "act_action", "act_crouch", "act_reload", "act_jump", "act_heal", "act_inv", "act_sneak",
+                        "act_skip", "act_weapon", "act_leanl", "act_leanr", "pad_nextweapon"]
+    /// The rows of the buttons, in the order of Setting.binds
+    static let titles = ["pad_a", "pad_b", "pad_x", "pad_y", "LB / L1", "RB / R1", "pad_r3", "pad_view", "pad_dup", "pad_ddown", "pad_dleft", "pad_dright"]
+    static let defaults = [1, 2, 3, 4, 5, 12, 7, 6, 8, 9, 10, 11]
+
+    static func name(_ number: Int) -> String { t(names[names.indices.contains(number) ? number : 0]) }
+    static var choices: [(Int, String)] { names.indices.map { ($0, t(names[$0])) } }
+    /// What each half of the touchpad can press: the numbers of controller_touchpad_left and _right.
+    static var touchpad: [(Int, String)] {
+        [(0, t("act_none")), (1, t("pad_view")), (2, t("pad_menu")), (3, t("pad_a")), (4, t("pad_b")), (5, t("pad_x")), (6, t("pad_y")),
+         (7, "LB / L1"), (8, "RB / R1"), (9, "L3"), (10, "R3"), (11, t("pad_dup")), (12, t("pad_ddown")), (13, t("pad_dleft")), (14, t("pad_dright"))]
+    }
+}
+
 struct ControllerPage: View {
+    @Environment(LauncherModel.self) private var model
     @State private var names: [String] = []
     @State private var playStation = false
 
-    /// As pad_buttons in DCoTE Recomp's pad.c
-    private static var layout: [(String, String)] {
+    /// The default is DCoTE Recomp's pad.c, and the buttons follow the settings.
+    private var layout: [(String, String)] {
         func act(_ id: String) -> String { t("act_" + id) }
+        func bound(_ index: Int) -> String { PadAction.name(model.settings[Setting.binds[index]]) }
         return [
-            (t("pad_lstick"), t("pad_move")), (t("pad_rstick"), t("pad_lookaround")), (t("pad_r3"), act("sneak")),
-            ("LT / L2", act("aim")), ("RT / R2", act("fire")), ("LB / L1", act("heal")), ("RB / R1", t("pad_nextweapon")),
-            (t("pad_a"), act("action")), (t("pad_b"), act("crouch")), (t("pad_x"), act("reload")), (t("pad_y"), act("jump")),
-            (t("pad_dup"), act("skip")), (t("pad_ddown"), act("weapon")), (t("pad_dleft"), act("leanl")), (t("pad_dright"), act("leanr")),
-            (t("pad_view"), act("inv")), ("Menu / Options", t("pad_menu")),
+            (t("pad_lstick"), t("pad_move")), (t("pad_rstick"), t("pad_lookaround")), (t("pad_r3"), bound(6)),
+            ("LT / L2", act("aim")), ("RT / R2", act("fire")), ("LB / L1", bound(4)), ("RB / R1", bound(5)),
+            (t("pad_a"), bound(0)), (t("pad_b"), bound(1)), (t("pad_x"), bound(2)), (t("pad_y"), bound(3)),
+            (t("pad_dup"), bound(8)), (t("pad_ddown"), bound(9)), (t("pad_dleft"), bound(10)), (t("pad_dright"), bound(11)),
+            (t("pad_view"), bound(7)), ("Menu / Options", t("pad_menu")),
         ]
     }
 
@@ -265,7 +284,7 @@ struct ControllerPage: View {
             ControllerDiagramView(playStation: $playStation)
         }
         Section {
-            ForEach(Self.layout, id: \.0) { button, what in LabeledContent(button, value: what) }
+            ForEach(layout, id: \.0) { button, what in LabeledContent(button, value: what) }
         } header: {
             Text(t("pad_layout"))
         } footer: {
@@ -316,6 +335,26 @@ private struct ControllerRows: View {
                     Switch(.controllerGyroInvert, "pad_gyro_invert", "pad_gyro_invert_desc")
                         .disabled(model.settings[.controllerGyro] == 0)
                 }
+            }
+            .disabled(model.settings[.controller] == 0)
+        }
+        if !model.simple {
+            Section {
+                ForEach(Array(Setting.binds.enumerated()), id: \.offset) { index, setting in
+                    Choice(setting, PadAction.titles[index], values: PadAction.choices)
+                }
+            } header: {
+                Text(t("pad_layout"))
+            } footer: {
+                Text(t("pad_bind_desc"))
+            }
+            .disabled(model.settings[.controller] == 0)
+            Section {
+                Switch(.controllerTouchpad, "pad_touch", "pad_touch_desc")
+                Choice(.controllerTouchpadLeft, "pad_touch_left", values: PadAction.touchpad)
+                    .disabled(model.settings[.controllerTouchpad] == 0)
+                Choice(.controllerTouchpadRight, "pad_touch_right", values: PadAction.touchpad)
+                    .disabled(model.settings[.controllerTouchpad] == 0)
             }
             .disabled(model.settings[.controller] == 0)
         }

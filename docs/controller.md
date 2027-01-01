@@ -49,7 +49,7 @@ the aim trigger (LT or L2) and tilt the left stick left or right. The tilt sets 
 
 ### Button layout (all controllers)
 
-On Windows, the Controller page lets you choose what each button does: A, B, X, Y, LB, RB, R3, View and the four D-pad directions can each be set to Action, Crouch, Reload, Jump, Quick heal, Inventory, Sneak, Skip, Holster, Lean left, Lean right, Cycle weapons, or nothing. The default is the layout in the diagram, and the diagram updates as you change it. The triggers, L3 and Menu keep their jobs. The same layout applies to Xbox and PlayStation controllers. **Reset Controller defaults** puts it back. macOS and Linux do not have this option yet.
+On Windows, the Controller page lets you choose what each button does: A, B, X, Y, LB, RB, R3, View and the four D-pad directions can each be set to Action, Crouch, Reload, Jump, Quick heal, Inventory, Sneak, Skip, Holster, Lean left, Lean right, Cycle weapons, or nothing. The default is the layout in the diagram, and the diagram updates as you change it. The triggers, L3 and Menu keep their jobs. The same layout applies to Xbox and PlayStation controllers. **Reset Controller defaults** puts it back. On macOS and Linux the same options are on the Controller page in the full settings view (not Simple), and the layout list and diagram follow your choices.
 
 ### Weapon wheel (all controllers)
 
@@ -57,7 +57,7 @@ On Windows, set **Weapon wheel button** to a button (it is off by default). Hold
 
 ### Touchpad (DualShock 4 and DualSense)
 
-On Windows, choose **Touchpad mode**. **Mouse cursor** (the default) moves the mouse with your finger. **Buttons** turns a click on the left or right half of the touchpad into a controller button, for example Back and Start, which are small on these pads. Pick the button for each half with **Touchpad left half** and **Touchpad right half** (Back, Start, A, B, X, Y, LB, RB, L3, R3 or a D-pad direction). A click near the middle does nothing. Xbox and other controllers have no touchpad. macOS and Linux do not have this option yet.
+On Windows, choose **Touchpad mode**. **Mouse cursor** (the default) moves the mouse with your finger. **Buttons** turns a click on the left or right half of the touchpad into a controller button, for example Back and Start, which are small on these pads. Pick the button for each half with **Touchpad left half** and **Touchpad right half** (Back, Start, A, B, X, Y, LB, RB, L3, R3 or a D-pad direction). A click near the middle does nothing. Xbox and other controllers have no touchpad. On macOS and Linux, turn on **Touchpad as buttons** and pick the two halves in the full settings view. Those platforms have no touchpad cursor, so the touchpad does nothing when it is off.
 
 ### Gyro (DualShock 4 and DualSense)
 

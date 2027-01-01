@@ -5,8 +5,12 @@ import SwiftUI
 struct ControllerDiagramView: View {
     @Binding var playStation: Bool
     @Environment(\.colorScheme) private var scheme
+    @Environment(LauncherModel.self) private var model
 
     var body: some View {
+        // read here, so that the drawing follows the settings
+        let bound = Setting.binds.map { model.settings[$0] }
+        let dpadIsDefault = Array(bound[8...]) == Array(PadAction.defaults[8...])
         VStack(spacing: 10) {
             HStack {
                 Text(t("pad_layout"))
@@ -261,15 +265,15 @@ struct ControllerDiagramView: View {
                 let leftEdge = cx - 138 * s
                 let rightEdge = cx + 138 * s
                 callout(ltPt, edgeX: leftEdge, y: cy - 64 * s, left: true, title: playStation ? "L2" : "LT", sub: t("act_aim"))
-                callout(lbPt, edgeX: leftEdge, y: cy - 32 * s, left: true, title: playStation ? "L1" : "LB", sub: t("act_heal"))
-                callout(viewPt, edgeX: leftEdge, y: cy + 2 * s, left: true, title: playStation ? "Share" : "View", sub: t("act_inv"))
+                callout(lbPt, edgeX: leftEdge, y: cy - 32 * s, left: true, title: playStation ? "L1" : "LB", sub: PadAction.name(bound[4]))
+                callout(viewPt, edgeX: leftEdge, y: cy + 2 * s, left: true, title: playStation ? "Share" : "View", sub: PadAction.name(bound[7]))
                 callout(lsPt, edgeX: leftEdge, y: cy + 36 * s, left: true, title: t("pad_lstick"), sub: t("pad_move"))
-                callout(dpadPt, edgeX: leftEdge, y: cy + 70 * s, left: true, title: "D-Pad", sub: "\(t("act_leanl")) / \(t("act_leanr"))")
+                callout(dpadPt, edgeX: leftEdge, y: cy + 70 * s, left: true, title: "D-Pad", sub: dpadIsDefault ? "\(t("act_leanl")) / \(t("act_leanr"))" : t("pad_bind_custom"))
 
                 callout(rtPt, edgeX: rightEdge, y: cy - 64 * s, left: false, title: playStation ? "R2" : "RT", sub: t("act_fire"))
-                callout(rbPt, edgeX: rightEdge, y: cy - 32 * s, left: false, title: playStation ? "R1" : "RB", sub: t("pad_nextweapon"))
+                callout(rbPt, edgeX: rightEdge, y: cy - 32 * s, left: false, title: playStation ? "R1" : "RB", sub: PadAction.name(bound[5]))
                 callout(menuPt, edgeX: rightEdge, y: cy + 2 * s, left: false, title: playStation ? "Options" : "Menu", sub: t("pad_menu"))
-                callout(facePt, edgeX: rightEdge, y: cy + 36 * s, left: false, title: playStation ? "△ □ × ○" : "Y X A B", sub: "\(t("act_jump")) · \(t("act_reload")) · \(t("act_action")) · \(t("act_crouch"))")
+                callout(facePt, edgeX: rightEdge, y: cy + 36 * s, left: false, title: playStation ? "△ □ × ○" : "Y X A B", sub: "\(PadAction.name(bound[3])) · \(PadAction.name(bound[2])) · \(PadAction.name(bound[0])) · \(PadAction.name(bound[1]))")
                 callout(rsPt, edgeX: rightEdge, y: cy + 70 * s, left: false, title: t("pad_rstick"), sub: t("pad_lookaround"))
             }
             .frame(height: 220)

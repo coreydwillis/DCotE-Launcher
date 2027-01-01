@@ -603,6 +603,12 @@ static void di_apply_mouse_and_pad(LONG *lx, LONG *ly, BYTE *buttons, int max_bu
                 buttons[0] |= 0x80;
         }
     }
+
+    /* The view stays still while the weapon wheel is open, whatever moved it (mouse, stick, gyro, touchpad). */
+    if (radial_state.open) {
+        *lx = 0;
+        *ly = 0;
+    }
 }
 
 static volatile LONG pad_dir_on;
@@ -903,7 +909,7 @@ static void di_apply_pad_keys(BYTE *keys)
     if ((btn & XINPUT_GAMEPAD_LEFT_THUMB) && (!cfg.pad_analog_lean || cfg.pad_lean_mode == 2))
         di_press_binding(DI_T_SNEAK, keys, NULL, 0);
 
-    if (pressed & pad_action_buttons(cfg.pad_bind, PAD_ACT_INVENTORY, 0xFFFF)) {
+    if (pressed & pad_action_buttons(cfg.pad_bind, PAD_ACT_INVENTORY, 0xFFFF) & ~radial_button_mask(cfg.pad_radial)) {
         di_view_inventory = TRUE;
         di_view_pressed = now;
     } else if ((now - di_view_pressed) > 1000) {

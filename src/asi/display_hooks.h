@@ -743,7 +743,7 @@ static IDirect3DTexture9 *radial_build_texture(IDirect3DDevice9 *dev, int size, 
             D3DLOCKED_RECT lr;
             if (SUCCEEDED(IDirect3DTexture9_LockRect(tex, 0, &lr, NULL, 0))) {
                 const DWORD *src_px = (const DWORD *)bits;
-                const DWORD key_bgr = 0x00030201u; /* RGB(1,2,3) as stored in the DIB */
+                const DWORD key_bgr = 0x00010203u; /* RGB(1,2,3) as a 0x00RRGGBB DIB pixel */
                 for (int y = 0; y < size; y++) {
                     DWORD *dst_px = (DWORD *)((BYTE *)lr.pBits + y * lr.Pitch);
                     for (int x = 0; x < size; x++) {

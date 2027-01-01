@@ -268,7 +268,7 @@ enum PadAction {
 struct ControllerPage: View {
     @Environment(LauncherModel.self) private var model
     @State private var names: [String] = []
-    @State private var playStation = false
+    @State private var style: PadLayoutStyle = .xbox
 
     /// The default is DCoTE Recomp's pad.c, and the buttons follow the settings.
     private var layout: [(String, String)] {
@@ -288,7 +288,7 @@ struct ControllerPage: View {
     var body: some View {
         ControllerRows(status: status)
         Section {
-            ControllerDiagramView(playStation: $playStation)
+            ControllerDiagramView(style: $style)
         }
         Section {
             ForEach(layout, id: \.0) { button, what in LabeledContent(button, value: what) }
@@ -305,13 +305,23 @@ struct ControllerPage: View {
     private func refresh() {
         let ctrls = GCController.controllers()
         names = ctrls.map { $0.vendorName ?? $0.productCategory }
-        playStation = ctrls.contains { c in
+        if ctrls.contains(where: { c in
             let low = "\(c.vendorName ?? "") \(c.productCategory)".lowercased()
             if low.contains("xbox") || low.contains("microsoft") { return false }
             return low.contains("dualshock") || low.contains("dualsense") ||
                 low.contains("playstation") || low.contains("sony") ||
                 (c.vendorName ?? "").lowercased().hasPrefix("wireless controller") ||
                 c.productCategory.lowercased().hasPrefix("wireless controller")
+        }) {
+            style = .playStation
+        } else if ctrls.contains(where: { c in
+            let low = "\(c.vendorName ?? "") \(c.productCategory)".lowercased()
+            return low.contains("nintendo") || low.contains("switch pro") ||
+                low.contains("pro controller") || low.contains("joy-con") || low.contains("joycon")
+        }) {
+            style = .nintendo
+        } else {
+            style = .xbox
         }
     }
 }

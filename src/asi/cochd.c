@@ -94,6 +94,7 @@ typedef DWORD (WINAPI *XInputGetState_t)(DWORD, XINPUT_STATE *);
 static XInputGetState_t dyn_xinput_get;
 
 static DWORD sony_pad_poll(XINPUT_STATE *state);
+static DWORD switch_pad_poll(XINPUT_STATE *state);
 
 static void rumble_install(HMODULE xinput);
 static BOOL rumble_attempted;
@@ -123,8 +124,11 @@ static DWORD pad_get(DWORD idx, XINPUT_STATE *state)
         }
     }
     DWORD res = dyn_xinput_get ? dyn_xinput_get(idx, state) : ERROR_DEVICE_NOT_CONNECTED;
-    if (res != ERROR_SUCCESS && idx == 0 && cfg.pad)
-        return sony_pad_poll(state);
+    if (res != ERROR_SUCCESS && idx == 0 && cfg.pad) {
+        res = sony_pad_poll(state);
+        if (res != ERROR_SUCCESS)
+            res = switch_pad_poll(state);
+    }
     return res;
 }
 
@@ -614,6 +618,7 @@ static DWORD ui_stream0_stride;
 static IDirect3DBaseTexture9 *ui_texture0;
 #include "lamp_glow.h"
 #include "sony_pad.h"
+#include "switch_pad.h"
 #include "pad_rumble.h"
 #include "xbox_lighting.h"
 #include "display_hooks.h"
@@ -1114,6 +1119,7 @@ static void install_all_hooks(void)
     if (cfg.pad) {
         pad_index = 0;
         sony_pad_init();
+        switch_pad_init();
         patch_xinput_proxy();
         if (known && cfg.pad_rumble) {
             HMODULE xi = GetModuleHandleA("xinput1_4.dll");

@@ -41,8 +41,11 @@ static DWORD WINAPI Hook_XInputGetState(DWORD idx, XINPUT_STATE *state)
     if (!state)
         return ERROR_INVALID_PARAMETER;
     DWORD res = real_iat_xinput_get ? real_iat_xinput_get(idx, state) : ERROR_DEVICE_NOT_CONNECTED;
-    if (res != ERROR_SUCCESS && idx == 0 && cfg.pad)
+    if (res != ERROR_SUCCESS && idx == 0 && cfg.pad) {
         res = sony_pad_poll(state);
+        if (res != ERROR_SUCCESS)
+            res = switch_pad_poll(state);
+    }
     if (res == ERROR_SUCCESS && cfg.pad) {
         if (idx == 0)
             pad_index = 0;

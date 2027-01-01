@@ -51,6 +51,7 @@ class ControllerDiagramWidget(Gtk.Box):
     def __init__(self, playstation: bool = False):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=8, margin_bottom=8, margin_start=12, margin_end=12)
         self._playstation = bool(playstation)
+        self._nintendo = False
         self._binds = list(DEFAULT_BINDS)
         self._touchpad = (0, 1, 2)
 
@@ -59,11 +60,15 @@ class ControllerDiagramWidget(Gtk.Box):
         toggle_box = Gtk.Box(css_classes=["linked"])
         self._btn_xbox = Gtk.ToggleButton(label="Xbox", active=not self._playstation)
         self._btn_ps = Gtk.ToggleButton(label="PlayStation", active=self._playstation)
+        self._btn_nintendo = Gtk.ToggleButton(label="Nintendo", active=False)
         self._btn_ps.set_group(self._btn_xbox)
+        self._btn_nintendo.set_group(self._btn_xbox)
         self._btn_xbox.connect("toggled", self._on_toggled)
         self._btn_ps.connect("toggled", self._on_toggled)
+        self._btn_nintendo.connect("toggled", self._on_toggled)
         toggle_box.append(self._btn_xbox)
         toggle_box.append(self._btn_ps)
+        toggle_box.append(self._btn_nintendo)
         self._sync_toggle_style()
         header.append(toggle_box)
         self.append(header)
@@ -80,12 +85,13 @@ class ControllerDiagramWidget(Gtk.Box):
         Adw.StyleManager.get_default().connect("notify::dark", lambda *_: self._area.queue_draw())
 
     def _sync_toggle_style(self) -> None:
-        if self._playstation:
-            self._btn_ps.add_css_class("suggested-action")
-            self._btn_xbox.remove_css_class("suggested-action")
-        else:
-            self._btn_xbox.add_css_class("suggested-action")
-            self._btn_ps.remove_css_class("suggested-action")
+        for btn, active in ((self._btn_xbox, not self._playstation and not self._nintendo),
+                            (self._btn_ps, self._playstation),
+                            (self._btn_nintendo, self._nintendo)):
+            if active:
+                btn.add_css_class("suggested-action")
+            else:
+                btn.remove_css_class("suggested-action")
 
     def _show_touchpad(self) -> None:
         mode, left, right = self._touchpad
@@ -112,19 +118,26 @@ class ControllerDiagramWidget(Gtk.Box):
                 self._dpad_label.set_label("D-Pad: " + ", ".join(f"{arrow} {action_name(n)}" for arrow, n in zip("↑↓←→", binds[8:12])))
             self._area.queue_draw()
 
-    def set_playstation(self, playstation: bool) -> None:
-        playstation = bool(playstation)
-        if self._playstation == playstation:
+    def set_style(self, style: str) -> None:
+        ps = style == "playstation"
+        nin = style == "nintendo"
+        if self._playstation == ps and self._nintendo == nin:
             return
-        self._playstation = playstation
-        self._btn_ps.set_active(playstation)
-        self._btn_xbox.set_active(not playstation)
+        self._playstation = ps
+        self._nintendo = nin
+        self._btn_ps.set_active(ps)
+        self._btn_nintendo.set_active(nin)
+        self._btn_xbox.set_active(not ps and not nin)
         self._sync_toggle_style()
         self._show_touchpad()
         self._area.queue_draw()
 
+    def set_playstation(self, playstation: bool) -> None:
+        self.set_style("playstation" if playstation else "xbox")
+
     def _on_toggled(self, _btn) -> None:
         self._playstation = self._btn_ps.get_active()
+        self._nintendo = self._btn_nintendo.get_active()
         self._sync_toggle_style()
         self._show_touchpad()
         self._area.queue_draw()
@@ -132,6 +145,7 @@ class ControllerDiagramWidget(Gtk.Box):
     def _draw(self, _area, cr, width, height) -> None:
         dark = Adw.StyleManager.get_default().get_dark()
         ps = self._playstation
+        nin = self._nintendo
         bound = self._binds
 
         body_top = (0.24, 0.24, 0.29) if dark else (0.96, 0.97, 0.98)
@@ -386,12 +400,21 @@ class ControllerDiagramWidget(Gtk.Box):
                 (fx, fy + fd, "×", (0.45, 0.66, 0.96)),
             ]
             if ps
-            else [
-                (fx, fy - fd, "Y", (0.94, 0.78, 0.28)),
-                (fx - fd, fy, "X", (0.35, 0.65, 0.96)),
-                (fx + fd, fy, "B", (0.92, 0.37, 0.41)),
-                (fx, fy + fd, "A", (0.36, 0.80, 0.46)),
-            ]
+            else (
+                [
+                    (fx, fy - fd, "X", (0.71, 0.75, 0.80)),
+                    (fx - fd, fy, "Y", (0.71, 0.75, 0.80)),
+                    (fx + fd, fy, "A", (0.92, 0.37, 0.41)),
+                    (fx, fy + fd, "B", (0.94, 0.78, 0.28)),
+                ]
+                if nin
+                else [
+                    (fx, fy - fd, "Y", (0.94, 0.78, 0.28)),
+                    (fx - fd, fy, "X", (0.35, 0.65, 0.96)),
+                    (fx + fd, fy, "B", (0.92, 0.37, 0.41)),
+                    (fx, fy + fd, "A", (0.36, 0.80, 0.46)),
+                ]
+            )
         )
         for bx_i, by_i, glyph, ring in faces:
             r = 7.2 * s
@@ -437,19 +460,19 @@ class ControllerDiagramWidget(Gtk.Box):
 
         left_edge = cx - 138 * s
         right_edge = cx + 138 * s
-        callout(lt_pt, left_edge, cy - 64 * s, True, "L2" if ps else "LT", t("act_aim"))
-        callout(lb_pt, left_edge, cy - 32 * s, True, "L1" if ps else "LB", action_name(bound[4]))
-        callout(view_pt, left_edge, cy + 2 * s, True, "Share" if ps else "View", action_name(bound[7]))
+        callout(lt_pt, left_edge, cy - 64 * s, True, "L2" if ps else ("ZL" if nin else "LT"), t("act_aim"))
+        callout(lb_pt, left_edge, cy - 32 * s, True, "L1" if ps else ("L" if nin else "LB"), action_name(bound[4]))
+        callout(view_pt, left_edge, cy + 2 * s, True, "Share" if ps else ("-" if nin else "View"), action_name(bound[7]))
         callout(ls_pt, left_edge, cy + 36 * s, True, t("pad_lstick"), t("pad_move"))
         callout(dpad_pt, left_edge, cy + 70 * s, True, "D-Pad",
                 f"{t('act_leanl')} / {t('act_leanr')}" if bound[8:12] == DEFAULT_BINDS[8:12] else t("pad_bind_custom"))
 
-        callout(rt_pt, right_edge, cy - 64 * s, False, "R2" if ps else "RT", t("act_fire"))
-        callout(rb_pt, right_edge, cy - 32 * s, False, "R1" if ps else "RB", action_name(bound[5]))
-        callout(menu_pt, right_edge, cy + 2 * s, False, "Options" if ps else "Menu", t("pad_menu"))
+        callout(rt_pt, right_edge, cy - 64 * s, False, "R2" if ps else ("ZR" if nin else "RT"), t("act_fire"))
+        callout(rb_pt, right_edge, cy - 32 * s, False, "R1" if ps else ("R" if nin else "RB"), action_name(bound[5]))
+        callout(menu_pt, right_edge, cy + 2 * s, False, "Options" if ps else ("+" if nin else "Menu"), t("pad_menu"))
         callout(
             face_pt, right_edge, cy + 36 * s, False,
-            "△ □ × ○" if ps else "Y X A B",
+            "△ □ × ○" if ps else ("X Y B A" if nin else "Y X A B"),
             f"{action_name(bound[3])} · {action_name(bound[2])} · {action_name(bound[0])} · {action_name(bound[1])}",
         )
         callout(rs_pt, right_edge, cy + 70 * s, False, t("pad_rstick"),

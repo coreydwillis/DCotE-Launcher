@@ -216,7 +216,7 @@ def controllers():
 
 
 def _controller(page: Page):
-    from ..controller import is_playstation_name
+    from ..controller import is_nintendo_name, is_playstation_name
     from .controller_diagram import ACTION_NAMES, BIND_KEYS, ControllerDiagramWidget, action_name, touchpad_choices
     win, rows = page.win, page.rows
 
@@ -234,7 +234,12 @@ def _controller(page: Page):
         enable.set_subtitle(", ".join(names) or t("pad_off"))
         if names != last_names[0]:
             last_names[0] = list(names)
-            diagram.set_playstation(any(is_playstation_name(n) for n in names))
+            if any(is_playstation_name(n) for n in names):
+                diagram.set_style("playstation")
+            elif any(is_nintendo_name(n) for n in names):
+                diagram.set_style("nintendo")
+            else:
+                diagram.set_style("xbox")
 
     rows.on_refresh(status)
     # kept on the page: the watch ends with it

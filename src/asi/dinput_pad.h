@@ -172,7 +172,7 @@ static double di_step_dt(void)
     return dt;
 }
 
-static int di_log_src = -1; /* -1=none, 0..3=XInput slot, 100=Sony HID */
+static int di_log_src = -1; /* -1=none, 0..3=XInput slot, 100=Sony HID, 200=Switch Pro HID */
 
 static void di_poll_pad_once(void)
 {
@@ -203,9 +203,13 @@ static void di_poll_pad_once(void)
         pad_index = 0;
         di_pad_state = st;
         di_pad_ok = TRUE;
-        if (di_log_src != 100) {
-            di_log_src = 100;
-            pad_log("dinput_pad: active source = Sony HID (%s)", sony_pad_name[0] ? sony_pad_name : "PlayStation");
+        int src = InterlockedCompareExchange(&sony_pad_connected, 0, 0) ? 100 : 200;
+        if (di_log_src != src) {
+            di_log_src = src;
+            if (src == 100)
+                pad_log("dinput_pad: active source = Sony HID (%s)", sony_pad_name[0] ? sony_pad_name : "PlayStation");
+            else
+                pad_log("dinput_pad: active source = Switch Pro HID (%s)", switch_pad_name[0] ? switch_pad_name : "Switch Pro");
         }
     } else {
         di_pad_ok = FALSE;
@@ -533,7 +537,7 @@ static void di_apply_mouse_and_pad(LONG *lx, LONG *ly, BYTE *buttons, int max_bu
             di_menu_use_keys = FALSE;
         if (!di_menu_use_keys && (di_pad_state.Gamepad.wButtons & XINPUT_GAMEPAD_A) && buttons && max_buttons >= 1)
             buttons[0] |= 0x80;
-        { double gy, gp, gr; (void)sony_pad_take_motion(&gy, &gp, &gr); di_gyro_have = 0; }
+        { double gy, gp, gr; (void)sony_pad_take_motion(&gy, &gp, &gr); (void)switch_pad_take_motion(&gy, &gp, &gr); di_gyro_have = 0; }
     } else {
         double rx = di_stick_norm(di_pad_state.Gamepad.sThumbRX, dz, cfg.curve);
         double ry = di_stick_norm(di_pad_state.Gamepad.sThumbRY, dz, cfg.curve);
@@ -555,9 +559,18 @@ static void di_apply_mouse_and_pad(LONG *lx, LONG *ly, BYTE *buttons, int max_bu
         /* DualShock 4 / DualSense motion sensors: always drain, use for aim or lean (one mode at a time) */
         {
             double gy = 0.0, gp = 0.0, gr = 0.0;
-            int have = cfg.pad ? sony_pad_take_motion(&gy, &gp, &gr) : 0;
-            if (di_log_src != 100)
-                have = 0; /* an XInput pad is the active source, so ignore the Sony pad's motion */
+            int have = 0;
+            if (cfg.pad) {
+                double sy = 0.0, sp = 0.0, sr = 0.0;
+                int have_sony = sony_pad_take_motion(&gy, &gp, &gr);
+                int have_sw = switch_pad_take_motion(&sy, &sp, &sr);
+                if (di_log_src == 100 && have_sony) {
+                    have = 1;
+                } else if (di_log_src == 200 && have_sw) {
+                    gy = sy; gp = sp; gr = sr;
+                    have = 1;
+                }
+            }
             di_gyro_have = have;
             di_gyro_roll = gr;
             BOOL aim_on = cfg.pad_gyro_mode == 2 ||

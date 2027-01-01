@@ -67,6 +67,11 @@
   </requires>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.7.21" date="2027-01-01">
+      <description>
+        <p>Add Nintendo Switch Pro Controller support (USB and Bluetooth, 6-axis gyro lean/aim, overlapped launcher navigation, extra Nintendo PIDs, and dedicated Nintendo diagram layout across Windows, macOS and Linux). Include hardened co-op save lifecycle and structured overlay feed wiring on DCoTE Recomp 1.6.0-42.</p>
+      </description>
+    </release>
     <release version="0.7.20" date="2027-01-01">
       <description>
         <p>Add optional controller button layout (set each button to any game action) and PlayStation touchpad as buttons on Windows, macOS and Linux, and an optional weapon wheel on Windows. Defaults are unchanged.</p>

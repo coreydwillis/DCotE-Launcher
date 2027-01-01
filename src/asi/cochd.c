@@ -78,7 +78,7 @@ static struct {
     double pad_cursor_speed;
     int post_effects_off;
     int pad_analog_walk;
-} cfg = { 60, 1, 1, 0, 0, 1.0, 1.0, 0.15, 1.0, 0, 1, 3, 1, 1, 1, 0, 0, 100, 0, 1, 1, 0, 0, 1, 16, 1.0, 0.0, 1, 1, 1.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0, 0.0, 0.0, 1.0, 0, 1.0, 0, 1 };
+} cfg = { 60, 1, 1, 0, 0, /* gyro mode, sens, invert */ 0, 1.0, 0, /* lean mode */ 0, 1.0, 1.0, 0.15, 1.0, 0, 1, 3, 1, 1, 1, 0, 0, 100, 0, 1, 1, 0, 0, 1, 16, 1.0, 0.0, 1, 1, 1.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0, 0.0, 0.0, 1.0, 0, 1.0, 0, 1 };
 
 static int pad_index = -1;
 static HMODULE xinput_module;

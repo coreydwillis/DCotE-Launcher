@@ -4,8 +4,8 @@
  * Xbox and other XInput pads, and most third party pads, have no gyro.
  *
  * Axes as the pads report them (right handed): X to the right, Y up, Z toward the player.
- *   gyro[0] pitch rate, gyro[1] yaw rate, gyro[2] roll rate, in 1/1024 degree per second.
- *   accel[0..2] in 1/8192 g.
+ *   gyro[0] pitch rate, gyro[1] yaw rate, gyro[2] roll rate, raw signed 16-bit counts (about 16.4 counts per degree per second, a +-2000 dps range).
+ *   accel[0..2] raw signed 16-bit counts (about 8192 per g).
  * Results of GyroMotion: yaw_deg is positive when the player turns right, pitch_deg positive when the player looks up,
  * roll_deg is positive when the right side of the pad goes down. */
 #pragma once
@@ -13,7 +13,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#define GYRO_COUNTS_PER_DPS 1024.0
+#define GYRO_COUNTS_PER_DPS 16.4
 #define GYRO_MAX_STEP_SECONDS 0.05
 
 static inline int gyro_i16(const uint8_t *p)

@@ -1766,12 +1766,12 @@ namespace CoCHD
         {
             if (_padWasConnected && !string.IsNullOrEmpty(_padLastName))
                 return "Connected: " + _padLastName + " (" + (_padIsPlayStation ? "PlayStation" : _padIsNintendo ? "Nintendo" : "Xbox / XInput") + ")";
-            return "No controller connected. Connect an Xbox or PlayStation controller via USB or Bluetooth.";
+            return "No controller connected. Connect an Xbox, PlayStation, or Nintendo Switch Pro controller via USB or Bluetooth.";
         }
 
         string PadGyroSupportText()
         {
-            string t = "Gyro (motion) controls work with PlayStation DualShock 4 and DualSense controllers over USB or Bluetooth. Xbox and other controllers have no gyro, so the options below do nothing with them. Pick one mode: gyro lean or gyro aim, not both.";
+            string t = "Gyro (motion) controls work with PlayStation DualShock 4, DualSense, and Nintendo Switch Pro controllers over USB or Bluetooth. Xbox and other controllers have no gyro, so the options below do nothing with them. Pick one mode: gyro lean or gyro aim, not both.";
             if (_padWasConnected && !string.IsNullOrEmpty(_padLastName))
                 t += (_padIsPlayStation || _padIsNintendo) ? " Detected controller: gyro supported." : " Detected controller: no gyro.";
             return t;

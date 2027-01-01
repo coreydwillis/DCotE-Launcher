@@ -310,6 +310,11 @@ private struct ControllerRows: View {
                     SliderRow(.controllerDeadzone, "pad_deadzone", step: 1) { "\($0)%" }
                     SliderRow(.controllerCurve, "pad_curve", step: 5) { String(format: "%.2f", Double($0) / 100.0) }
                     Switch(.controllerLean, "pad_lean", "pad_lean_desc")
+                    Choice(.controllerGyro, "pad_gyro", "pad_gyro_desc", values: [(0, t("pad_gyro_off")), (1, t("pad_gyro_lean")), (2, t("pad_gyro_aim")), (3, t("pad_gyro_aim_lt"))])
+                    SliderRow(.controllerGyroSens, "pad_gyro_sens", step: 5) { String(format: "%.2fx", Double($0) / 100.0) }
+                        .disabled(model.settings[.controllerGyro] == 0)
+                    Switch(.controllerGyroInvert, "pad_gyro_invert", "pad_gyro_invert_desc")
+                        .disabled(model.settings[.controllerGyro] == 0)
                 }
             }
             .disabled(model.settings[.controller] == 0)

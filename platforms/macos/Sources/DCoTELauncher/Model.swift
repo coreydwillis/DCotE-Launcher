@@ -52,7 +52,7 @@ enum Page: String, CaseIterable, Identifiable {
                     .ambientOcclusion, .bloom, .contactShadows, .characterShadows, .toneMapping]
         case .sound: return [.headphones]
         case .mouseKeyboard: return [.modernMouse, .sensitivity, .cursorSize]
-        case .controller: return [.controller, .controllerLook, .controllerDeadzone, .controllerCurve, .controllerInvert, .controllerRumble, .controllerRumbleStrength, .controllerLean]
+        case .controller: return [.controller, .controllerLook, .controllerDeadzone, .controllerCurve, .controllerInvert, .controllerRumble, .controllerRumbleStrength, .controllerLean, .controllerGyro, .controllerGyroSens, .controllerGyroInvert]
         case .game: return [.language, .czechVoices, .skipIntros, .legalSkip, .bodyFade, .loadingScreens, .saveTime24]
         case .accessibility:
             return [.subtitleColor, .subtitleSize, .subtitleBackground, .screenShake, .flashes, .viewDistortion, .controlDrift]

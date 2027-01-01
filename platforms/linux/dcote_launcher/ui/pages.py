@@ -245,7 +245,11 @@ def _controller(page: Page):
         rows.shown_when(rows.enabled_when(rows.slider("controller_rumble_strength_percent", "pad_rumble_strength", step=5, shown=lambda v: f"{v}%"), lambda: used() and win.settings["controller_rumble"] == 1), lambda: not win.simple),
         rows.shown_when(rows.enabled_when(rows.slider("controller_deadzone_percent", "pad_deadzone", step=1, shown=lambda v: f"{v}%"), used), lambda: not win.simple),
         rows.shown_when(rows.enabled_when(rows.slider("controller_curve_percent", "pad_curve", step=5, shown=lambda v: f"{v / 100:.2f}"), used), lambda: not win.simple),
-        rows.shown_when(rows.enabled_when(rows.switch("controller_analog_lean", "pad_lean", "pad_lean_desc"), used), lambda: not win.simple)))
+        rows.shown_when(rows.enabled_when(rows.switch("controller_analog_lean", "pad_lean", "pad_lean_desc"), used), lambda: not win.simple),
+        rows.shown_when(rows.enabled_when(rows.choice("controller_gyro_mode", "pad_gyro", "pad_gyro_desc",
+                                                      [(0, t("pad_gyro_off")), (1, t("pad_gyro_lean")), (2, t("pad_gyro_aim")), (3, t("pad_gyro_aim_lt"))]), used), lambda: not win.simple),
+        rows.shown_when(rows.enabled_when(rows.slider("controller_gyro_sensitivity_percent", "pad_gyro_sens", step=5, shown=lambda v: f"{v / 100:.2f}x"), lambda: used() and win.settings["controller_gyro_mode"] != 0), lambda: not win.simple),
+        rows.shown_when(rows.enabled_when(rows.switch("controller_gyro_invert", "pad_gyro_invert", "pad_gyro_invert_desc"), lambda: used() and win.settings["controller_gyro_mode"] != 0), lambda: not win.simple)))
     page.add(group("", "", Adw.PreferencesRow(child=diagram, activatable=False)))
     # as pad_buttons in DCoTE Recomp's pad.c
     layout = [("pad_lstick", "pad_move"), ("pad_rstick", "pad_lookaround"), ("pad_r3", "act_sneak"), ("LT / L2", "act_aim"),

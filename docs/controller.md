@@ -49,7 +49,7 @@ the aim trigger (LT or L2) and tilt the left stick left or right. The tilt sets 
 
 ### Gyro (DualShock 4 and DualSense)
 
-On Windows, PlayStation DualShock 4 and DualSense controllers can use their motion sensors, over USB or Bluetooth. Xbox and other controllers have no gyro, and the launcher says so on the Controller page. Choose one **Gyro mode**: **Gyro lean** (tilt the controller left or right to lean), **Gyro aim** (turn the controller to look), or **Gyro aim only while holding LT/L2**. You cannot use gyro lean and gyro aim at the same time. **Gyro sensitivity** scales aim speed, or how little tilt gives a full lean. If the lean goes the wrong way, turn on **Invert gyro lean**. Gyro aim up and down follows **Invert Y axis**. Gyro is off by default and is new, so please report how it feels on your controller.
+PlayStation DualShock 4 and DualSense controllers can use their motion sensors, over USB or Bluetooth. Xbox and other controllers have no gyro, and the launcher says so on the Controller page. Choose one **Gyro mode**: **Gyro lean** (tilt the controller left or right to lean), **Gyro aim** (turn the controller to look), or **Gyro aim only while holding LT/L2**. You cannot use gyro lean and gyro aim at the same time. **Gyro sensitivity** scales aim speed, or how little tilt gives a full lean. If the lean goes the wrong way, turn on **Invert gyro lean**. Gyro aim up and down follows **Invert Y axis**. On macOS and Linux the options are on the Controller page in the full settings view (not Simple). Gyro is off by default and is new, so please report how it feels on your controller.
 
 ## Settings
 

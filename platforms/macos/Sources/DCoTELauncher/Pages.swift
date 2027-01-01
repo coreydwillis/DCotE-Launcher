@@ -310,9 +310,6 @@ private struct ControllerRows: View {
                     SliderRow(.controllerDeadzone, "pad_deadzone", step: 1) { "\($0)%" }
                     SliderRow(.controllerCurve, "pad_curve", step: 5) { String(format: "%.2f", Double($0) / 100.0) }
                     Switch(.controllerLean, "pad_lean", "pad_lean_desc")
-                    Choice(.controllerLeanMode, "pad_lean_mode", "pad_lean_mode_desc",
-                           values: [(0, t("pad_lean_l3_hold")), (1, t("pad_lean_l3_toggle")), (2, t("pad_lean_aim"))])
-                        .disabled(model.settings[.controllerLean] == 0)
                 }
             }
             .disabled(model.settings[.controller] == 0)

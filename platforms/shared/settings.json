@@ -34,7 +34,6 @@
   "controller_rumble": [0, 1, 1],
   "controller_rumble_strength_percent": [0, 200, 100],
   "controller_analog_lean": [0, 1, 0],
-  "controller_lean_mode": [0, 2, 0],
   "subtitle_color": [-1, 16777215, -1],
   "subtitle_size_percent": [50, 200, 100],
   "subtitle_background": [0, 100, 80],

@@ -245,8 +245,7 @@ def _controller(page: Page):
         rows.shown_when(rows.enabled_when(rows.slider("controller_rumble_strength_percent", "pad_rumble_strength", step=5, shown=lambda v: f"{v}%"), lambda: used() and win.settings["controller_rumble"] == 1), lambda: not win.simple),
         rows.shown_when(rows.enabled_when(rows.slider("controller_deadzone_percent", "pad_deadzone", step=1, shown=lambda v: f"{v}%"), used), lambda: not win.simple),
         rows.shown_when(rows.enabled_when(rows.slider("controller_curve_percent", "pad_curve", step=5, shown=lambda v: f"{v / 100:.2f}"), used), lambda: not win.simple),
-        rows.shown_when(rows.enabled_when(rows.switch("controller_analog_lean", "pad_lean", "pad_lean_desc"), used), lambda: not win.simple),
-        rows.shown_when(rows.enabled_when(rows.choice("controller_lean_mode", "pad_lean_mode", "pad_lean_mode_desc", [(0, t("pad_lean_l3_hold")), (1, t("pad_lean_l3_toggle")), (2, t("pad_lean_aim"))]), lambda: used() and win.settings["controller_analog_lean"] == 1), lambda: not win.simple)))
+        rows.shown_when(rows.enabled_when(rows.switch("controller_analog_lean", "pad_lean", "pad_lean_desc"), used), lambda: not win.simple)))
     page.add(group("", "", Adw.PreferencesRow(child=diagram, activatable=False)))
     # as pad_buttons in DCoTE Recomp's pad.c
     layout = [("pad_lstick", "pad_move"), ("pad_rstick", "pad_lookaround"), ("pad_r3", "act_sneak"), ("LT / L2", "act_aim"),

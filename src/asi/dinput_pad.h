@@ -503,8 +503,11 @@ static void di_apply_mouse_and_pad(LONG *lx, LONG *ly, BYTE *buttons, int max_bu
     }
 
     di_poll_pad_once();
-    if (!di_pad_ok)
+    if (!di_pad_ok) {
+        radial_state.open = 0;
+        radial_state.selected = -1;
         return;
+    }
 
     di_load_bindings();
     double dz = (cfg.deadzone >= 0.05 && cfg.deadzone < 0.8) ? cfg.deadzone : 0.15;
@@ -743,6 +746,8 @@ static void di_apply_pad_keys(BYTE *keys)
         return;
     di_poll_pad_once();
     if (!di_pad_ok) {
+        radial_state.open = 0;
+        radial_state.selected = -1;
         pad_dir_on = 0;
         pad_lean_mode = FALSE;
         pad_lean_amount = 0.0f;

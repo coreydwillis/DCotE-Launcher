@@ -110,7 +110,7 @@ static inline void gyro_motion_update(GyroMotion *m, const int gyro[3], const in
         for (i = 0; i < 3; i++) {
             double g = (double)gyro[i];
             if (fabs(g - (double)m->last_gyro[i]) > 2.0 * GYRO_COUNTS_PER_DPS ||
-                (fabs(g) > 6.0 * GYRO_COUNTS_PER_DPS && fabs(g - m->bias[i]) > 3.0 * GYRO_COUNTS_PER_DPS))
+                fabs(g) > 6.0 * GYRO_COUNTS_PER_DPS)
                 steady = 0;
         }
     } else {

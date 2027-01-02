@@ -1843,15 +1843,15 @@ namespace CoCHD
             s.Controls.Add(cardLeanMode);
             var gyroControls = new System.Collections.Generic.List<Control>();
             bool gyroOpen = false;
-            var btnGyroToggle = MakeButtonCard(Theme.GlyphSwap, "Gyro settings", "DualShock 4 / DualSense motion lean and aim options.", "Show", null);
+            CardPanel btnGyroToggle = null;
             Action syncGyroOpen = () =>
             {
                 for (int gi = 0; gi < gyroControls.Count; gi++) gyroControls[gi].Visible = gyroOpen;
-                foreach (Control c in btnGyroToggle.Controls)
-                    if (c is FluentButton) c.Text = gyroOpen ? "Hide" : "Show";
+                if (btnGyroToggle != null)
+                    foreach (Control c in btnGyroToggle.Controls)
+                        if (c is FluentButton) c.Text = gyroOpen ? "Hide" : "Show";
             };
-            foreach (Control c in btnGyroToggle.Controls)
-                if (c is FluentButton) c.Click += (o, e) => { gyroOpen = !gyroOpen; syncGyroOpen(); };
+            btnGyroToggle = MakeButtonCard(Theme.GlyphSwap, "Gyro settings", "DualShock 4 / DualSense motion lean and aim options.", "Show", () => { gyroOpen = !gyroOpen; syncGyroOpen(); });
             s.Controls.Add(btnGyroToggle);
 
             var gyroInfo = MakeInfoCard(Theme.GlyphGamepad, "Gyro support", PadGyroSupportText(), out _lblPadGyroDesc);
@@ -1867,15 +1867,15 @@ namespace CoCHD
 
             var bindControls = new System.Collections.Generic.List<Control>();
             bool bindsOpen = false;
-            var btnBindsToggle = MakeButtonCard(Theme.GlyphGamepad, "Gamepad bindings", "Touchpad mode, button remapping (12 buttons), and weapon wheel button.", "Show", null);
+            CardPanel btnBindsToggle = null;
             Action syncBindsOpen = () =>
             {
                 for (int bi2 = 0; bi2 < bindControls.Count; bi2++) bindControls[bi2].Visible = bindsOpen;
-                foreach (Control c in btnBindsToggle.Controls)
-                    if (c is FluentButton) c.Text = bindsOpen ? "Hide" : "Show";
+                if (btnBindsToggle != null)
+                    foreach (Control c in btnBindsToggle.Controls)
+                        if (c is FluentButton) c.Text = bindsOpen ? "Hide" : "Show";
             };
-            foreach (Control c in btnBindsToggle.Controls)
-                if (c is FluentButton) c.Click += (o, e) => { bindsOpen = !bindsOpen; syncBindsOpen(); };
+            btnBindsToggle = MakeButtonCard(Theme.GlyphGamepad, "Gamepad bindings", "Touchpad mode, button remapping (12 buttons), and weapon wheel button.", "Show", () => { bindsOpen = !bindsOpen; syncBindsOpen(); });
             s.Controls.Add(btnBindsToggle);
 
             string[] tpActs = ControllerDiagramCard.TouchpadActions;

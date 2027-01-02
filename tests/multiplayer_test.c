@@ -2931,15 +2931,25 @@ static void test_live_rule_sync(void)
     CHECK(mpg_rule_set_enemies(1) == 1 && mpg.net.cfg.coop_enemies == 1, "live rules: host toggles 2x enemies on");
     mpg_end();
 
-    /* 2. Real UDP propagation + spoof rejection */
+    /* 2. Real UDP propagation using the actual mpg_rule_set_* setters + spoof rejection */
     CHECK(mp_open(&host, &hc, say), "live rules UDP: host opens");
     CHECK(mp_open(&join, &jc, say), "live rules UDP: joiner opens");
     run(nets, NULL, 2, &now, 10);
     CHECK(join.slot == 1, "live rules UDP: joiner connected");
 
-    mp_world_set(&host, MP_W_MATCH, "rule/diff", 4);
-    mp_world_set(&host, MP_W_MATCH, "rule/ff", 1);
-    mp_world_set(&host, MP_W_MATCH, "rule/enemies", 1);
+    memset(&mpg, 0, sizeof mpg);
+    mpg.on = 1;
+    mpg.ops = ops;
+    mpg.net = host;
+    test_rule_diff_seen = 0;
+    CHECK(mpg_rule_set_difficulty(4) == 1 && mpg.net.cfg.difficulty == 4 && test_rule_diff_seen == 4,
+          "live rules UDP: host setter sets difficulty");
+    CHECK(mpg_rule_set_ff(1) == 1 && mpg.net.cfg.friendly_fire == 1,
+          "live rules UDP: host setter sets friendly fire");
+    CHECK(mpg_rule_set_enemies(1) == 1 && mpg.net.cfg.coop_enemies == 1,
+          "live rules UDP: host setter sets 2x enemies");
+    host = mpg.net;
+    memset(&mpg, 0, sizeof mpg);
     run(nets, NULL, 2, &now, 10);
 
     CHECK(mp_world_value(&join, MP_W_MATCH, "rule/diff", &v) && v == 4, "live rules UDP: joiner received rule/diff");

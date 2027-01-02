@@ -489,7 +489,7 @@ static void mp_overlay_run_action(MpOverlayAction act)
         int next = !mpg.net.cfg.coop_enemies;
         if (mpg_rule_set_enemies(next))
             mp_ovl_push_feed(&mpg.overlay,
-                             next ? "Twice the enemies: ON (next load)" : "Twice the enemies: OFF (next load)",
+                             next ? "Twice the enemies: ON" : "Twice the enemies: OFF (existing twins remain)",
                              0, now, MP_OVL_FEED_MS);
         else
             mp_ovl_push_feed(&mpg.overlay, "Only the host can change rules.", 3, now, MP_OVL_FEED_MS);

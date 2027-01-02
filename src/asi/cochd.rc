@@ -1,8 +1,8 @@
 #include <winver.h>
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 0,7,21,0
- PRODUCTVERSION 0,7,21,0
+ FILEVERSION 0,7,22,0
+ PRODUCTVERSION 0,7,22,0
  FILEFLAGSMASK 0x3fL
  FILEFLAGS 0x0L
  FILEOS VOS_NT_WINDOWS32
@@ -15,12 +15,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "Corey Willis"
             VALUE "FileDescription", "DCoTE Launcher Game Hook"
-            VALUE "FileVersion", "0.7.21.0"
+            VALUE "FileVersion", "0.7.22.0"
             VALUE "InternalName", "CoCHD.asi"
             VALUE "LegalCopyright", "Copyright (c) 2026 Corey Willis. MIT License."
             VALUE "OriginalFilename", "CoCHD.asi"
             VALUE "ProductName", "DCoTE Launcher"
-            VALUE "ProductVersion", "0.7.21"
+            VALUE "ProductVersion", "0.7.22"
         END
     END
     BLOCK "VarFileInfo"

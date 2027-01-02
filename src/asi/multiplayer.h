@@ -401,7 +401,7 @@ static void mp_overlay_sync_roster(uint32_t now)
             MpOverlayRosterEntry *e = &mpg.overlay.roster[count++];
             e->slot = i;
             mp_ovl_copy(e->name, sizeof e->name, mpg.net.peers[i].name[0] ? mpg.net.peers[i].name : "Player");
-            mp_ovl_copy(e->level, sizeof e->level, mpg.net.cfg.level);
+            e->level[0] = 0;
             e->team = 0;
             e->score = 0;
             e->ping_ms = -1;
@@ -461,31 +461,10 @@ static void mp_overlay_run_action(MpOverlayAction act)
             mp_ovl_push_feed(&mpg.overlay, "No co-op save slot selected.", 3, now, MP_OVL_FEED_MS);
         }
         break;
-    case MP_OVL_ACT_DIFFICULTY: {
-        int next = mpg.net.cfg.difficulty + 1;
-        if (next < 1 || next > 4)
-            next = 1;
-        mpg.net.cfg.difficulty = next;
-        mp_set_difficulty(next);
-        {
-            static const char *const names[5] = { "", "Easy", "Normal", "Hard", "Mythos" };
-            char msg[MP_OVL_LINE_MAX];
-            snprintf(msg, sizeof msg, "Difficulty set to %s (applies next load).", names[next]);
-            mp_ovl_push_feed(&mpg.overlay, msg, 0, now, MP_OVL_FEED_MS);
-        }
-        break;
-    }
+    case MP_OVL_ACT_DIFFICULTY:
     case MP_OVL_ACT_FRIENDLY_FIRE:
-        mpg.net.cfg.friendly_fire = !mpg.net.cfg.friendly_fire;
-        mp_ovl_push_feed(&mpg.overlay,
-                         mpg.net.cfg.friendly_fire ? "Friendly fire: ON" : "Friendly fire: OFF",
-                         0, now, MP_OVL_FEED_MS);
-        break;
     case MP_OVL_ACT_COOP_ENEMIES:
-        mpg.net.cfg.coop_enemies = !mpg.net.cfg.coop_enemies;
-        mp_ovl_push_feed(&mpg.overlay,
-                         mpg.net.cfg.coop_enemies ? "Twice the enemies: ON (next load)" : "Twice the enemies: OFF (next load)",
-                         0, now, MP_OVL_FEED_MS);
+        mp_ovl_push_feed(&mpg.overlay, "Rule changes are not broadcast live yet; set them before hosting.", 3, now, MP_OVL_FEED_MS);
         break;
     case MP_OVL_ACT_START_ROUND:
     case MP_OVL_ACT_STOP_ROUND:

@@ -2908,8 +2908,12 @@ static void test_rule_set_difficulty(int level) { test_rule_diff_seen = level; }
 
 static void test_live_rule_sync(void)
 {
+    static MpNet host, join;
+    MpNet *nets[2] = { &host, &join };
     MpGameOps ops;
-    MpConfig cfg = config(MP_HOST, 39794, "Host");
+    MpConfig hc = config(MP_HOST, 39794, "Host");
+    MpConfig jc = config(MP_JOIN, 39794, "Join");
+    uint32_t now = 2000;
     int32_t v = 0;
 
     memset(&ops, 0, sizeof ops);
@@ -2917,30 +2921,58 @@ static void test_live_rule_sync(void)
     ops.set_difficulty = test_rule_set_difficulty;
     test_rule_diff_seen = 0;
 
-    CHECK(mpg_begin(&ops, &cfg) == 1, "live rules: host begins");
+    /* 1. Host helper checks */
+    CHECK(mpg_begin(&ops, &hc) == 1, "live rules: host begins");
     CHECK(mpg_rule_set_difficulty(4) == 1 && mpg.net.cfg.difficulty == 4 && test_rule_diff_seen == 4,
           "live rules: host sets difficulty");
     CHECK(mpg_rule_set_difficulty(0) == 0 && mpg_rule_set_difficulty(5) == 0,
           "live rules: out-of-range difficulty rejected");
     CHECK(mpg_rule_set_ff(1) == 1 && mpg.net.cfg.friendly_fire == 1, "live rules: host toggles friendly fire on");
     CHECK(mpg_rule_set_enemies(1) == 1 && mpg.net.cfg.coop_enemies == 1, "live rules: host toggles 2x enemies on");
-    CHECK(mp_world_value(&mpg.net, MP_W_MATCH, "rule/diff", &v) && v == 4, "live rules: diff stored in MP_W_MATCH");
-    CHECK(mp_world_value(&mpg.net, MP_W_MATCH, "rule/ff", &v) && v == 1, "live rules: ff stored in MP_W_MATCH");
-    CHECK(mp_world_value(&mpg.net, MP_W_MATCH, "rule/enemies", &v) && v == 1, "live rules: enemies stored in MP_W_MATCH");
+    mpg_end();
 
-    /* Simulate joiner receiving those MP_W_MATCH facts */
+    /* 2. Real UDP propagation + spoof rejection */
+    CHECK(mp_open(&host, &hc, say), "live rules UDP: host opens");
+    CHECK(mp_open(&join, &jc, say), "live rules UDP: joiner opens");
+    run(nets, NULL, 2, &now, 10);
+    CHECK(join.slot == 1, "live rules UDP: joiner connected");
+
+    mp_world_set(&host, MP_W_MATCH, "rule/diff", 4);
+    mp_world_set(&host, MP_W_MATCH, "rule/ff", 1);
+    mp_world_set(&host, MP_W_MATCH, "rule/enemies", 1);
+    run(nets, NULL, 2, &now, 10);
+
+    CHECK(mp_world_value(&join, MP_W_MATCH, "rule/diff", &v) && v == 4, "live rules UDP: joiner received rule/diff");
+    CHECK(mp_world_value(&join, MP_W_MATCH, "rule/ff", &v) && v == 1, "live rules UDP: joiner received rule/ff");
+    CHECK(mp_world_value(&join, MP_W_MATCH, "rule/enemies", &v) && v == 1, "live rules UDP: joiner received rule/enemies");
+
+    /* Apply received rules through mpg_sync_rules_from_world */
+    memset(&mpg, 0, sizeof mpg);
+    mpg.on = 1;
+    mpg.ops = ops;
+    mpg.net = join;
     mpg.net.cfg.role = MP_JOIN;
     mpg.net.host_difficulty = 2;
     mpg.net.host_friendly_fire = 0;
     mpg.net.host_coop_enemies = 0;
+    mp_ovl_init(&mpg.overlay);
     test_rule_diff_seen = 0;
-    CHECK(mpg_rule_set_ff(0) == 0, "live rules: joiner cannot change host rules");
-    mpg_sync_rules_from_world(1000);
-    CHECK(mpg.net.host_difficulty == 4 && test_rule_diff_seen == 4, "live rules: joiner applies difficulty update");
-    CHECK(mpg.net.host_friendly_fire == 1, "live rules: joiner applies friendly fire update");
-    CHECK(mpg.net.host_coop_enemies == 1, "live rules: joiner applies 2x enemies update");
-    CHECK(mpg.overlay.feed_count >= 3, "live rules: joiner receives feed notices");
-    mpg_end();
+    CHECK(mpg_rule_set_ff(0) == 0, "live rules UDP: joiner helper cannot change host rules");
+    mpg_sync_rules_from_world(now);
+    CHECK(mpg.net.host_difficulty == 4 && test_rule_diff_seen == 4, "live rules UDP: joiner applies difficulty update");
+    CHECK(mpg.net.host_friendly_fire == 1, "live rules UDP: joiner applies friendly fire update");
+    CHECK(mpg.net.host_coop_enemies == 1, "live rules UDP: joiner applies 2x enemies update");
+    CHECK(mpg.overlay.feed_count >= 3, "live rules UDP: joiner receives feed notices");
+    memset(&mpg, 0, sizeof mpg);
+
+    /* Joiner tries to spoof rule/ff=0 over MSG_WORLD_SET; host must reject it */
+    mp_world_set(&join, MP_W_MATCH, "rule/ff", 0);
+    run(nets, NULL, 2, &now, 10);
+    CHECK(mp_world_value(&host, MP_W_MATCH, "rule/ff", &v) && v == 1,
+          "live rules UDP: host rejects spoofed rule/ff from joiner");
+
+    mp_close(&join);
+    mp_close(&host);
 }
 
 int main(void)

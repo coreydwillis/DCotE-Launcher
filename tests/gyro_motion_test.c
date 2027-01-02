@@ -114,6 +114,25 @@ int main(void)
         check(m.roll_deg == before, "free fall keeps the last roll");
     }
 
+    /* Moving on first packet, then held steady at a nonzero rest offset: bias re-learns and stops drifting */
+    gyro_motion_reset(&m);
+    sample(&m, 900, -800, 400, 0, 0, 8192, 0.004);
+    for (i = 0; i < 200; i++)
+        sample(&m, 25, -35, 10, 0, 0, 8192, 0.004);
+    gyro_motion_take(&m, &yaw, &pitch);
+    for (i = 0; i < 100; i++)
+        sample(&m, 25, -35, 10, 0, 0, 8192, 0.004);
+    gyro_motion_take(&m, &yaw, &pitch);
+    check(fabs(yaw) < 0.01 && fabs(pitch) < 0.01, "bias re-learns after noisy first sample");
+
+    /* Small handheld tremor (< 0.8 dps) adds zero drift */
+    gyro_motion_reset(&m);
+    sample(&m, 0, 0, 0, 0, 0, 8192, 0.004);
+    for (i = 0; i < 100; i++)
+        sample(&m, 8, -8, 0, 0, 0, 8192, 0.004); /* ~0.49 dps */
+    gyro_motion_take(&m, &yaw, &pitch);
+    check(yaw == 0.0 && pitch == 0.0, "small gyro tremor inside deadzone adds no drift");
+
     puts(fails ? "gyro_motion_test: FAILED" : "gyro_motion_test: all passed");
     return fails ? 1 : 0;
 }

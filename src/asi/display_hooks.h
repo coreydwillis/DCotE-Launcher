@@ -931,7 +931,117 @@ static void release_radial_resources(void)
     radial_tex_size = 0;
 }
 
-/* The ring with its eight numbered slots as a texture. lit is the slot to highlight, or -1. The middle and the gaps
+static void radial_draw_weapon_icon(HDC hdc, int slot, int cx, int cy, int r)
+{
+    HPEN pen = CreatePen(PS_SOLID, r >= 22 ? 2 : 1, RGB(244, 244, 248));
+    HBRUSH white = CreateSolidBrush(RGB(244, 244, 248));
+    HBRUSH dark = CreateSolidBrush(RGB(24, 24, 28));
+    HGDIOBJ old_pen = SelectObject(hdc, pen);
+    HGDIOBJ old_br = SelectObject(hdc, white);
+    int s = r;
+    switch (slot) {
+    case 0: { /* Knife / melee blade */
+        POINT blade[4] = {
+            { cx - s, cy + s / 2 },
+            { cx + s / 4, cy - s / 2 },
+            { cx + s, cy - s * 3 / 4 },
+            { cx + s / 2, cy - s / 8 },
+        };
+        Polygon(hdc, blade, 4);
+        MoveToEx(hdc, cx - s, cy + s / 2, NULL);
+        LineTo(hdc, cx - s / 2, cy + s * 3 / 4);
+        break;
+    }
+    case 1: { /* Crowbar / hooked bar */
+        POINT bar[6] = {
+            { cx - s, cy + s * 2 / 3 },
+            { cx + s / 3, cy - s * 2 / 3 },
+            { cx + s, cy - s / 2 },
+            { cx + s * 2 / 3, cy - s / 4 },
+            { cx + s / 4, cy - s / 3 },
+            { cx - s * 3 / 4, cy + s * 3 / 4 },
+        };
+        Polygon(hdc, bar, 6);
+        break;
+    }
+    case 2: { /* Pistol */
+        Rectangle(hdc, cx - s * 2 / 3, cy - s / 3, cx + s, cy);
+        POINT grip[4] = {
+            { cx - s * 2 / 3, cy },
+            { cx - s / 5, cy },
+            { cx - s / 3, cy + s * 3 / 4 },
+            { cx - s * 3 / 4, cy + s * 3 / 4 },
+        };
+        Polygon(hdc, grip, 4);
+        break;
+    }
+    case 3: { /* Shotgun */
+        Rectangle(hdc, cx - s / 2, cy - s / 4, cx + s, cy - s / 16);
+        Rectangle(hdc, cx - s / 2, cy - s / 16, cx + s * 5 / 6, cy + s / 8);
+        POINT stock[4] = {
+            { cx - s / 2, cy - s / 5 },
+            { cx - s, cy + s / 3 },
+            { cx - s * 3 / 4, cy + s / 2 },
+            { cx - s / 4, cy + s / 8 },
+        };
+        Polygon(hdc, stock, 4);
+        break;
+    }
+    case 4: { /* Rifle */
+        Rectangle(hdc, cx - s / 3, cy - s / 6, cx + s, cy + s / 16);
+        Rectangle(hdc, cx - s / 6, cy - s * 2 / 5, cx + s / 3, cy - s / 5);
+        POINT stock[4] = {
+            { cx - s / 3, cy - s / 8 },
+            { cx - s, cy + s / 4 },
+            { cx - s * 4 / 5, cy + s / 2 },
+            { cx - s / 6, cy + s / 8 },
+        };
+        Polygon(hdc, stock, 4);
+        break;
+    }
+    case 5: { /* Thompson SMG with drum magazine */
+        Rectangle(hdc, cx - s / 2, cy - s / 4, cx + s, cy);
+        Ellipse(hdc, cx - s / 6, cy, cx + s / 2, cy + s * 2 / 3);
+        POINT stock[4] = {
+            { cx - s / 2, cy - s / 5 },
+            { cx - s, cy + s / 3 },
+            { cx - s * 3 / 4, cy + s / 2 },
+            { cx - s / 3, cy + s / 8 },
+        };
+        Polygon(hdc, stock, 4);
+        break;
+    }
+    case 6: { /* Yithian ray gun */
+        Rectangle(hdc, cx - s * 2 / 3, cy - s / 5, cx + s / 2, cy + s / 6);
+        Ellipse(hdc, cx + s / 4, cy - s / 2, cx + s, cy + s / 2);
+        SelectObject(hdc, dark);
+        Ellipse(hdc, cx + s / 2, cy - s / 4, cx + s * 3 / 4, cy + s / 4);
+        SelectObject(hdc, white);
+        POINT grip[4] = {
+            { cx - s / 2, cy + s / 6 },
+            { cx - s / 8, cy + s / 6 },
+            { cx - s / 4, cy + s * 3 / 4 },
+            { cx - s * 2 / 3, cy + s * 3 / 4 },
+        };
+        Polygon(hdc, grip, 4);
+        break;
+    }
+    default: { /* Lantern / special item */
+        Ellipse(hdc, cx - s / 2, cy - s / 2, cx + s / 2, cy + s * 2 / 3);
+        Rectangle(hdc, cx - s / 3, cy - s * 3 / 4, cx + s / 3, cy - s / 2);
+        SelectObject(hdc, dark);
+        Ellipse(hdc, cx - s / 4, cy - s / 6, cx + s / 4, cy + s / 3);
+        break;
+    }
+    }
+    SelectObject(hdc, old_br);
+    SelectObject(hdc, old_pen);
+    DeleteObject(pen);
+    DeleteObject(white);
+    DeleteObject(dark);
+}
+
+/* The ring with its eight weapon slots as a texture. lit is the slot to highlight, or -1. The middle and the gaps
  * are left see-through so the game shows in them. */
 static IDirect3DTexture9 *radial_build_texture(IDirect3DDevice9 *dev, int size, int lit)
 {
@@ -957,18 +1067,22 @@ static IDirect3DTexture9 *radial_build_texture(IDirect3DDevice9 *dev, int size, 
         FillRect(hdc, &all, bg);
         DeleteObject(bg);
         const double pi = 3.14159265358979323846;
-        double c = size * 0.5, outer = size * 0.5 - 2.0, inner = outer * 0.36;
+        double c = size * 0.5, outer = size * 0.5 - 4.0, inner = outer * 0.36;
         SetArcDirection(hdc, AD_CLOCKWISE);
         HPEN none = (HPEN)GetStockObject(NULL_PEN);
         HGDIOBJ old_pen = SelectObject(hdc, none);
         for (int i = 0; i < RADIAL_SLOTS; i++) {
             double a0 = ((double)i - 0.5) * 2.0 * pi / RADIAL_SLOTS, a1 = ((double)i + 0.5) * 2.0 * pi / RADIAL_SLOTS;
-            HBRUSH br = CreateSolidBrush(i == lit ? RGB(64, 128, 232) : RGB(30, 32, 42));
+            HBRUSH br = CreateSolidBrush(i == lit ? RGB(48, 48, 52) : RGB(14, 14, 16));
+            HPEN edge = (i == lit) ? CreatePen(PS_SOLID, size / 96 + 2, RGB(244, 244, 248)) : none;
+            HGDIOBJ old_ep = SelectObject(hdc, edge);
             HGDIOBJ old_br = SelectObject(hdc, br);
             Pie(hdc, (int)(c - outer), (int)(c - outer), (int)(c + outer), (int)(c + outer),
                 (int)(c + outer * 2.0 * sin(a0)), (int)(c - outer * 2.0 * cos(a0)),
                 (int)(c + outer * 2.0 * sin(a1)), (int)(c - outer * 2.0 * cos(a1)));
             SelectObject(hdc, old_br);
+            SelectObject(hdc, old_ep);
+            if (edge != none) DeleteObject(edge);
             DeleteObject(br);
         }
         /* the gaps between slots, then the see-through middle */
@@ -986,18 +1100,24 @@ static IDirect3DTexture9 *radial_build_texture(IDirect3DDevice9 *dev, int size, 
         DeleteObject(hole);
         SelectObject(hdc, old_pen);
         DeleteObject(gap);
-        /* slot numbers */
-        int font_px = size / 9;
-        HFONT font = CreateFontA(-font_px, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+        /* crisp white weapon icon + small subtle slot index */
+        int font_px = size / 18;
+        if (font_px < 11) font_px = 11;
+        HFONT font = CreateFontA(-font_px, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
                                  CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_SWISS, "Segoe UI");
         HGDIOBJ old_font = font ? SelectObject(hdc, font) : NULL;
         SetBkMode(hdc, TRANSPARENT);
-        SetTextColor(hdc, RGB(244, 244, 250));
         for (int i = 0; i < RADIAL_SLOTS; i++) {
-            double a = (double)i * 2.0 * pi / RADIAL_SLOTS, r = (outer + inner) * 0.5;
+            double a = (double)i * 2.0 * pi / RADIAL_SLOTS;
+            double r_icon = inner + (outer - inner) * 0.62;
+            double r_num = inner + (outer - inner) * 0.24;
+            int icon_r = size / 19;
+            if (icon_r < 12) icon_r = 12;
+            radial_draw_weapon_icon(hdc, i, (int)(c + r_icon * sin(a)), (int)(c - r_icon * cos(a)), icon_r);
             char num[2] = { (char)('1' + i), 0 };
-            RECT box = { (int)(c + r * sin(a)) - font_px, (int)(c - r * cos(a)) - font_px,
-                         (int)(c + r * sin(a)) + font_px, (int)(c - r * cos(a)) + font_px };
+            SetTextColor(hdc, i == lit ? RGB(248, 248, 252) : RGB(170, 172, 180));
+            RECT box = { (int)(c + r_num * sin(a)) - font_px, (int)(c - r_num * cos(a)) - font_px,
+                         (int)(c + r_num * sin(a)) + font_px, (int)(c - r_num * cos(a)) + font_px };
             DrawTextA(hdc, num, 1, &box, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
         }
         if (font) { SelectObject(hdc, old_font); DeleteObject(font); }
@@ -1011,7 +1131,12 @@ static IDirect3DTexture9 *radial_build_texture(IDirect3DDevice9 *dev, int size, 
                     DWORD *dst_px = (DWORD *)((BYTE *)lr.pBits + y * lr.Pitch);
                     for (int x = 0; x < size; x++) {
                         DWORD px = src_px[y * size + x] & 0x00FFFFFFu;
-                        dst_px[x] = (px == key_bgr) ? 0u : (0xE0000000u | px);
+                        if (px == key_bgr) {
+                            dst_px[x] = 0u;
+                        } else {
+                            BYTE a = (px == 0x000E0E10u) ? 0xB8 : (px == 0x00303034u) ? 0xDC : 0xF2;
+                            dst_px[x] = ((DWORD)a << 24) | px;
+                        }
                     }
                 }
                 IDirect3DTexture9_UnlockRect(tex, 0);
@@ -1031,9 +1156,9 @@ static void draw_radial_overlay(IDirect3DDevice9 *dev)
 {
     if (!dev || !radial_state.open || ui_backbuffer_w == 0 || ui_backbuffer_h == 0)
         return;
-    int size = (int)(ui_backbuffer_h * 0.5);
-    if (size < 240) size = 240;
-    if (size > 640) size = 640;
+    int size = (int)(ui_backbuffer_h * 0.56);
+    if (size < 280) size = 280;
+    if (size > 720) size = 720;
     if (size != radial_tex_size)
         release_radial_resources();
     radial_tex_size = size;

@@ -71,6 +71,9 @@ static inline int gyro_parse_dualsense(const uint8_t *buf, int len, int is_bt, i
 typedef struct {
     double bias[3];       /* gyro rate at rest in counts, learned while the pad is still */
     int bias_ready;
+    int last_gyro[3];
+    int have_last;
+    int still_samples;
     double yaw_deg;       /* turned since the last take, positive right */
     double pitch_deg;     /* looked since the last take, positive up */
     double roll_deg;      /* smoothed sideways tilt of the pad, positive right side down */
@@ -92,7 +95,8 @@ static inline double gyro_clampd(double v, double lo, double hi)
 static inline void gyro_motion_update(GyroMotion *m, const int gyro[3], const int accel[3], double dt)
 {
     int i;
-    double rate[3], still = 1.0;
+    double rate[3];
+    int steady = 1;
     if (dt <= 0.0)
         return;
     if (dt > GYRO_MAX_STEP_SECONDS)
@@ -102,16 +106,34 @@ static inline void gyro_motion_update(GyroMotion *m, const int gyro[3], const in
             m->bias[i] = (double)gyro[i];
         m->bias_ready = 1;
     }
+    if (m->have_last) {
+        for (i = 0; i < 3; i++) {
+            double g = (double)gyro[i];
+            if (fabs(g - (double)m->last_gyro[i]) > 2.0 * GYRO_COUNTS_PER_DPS ||
+                fabs(g) > 6.0 * GYRO_COUNTS_PER_DPS)
+                steady = 0;
+        }
+    } else {
+        steady = 0;
+        m->have_last = 1;
+    }
     for (i = 0; i < 3; i++)
-        if (fabs((double)gyro[i] - m->bias[i]) > 3.0 * GYRO_COUNTS_PER_DPS)
-            still = 0.0;
-    /* Follow the rest value slowly while every axis is within 3 deg/s of it, so slow drift cancels out */
-    if (still > 0.0)
+        m->last_gyro[i] = gyro[i];
+    if (steady) {
+        if (m->still_samples < 1000)
+            m->still_samples++;
+    } else {
+        m->still_samples = 0;
+    }
+    /* Re-learn resting bias whenever the pad is held steady, even if the first packet arrived mid-motion. */
+    if (m->still_samples >= 12) {
+        double gain = (m->samples < 120) ? 0.15 : 0.02;
         for (i = 0; i < 3; i++)
-            m->bias[i] += ((double)gyro[i] - m->bias[i]) * 0.01;
+            m->bias[i] += ((double)gyro[i] - m->bias[i]) * gain;
+    }
     for (i = 0; i < 3; i++) {
         rate[i] = ((double)gyro[i] - m->bias[i]) / GYRO_COUNTS_PER_DPS;
-        if (fabs(rate[i]) < 0.25)
+        if (fabs(rate[i]) < 0.8)
             rate[i] = 0.0;
     }
     m->pitch_deg += rate[0] * dt;

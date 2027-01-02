@@ -16,6 +16,8 @@ namespace CoCHD
         // Del: a short press binds Del, holding it for a second clears the binding
         const int ClearHoldMs = 1000;
         readonly Timer delTimer = new Timer { Interval = 50 };
+        readonly Timer padTimer = new Timer { Interval = 40 };
+        PadButtons prevPad;
         DateTime delDown;
         Label hint;
 
@@ -30,19 +32,28 @@ namespace CoCHD
             ForeColor = Theme.Text;
             Font = Theme.Body;
             AutoScaleMode = AutoScaleMode.None;
-            ClientSize = new Size(480, 136);
+            ClientSize = new Size(504, 156);
             KeyPreview = true;
 
             var title = Theme.Label(action.Name, Theme.Subtitle);
             title.Location = new Point(24, 18);
+            title.AutoSize = false;
+            title.Size = new Size(456, 30);
             hint = Theme.Label(T.Get("keys_press"), Theme.Body);
-            hint.Location = new Point(24, 62);
+            hint.AutoSize = false;
+            hint.Location = new Point(24, 58);
+            hint.Size = new Size(456, 46);
             var esc = Theme.Label(T.Get("keys_esc"), Theme.Caption, Ink.Secondary);
-            esc.Location = new Point(24, 94);
+            esc.AutoSize = false;
+            esc.Location = new Point(24, 112);
+            esc.Size = new Size(456, 24);
             Controls.AddRange(new Control[] { title, hint, esc });
             foreach (Control c in Controls)
                 c.MouseDown += (o, e) => OnMouseDown(e);
             delTimer.Tick += (o, e) => DelTick();
+            prevPad = Pad.Poll().Buttons;
+            padTimer.Tick += (o, e) => PadTick();
+            padTimer.Start();
             Theme.ScaleToDpi(this);
         }
 
@@ -130,10 +141,26 @@ namespace CoCHD
                 hint.Text = T.Get("keys_press") + "  " + new string('■', 1 + (int)(held * 5 / ClearHoldMs));
         }
 
+        void PadTick()
+        {
+            PadState st = Pad.Poll();
+            PadButtons btns = st.Connected ? st.Buttons : PadButtons.None;
+            PadButtons pressed = btns & ~prevPad;
+            prevPad = btns;
+            if ((pressed & (PadButtons.B | PadButtons.Back)) != 0)
+            {
+                padTimer.Stop();
+                DialogResult = DialogResult.Cancel;
+            }
+        }
+
         protected override void Dispose(bool disposing)
         {
             if (disposing)
+            {
                 delTimer.Dispose();
+                padTimer.Dispose();
+            }
             base.Dispose(disposing);
         }
 

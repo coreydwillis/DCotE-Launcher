@@ -12,6 +12,8 @@ namespace CoCHD
         readonly GameOptions _options;
         readonly List<GameAction> _actions;
         readonly List<Label> _valueLabels = new List<Label>();
+        readonly Timer _padTimer = new Timer { Interval = 40 };
+        PadButtons _prevPad;
 
         public KeyBindingsEditorDialog(GameOptions options)
         {
@@ -161,6 +163,29 @@ namespace CoCHD
             Controls.Add(scroll);
             Controls.Add(bottomBar);
             Controls.Add(topBar);
+            _prevPad = Pad.Poll().Buttons;
+            _padTimer.Tick += (s, e) => PadTick();
+            _padTimer.Start();
+        }
+
+        void PadTick()
+        {
+            PadState st = Pad.Poll();
+            PadButtons btns = st.Connected ? st.Buttons : PadButtons.None;
+            PadButtons pressed = btns & ~_prevPad;
+            _prevPad = btns;
+            if (Form.ActiveForm == this && (pressed & (PadButtons.B | PadButtons.Back)) != 0)
+            {
+                _padTimer.Stop();
+                DialogResult = DialogResult.Cancel;
+            }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+                _padTimer.Dispose();
+            base.Dispose(disposing);
         }
 
         void RefreshLabels()

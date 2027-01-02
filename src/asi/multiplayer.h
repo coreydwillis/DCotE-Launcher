@@ -411,8 +411,6 @@ static void mp_overlay_sync_roster(uint32_t now)
     mpg.overlay.roster_count = count;
 }
 
-static void mp_quit(void);
-
 static void mp_overlay_run_action(MpOverlayAction act)
 {
     uint32_t now = GetTickCount();
@@ -431,15 +429,34 @@ static void mp_overlay_run_action(MpOverlayAction act)
         }
         break;
     }
-    case MP_OVL_ACT_LEAVE:
+    case MP_OVL_ACT_LEAVE: {
+        int i;
         mpg.overlay.show_menu = 0;
         mpg.overlay.show_roster = 0;
-        mp_quit();
+        if (mpg.on) {
+            mpg_say("leaving multiplayer session from quick menu");
+            if (mpg.net.cfg.role == MP_JOIN && mpg.net.slot >= 0)
+                mp_send_kind(&mpg.net, MSG_LEAVE, mpg.net.slot, &mpg.net.host);
+            for (i = 1; mpg.net.cfg.role == MP_HOST && i < MP_MAX_PLAYERS; i++)
+                if (mpg.net.peers[i].used)
+                    mp_send_kind(&mpg.net, MSG_LEAVE, 0, &mpg.net.peers[i].addr);
+            if (mpg.status_path[0]) {
+                FILE *f = fopen(mpg.status_path, "w");
+                if (f) {
+                    fputs("state=ended\n", f);
+                    fclose(f);
+                }
+            }
+            mpg_end();
+        }
         break;
+    }
     case MP_OVL_ACT_SAVE_COOP:
         if (mpg.coop_slot > 0) {
-            mpg_coop_save_now();
-            mp_ovl_push_feed(&mpg.overlay, "Co-op world saved.", 2, now, MP_OVL_FEED_MS);
+            if (mpg_coop_save_now())
+                mp_ovl_push_feed(&mpg.overlay, "Co-op world saved.", 2, now, MP_OVL_FEED_MS);
+            else
+                mp_ovl_push_feed(&mpg.overlay, "Co-op save failed or not ready.", 3, now, MP_OVL_FEED_MS);
         } else {
             mp_ovl_push_feed(&mpg.overlay, "No co-op save slot selected.", 3, now, MP_OVL_FEED_MS);
         }

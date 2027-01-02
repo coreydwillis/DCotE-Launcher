@@ -1841,38 +1841,69 @@ namespace CoCHD
             s.Controls.Add(cardAnalogLean);
             cardLeanMode = MakeComboCard(Theme.GlyphOpen, "Lean control", "How to lean with the left stick. The D-pad left and right always lean too.", new[] { "Hold L3 and tilt", "Click L3 to toggle, then tilt", "Hold aim trigger (LT/L2) and tilt" }, Math.Max(0, Math.Min(2, _settings.PadLeanMode)), i => _settings.PadLeanMode = i);
             s.Controls.Add(cardLeanMode);
-            s.Controls.Add(MakeInfoCard(Theme.GlyphGamepad, "Gyro support", PadGyroSupportText(), out _lblPadGyroDesc));
-            cardGyroMode = MakeComboCard(Theme.GlyphSwap, "Gyro mode (DualShock 4 / DualSense)", "Off, lean by tilting the controller left or right, or aim by turning the controller.", new[] { "Off", "Gyro lean (tilt left or right)", "Gyro aim", "Gyro aim only while holding LT/L2" }, Math.Max(0, Math.Min(3, _settings.PadGyroMode)), i => { _settings.PadGyroMode = i; syncPadEnabled(); });
-            s.Controls.Add(cardGyroMode);
+            var gyroControls = new System.Collections.Generic.List<Control>();
+            bool gyroOpen = false;
+            var btnGyroToggle = MakeButtonCard(Theme.GlyphSwap, "Gyro settings", "DualShock 4 / DualSense motion lean and aim options.", "Show", null);
+            Action syncGyroOpen = () =>
+            {
+                for (int gi = 0; gi < gyroControls.Count; gi++) gyroControls[gi].Visible = gyroOpen;
+                foreach (Control c in btnGyroToggle.Controls)
+                    if (c is FluentButton) c.Text = gyroOpen ? "Hide" : "Show";
+            };
+            foreach (Control c in btnGyroToggle.Controls)
+                if (c is FluentButton) c.Click += (o, e) => { gyroOpen = !gyroOpen; syncGyroOpen(); };
+            s.Controls.Add(btnGyroToggle);
+
+            var gyroInfo = MakeInfoCard(Theme.GlyphGamepad, "Gyro support", PadGyroSupportText(), out _lblPadGyroDesc);
+            cardGyroMode = MakeComboCard(Theme.GlyphSwap, "Gyro mode (DualShock 4 / DualSense)", "Off, lean by tilting the controller left or right, or aim by turning the controller.", new[] { "Off", "Gyro lean (tilt left or right)", "Gyro aim", "Gyro aim (hold LT/L2)" }, Math.Max(0, Math.Min(3, _settings.PadGyroMode)), i => { _settings.PadGyroMode = i; syncPadEnabled(); });
             int gyroPct = Math.Max(25, Math.Min(400, (int)Math.Round(_settings.PadGyroSensitivity * 100.0)));
             cardGyroSens = MakeSliderCard(Theme.GlyphSwap, "Gyro sensitivity", "Gyro aim turning speed, or how little tilt is needed to lean fully.", 25, 400, gyroPct, v => (v / 100.0).ToString("0.00") + "x", v => _settings.PadGyroSensitivity = v / 100.0);
-            s.Controls.Add(cardGyroSens);
             cardGyroInvert = MakeToggleCard(Theme.GlyphSwap, "Invert gyro lean", "Flips the lean direction if tilting the controller leans the wrong way. Gyro aim up and down follows Invert Y axis.", _settings.PadGyroInvert, v => _settings.PadGyroInvert = v);
-            s.Controls.Add(cardGyroInvert);
+            gyroControls.Add(gyroInfo);
+            gyroControls.Add(cardGyroMode);
+            gyroControls.Add(cardGyroSens);
+            gyroControls.Add(cardGyroInvert);
+            for (int gi = 0; gi < gyroControls.Count; gi++) { gyroControls[gi].Visible = false; s.Controls.Add(gyroControls[gi]); }
+
+            var bindControls = new System.Collections.Generic.List<Control>();
+            bool bindsOpen = false;
+            var btnBindsToggle = MakeButtonCard(Theme.GlyphGamepad, "Gamepad bindings", "Touchpad mode, button remapping (12 buttons), and weapon wheel button.", "Show", null);
+            Action syncBindsOpen = () =>
+            {
+                for (int bi2 = 0; bi2 < bindControls.Count; bi2++) bindControls[bi2].Visible = bindsOpen;
+                foreach (Control c in btnBindsToggle.Controls)
+                    if (c is FluentButton) c.Text = bindsOpen ? "Hide" : "Show";
+            };
+            foreach (Control c in btnBindsToggle.Controls)
+                if (c is FluentButton) c.Click += (o, e) => { bindsOpen = !bindsOpen; syncBindsOpen(); };
+            s.Controls.Add(btnBindsToggle);
+
             string[] tpActs = ControllerDiagramCard.TouchpadActions;
             Action syncTpDiagram = () => { if (_controllerDiagram != null) _controllerDiagram.SetTouchpad(_settings.PadTouchpad, _settings.PadTouchpadLeft, _settings.PadTouchpadRight); };
             cardTpMode = MakeComboCard(Theme.GlyphGamepad, "Touchpad mode (DualShock 4 / DualSense)", "Use the touchpad as a mouse cursor (default), or click its left and right halves as controller buttons.", new[] { "Mouse cursor", "Buttons (click left or right half)" }, Math.Max(0, Math.Min(1, _settings.PadTouchpad)), i => { _settings.PadTouchpad = i; syncPadEnabled(); syncTpDiagram(); });
-            s.Controls.Add(cardTpMode);
             cardTpLeft = MakeComboCard(Theme.GlyphGamepad, "Touchpad left half", "Button sent when you click the left half of the touchpad.", tpActs, Math.Max(0, Math.Min(14, _settings.PadTouchpadLeft)), i => { _settings.PadTouchpadLeft = i; syncTpDiagram(); });
-            s.Controls.Add(cardTpLeft);
             cardTpRight = MakeComboCard(Theme.GlyphGamepad, "Touchpad right half", "Button sent when you click the right half of the touchpad.", tpActs, Math.Max(0, Math.Min(14, _settings.PadTouchpadRight)), i => { _settings.PadTouchpadRight = i; syncTpDiagram(); });
-            s.Controls.Add(cardTpRight);
+            bindControls.Add(cardTpMode);
+            bindControls.Add(cardTpLeft);
+            bindControls.Add(cardTpRight);
 
             string[] bindActions = { "None", "Action", "Crouch", "Reload", "Jump", "Quick heal", "Inventory", "Sneak", "Skip", "Holster", "Lean left", "Lean right", "Cycle weapons" };
             string[] bindButtons = { "A (Cross)", "B (Circle)", "X (Square)", "Y (Triangle)", "LB (L1)", "RB (R1)", "R3 (right stick click)", "View (Share)", "D-pad up", "D-pad down", "D-pad left", "D-pad right" };
             Action syncBindDiagram = () => { if (_controllerDiagram != null) _controllerDiagram.SetBindings(_settings.PadBind, _settings.PadRadial); };
-            s.Controls.Add(MakeInfoCard(Theme.GlyphGamepad, "Button layout", "Choose what each button does. The default is the layout in the diagram below. The triggers, L3 and Menu keep their jobs. Works with Xbox and PlayStation controllers.", out _lblPadBindDesc));
+            var bindInfo = MakeInfoCard(Theme.GlyphGamepad, "Button layout", "Choose what each button does. The default is the layout in the diagram below. The triggers, L3 and Menu keep their jobs. Works with Xbox and PlayStation controllers.", out _lblPadBindDesc);
+            bindControls.Add(bindInfo);
             for (int bi = 0; bi < bindButtons.Length; bi++)
             {
                 int which = bi;
                 cardBind[bi] = MakeComboCard(Theme.GlyphGamepad, bindButtons[bi], "What this button does in the game.", bindActions, Math.Max(0, Math.Min(12, _settings.PadBind[bi])), i => { _settings.PadBind[which] = i; syncBindDiagram(); });
-                s.Controls.Add(cardBind[bi]);
+                bindControls.Add(cardBind[bi]);
             }
             string[] radialChoices = new string[bindButtons.Length + 1];
             radialChoices[0] = "Off";
             for (int bi = 0; bi < bindButtons.Length; bi++) radialChoices[bi + 1] = bindButtons[bi];
-            cardRadial = MakeComboCard(Theme.GlyphGamepad, "Weapon wheel button", "Off by default. Hold this button, point the right stick at a numbered slot, and let go to pick that weapon. The view stops turning while it is open. That button does nothing else. Works with every controller.", radialChoices, Math.Max(0, Math.Min(12, _settings.PadRadial)), i => { _settings.PadRadial = i; syncBindDiagram(); });
-            s.Controls.Add(cardRadial);
+            cardRadial = MakeComboCard(Theme.GlyphGamepad, "Weapon wheel button", "Off by default. Hold this button, point the right stick at a slot, and let go to pick that weapon. The view stops turning while it is open. That button does nothing else. Works with every controller.", radialChoices, Math.Max(0, Math.Min(12, _settings.PadRadial)), i => { _settings.PadRadial = i; syncBindDiagram(); });
+            bindControls.Add(cardRadial);
+            for (int bi2 = 0; bi2 < bindControls.Count; bi2++) { bindControls[bi2].Visible = false; s.Controls.Add(bindControls[bi2]); }
             syncPadEnabled();
 
             s.Controls.Add(MakeToggleCard(Theme.GlyphDocument, "Controller debug log", "Writes Engine\\scripts\\controller-debug.log with detected controllers, HID reports, and in-game input actions.", _settings.ControllerLog, v => _settings.ControllerLog = v));

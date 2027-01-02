@@ -359,7 +359,7 @@
     "pad_enable": "Use controller",
     "pad_gyro": "Gyro controls",
     "pad_gyro_aim": "Gyro aim",
-    "pad_gyro_aim_lt": "Gyro aim only while holding LT/L2",
+    "pad_gyro_aim_lt": "Gyro aim (hold LT/L2)",
     "pad_gyro_desc": "Works with PlayStation DualShock 4 and DualSense controllers. Xbox and other controllers have no gyro, so this does nothing with them. Pick one mode, lean or aim, not both.",
     "pad_gyro_invert": "Invert gyro lean",
     "pad_gyro_invert_desc": "Flips the lean direction if tilting leans the wrong way. Gyro aim up and down follows Invert Y.",

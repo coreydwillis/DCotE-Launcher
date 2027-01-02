@@ -461,11 +461,40 @@ static void mp_overlay_run_action(MpOverlayAction act)
             mp_ovl_push_feed(&mpg.overlay, "No co-op save slot selected.", 3, now, MP_OVL_FEED_MS);
         }
         break;
-    case MP_OVL_ACT_DIFFICULTY:
-    case MP_OVL_ACT_FRIENDLY_FIRE:
-    case MP_OVL_ACT_COOP_ENEMIES:
-        mp_ovl_push_feed(&mpg.overlay, "Rule changes are not broadcast live yet; set them before hosting.", 3, now, MP_OVL_FEED_MS);
+    case MP_OVL_ACT_DIFFICULTY: {
+        static const char *const names[5] = { "", "Easy", "Normal", "Hard", "Mythos" };
+        int next = mpg.net.cfg.difficulty + 1;
+        if (next < 1 || next > 4)
+            next = 1;
+        if (mpg_rule_set_difficulty(next)) {
+            char msg[MP_OVL_LINE_MAX];
+            snprintf(msg, sizeof msg, "Difficulty set to %s (applies next load).", names[next]);
+            mp_ovl_push_feed(&mpg.overlay, msg, 0, now, MP_OVL_FEED_MS);
+        } else {
+            mp_ovl_push_feed(&mpg.overlay, "Only the host can change rules.", 3, now, MP_OVL_FEED_MS);
+        }
         break;
+    }
+    case MP_OVL_ACT_FRIENDLY_FIRE: {
+        int next = !mpg.net.cfg.friendly_fire;
+        if (mpg_rule_set_ff(next))
+            mp_ovl_push_feed(&mpg.overlay,
+                             next ? "Friendly fire: ON" : "Friendly fire: OFF",
+                             0, now, MP_OVL_FEED_MS);
+        else
+            mp_ovl_push_feed(&mpg.overlay, "Only the host can change rules.", 3, now, MP_OVL_FEED_MS);
+        break;
+    }
+    case MP_OVL_ACT_COOP_ENEMIES: {
+        int next = !mpg.net.cfg.coop_enemies;
+        if (mpg_rule_set_enemies(next))
+            mp_ovl_push_feed(&mpg.overlay,
+                             next ? "Twice the enemies: ON" : "Twice the enemies: OFF (existing twins remain)",
+                             0, now, MP_OVL_FEED_MS);
+        else
+            mp_ovl_push_feed(&mpg.overlay, "Only the host can change rules.", 3, now, MP_OVL_FEED_MS);
+        break;
+    }
     case MP_OVL_ACT_START_ROUND:
     case MP_OVL_ACT_STOP_ROUND:
         mp_ovl_push_feed(&mpg.overlay, "Round controls are not yet wired for this mode.", 3, now, MP_OVL_FEED_MS);

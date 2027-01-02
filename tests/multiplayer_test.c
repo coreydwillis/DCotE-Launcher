@@ -2903,6 +2903,46 @@ static void test_coop_save_lifecycle(void)
     remove("dcote_test_status.txt");
 }
 
+static int test_rule_diff_seen;
+static void test_rule_set_difficulty(int level) { test_rule_diff_seen = level; }
+
+static void test_live_rule_sync(void)
+{
+    MpGameOps ops;
+    MpConfig cfg = config(MP_HOST, 39794, "Host");
+    int32_t v = 0;
+
+    memset(&ops, 0, sizeof ops);
+    ops.rd32 = test_coop_rd32;
+    ops.set_difficulty = test_rule_set_difficulty;
+    test_rule_diff_seen = 0;
+
+    CHECK(mpg_begin(&ops, &cfg) == 1, "live rules: host begins");
+    CHECK(mpg_rule_set_difficulty(4) == 1 && mpg.net.cfg.difficulty == 4 && test_rule_diff_seen == 4,
+          "live rules: host sets difficulty");
+    CHECK(mpg_rule_set_difficulty(0) == 0 && mpg_rule_set_difficulty(5) == 0,
+          "live rules: out-of-range difficulty rejected");
+    CHECK(mpg_rule_set_ff(1) == 1 && mpg.net.cfg.friendly_fire == 1, "live rules: host toggles friendly fire on");
+    CHECK(mpg_rule_set_enemies(1) == 1 && mpg.net.cfg.coop_enemies == 1, "live rules: host toggles 2x enemies on");
+    CHECK(mp_world_value(&mpg.net, MP_W_MATCH, "rule/diff", &v) && v == 4, "live rules: diff stored in MP_W_MATCH");
+    CHECK(mp_world_value(&mpg.net, MP_W_MATCH, "rule/ff", &v) && v == 1, "live rules: ff stored in MP_W_MATCH");
+    CHECK(mp_world_value(&mpg.net, MP_W_MATCH, "rule/enemies", &v) && v == 1, "live rules: enemies stored in MP_W_MATCH");
+
+    /* Simulate joiner receiving those MP_W_MATCH facts */
+    mpg.net.cfg.role = MP_JOIN;
+    mpg.net.host_difficulty = 2;
+    mpg.net.host_friendly_fire = 0;
+    mpg.net.host_coop_enemies = 0;
+    test_rule_diff_seen = 0;
+    CHECK(mpg_rule_set_ff(0) == 0, "live rules: joiner cannot change host rules");
+    mpg_sync_rules_from_world(1000);
+    CHECK(mpg.net.host_difficulty == 4 && test_rule_diff_seen == 4, "live rules: joiner applies difficulty update");
+    CHECK(mpg.net.host_friendly_fire == 1, "live rules: joiner applies friendly fire update");
+    CHECK(mpg.net.host_coop_enemies == 1, "live rules: joiner applies 2x enemies update");
+    CHECK(mpg.overlay.feed_count >= 3, "live rules: joiner receives feed notices");
+    mpg_end();
+}
+
 int main(void)
 {
     test_session_file();
@@ -2932,6 +2972,7 @@ int main(void)
     test_level_files();
     test_level_unload();
     test_coop_save_lifecycle();
+    test_live_rule_sync();
     printf(fails ? "%d FAILED\n" : "all passed\n", fails);
     return fails != 0;
 }

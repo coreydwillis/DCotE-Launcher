@@ -1003,11 +1003,25 @@ static HRESULT STDMETHODCALLTYPE Hook_DIGetDeviceState(void *dev, DWORD size, vo
         return hr;
     if (size == sizeof(CoCHD_DIMOUSESTATE)) {
         CoCHD_DIMOUSESTATE *ms = (CoCHD_DIMOUSESTATE *)data;
+        if (mpg.on && mpg.overlay.show_menu) {
+            ms->lX = 0; ms->lY = 0;
+            memset(ms->rgbButtons, 0, 4);
+            return hr;
+        }
         di_apply_mouse_and_pad(&ms->lX, &ms->lY, ms->rgbButtons, 4);
     } else if (size == sizeof(CoCHD_DIMOUSESTATE2)) {
         CoCHD_DIMOUSESTATE2 *ms = (CoCHD_DIMOUSESTATE2 *)data;
+        if (mpg.on && mpg.overlay.show_menu) {
+            ms->lX = 0; ms->lY = 0;
+            memset(ms->rgbButtons, 0, 8);
+            return hr;
+        }
         di_apply_mouse_and_pad(&ms->lX, &ms->lY, ms->rgbButtons, 8);
     } else if (size == 256) {
+        if (mpg.on && mpg.overlay.show_menu) {
+            memset(data, 0, 256);
+            return hr;
+        }
         di_apply_pad_keys((BYTE *)data);
     }
     return hr;

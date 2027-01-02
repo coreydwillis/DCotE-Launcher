@@ -99,12 +99,22 @@ static void test_invalid(void)
     assert(switch_parse_report(NULL, 49, &st) == 0);
 }
 
+static void test_usage(void)
+{
+    assert(switch_is_gamepad_usage(0x01u, 0x04u) == 1); /* Joystick */
+    assert(switch_is_gamepad_usage(0x01u, 0x05u) == 1); /* Gamepad */
+    assert(switch_is_gamepad_usage(0x01u, 0x02u) == 0); /* Mouse */
+    assert(switch_is_gamepad_usage(0x01u, 0x06u) == 0); /* Keyboard */
+    assert(switch_is_gamepad_usage(0xFF00u, 0x05u) == 0); /* Vendor page */
+}
+
 int main(void)
 {
     test_device_match();
     test_report_0x30();
     test_report_0x3f();
     test_invalid();
+    test_usage();
     puts("switch_pad_test: all passed");
     return 0;
 }

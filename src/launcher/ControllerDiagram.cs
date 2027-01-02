@@ -58,7 +58,7 @@ namespace CoCHD
         {
             _style = defaultPlayStation ? PadLayoutStyle.PlayStation : PadLayoutStyle.Xbox;
             Width = Theme.S(700);
-            Height = Theme.S(342);
+            Height = Theme.S(364);
             Margin = new Padding(0, 0, 0, Theme.S(10));
 
             Controls.Add(new Label
@@ -227,9 +227,25 @@ namespace CoCHD
 
             float w = Width;
             float h = Height;
+            string hint = PlayStation
+                ? TouchpadHint() + "   ·   Menus: D-Pad / Stick navigates, Cross confirms, Circle goes back"
+                : Nintendo
+                    ? "Switch Pro: USB & Bluetooth (gyro supported)   ·   Menus: B confirms, A goes back"
+                    : "Menus: D-Pad or Stick navigates, A confirms, B goes back   ·   LB / RB switches launcher tabs";
+            if (Radial >= 1 && Radial <= 12)
+                hint = (PlayStation ? TouchpadHint() + "   ·   " : "") + WheelHint();
+            float hintPadX = Theme.S(8);
+            float hintW = Math.Max(100f, w - hintPadX * 2f);
+            float hintH;
+            using (var hintFmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+            {
+                SizeF measured = g.MeasureString(hint, Theme.Caption, new SizeF(hintW, Theme.S(120)), hintFmt);
+                hintH = Math.Max(Theme.S(24), (float)Math.Ceiling(measured.Height) + Theme.S(8));
+            }
+            float diagramH = Math.Max(120f, h - hintH - Theme.S(6));
             float cx = w * 0.5f;
-            float cy = h * 0.44f;
-            float scale = Math.Min(w / 660f, h / 270f);
+            float cy = diagramH * 0.48f;
+            float scale = Math.Min(w / 660f, diagramH / 245f);
             if (scale < 0.55f) scale = 0.55f;
 
             Func<float, float, PointF> P = (x, y) => new PointF(cx + x * scale, cy + y * scale);
@@ -458,18 +474,11 @@ namespace CoCHD
                     "Right Stick / R3", "Look / Aim · R3 " + Act(6));
             }
 
-            // Bottom hint bar
-            string hint = PlayStation
-                ? TouchpadHint() + "   ·   Menus: D-Pad / Stick navigates, Cross confirms, Circle goes back"
-                : Nintendo
-                    ? "Switch Pro: USB & Bluetooth (gyro supported)   ·   Menus: B confirms, A goes back"
-                    : "Menus: D-Pad or Stick navigates, A confirms, B goes back   ·   LB / RB switches launcher tabs";
-            if (Radial >= 1 && Radial <= 12)
-                hint = (PlayStation ? TouchpadHint() + "   ·   " : "") + WheelHint();
+            // Bottom hint bar (measured above so wrapped text is never clipped)
             using (var hb = new SolidBrush(Theme.TextSecondary))
             using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
             {
-                g.DrawString(hint, Theme.Caption, hb, new RectangleF(4f, h - Theme.S(24), w - 8f, Theme.S(22)), sf);
+                g.DrawString(hint, Theme.Caption, hb, new RectangleF(hintPadX, h - hintH - Theme.S(2), hintW, hintH), sf);
             }
         }
 

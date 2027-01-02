@@ -1,0 +1,2307 @@
+{
+  "schemaVersion": 1,
+  "stringsFile": "strings.json",
+  "defaultLocale": "en",
+  "stringsLocales": {
+    "en": "strings.json"
+  },
+  "hostingOptionsFile": "hosting-options.json",
+  "product": {
+    "id": "dcote-launcher-preview",
+    "nameKey": "product.name",
+    "eyebrowKey": "product.eyebrow",
+    "subtitleKey": "product.subtitle",
+    "appId": "io.github.coreydwillis.DCoTELauncher.Preview",
+    "version": "0.7.18",
+    "repository": "coreydwillis/DCotE-Launcher",
+    "license": "MIT",
+    "icon": "assets/icon.svg",
+    "links": {
+      "guide": "https://github.com/coreydwillis/DCotE-Launcher/tree/main/platforms",
+      "issues": "https://github.com/coreydwillis/DCotE-Launcher/issues",
+      "mods": "https://github.com/coreydwillis/DCoTE-mods",
+      "source": "https://github.com/coreydwillis/DCotE-Launcher"
+    }
+  },
+  "capabilities": {
+    "multiplayer": {
+      "enabled": true,
+      "uiMode": "in_game_lobby",
+      "psynetGameId": "dcote",
+      "defaultServer": "2.31.227.157:27779",
+      "serverEnvVar": "DCOTE_PSYNET_SERVER",
+      "protocolVersion": 12,
+      "localRoomsFromAdapter": true
+    },
+    "mods": {
+      "enabled": true,
+      "supportsLoadOrder": true
+    },
+    "updater": {
+      "enabled": false,
+      "assetPrefix": "DCoTE_Launcher_",
+      "supportsPrerelease": true
+    },
+    "installer": {
+      "enabled": true,
+      "fileMarkers": [
+        "Engine/CoCMainWin32.exe",
+        "Engine/fmodex.dll"
+      ],
+      "editions": [
+        {
+          "id": "gog_1_0a",
+          "labelKey": "edition.gog_1_0a",
+          "status": "supported"
+        }
+      ]
+    },
+    "recomp": {
+      "enabled": false
+    },
+    "problemReport": {
+      "enabled": true,
+      "redactPatterns": [
+        "DCOTE_TOKEN=[^\\s]+"
+      ]
+    },
+    "controller": {
+      "enabled": true,
+      "supportedTypes": [
+        "xbox",
+        "playstation",
+        "nintendo"
+      ],
+      "defaultLayout": "auto",
+      "nintendoConfirmStyle": "east",
+      "recomp": {
+        "xbox": "xinput",
+        "playstation": "hid_sony",
+        "nintendo": "sdl_gamepad"
+      }
+    },
+    "simpleMode": {
+      "enabled": true,
+      "default": false,
+      "hiddenTabs": [
+        "graphics",
+        "reshade",
+        "compatibility",
+        "cheats",
+        "mods"
+      ],
+      "hiddenControls": []
+    }
+  },
+  "settingsSchema": {
+    "version": 1,
+    "storeFile": "settings.json"
+  },
+  "adapter": {
+    "command": [
+      "python3",
+      "adapter.py"
+    ],
+    "protocolVersion": 1,
+    "timeoutMs": 10000
+  },
+  "home": {
+    "launchButton": {
+      "titleKey": "home.launch.title",
+      "subtitleKey": "home.launch.subtitle"
+    },
+    "launchModes": [
+      "default",
+      "multiplayer_join",
+      "multiplayer_host"
+    ],
+    "rows": [
+      {
+        "id": "join_game",
+        "titleKey": "home.join.title",
+        "subtitleKey": "home.join.subtitle",
+        "badgeKey": "home.join.badge",
+        "icon": "globe",
+        "dynamicBadge": "psynet_online_players",
+        "action": {
+          "kind": "open_tab",
+          "target": "multiplayer_join"
+        },
+        "visibleWhen": {
+          "capability": "multiplayer",
+          "equals": true
+        }
+      },
+      {
+        "id": "host_game",
+        "titleKey": "home.host.title",
+        "subtitleKey": "home.host.subtitle",
+        "icon": "people",
+        "action": {
+          "kind": "open_tab",
+          "target": "multiplayer_host"
+        },
+        "visibleWhen": {
+          "capability": "multiplayer",
+          "equals": true
+        }
+      },
+      {
+        "id": "open_settings",
+        "titleKey": "home.settings.title",
+        "subtitleKey": "home.settings.subtitle",
+        "icon": "settings",
+        "action": {
+          "kind": "open_tab",
+          "target": "display"
+        }
+      },
+      {
+        "id": "open_mods",
+        "icon": "mods",
+        "titleKey": "home.mods.title",
+        "subtitleKey": "home.mods.subtitle",
+        "action": {
+          "kind": "open_tab",
+          "target": "mods"
+        }
+      }
+    ]
+  },
+  "tabs": [
+    {
+      "id": "display",
+      "titleKey": "tab.display",
+      "icon": "display",
+      "kind": "settings",
+      "restoreDefaults": true,
+      "sections": [
+        {
+          "id": "display_main",
+          "titleKey": "section.display.main",
+          "controls": [
+            {
+              "id": "resolution",
+              "use": "std.display.resolution",
+              "bind": {
+                "driver": "launcher_json",
+                "key": "display.resolution"
+              }
+            },
+            {
+              "id": "window_mode",
+              "use": "std.display.window_mode",
+              "bindByPlatform": {
+                "windows": {
+                  "driver": "ini",
+                  "file": "CoCHD.ini",
+                  "section": "Graphics",
+                  "key": "WindowMode",
+                  "format": "string"
+                },
+                "macos": {
+                  "driver": "ini",
+                  "file": "Enhancements.cfg",
+                  "section": "",
+                  "base": "data_dir",
+                  "key": "WindowMode",
+                  "format": "string"
+                },
+                "linux": {
+                  "driver": "ini",
+                  "file": "Enhancements.cfg",
+                  "section": "",
+                  "base": "data_dir",
+                  "key": "WindowMode",
+                  "format": "string"
+                }
+              }
+            },
+            {
+              "id": "vsync",
+              "use": "std.display.vsync",
+              "bindByPlatform": {
+                "windows": {
+                  "driver": "ini",
+                  "file": "CoCHD.ini",
+                  "section": "Graphics",
+                  "key": "VSync",
+                  "format": "bool_01"
+                },
+                "macos": {
+                  "driver": "ini",
+                  "file": "Enhancements.cfg",
+                  "section": "",
+                  "base": "data_dir",
+                  "key": "VSync",
+                  "format": "bool_01"
+                },
+                "linux": {
+                  "driver": "ini",
+                  "file": "Enhancements.cfg",
+                  "section": "",
+                  "base": "data_dir",
+                  "key": "VSync",
+                  "format": "bool_01"
+                }
+              }
+            },
+            {
+              "id": "film_grain",
+              "type": "toggle",
+              "titleKey": "ctrl.film_grain.title",
+              "subtitleKey": "ctrl.film_grain.subtitle",
+              "default": false,
+              "bindByPlatform": {
+                "windows": {
+                  "driver": "ini",
+                  "file": "CoCHD.ini",
+                  "section": "Graphics",
+                  "key": "FilmGrain",
+                  "format": "bool_01",
+                  "invert": false
+                },
+                "macos": {
+                  "driver": "ini",
+                  "file": "Enhancements.cfg",
+                  "section": "",
+                  "base": "data_dir",
+                  "key": "NoFilmGrain",
+                  "format": "bool_01",
+                  "invert": true
+                },
+                "linux": {
+                  "driver": "ini",
+                  "file": "Enhancements.cfg",
+                  "section": "",
+                  "base": "data_dir",
+                  "key": "NoFilmGrain",
+                  "format": "bool_01",
+                  "invert": true
+                }
+              }
+            },
+            {
+              "id": "frame_rate_cap",
+              "use": "std.display.frame_rate_cap",
+              "default": 60,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "display.fpsCap"
+              }
+            },
+            {
+              "id": "custom_resolution",
+              "type": "text",
+              "titleKey": "ctrl.custom_resolution.title",
+              "subtitleKey": "ctrl.custom_resolution.subtitle",
+              "default": "",
+              "bind": {
+                "driver": "launcher_json",
+                "key": "display.customResolution"
+              },
+              "placeholderKey": "ctrl.custom_resolution.placeholder"
+            },
+            {
+              "id": "pillarbox_videos",
+              "type": "toggle",
+              "titleKey": "ctrl.pillarbox_videos.title",
+              "subtitleKey": "ctrl.pillarbox_videos.subtitle",
+              "default": true,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "display.pillarboxVideos"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "graphics",
+      "titleKey": "tab.graphics",
+      "icon": "graphics",
+      "kind": "settings",
+      "restoreDefaults": true,
+      "sections": [
+        {
+          "id": "graphics_main",
+          "titleKey": "section.graphics.main",
+          "controls": [
+            {
+              "id": "anti_aliasing",
+              "type": "choice",
+              "titleKey": "ctrl.anti_aliasing.title",
+              "subtitleKey": "ctrl.anti_aliasing.subtitle",
+              "default": "off",
+              "choices": [
+                {
+                  "value": "off",
+                  "labelKey": "ctrl.anti_aliasing.opt.off"
+                },
+                {
+                  "value": "2x",
+                  "labelKey": "ctrl.anti_aliasing.opt.2x"
+                },
+                {
+                  "value": "4x",
+                  "labelKey": "ctrl.anti_aliasing.opt.4x"
+                },
+                {
+                  "value": "8x",
+                  "labelKey": "ctrl.anti_aliasing.opt.8x"
+                }
+              ],
+              "bind": {
+                "driver": "launcher_json",
+                "key": "graphics.aa"
+              }
+            },
+            {
+              "id": "anisotropic_filtering",
+              "use": "std.graphics.anisotropic_filtering",
+              "bind": {
+                "driver": "launcher_json",
+                "key": "graphics.af"
+              }
+            },
+            {
+              "id": "widescreen_fix",
+              "type": "toggle",
+              "titleKey": "ctrl.widescreen_fix.title",
+              "default": true,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "graphics.widescreen"
+              }
+            },
+            {
+              "id": "xbox_lighting",
+              "type": "choice",
+              "titleKey": "ctrl.xbox_lighting.title",
+              "subtitleKey": "ctrl.xbox_lighting.subtitle",
+              "default": "pc",
+              "choices": [
+                {
+                  "value": "pc",
+                  "labelKey": "ctrl.xbox_lighting.opt.pc"
+                },
+                {
+                  "value": "xbox",
+                  "labelKey": "ctrl.xbox_lighting.opt.xbox"
+                }
+              ],
+              "bind": {
+                "driver": "launcher_json",
+                "key": "graphics.lighting"
+              }
+            },
+            {
+              "id": "xbox_brightness",
+              "type": "choice",
+              "titleKey": "ctrl.xbox_brightness.title",
+              "subtitleKey": "ctrl.xbox_brightness.subtitle",
+              "default": "pc",
+              "choices": [
+                {
+                  "value": "pc",
+                  "labelKey": "ctrl.xbox_brightness.opt.pc"
+                },
+                {
+                  "value": "xbox",
+                  "labelKey": "ctrl.xbox_brightness.opt.xbox"
+                },
+                {
+                  "value": "bright",
+                  "labelKey": "ctrl.xbox_brightness.opt.bright"
+                }
+              ],
+              "bind": {
+                "driver": "launcher_json",
+                "key": "graphics.brightness"
+              }
+            },
+            {
+              "id": "character_lighting",
+              "type": "choice",
+              "titleKey": "ctrl.character_lighting.title",
+              "subtitleKey": "ctrl.character_lighting.subtitle",
+              "default": "auto",
+              "choices": [
+                {
+                  "value": "auto",
+                  "labelKey": "ctrl.character_lighting.opt.auto"
+                },
+                {
+                  "value": "pc",
+                  "labelKey": "ctrl.character_lighting.opt.pc"
+                },
+                {
+                  "value": "xbox",
+                  "labelKey": "ctrl.character_lighting.opt.xbox"
+                }
+              ],
+              "bind": {
+                "driver": "launcher_json",
+                "key": "graphics.characterLighting"
+              }
+            },
+            {
+              "id": "character_specular",
+              "type": "slider",
+              "titleKey": "ctrl.character_specular.title",
+              "subtitleKey": "ctrl.character_specular.subtitle",
+              "default": 50,
+              "min": 0,
+              "max": 100,
+              "step": 5,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "graphics.characterSpecularPercent"
+              },
+              "unit": "%"
+            },
+            {
+              "id": "lamp_glow",
+              "type": "toggle",
+              "titleKey": "ctrl.lamp_glow.title",
+              "subtitleKey": "ctrl.lamp_glow.subtitle",
+              "default": true,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "graphics.lampGlow"
+              }
+            },
+            {
+              "id": "field_of_view",
+              "type": "slider",
+              "titleKey": "ctrl.field_of_view.title",
+              "subtitleKey": "ctrl.field_of_view.subtitle",
+              "default": 100,
+              "min": 50,
+              "max": 160,
+              "step": 5,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "graphics.fovScale"
+              },
+              "unit": "%"
+            },
+            {
+              "id": "shader_profile",
+              "type": "choice",
+              "titleKey": "ctrl.shader_profile.title",
+              "subtitleKey": "ctrl.shader_profile.subtitle",
+              "default": "none",
+              "choices": [
+                {
+                  "value": "none",
+                  "labelKey": "ctrl.shader_profile.opt.none"
+                }
+              ],
+              "bind": {
+                "driver": "launcher_json",
+                "key": "graphics.shaderProfile"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reshade",
+      "titleKey": "tab.reshade",
+      "icon": "graphics",
+      "kind": "settings",
+      "restoreDefaults": true,
+      "platforms": [
+        "windows"
+      ],
+      "platformReason": "Uses Direct3D ReShade shaders on Windows.",
+      "sections": [
+        {
+          "id": "reshade_main",
+          "titleKey": "section.reshade.main",
+          "controls": [
+            {
+              "id": "reshade_enabled",
+              "type": "toggle",
+              "titleKey": "ctrl.reshade_enabled.title",
+              "default": false,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "reshade.enabled"
+              }
+            },
+            {
+              "id": "reshade_preset",
+              "type": "choice",
+              "titleKey": "ctrl.reshade_preset.title",
+              "choices": [
+                {
+                  "value": "none",
+                  "labelKey": "opt.reshade.none"
+                },
+                {
+                  "value": "crisp",
+                  "labelKey": "opt.reshade.crisp"
+                },
+                {
+                  "value": "film",
+                  "labelKey": "opt.reshade.film"
+                }
+              ],
+              "default": "none",
+              "bind": {
+                "driver": "adapter",
+                "settingKey": "reshade_preset",
+                "storage": "launcher_json"
+              }
+            },
+            {
+              "id": "refresh_reshade",
+              "type": "action_row",
+              "titleKey": "ctrl.refresh_reshade.title",
+              "buttonLabelKey": "ctrl.refresh_reshade.button",
+              "actionId": "refresh_reshade"
+            },
+            {
+              "id": "reshade_sharp",
+              "type": "toggle",
+              "titleKey": "ctrl.reshade_sharp.title",
+              "subtitleKey": "ctrl.reshade_sharp.subtitle",
+              "default": false,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "reshade.sharp"
+              }
+            },
+            {
+              "id": "reshade_sharp_strength",
+              "type": "slider",
+              "titleKey": "ctrl.reshade_sharp_strength.title",
+              "subtitleKey": "ctrl.reshade_sharp_strength.subtitle",
+              "default": 50,
+              "min": 0,
+              "max": 100,
+              "step": 5,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "reshade.sharpStrength"
+              },
+              "unit": "%",
+              "enabledWhen": {
+                "setting": "reshade_sharp",
+                "equals": true
+              }
+            },
+            {
+              "id": "reshade_smaa",
+              "type": "toggle",
+              "titleKey": "ctrl.reshade_smaa.title",
+              "subtitleKey": "ctrl.reshade_smaa.subtitle",
+              "default": false,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "reshade.smaa"
+              }
+            },
+            {
+              "id": "reshade_bloom",
+              "type": "toggle",
+              "titleKey": "ctrl.reshade_bloom.title",
+              "subtitleKey": "ctrl.reshade_bloom.subtitle",
+              "default": false,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "reshade.bloom"
+              }
+            },
+            {
+              "id": "reshade_bloom_strength",
+              "type": "slider",
+              "titleKey": "ctrl.reshade_bloom_strength.title",
+              "subtitleKey": "ctrl.reshade_bloom_strength.subtitle",
+              "default": 100,
+              "min": 0,
+              "max": 300,
+              "step": 10,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "reshade.bloomStrength"
+              },
+              "unit": "%",
+              "enabledWhen": {
+                "setting": "reshade_bloom",
+                "equals": true
+              }
+            },
+            {
+              "id": "reshade_film",
+              "type": "toggle",
+              "titleKey": "ctrl.reshade_film.title",
+              "subtitleKey": "ctrl.reshade_film.subtitle",
+              "default": false,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "reshade.film"
+              }
+            },
+            {
+              "id": "reshade_film_strength",
+              "type": "slider",
+              "titleKey": "ctrl.reshade_film_strength.title",
+              "subtitleKey": "ctrl.reshade_film_strength.subtitle",
+              "default": 50,
+              "min": 0,
+              "max": 100,
+              "step": 5,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "reshade.filmStrength"
+              },
+              "unit": "%",
+              "enabledWhen": {
+                "setting": "reshade_film",
+                "equals": true
+              }
+            },
+            {
+              "id": "reshade_crt",
+              "type": "toggle",
+              "titleKey": "ctrl.reshade_crt.title",
+              "subtitleKey": "ctrl.reshade_crt.subtitle",
+              "default": false,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "reshade.crt"
+              }
+            },
+            {
+              "id": "reshade_crt_strength",
+              "type": "slider",
+              "titleKey": "ctrl.reshade_crt_strength.title",
+              "subtitleKey": "ctrl.reshade_crt_strength.subtitle",
+              "default": 50,
+              "min": 0,
+              "max": 100,
+              "step": 5,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "reshade.crtStrength"
+              },
+              "unit": "%",
+              "enabledWhen": {
+                "setting": "reshade_crt",
+                "equals": true
+              }
+            },
+            {
+              "id": "reshade_exposure",
+              "type": "toggle",
+              "titleKey": "ctrl.reshade_exposure.title",
+              "subtitleKey": "ctrl.reshade_exposure.subtitle",
+              "default": false,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "reshade.exposureEnabled"
+              }
+            },
+            {
+              "id": "reshade_exposure_val",
+              "type": "slider",
+              "titleKey": "ctrl.reshade_exposure_val.title",
+              "subtitleKey": "ctrl.reshade_exposure_val.subtitle",
+              "default": 0,
+              "min": -100,
+              "max": 100,
+              "step": 5,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "reshade.exposure"
+              },
+              "unit": "%",
+              "enabledWhen": {
+                "setting": "reshade_exposure",
+                "equals": true
+              }
+            },
+            {
+              "id": "reshade_contrast",
+              "type": "slider",
+              "titleKey": "ctrl.reshade_contrast.title",
+              "subtitleKey": "ctrl.reshade_contrast.subtitle",
+              "default": 0,
+              "min": -100,
+              "max": 100,
+              "step": 5,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "reshade.contrast"
+              },
+              "unit": "%",
+              "enabledWhen": {
+                "setting": "reshade_exposure",
+                "equals": true
+              }
+            },
+            {
+              "id": "reshade_saturation",
+              "type": "slider",
+              "titleKey": "ctrl.reshade_saturation.title",
+              "subtitleKey": "ctrl.reshade_saturation.subtitle",
+              "default": 0,
+              "min": -100,
+              "max": 100,
+              "step": 5,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "reshade.saturation"
+              },
+              "unit": "%",
+              "enabledWhen": {
+                "setting": "reshade_exposure",
+                "equals": true
+              }
+            },
+            {
+              "id": "remove_reshade",
+              "type": "action_row",
+              "titleKey": "ctrl.remove_reshade.title",
+              "subtitleKey": "ctrl.remove_reshade.subtitle",
+              "buttonLabelKey": "ctrl.remove_reshade.button",
+              "actionId": "remove_reshade"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "compatibility",
+      "titleKey": "tab.compatibility",
+      "icon": "fixes",
+      "kind": "settings",
+      "restoreDefaults": true,
+      "platforms": [
+        "windows"
+      ],
+      "platformReason": "Applies Windows DirectX compatibility flags.",
+      "sections": [
+        {
+          "id": "compat_main",
+          "titleKey": "section.compat.main",
+          "controls": [
+            {
+              "id": "xp_compat",
+              "type": "toggle",
+              "titleKey": "ctrl.xp_compat.title",
+              "default": false,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "compat.legacy"
+              }
+            },
+            {
+              "id": "dpi_override",
+              "type": "toggle",
+              "titleKey": "ctrl.dpi_override.title",
+              "default": true,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "compat.dpi"
+              }
+            },
+            {
+              "id": "single_core",
+              "type": "toggle",
+              "titleKey": "ctrl.single_core.title",
+              "subtitleKey": "ctrl.single_core.subtitle",
+              "default": false,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "compat.singleCore"
+              }
+            },
+            {
+              "id": "large_address_aware",
+              "type": "toggle",
+              "titleKey": "ctrl.large_address_aware.title",
+              "subtitleKey": "ctrl.large_address_aware.subtitle",
+              "default": true,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "compat.largeAddressAware"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sound",
+      "titleKey": "tab.sound",
+      "icon": "audio",
+      "kind": "settings",
+      "restoreDefaults": true,
+      "sections": [
+        {
+          "id": "sound_main",
+          "titleKey": "section.sound.main",
+          "controls": [
+            {
+              "id": "master_volume",
+              "use": "std.audio.master_volume",
+              "bind": {
+                "driver": "ini",
+                "file": "Enhancements.cfg",
+                "section": "",
+                "base": "data_dir",
+                "key": "MasterVolume",
+                "format": "scaled_float",
+                "scale": 0.01
+              }
+            },
+            {
+              "id": "music_volume",
+              "use": "std.audio.music_volume",
+              "bind": {
+                "driver": "ini",
+                "file": "Enhancements.cfg",
+                "section": "",
+                "base": "data_dir",
+                "key": "MusicVolume",
+                "format": "scaled_float",
+                "scale": 0.01
+              }
+            },
+            {
+              "id": "sfx_volume",
+              "use": "std.audio.sfx_volume",
+              "bind": {
+                "driver": "ini",
+                "file": "Enhancements.cfg",
+                "section": "",
+                "base": "data_dir",
+                "key": "SfxVolume",
+                "format": "scaled_float",
+                "scale": 0.01
+              }
+            },
+            {
+              "id": "speaker_mode",
+              "use": "std.audio.speaker_mode",
+              "bind": {
+                "driver": "launcher_json",
+                "key": "audio.speakers"
+              }
+            },
+            {
+              "id": "windows_sound_settings",
+              "type": "action_row",
+              "titleKey": "ctrl.windows_sound_settings.title",
+              "subtitleKey": "ctrl.windows_sound_settings.subtitle",
+              "buttonLabelKey": "ctrl.windows_sound_settings.button",
+              "actionId": "open_windows_sound",
+              "platforms": [
+                "windows"
+              ],
+              "platformReason": "Uses a Windows-only system tool or installer."
+            },
+            {
+              "id": "czech_dub",
+              "type": "toggle",
+              "titleKey": "ctrl.czech_dub.title",
+              "subtitleKey": "ctrl.czech_dub.subtitle",
+              "default": false,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "sound.czechDub"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mouse_keyboard",
+      "titleKey": "tab.mouse_keyboard",
+      "icon": "keyboard",
+      "kind": "settings",
+      "restoreDefaults": true,
+      "sections": [
+        {
+          "id": "mk_main",
+          "titleKey": "section.mk.main",
+          "controls": [
+            {
+              "id": "rebind_table",
+              "use": "std.controls.rebind_table",
+              "actions": [
+                {
+                  "id": "move_forward",
+                  "labelKey": "rebind.dc.move_forward",
+                  "group": "Movement",
+                  "allowedDevices": [
+                    "keyboard",
+                    "mouse",
+                    "wheel",
+                    "gamepad"
+                  ],
+                  "defaultBindings": {
+                    "keyboard": "W"
+                  },
+                  "allowEmpty": false
+                },
+                {
+                  "id": "move_back",
+                  "labelKey": "rebind.dc.move_back",
+                  "group": "Movement",
+                  "allowedDevices": [
+                    "keyboard",
+                    "mouse",
+                    "wheel",
+                    "gamepad"
+                  ],
+                  "defaultBindings": {
+                    "keyboard": "S"
+                  },
+                  "allowEmpty": false
+                },
+                {
+                  "id": "strafe_left",
+                  "labelKey": "rebind.dc.strafe_left",
+                  "group": "Movement",
+                  "allowedDevices": [
+                    "keyboard",
+                    "mouse",
+                    "wheel",
+                    "gamepad"
+                  ],
+                  "defaultBindings": {
+                    "keyboard": "A"
+                  },
+                  "allowEmpty": false
+                },
+                {
+                  "id": "strafe_right",
+                  "labelKey": "rebind.dc.strafe_right",
+                  "group": "Movement",
+                  "allowedDevices": [
+                    "keyboard",
+                    "mouse",
+                    "wheel",
+                    "gamepad"
+                  ],
+                  "defaultBindings": {
+                    "keyboard": "D"
+                  },
+                  "allowEmpty": false
+                },
+                {
+                  "id": "run",
+                  "labelKey": "rebind.dc.run",
+                  "group": "Movement",
+                  "allowedDevices": [
+                    "keyboard",
+                    "mouse",
+                    "wheel",
+                    "gamepad"
+                  ],
+                  "defaultBindings": {
+                    "keyboard": "LeftShift",
+                    "gamepad": "GamepadL3"
+                  },
+                  "allowEmpty": false
+                },
+                {
+                  "id": "crouch",
+                  "labelKey": "rebind.dc.crouch",
+                  "group": "Movement",
+                  "allowedDevices": [
+                    "keyboard",
+                    "mouse",
+                    "wheel",
+                    "gamepad"
+                  ],
+                  "defaultBindings": {
+                    "keyboard": "C",
+                    "gamepad": "GamepadEast"
+                  },
+                  "allowEmpty": false
+                },
+                {
+                  "id": "jump",
+                  "labelKey": "rebind.dc.jump",
+                  "group": "Movement",
+                  "allowedDevices": [
+                    "keyboard",
+                    "mouse",
+                    "wheel",
+                    "gamepad"
+                  ],
+                  "defaultBindings": {
+                    "keyboard": "Space",
+                    "gamepad": "GamepadNorth"
+                  },
+                  "allowEmpty": false
+                },
+                {
+                  "id": "lean_left",
+                  "labelKey": "rebind.dc.lean_left",
+                  "group": "Movement",
+                  "allowedDevices": [
+                    "keyboard",
+                    "mouse",
+                    "wheel",
+                    "gamepad"
+                  ],
+                  "defaultBindings": {
+                    "keyboard": "Q",
+                    "gamepad": "GamepadDpadLeft"
+                  },
+                  "allowEmpty": false
+                },
+                {
+                  "id": "lean_right",
+                  "labelKey": "rebind.dc.lean_right",
+                  "group": "Movement",
+                  "allowedDevices": [
+                    "keyboard",
+                    "mouse",
+                    "wheel",
+                    "gamepad"
+                  ],
+                  "defaultBindings": {
+                    "keyboard": "E",
+                    "gamepad": "GamepadDpadRight"
+                  },
+                  "allowEmpty": false
+                },
+                {
+                  "id": "use",
+                  "labelKey": "rebind.dc.use",
+                  "group": "Action",
+                  "allowedDevices": [
+                    "keyboard",
+                    "mouse",
+                    "wheel",
+                    "gamepad"
+                  ],
+                  "defaultBindings": {
+                    "keyboard": "F",
+                    "gamepad": "GamepadSouth"
+                  },
+                  "allowEmpty": false
+                },
+                {
+                  "id": "fire",
+                  "labelKey": "rebind.dc.fire",
+                  "group": "Combat",
+                  "allowedDevices": [
+                    "keyboard",
+                    "mouse",
+                    "wheel",
+                    "gamepad"
+                  ],
+                  "defaultBindings": {
+                    "mouse": "MouseLeft",
+                    "gamepad": "GamepadR2"
+                  },
+                  "allowEmpty": false
+                },
+                {
+                  "id": "aim",
+                  "labelKey": "rebind.dc.aim",
+                  "group": "Combat",
+                  "allowedDevices": [
+                    "keyboard",
+                    "mouse",
+                    "wheel",
+                    "gamepad"
+                  ],
+                  "defaultBindings": {
+                    "mouse": "MouseRight",
+                    "gamepad": "GamepadL2"
+                  },
+                  "allowEmpty": false
+                },
+                {
+                  "id": "reload",
+                  "labelKey": "rebind.dc.reload",
+                  "group": "Combat",
+                  "allowedDevices": [
+                    "keyboard",
+                    "mouse",
+                    "wheel",
+                    "gamepad"
+                  ],
+                  "defaultBindings": {
+                    "keyboard": "R",
+                    "gamepad": "GamepadWest"
+                  },
+                  "allowEmpty": false
+                },
+                {
+                  "id": "holster",
+                  "labelKey": "rebind.dc.holster",
+                  "group": "Combat",
+                  "allowedDevices": [
+                    "keyboard",
+                    "mouse",
+                    "wheel",
+                    "gamepad"
+                  ],
+                  "defaultBindings": {
+                    "keyboard": "H",
+                    "gamepad": "GamepadDpadDown"
+                  },
+                  "allowEmpty": false
+                },
+                {
+                  "id": "heal",
+                  "labelKey": "rebind.dc.heal",
+                  "group": "Action",
+                  "allowedDevices": [
+                    "keyboard",
+                    "mouse",
+                    "wheel",
+                    "gamepad"
+                  ],
+                  "defaultBindings": {
+                    "keyboard": "G",
+                    "gamepad": "GamepadL1"
+                  },
+                  "allowEmpty": false
+                },
+                {
+                  "id": "journal",
+                  "labelKey": "rebind.dc.journal",
+                  "group": "Interface",
+                  "allowedDevices": [
+                    "keyboard",
+                    "mouse",
+                    "wheel",
+                    "gamepad"
+                  ],
+                  "defaultBindings": {
+                    "keyboard": "J",
+                    "gamepad": "GamepadDpadUp"
+                  },
+                  "allowEmpty": false
+                },
+                {
+                  "id": "inventory",
+                  "labelKey": "rebind.dc.inventory",
+                  "group": "Interface",
+                  "allowedDevices": [
+                    "keyboard",
+                    "mouse",
+                    "wheel",
+                    "gamepad"
+                  ],
+                  "defaultBindings": {
+                    "keyboard": "I",
+                    "gamepad": "GamepadSelect"
+                  },
+                  "allowEmpty": false
+                },
+                {
+                  "id": "pause",
+                  "labelKey": "rebind.dc.pause",
+                  "group": "Interface",
+                  "allowedDevices": [
+                    "keyboard",
+                    "mouse",
+                    "wheel",
+                    "gamepad"
+                  ],
+                  "defaultBindings": {
+                    "keyboard": "Escape",
+                    "gamepad": "GamepadStart"
+                  },
+                  "allowEmpty": false
+                }
+              ],
+              "presets": [
+                {
+                  "id": "wasd",
+                  "labelKey": "preset.wasd.label",
+                  "bindings": {
+                    "move_forward": {
+                      "keyboard": "W"
+                    },
+                    "move_back": {
+                      "keyboard": "S"
+                    }
+                  }
+                },
+                {
+                  "id": "arrows",
+                  "labelKey": "preset.arrows.label",
+                  "bindings": {
+                    "move_forward": {
+                      "keyboard": "ArrowUp"
+                    },
+                    "move_back": {
+                      "keyboard": "ArrowDown"
+                    }
+                  }
+                }
+              ],
+              "bind": {
+                "driver": "launcher_json",
+                "key": "controls.bindings"
+              }
+            },
+            {
+              "id": "mouse_sensitivity",
+              "use": "std.controls.mouse_sensitivity",
+              "bind": {
+                "driver": "launcher_json",
+                "key": "controls.sensitivity"
+              }
+            },
+            {
+              "id": "invert_y",
+              "use": "std.controls.invert_y",
+              "bind": {
+                "driver": "launcher_json",
+                "key": "controls.invertY"
+              }
+            },
+            {
+              "id": "mouse_mode",
+              "type": "choice",
+              "titleKey": "ctrl.mouse_mode.title",
+              "subtitleKey": "ctrl.mouse_mode.subtitle",
+              "default": "raw",
+              "choices": [
+                {
+                  "value": "original",
+                  "labelKey": "ctrl.mouse_mode.opt.original"
+                },
+                {
+                  "value": "raw",
+                  "labelKey": "ctrl.mouse_mode.opt.raw"
+                }
+              ],
+              "bind": {
+                "driver": "launcher_json",
+                "key": "mouse.mode"
+              }
+            },
+            {
+              "id": "frame_independent_look",
+              "type": "toggle",
+              "titleKey": "ctrl.frame_independent_look.title",
+              "subtitleKey": "ctrl.frame_independent_look.subtitle",
+              "default": true,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "mouse.frameIndependent"
+              }
+            },
+            {
+              "id": "cursor_size",
+              "type": "slider",
+              "titleKey": "ctrl.cursor_size.title",
+              "subtitleKey": "ctrl.cursor_size.subtitle",
+              "default": 0,
+              "min": 0,
+              "max": 300,
+              "step": 10,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "mouse.cursorScale"
+              },
+              "unit": "%"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "controller",
+      "titleKey": "tab.controller",
+      "icon": "controller",
+      "kind": "settings",
+      "restoreDefaults": true,
+      "sections": [
+        {
+          "id": "controller_main",
+          "titleKey": "section.controller.main",
+          "controls": [
+            {
+              "id": "controller_enabled",
+              "use": "std.controls.controller_enabled",
+              "bind": {
+                "driver": "launcher_json",
+                "key": "controller.enabled"
+              }
+            },
+            {
+              "id": "prompt_icons",
+              "use": "std.controls.prompt_icons",
+              "bind": {
+                "driver": "launcher_json",
+                "key": "controller.prompts"
+              }
+            },
+            {
+              "id": "controller_diagram",
+              "use": "std.controls.controller_diagram",
+              "titleKey": "ctrl.controller_diagram.title",
+              "bindingControlId": "prompt_icons",
+              "rebindControlId": "rebind_table",
+              "callouts": {
+                "LeftStick": "callout.left_stick",
+                "R1": "callout.r1",
+                "RightStick": "callout.right_stick"
+              }
+            },
+            {
+              "id": "controller_status",
+              "type": "info_row",
+              "titleKey": "ctrl.controller_status.title",
+              "subtitleKey": "ctrl.controller_status.subtitle",
+              "default": "No controller detected",
+              "bind": {
+                "driver": "adapter",
+                "settingKey": "controller_status",
+                "storage": "adapter_managed"
+              }
+            },
+            {
+              "id": "controller_look_speed",
+              "type": "slider",
+              "titleKey": "ctrl.controller_look_speed.title",
+              "subtitleKey": "ctrl.controller_look_speed.subtitle",
+              "default": 150,
+              "min": 60,
+              "max": 400,
+              "step": 10,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "controller.lookSpeed"
+              },
+              "unit": "%"
+            },
+            {
+              "id": "controller_deadzone",
+              "type": "slider",
+              "titleKey": "ctrl.controller_deadzone.title",
+              "subtitleKey": "ctrl.controller_deadzone.subtitle",
+              "default": 15,
+              "min": 5,
+              "max": 60,
+              "step": 1,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "controller.deadzonePercent"
+              },
+              "unit": "%"
+            },
+            {
+              "id": "controller_curve",
+              "type": "slider",
+              "titleKey": "ctrl.controller_curve.title",
+              "subtitleKey": "ctrl.controller_curve.subtitle",
+              "default": 150,
+              "min": 100,
+              "max": 300,
+              "step": 10,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "controller.curvePercent"
+              },
+              "unit": "%"
+            },
+            {
+              "id": "controller_invert_y",
+              "type": "toggle",
+              "titleKey": "ctrl.controller_invert_y.title",
+              "subtitleKey": "ctrl.controller_invert_y.subtitle",
+              "default": false,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "controller.invertY"
+              }
+            },
+            {
+              "id": "controller_rumble",
+              "type": "toggle",
+              "titleKey": "ctrl.controller_rumble.title",
+              "subtitleKey": "ctrl.controller_rumble.subtitle",
+              "default": true,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "controller.rumble"
+              }
+            },
+            {
+              "id": "controller_rumble_strength",
+              "type": "slider",
+              "titleKey": "ctrl.controller_rumble_strength.title",
+              "subtitleKey": "ctrl.controller_rumble_strength.subtitle",
+              "default": 100,
+              "min": 0,
+              "max": 200,
+              "step": 10,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "controller.rumbleStrengthPercent"
+              },
+              "unit": "%",
+              "enabledWhen": {
+                "setting": "controller_rumble",
+                "equals": true
+              }
+            },
+            {
+              "id": "controller_analog_lean",
+              "type": "toggle",
+              "titleKey": "ctrl.controller_analog_lean.title",
+              "subtitleKey": "ctrl.controller_analog_lean.subtitle",
+              "default": true,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "controller.analogLean"
+              }
+            },
+            {
+              "id": "controller_log",
+              "type": "toggle",
+              "titleKey": "ctrl.controller_log.title",
+              "subtitleKey": "ctrl.controller_log.subtitle",
+              "default": false,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "debug.controllerLog"
+              }
+            },
+            {
+              "id": "open_controller_logs",
+              "type": "action_row",
+              "titleKey": "ctrl.open_controller_logs.title",
+              "subtitleKey": "ctrl.open_controller_logs.subtitle",
+              "buttonLabelKey": "ctrl.open_controller_logs.button",
+              "actionId": "open_controller_logs"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "game",
+      "titleKey": "tab.game",
+      "icon": "gameplay",
+      "kind": "settings",
+      "restoreDefaults": true,
+      "sections": [
+        {
+          "id": "game_main",
+          "titleKey": "section.game.main",
+          "controls": [
+            {
+              "id": "quick_save_slots",
+              "type": "number",
+              "titleKey": "ctrl.quick_save_slots.title",
+              "min": 1,
+              "max": 10,
+              "step": 1,
+              "default": 3,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "game.quickSaveSlots"
+              }
+            },
+            {
+              "id": "skip_intro_preset",
+              "type": "choice",
+              "titleKey": "ctrl.skip_intro_preset.title",
+              "subtitleKey": "ctrl.skip_intro_preset.subtitle",
+              "default": "recommended",
+              "choices": [
+                {
+                  "value": "none",
+                  "labelKey": "ctrl.skip_intro_preset.opt.none"
+                },
+                {
+                  "value": "recommended",
+                  "labelKey": "ctrl.skip_intro_preset.opt.recommended"
+                },
+                {
+                  "value": "all",
+                  "labelKey": "ctrl.skip_intro_preset.opt.all"
+                },
+                {
+                  "value": "custom",
+                  "labelKey": "ctrl.skip_intro_preset.opt.custom"
+                }
+              ],
+              "bind": {
+                "driver": "launcher_json",
+                "key": "game.skipIntroPreset"
+              }
+            },
+            {
+              "id": "skip_video_legal",
+              "type": "toggle",
+              "titleKey": "ctrl.skip_video_legal.title",
+              "subtitleKey": "ctrl.skip_video_legal.subtitle",
+              "default": false,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "game.skipVideoLegal"
+              },
+              "visibleWhen": {
+                "setting": "skip_intro_preset",
+                "equals": "custom"
+              }
+            },
+            {
+              "id": "skip_video_bethesda",
+              "type": "toggle",
+              "titleKey": "ctrl.skip_video_bethesda.title",
+              "subtitleKey": "ctrl.skip_video_bethesda.subtitle",
+              "default": true,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "game.skipVideoBethesda"
+              },
+              "visibleWhen": {
+                "setting": "skip_intro_preset",
+                "equals": "custom"
+              }
+            },
+            {
+              "id": "skip_video_headfirst",
+              "type": "toggle",
+              "titleKey": "ctrl.skip_video_headfirst.title",
+              "subtitleKey": "ctrl.skip_video_headfirst.subtitle",
+              "default": true,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "game.skipVideoHeadfirst"
+              },
+              "visibleWhen": {
+                "setting": "skip_intro_preset",
+                "equals": "custom"
+              }
+            },
+            {
+              "id": "skip_video_warning",
+              "type": "toggle",
+              "titleKey": "ctrl.skip_video_warning.title",
+              "subtitleKey": "ctrl.skip_video_warning.subtitle",
+              "default": false,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "game.skipVideoWarning"
+              },
+              "visibleWhen": {
+                "setting": "skip_intro_preset",
+                "equals": "custom"
+              }
+            },
+            {
+              "id": "skip_video_coc",
+              "type": "toggle",
+              "titleKey": "ctrl.skip_video_coc.title",
+              "subtitleKey": "ctrl.skip_video_coc.subtitle",
+              "default": false,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "game.skipVideoCoc"
+              },
+              "visibleWhen": {
+                "setting": "skip_intro_preset",
+                "equals": "custom"
+              }
+            },
+            {
+              "id": "game_language",
+              "type": "choice",
+              "titleKey": "ctrl.game_language.title",
+              "subtitleKey": "ctrl.game_language.subtitle",
+              "default": "en",
+              "choices": [
+                {
+                  "value": "en",
+                  "labelKey": "ctrl.game_language.opt.en"
+                },
+                {
+                  "value": "de",
+                  "labelKey": "ctrl.game_language.opt.de"
+                },
+                {
+                  "value": "fr",
+                  "labelKey": "ctrl.game_language.opt.fr"
+                }
+              ],
+              "bind": {
+                "driver": "launcher_json",
+                "key": "game.language"
+              }
+            },
+            {
+              "id": "allow_legal_skip",
+              "type": "toggle",
+              "titleKey": "ctrl.allow_legal_skip.title",
+              "subtitleKey": "ctrl.allow_legal_skip.subtitle",
+              "default": true,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "game.allowLegalSkip"
+              }
+            },
+            {
+              "id": "save_time_24h",
+              "type": "toggle",
+              "titleKey": "ctrl.save_time_24h.title",
+              "subtitleKey": "ctrl.save_time_24h.subtitle",
+              "default": true,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "game.saveTime24h"
+              }
+            },
+            {
+              "id": "body_fade_seconds",
+              "type": "choice",
+              "titleKey": "ctrl.body_fade_seconds.title",
+              "subtitleKey": "ctrl.body_fade_seconds.subtitle",
+              "default": "300",
+              "choices": [
+                {
+                  "value": "0",
+                  "labelKey": "ctrl.body_fade_seconds.opt.0"
+                },
+                {
+                  "value": "60",
+                  "labelKey": "ctrl.body_fade_seconds.opt.60"
+                },
+                {
+                  "value": "300",
+                  "labelKey": "ctrl.body_fade_seconds.opt.300"
+                },
+                {
+                  "value": "900",
+                  "labelKey": "ctrl.body_fade_seconds.opt.900"
+                },
+                {
+                  "value": "-1",
+                  "labelKey": "ctrl.body_fade_seconds.opt.never"
+                }
+              ],
+              "bind": {
+                "driver": "launcher_json",
+                "key": "game.bodyFadeSeconds"
+              }
+            },
+            {
+              "id": "loading_screen_time",
+              "type": "choice",
+              "titleKey": "ctrl.loading_screen_time.title",
+              "subtitleKey": "ctrl.loading_screen_time.subtitle",
+              "default": "0",
+              "choices": [
+                {
+                  "value": "0",
+                  "labelKey": "ctrl.loading_screen_time.opt.0"
+                },
+                {
+                  "value": "5",
+                  "labelKey": "ctrl.loading_screen_time.opt.5"
+                },
+                {
+                  "value": "10",
+                  "labelKey": "ctrl.loading_screen_time.opt.10"
+                },
+                {
+                  "value": "20",
+                  "labelKey": "ctrl.loading_screen_time.opt.20"
+                },
+                {
+                  "value": "-1",
+                  "labelKey": "ctrl.loading_screen_time.opt.never"
+                }
+              ],
+              "bind": {
+                "driver": "launcher_json",
+                "key": "game.loadingScreenTime"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "accessibility",
+      "titleKey": "tab.accessibility",
+      "icon": "accessibility",
+      "kind": "settings",
+      "restoreDefaults": true,
+      "sections": [
+        {
+          "id": "subtitles_sec",
+          "titleKey": "section.accessibility.subtitles",
+          "controls": [
+            {
+              "id": "subtitles",
+              "use": "std.accessibility.subtitles",
+              "bind": {
+                "driver": "launcher_json",
+                "key": "a11y.subtitles"
+              }
+            },
+            {
+              "id": "subtitle_color_preset",
+              "type": "choice",
+              "titleKey": "ctrl.subtitle_color_preset.title",
+              "choices": [
+                {
+                  "value": "original",
+                  "labelKey": "opt.sub.original"
+                },
+                {
+                  "value": "white",
+                  "labelKey": "opt.sub.white"
+                },
+                {
+                  "value": "yellow",
+                  "labelKey": "opt.sub.yellow"
+                },
+                {
+                  "value": "green",
+                  "labelKey": "opt.sub.green"
+                },
+                {
+                  "value": "blue",
+                  "labelKey": "opt.sub.blue"
+                },
+                {
+                  "value": "red",
+                  "labelKey": "opt.sub.red"
+                },
+                {
+                  "value": "custom",
+                  "labelKey": "opt.sub.custom"
+                }
+              ],
+              "default": "yellow",
+              "bind": {
+                "driver": "launcher_json",
+                "key": "a11y.subtitlePreset"
+              }
+            },
+            {
+              "id": "subtitle_color",
+              "use": "std.accessibility.subtitle_color",
+              "enabledWhen": {
+                "setting": "subtitle_color_preset",
+                "equals": "custom"
+              },
+              "bind": {
+                "driver": "launcher_json",
+                "key": "a11y.subtitleColor"
+              }
+            },
+            {
+              "id": "subtitle_size",
+              "use": "std.accessibility.subtitle_size",
+              "bind": {
+                "driver": "launcher_json",
+                "key": "a11y.subtitleSize"
+              }
+            },
+            {
+              "id": "subtitle_background",
+              "use": "std.accessibility.subtitle_background",
+              "bind": {
+                "driver": "launcher_json",
+                "key": "a11y.subtitleBackground"
+              }
+            },
+            {
+              "id": "subtitle_preview",
+              "type": "subtitle_preview",
+              "titleKey": "ctrl.subtitle_preview.title",
+              "subtitlePreview": {
+                "speakerKey": "subpreview.speaker",
+                "sampleKey": "subpreview.sample",
+                "enabledControlId": "subtitles",
+                "colorPresetControlId": "subtitle_color_preset",
+                "colorControlId": "subtitle_color",
+                "sizeControlId": "subtitle_size",
+                "backgroundControlId": "subtitle_background"
+              }
+            },
+            {
+              "id": "view_distortion",
+              "type": "slider",
+              "titleKey": "ctrl.view_distortion.title",
+              "subtitleKey": "ctrl.view_distortion.subtitle",
+              "default": 100,
+              "min": 0,
+              "max": 100,
+              "step": 5,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "accessibility.viewDistortion"
+              },
+              "unit": "%"
+            },
+            {
+              "id": "control_drift",
+              "type": "slider",
+              "titleKey": "ctrl.control_drift.title",
+              "subtitleKey": "ctrl.control_drift.subtitle",
+              "default": 100,
+              "min": 0,
+              "max": 100,
+              "step": 5,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "accessibility.controlDrift"
+              },
+              "unit": "%"
+            }
+          ]
+        },
+        {
+          "id": "comfort",
+          "titleKey": "section.accessibility.comfort",
+          "controls": [
+            {
+              "id": "camera_shake",
+              "use": "std.accessibility.camera_shake",
+              "bind": {
+                "driver": "launcher_json",
+                "key": "a11y.cameraShake"
+              }
+            },
+            {
+              "id": "flashes",
+              "use": "std.accessibility.flashes",
+              "bind": {
+                "driver": "launcher_json",
+                "key": "a11y.flashes"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cheats",
+      "titleKey": "tab.cheats",
+      "icon": "cheats",
+      "kind": "settings",
+      "restoreDefaults": true,
+      "sections": [
+        {
+          "id": "cheats_main",
+          "titleKey": "section.cheats.main",
+          "controls": [
+            {
+              "id": "god_mode",
+              "type": "toggle",
+              "titleKey": "ctrl.god_mode.title",
+              "default": false,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "cheats.god"
+              }
+            },
+            {
+              "id": "infinite_ammo",
+              "type": "toggle",
+              "titleKey": "ctrl.infinite_ammo.title",
+              "default": false,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "cheats.ammo"
+              }
+            },
+            {
+              "id": "unlock_chapters",
+              "type": "toggle",
+              "titleKey": "ctrl.unlock_chapters.title",
+              "default": false,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "cheats.chapters"
+              }
+            },
+            {
+              "id": "give_all_weapons",
+              "type": "toggle",
+              "titleKey": "ctrl.give_all_weapons.title",
+              "subtitleKey": "ctrl.give_all_weapons.subtitle",
+              "default": false,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "cheats.allWeapons"
+              }
+            },
+            {
+              "id": "double_escape_time",
+              "type": "toggle",
+              "titleKey": "ctrl.double_escape_time.title",
+              "subtitleKey": "ctrl.double_escape_time.subtitle",
+              "default": false,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "cheats.doubleEscapeTime"
+              }
+            },
+            {
+              "id": "unlock_difficulty",
+              "type": "toggle",
+              "titleKey": "ctrl.unlock_difficulty.title",
+              "subtitleKey": "ctrl.unlock_difficulty.subtitle",
+              "default": false,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "cheats.unlockDifficulty"
+              }
+            },
+            {
+              "id": "unlock_cinematics",
+              "type": "toggle",
+              "titleKey": "ctrl.unlock_cinematics.title",
+              "subtitleKey": "ctrl.unlock_cinematics.subtitle",
+              "default": false,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "cheats.unlockCinematics"
+              }
+            },
+            {
+              "id": "unlock_all_content",
+              "type": "toggle",
+              "titleKey": "ctrl.unlock_all_content.title",
+              "subtitleKey": "ctrl.unlock_all_content.subtitle",
+              "default": false,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "cheats.unlockAllContent"
+              }
+            },
+            {
+              "id": "extended_end_movie",
+              "type": "toggle",
+              "titleKey": "ctrl.extended_end_movie.title",
+              "subtitleKey": "ctrl.extended_end_movie.subtitle",
+              "default": false,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "cheats.extendedEndMovie"
+              }
+            },
+            {
+              "id": "debug_menu",
+              "type": "toggle",
+              "titleKey": "ctrl.debug_menu.title",
+              "subtitleKey": "ctrl.debug_menu.subtitle",
+              "default": false,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "cheats.debugMenu"
+              }
+            },
+            {
+              "id": "dev_continue",
+              "type": "toggle",
+              "titleKey": "ctrl.dev_continue.title",
+              "subtitleKey": "ctrl.dev_continue.subtitle",
+              "default": false,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "cheats.devContinue"
+              }
+            },
+            {
+              "id": "start_in_fly_mode",
+              "type": "toggle",
+              "titleKey": "ctrl.start_in_fly_mode.title",
+              "subtitleKey": "ctrl.start_in_fly_mode.subtitle",
+              "default": false,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "cheats.startInFlyMode"
+              }
+            },
+            {
+              "id": "reach_arm",
+              "type": "toggle",
+              "titleKey": "ctrl.reach_arm.title",
+              "subtitleKey": "ctrl.reach_arm.subtitle",
+              "default": false,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "cheats.reachArm"
+              }
+            },
+            {
+              "id": "pick_start_map",
+              "type": "toggle",
+              "titleKey": "ctrl.pick_start_map.title",
+              "subtitleKey": "ctrl.pick_start_map.subtitle",
+              "default": false,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "cheats.pickStartMap"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mods",
+      "titleKey": "tab.mods",
+      "icon": "mods",
+      "kind": "settings",
+      "restoreDefaults": true,
+      "sections": [
+        {
+          "id": "mods_main",
+          "titleKey": "section.mods.main",
+          "controls": [
+            {
+              "id": "mods_list",
+              "type": "ordered_list",
+              "titleKey": "ctrl.mods_list.title",
+              "subtitleKey": "ctrl.mods_list.subtitle",
+              "default": [],
+              "bind": {
+                "driver": "adapter",
+                "settingKey": "mods_list",
+                "storage": "adapter_managed"
+              }
+            },
+            {
+              "id": "open_mods_link",
+              "type": "action_row",
+              "titleKey": "ctrl.open_mods_link.title",
+              "subtitleKey": "ctrl.open_mods_link.subtitle",
+              "buttonLabelKey": "ctrl.open_mods_link.button",
+              "builtinAction": "open_link",
+              "linkKey": "mods"
+            },
+            {
+              "id": "open_mods_folder",
+              "type": "action_row",
+              "titleKey": "ctrl.open_mods_folder.title",
+              "subtitleKey": "ctrl.open_mods_folder.subtitle",
+              "buttonLabelKey": "ctrl.open_mods_folder.button",
+              "actionId": "open_mods_folder"
+            },
+            {
+              "id": "refresh_mods",
+              "type": "action_row",
+              "titleKey": "ctrl.refresh_mods.title",
+              "subtitleKey": "ctrl.refresh_mods.subtitle",
+              "buttonLabelKey": "ctrl.refresh_mods.button",
+              "actionId": "refresh_mods"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "multiplayer_join",
+      "titleKey": "tab.multiplayer_join",
+      "icon": "globe",
+      "kind": "room_browser",
+      "restoreDefaults": false
+    },
+    {
+      "id": "multiplayer_host",
+      "titleKey": "tab.multiplayer_host",
+      "icon": "people",
+      "kind": "hosting",
+      "restoreDefaults": false
+    },
+    {
+      "id": "launcher",
+      "titleKey": "tab.launcher",
+      "icon": "settings",
+      "kind": "settings",
+      "restoreDefaults": true,
+      "sections": [
+        {
+          "id": "launcher_prefs",
+          "titleKey": "section.launcher.prefs",
+          "controls": [
+            {
+              "id": "appearance",
+              "use": "std.launcher.appearance"
+            },
+            {
+              "id": "language",
+              "use": "std.launcher.language"
+            },
+            {
+              "id": "check_updates_on_start",
+              "use": "std.launcher.check_updates_on_start"
+            },
+            {
+              "id": "update_channel",
+              "use": "std.launcher.update_channel"
+            },
+            {
+              "id": "install_location",
+              "use": "std.game.install_location"
+            },
+            {
+              "id": "saves_folder",
+              "use": "std.game.saves_folder"
+            },
+            {
+              "id": "problem_report",
+              "use": "std.launcher.problem_report"
+            },
+            {
+              "id": "crash_report",
+              "type": "toggle",
+              "titleKey": "ctrl.crash_report.title",
+              "subtitleKey": "ctrl.crash_report.subtitle",
+              "default": true,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "debug.crashReport"
+              }
+            },
+            {
+              "id": "crash_dump",
+              "type": "toggle",
+              "titleKey": "ctrl.crash_dump.title",
+              "subtitleKey": "ctrl.crash_dump.subtitle",
+              "default": false,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "debug.crashDump"
+              }
+            },
+            {
+              "id": "debug_log",
+              "type": "toggle",
+              "titleKey": "ctrl.debug_log.title",
+              "subtitleKey": "ctrl.debug_log.subtitle",
+              "default": false,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "debug.log"
+              }
+            },
+            {
+              "id": "audio_trace",
+              "type": "toggle",
+              "titleKey": "ctrl.audio_trace.title",
+              "subtitleKey": "ctrl.audio_trace.subtitle",
+              "default": false,
+              "bind": {
+                "driver": "launcher_json",
+                "key": "debug.audioTrace"
+              }
+            },
+            {
+              "id": "open_game_folder",
+              "type": "action_row",
+              "titleKey": "ctrl.open_game_folder.title",
+              "subtitleKey": "ctrl.open_game_folder.subtitle",
+              "buttonLabelKey": "ctrl.open_game_folder.button",
+              "builtinAction": "open_game_folder"
+            },
+            {
+              "id": "reset_all_settings",
+              "type": "action_row",
+              "titleKey": "ctrl.reset_all_settings.title",
+              "subtitleKey": "ctrl.reset_all_settings.subtitle",
+              "buttonLabelKey": "ctrl.reset_all_settings.button",
+              "actionId": "reset_all_settings"
+            },
+            {
+              "id": "uninstall_launcher",
+              "type": "action_row",
+              "titleKey": "ctrl.uninstall_launcher.title",
+              "subtitleKey": "ctrl.uninstall_launcher.subtitle",
+              "buttonLabelKey": "ctrl.uninstall_launcher.button",
+              "actionId": "uninstall_launcher",
+              "platforms": [
+                "windows"
+              ],
+              "platformReason": "Uses a Windows-only system tool or installer."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "about",
+      "titleKey": "tab.about",
+      "icon": "info",
+      "kind": "settings",
+      "restoreDefaults": false,
+      "sections": [
+        {
+          "id": "about_main",
+          "titleKey": "section.about.main",
+          "controls": [
+            {
+              "id": "about_version",
+              "type": "info_row",
+              "titleKey": "ctrl.about_version.title",
+              "subtitleKey": "ctrl.about_version.subtitle",
+              "default": "v0.7.18 (Preview)"
+            },
+            {
+              "id": "about_status",
+              "type": "info_row",
+              "titleKey": "ctrl.about_status.title",
+              "subtitleKey": "ctrl.about_status.subtitle",
+              "default": "Preview mode"
+            },
+            {
+              "id": "about_docs",
+              "type": "action_row",
+              "titleKey": "ctrl.about_docs.title",
+              "subtitleKey": "ctrl.about_docs.subtitle",
+              "buttonLabelKey": "ctrl.about_docs.button",
+              "builtinAction": "open_link",
+              "linkKey": "guide"
+            },
+            {
+              "id": "about_source",
+              "type": "action_row",
+              "titleKey": "ctrl.about_source.title",
+              "subtitleKey": "ctrl.about_source.subtitle",
+              "buttonLabelKey": "ctrl.about_source.button",
+              "builtinAction": "open_link",
+              "linkKey": "source"
+            },
+            {
+              "id": "about_game_folder",
+              "type": "action_row",
+              "titleKey": "ctrl.about_game_folder.title",
+              "subtitleKey": "ctrl.about_game_folder.subtitle",
+              "buttonLabelKey": "ctrl.about_game_folder.button",
+              "builtinAction": "open_game_folder"
+            },
+            {
+              "id": "about_logs_folder",
+              "type": "action_row",
+              "titleKey": "ctrl.about_logs_folder.title",
+              "subtitleKey": "ctrl.about_logs_folder.subtitle",
+              "buttonLabelKey": "ctrl.about_logs_folder.button",
+              "actionId": "open_logs_folder"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

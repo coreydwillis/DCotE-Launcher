@@ -1,0 +1,341 @@
+{
+  "schemaVersion": 1,
+  "exportFormat": "dcote-hosting",
+  "exportVersion": 1,
+  "sessionFields": {
+    "showRoomName": true,
+    "showVisibility": true,
+    "showRoomCode": true,
+    "showPassword": true,
+    "showPort": true,
+    "showSaveSlot": false,
+    "defaultPort": 39741
+  },
+  "groups": [
+    {
+      "id": "match",
+      "titleKey": "hosting.group.match"
+    },
+    {
+      "id": "coop",
+      "titleKey": "hosting.group.coop"
+    }
+  ],
+  "modes": [
+    {
+      "id": "coop",
+      "nameKey": "hosting.mode.coop.name",
+      "helpKey": "hosting.mode.coop.help",
+      "picksWorld": true
+    },
+    {
+      "id": "deathmatch",
+      "nameKey": "hosting.mode.deathmatch.name",
+      "helpKey": "hosting.mode.deathmatch.help",
+      "picksWorld": true
+    },
+    {
+      "id": "tdm",
+      "nameKey": "hosting.mode.tdm.name",
+      "helpKey": "hosting.mode.tdm.help",
+      "picksWorld": true
+    },
+    {
+      "id": "elimination",
+      "nameKey": "hosting.mode.elimination.name",
+      "helpKey": "hosting.mode.elimination.help",
+      "picksWorld": true
+    },
+    {
+      "id": "relic_hunt",
+      "nameKey": "hosting.mode.relic_hunt.name",
+      "helpKey": "hosting.mode.relic_hunt.help",
+      "picksWorld": true
+    },
+    {
+      "id": "relic_keeper",
+      "nameKey": "hosting.mode.relic_keeper.name",
+      "helpKey": "hosting.mode.relic_keeper.help",
+      "picksWorld": true
+    },
+    {
+      "id": "zones",
+      "nameKey": "hosting.mode.zones.name",
+      "helpKey": "hosting.mode.zones.help",
+      "picksWorld": true
+    },
+    {
+      "id": "contagion",
+      "nameKey": "hosting.mode.contagion.name",
+      "helpKey": "hosting.mode.contagion.help",
+      "picksWorld": true
+    },
+    {
+      "id": "hunted",
+      "nameKey": "hosting.mode.hunted.name",
+      "helpKey": "hosting.mode.hunted.help",
+      "picksWorld": true
+    },
+    {
+      "id": "tribute",
+      "nameKey": "hosting.mode.tribute.name",
+      "helpKey": "hosting.mode.tribute.help",
+      "picksWorld": true
+    },
+    {
+      "id": "bloodthirst",
+      "nameKey": "hosting.mode.bloodthirst.name",
+      "helpKey": "hosting.mode.bloodthirst.help",
+      "picksWorld": true
+    },
+    {
+      "id": "raid",
+      "nameKey": "hosting.mode.raid.name",
+      "helpKey": "hosting.mode.raid.help",
+      "picksWorld": true
+    },
+    {
+      "id": "last_stand",
+      "nameKey": "hosting.mode.last_stand.name",
+      "helpKey": "hosting.mode.last_stand.help",
+      "picksWorld": true
+    },
+    {
+      "id": "escape",
+      "nameKey": "hosting.mode.escape.name",
+      "helpKey": "hosting.mode.escape.help",
+      "picksWorld": true
+    }
+  ],
+  "worlds": [
+    {
+      "id": "01_HOUSE",
+      "nameKey": "hosting.world.01_house.name"
+    },
+    {
+      "id": "02_STREETS_ONE",
+      "nameKey": "hosting.world.02_streets_one.name"
+    },
+    {
+      "id": "04_JAIL_BREAK",
+      "nameKey": "hosting.world.04_jail_break.name"
+    },
+    {
+      "id": "05_STREETS_THREE",
+      "nameKey": "hosting.world.05_streets_three.name"
+    },
+    {
+      "id": "06_REFINERY",
+      "nameKey": "hosting.world.06_refinery.name"
+    },
+    {
+      "id": "07_ESOTERIC_ORDER",
+      "nameKey": "hosting.world.07_esoteric_order.name"
+    },
+    {
+      "id": "08_BOAT",
+      "nameKey": "hosting.world.08_boat.name"
+    },
+    {
+      "id": "10_AIR_FILLED_TUNNELS",
+      "nameKey": "hosting.world.10_air_filled_tunnels.name"
+    }
+  ],
+  "rules": [
+    {
+      "key": "coop_save_slot",
+      "labelKey": "hosting.rule.coop_save_slot.label",
+      "groupKey": "hosting.group.coop",
+      "type": "choice",
+      "default": "latest",
+      "modes": [
+        "coop"
+      ],
+      "choices": [
+        {
+          "value": "latest",
+          "labelKey": "hosting.rule.coop_save_slot.c0"
+        },
+        {
+          "value": "slot1",
+          "labelKey": "hosting.rule.coop_save_slot.c1"
+        },
+        {
+          "value": "slot2",
+          "labelKey": "hosting.rule.coop_save_slot.c2"
+        },
+        {
+          "value": "none",
+          "labelKey": "hosting.rule.coop_save_slot.c3"
+        }
+      ]
+    },
+    {
+      "key": "difficulty",
+      "labelKey": "hosting.rule.difficulty.label",
+      "groupKey": "hosting.group.match",
+      "type": "choice",
+      "default": "normal",
+      "choices": [
+        {
+          "value": "easy",
+          "labelKey": "hosting.rule.difficulty.c0"
+        },
+        {
+          "value": "normal",
+          "labelKey": "hosting.rule.difficulty.c1"
+        },
+        {
+          "value": "hard",
+          "labelKey": "hosting.rule.difficulty.c2"
+        }
+      ]
+    },
+    {
+      "key": "weapon_set",
+      "labelKey": "hosting.rule.weapon_set.label",
+      "groupKey": "hosting.group.match",
+      "type": "choice",
+      "default": "default",
+      "choices": [
+        {
+          "value": "default",
+          "labelKey": "hosting.rule.weapon_set.c0"
+        },
+        {
+          "value": "pistols",
+          "labelKey": "hosting.rule.weapon_set.c1"
+        },
+        {
+          "value": "shotguns",
+          "labelKey": "hosting.rule.weapon_set.c2"
+        },
+        {
+          "value": "rifles",
+          "labelKey": "hosting.rule.weapon_set.c3"
+        },
+        {
+          "value": "thompsons",
+          "labelKey": "hosting.rule.weapon_set.c4"
+        },
+        {
+          "value": "melee",
+          "labelKey": "hosting.rule.weapon_set.c5"
+        },
+        {
+          "value": "all",
+          "labelKey": "hosting.rule.weapon_set.c6"
+        }
+      ]
+    },
+    {
+      "key": "score_limit",
+      "labelKey": "hosting.rule.score_limit.label",
+      "groupKey": "hosting.group.match",
+      "type": "number",
+      "default": 20,
+      "modes": [
+        "deathmatch",
+        "tdm",
+        "relic_hunt",
+        "relic_keeper",
+        "zones",
+        "hunted",
+        "tribute",
+        "bloodthirst",
+        "raid"
+      ],
+      "min": 0,
+      "max": 200,
+      "whole": true,
+      "step": 1
+    },
+    {
+      "key": "time_limit",
+      "labelKey": "hosting.rule.time_limit.label",
+      "groupKey": "hosting.group.match",
+      "type": "number",
+      "default": 600,
+      "min": 0,
+      "max": 1200,
+      "whole": true,
+      "step": 1
+    },
+    {
+      "key": "lives",
+      "labelKey": "hosting.rule.lives.label",
+      "groupKey": "hosting.group.match",
+      "type": "number",
+      "default": 3,
+      "min": 0,
+      "max": 200,
+      "whole": true,
+      "step": 1
+    },
+    {
+      "key": "friendly_fire",
+      "labelKey": "hosting.rule.friendly_fire.label",
+      "groupKey": "hosting.group.match",
+      "type": "toggle",
+      "default": false,
+      "modes": [
+        "coop",
+        "tdm",
+        "relic_hunt",
+        "zones",
+        "raid",
+        "last_stand",
+        "escape"
+      ]
+    },
+    {
+      "key": "coop_enemies",
+      "labelKey": "hosting.rule.coop_enemies.label",
+      "groupKey": "hosting.group.coop",
+      "type": "toggle",
+      "default": true,
+      "modes": [
+        "coop",
+        "last_stand",
+        "escape"
+      ]
+    },
+    {
+      "key": "allow_mods",
+      "labelKey": "hosting.rule.allow_mods.label",
+      "groupKey": "hosting.group.match",
+      "type": "toggle",
+      "default": true
+    }
+  ],
+  "fields": [
+    {
+      "id": "coop_slot",
+      "type": "choice",
+      "labelKey": "hosting.coop_slot.label",
+      "default": "0",
+      "choices": [
+        {
+          "value": "0",
+          "labelKey": "hosting.coop_slot.new"
+        },
+        {
+          "value": "1",
+          "labelKey": "hosting.coop_slot.slot1"
+        },
+        {
+          "value": "2",
+          "labelKey": "hosting.coop_slot.slot2"
+        },
+        {
+          "value": "3",
+          "labelKey": "hosting.coop_slot.slot3"
+        }
+      ],
+      "visibleWhen": {
+        "field": "mode",
+        "equals": "coop"
+      }
+    }
+  ]
+}

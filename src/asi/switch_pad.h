@@ -65,6 +65,11 @@ static inline int switch_is_known_pid(uint16_t pid)
            pid == 0x200Eu || pid == 0x2017u || pid == 0x2019u;
 }
 
+static inline int switch_is_gamepad_usage(uint16_t usage_page, uint16_t usage)
+{
+    return usage_page == 0x01u && (usage == 0x04u || usage == 0x05u);
+}
+
 /* Matches USB (vid_057e&pid_XXXX) and Bluetooth (vid&0002057e_pid&XXXX) Nintendo Switch controller paths:
  * Pro (2009), Joy-Con L (2006), Joy-Con R (2007), Charging Grip (200e), SNES (2017), N64 (2019). */
 static inline int switch_is_device_path(const char *path)
@@ -258,6 +263,7 @@ static inline void switch_to_xinput(const SwitchPadState *st, XINPUT_STATE *xi, 
 /* Windows HID background reader for Switch Pro Controller (reuses setupapi/hid helpers from Win32). */
 #include <setupapi.h>
 #include <hidsdi.h>
+#include <hidpi.h>
 
 static CRITICAL_SECTION switch_pad_lock;
 static volatile LONG switch_pad_lock_init;
@@ -322,6 +328,21 @@ static HANDLE switch_open_device(int *is_bt, const char **out_name)
                     if (!HidD_GetAttributes(h, &attr) || attr.VendorID != SWITCH_VID || !switch_is_known_pid(attr.ProductID)) {
                         CloseHandle(h);
                         continue;
+                    }
+                    {
+                        PHIDP_PREPARSED_DATA pp = NULL;
+                        HIDP_CAPS caps;
+                        if (!HidD_GetPreparsedData(h, &pp) || !pp) {
+                            CloseHandle(h);
+                            continue;
+                        }
+                        if (HidP_GetCaps(pp, &caps) != HIDP_STATUS_SUCCESS ||
+                            !switch_is_gamepad_usage(caps.UsagePage, caps.Usage)) {
+                            HidD_FreePreparsedData(pp);
+                            CloseHandle(h);
+                            continue;
+                        }
+                        HidD_FreePreparsedData(pp);
                     }
                     if (is_bt)
                         *is_bt = switch_is_bluetooth_path(det->DevicePath);

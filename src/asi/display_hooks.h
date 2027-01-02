@@ -515,12 +515,32 @@ static IDirect3DStateBlock9 *mp_notice_sb;
 static char mp_notice_drawn[200];
 static UINT mp_notice_w, mp_notice_h;
 
+typedef struct {
+    IDirect3DTexture9 *tex;
+    char key[1024];
+    UINT w, h;
+} MpOverlayPanelCache;
+
+static MpOverlayPanelCache mp_ovl_feed_card;
+static MpOverlayPanelCache mp_ovl_roster_card;
+static MpOverlayPanelCache mp_ovl_menu_card;
+
+static void release_mp_panel_card(MpOverlayPanelCache *card)
+{
+    if (card->tex) { IDirect3DTexture9_Release(card->tex); card->tex = NULL; }
+    card->key[0] = 0;
+    card->w = card->h = 0;
+}
+
 static void release_mp_notice_resources(void)
 {
     if (mp_notice_sb) { IDirect3DStateBlock9_Release(mp_notice_sb); mp_notice_sb = NULL; }
     if (mp_notice_tex) { IDirect3DTexture9_Release(mp_notice_tex); mp_notice_tex = NULL; }
     mp_notice_drawn[0] = 0;
     mp_notice_w = mp_notice_h = 0;
+    release_mp_panel_card(&mp_ovl_feed_card);
+    release_mp_panel_card(&mp_ovl_roster_card);
+    release_mp_panel_card(&mp_ovl_menu_card);
 }
 
 static void draw_mp_notice_overlay(IDirect3DDevice9 *dev)
@@ -652,6 +672,249 @@ static void draw_mp_notice_overlay(IDirect3DDevice9 *dev)
     if (old_rt) IDirect3DSurface9_Release(old_rt);
     if (old_ds) IDirect3DSurface9_Release(old_ds);
     IDirect3DSurface9_Release(bb);
+}
+
+static void mp_draw_text_card(IDirect3DDevice9 *dev, MpOverlayPanelCache *card,
+                              const char *title, const char *const *lines, int line_count,
+                              int highlight_idx, const char *key,
+                              float x0, float y0, int align_right)
+{
+    if (!dev || !card || !key || !key[0] || line_count <= 0 || ui_backbuffer_w == 0 || ui_backbuffer_h == 0)
+        return;
+    if (!mp_notice_sb && FAILED(IDirect3DDevice9_CreateStateBlock(dev, D3DSBT_ALL, &mp_notice_sb)))
+        return;
+    if (!card->tex || strcmp(card->key, key) != 0) {
+        release_mp_panel_card(card);
+        lstrcpynA(card->key, key, sizeof(card->key));
+        int font_px = (int)(ui_backbuffer_h / 46);
+        if (font_px < 13) font_px = 13;
+        if (font_px > 26) font_px = 26;
+        int pad_x = font_px;
+        int pad_y = font_px / 2 + 2;
+        int row_h = font_px + 6;
+        HDC hdc = CreateCompatibleDC(NULL);
+        if (!hdc)
+            return;
+        HFONT font = CreateFontA(-font_px, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                                 DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                                 ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_SWISS, "Segoe UI");
+        HFONT bold = CreateFontA(-font_px, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
+                                 DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                                 ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_SWISS, "Segoe UI");
+        if (!font || !bold) {
+            if (font) DeleteObject(font);
+            if (bold) DeleteObject(bold);
+            DeleteDC(hdc);
+            return;
+        }
+        int max_w = 180;
+        HGDIOBJ old_font = SelectObject(hdc, bold);
+        if (title && title[0]) {
+            RECT rc = { 0, 0, (LONG)(ui_backbuffer_w / 2), 0 };
+            DrawTextA(hdc, title, -1, &rc, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
+            if ((int)(rc.right - rc.left) > max_w) max_w = (int)(rc.right - rc.left);
+        }
+        SelectObject(hdc, font);
+        for (int i = 0; i < line_count; i++) {
+            RECT rc = { 0, 0, (LONG)(ui_backbuffer_w / 2), 0 };
+            DrawTextA(hdc, lines[i] ? lines[i] : "", -1, &rc, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
+            if ((int)(rc.right - rc.left) > max_w) max_w = (int)(rc.right - rc.left);
+        }
+        int tw = max_w + pad_x * 2;
+        int th = pad_y * 2 + row_h * line_count + ((title && title[0]) ? (row_h + 4) : 0);
+        if (tw > (int)(ui_backbuffer_w * 3 / 4)) tw = (int)(ui_backbuffer_w * 3 / 4);
+        BITMAPINFO bmi;
+        memset(&bmi, 0, sizeof(bmi));
+        bmi.bmiHeader.biSize = sizeof(bmi.bmiHeader);
+        bmi.bmiHeader.biWidth = tw;
+        bmi.bmiHeader.biHeight = -th;
+        bmi.bmiHeader.biPlanes = 1;
+        bmi.bmiHeader.biBitCount = 32;
+        bmi.bmiHeader.biCompression = BI_RGB;
+        void *bits = NULL;
+        HBITMAP bmp = CreateDIBSection(hdc, &bmi, DIB_RGB_COLORS, &bits, NULL, 0);
+        if (bmp && bits) {
+            HGDIOBJ old_bmp = SelectObject(hdc, bmp);
+            RECT box = { 0, 0, tw, th };
+            HBRUSH bg = CreateSolidBrush(RGB(14, 15, 21));
+            FillRect(hdc, &box, bg);
+            DeleteObject(bg);
+            SetBkMode(hdc, TRANSPARENT);
+            int y = pad_y;
+            if (title && title[0]) {
+                RECT tr = { pad_x, y, tw - pad_x, y + row_h };
+                SelectObject(hdc, bold);
+                SetTextColor(hdc, RGB(236, 198, 118));
+                DrawTextA(hdc, title, -1, &tr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+                y += row_h + 4;
+            }
+            SelectObject(hdc, font);
+            for (int i = 0; i < line_count; i++) {
+                RECT lr_box = { pad_x - 4, y, tw - pad_x + 4, y + row_h };
+                if (i == highlight_idx) {
+                    HBRUSH hi = CreateSolidBrush(RGB(44, 72, 108));
+                    FillRect(hdc, &lr_box, hi);
+                    DeleteObject(hi);
+                    SetTextColor(hdc, RGB(255, 255, 255));
+                } else {
+                    SetTextColor(hdc, RGB(232, 234, 240));
+                }
+                RECT tr = { pad_x, y, tw - pad_x, y + row_h };
+                DrawTextA(hdc, lines[i] ? lines[i] : "", -1, &tr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+                y += row_h;
+            }
+            GdiFlush();
+            if (SUCCEEDED(IDirect3DDevice9_CreateTexture(dev, (UINT)tw, (UINT)th, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &card->tex, NULL))) {
+                D3DLOCKED_RECT lr;
+                if (SUCCEEDED(IDirect3DTexture9_LockRect(card->tex, 0, &lr, NULL, 0))) {
+                    const DWORD *src_px = (const DWORD *)bits;
+                    for (int py = 0; py < th; py++) {
+                        DWORD *dst_px = (DWORD *)((BYTE *)lr.pBits + py * lr.Pitch);
+                        for (int px = 0; px < tw; px++) {
+                            DWORD c = src_px[py * tw + px] & 0x00FFFFFFu;
+                            BYTE a = (c == 0x000E0F15u) ? 205 : 255;
+                            dst_px[px] = ((DWORD)a << 24) | c;
+                        }
+                    }
+                    IDirect3DTexture9_UnlockRect(card->tex, 0);
+                }
+                card->w = (UINT)tw;
+                card->h = (UINT)th;
+            }
+            SelectObject(hdc, old_bmp);
+            DeleteObject(bmp);
+        }
+        SelectObject(hdc, old_font);
+        DeleteObject(font);
+        DeleteObject(bold);
+        DeleteDC(hdc);
+    }
+    if (!card->tex || card->w == 0 || card->h == 0)
+        return;
+
+    IDirect3DSurface9 *bb = NULL, *old_rt = NULL, *old_ds = NULL;
+    if (FAILED(IDirect3DDevice9_GetBackBuffer(dev, 0, 0, D3DBACKBUFFER_TYPE_MONO, &bb)) || !bb)
+        return;
+    D3DVIEWPORT9 vp = { 0, 0, ui_backbuffer_w, ui_backbuffer_h, 0.0f, 1.0f };
+    float dx = align_right ? (x0 - (float)card->w) : x0;
+    float x1 = dx + (float)card->w;
+    float y1 = y0 + (float)card->h;
+    struct { float x, y, z, rhw, u, v; } quad[4] = {
+        { dx - 0.5f, y0 - 0.5f, 0.0f, 1.0f, 0.0f, 0.0f },
+        { x1 - 0.5f, y0 - 0.5f, 0.0f, 1.0f, 1.0f, 0.0f },
+        { dx - 0.5f, y1 - 0.5f, 0.0f, 1.0f, 0.0f, 1.0f },
+        { x1 - 0.5f, y1 - 0.5f, 0.0f, 1.0f, 1.0f, 1.0f },
+    };
+    IDirect3DStateBlock9_Capture(mp_notice_sb);
+    IDirect3DDevice9_GetRenderTarget(dev, 0, &old_rt);
+    IDirect3DDevice9_GetDepthStencilSurface(dev, 0, &old_ds);
+    IDirect3DDevice9_SetRenderTarget(dev, 0, bb);
+    IDirect3DDevice9_SetDepthStencilSurface(dev, NULL);
+    IDirect3DDevice9_SetViewport(dev, &vp);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_ZENABLE, D3DZB_FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_ZWRITEENABLE, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_ALPHABLENDENABLE, TRUE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_ALPHATESTENABLE, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_STENCILENABLE, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_SCISSORTESTENABLE, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_FOGENABLE, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_CULLMODE, D3DCULL_NONE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_LIGHTING, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_COLORWRITEENABLE, 0xF);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_SRGBWRITEENABLE, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_FILLMODE, D3DFILL_SOLID);
+    IDirect3DDevice9_SetTextureStageState(dev, 0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
+    IDirect3DDevice9_SetTextureStageState(dev, 0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+    IDirect3DDevice9_SetTextureStageState(dev, 0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+    IDirect3DDevice9_SetTextureStageState(dev, 0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+    IDirect3DDevice9_SetVertexShader(dev, NULL);
+    IDirect3DDevice9_SetPixelShader(dev, NULL);
+    IDirect3DDevice9_SetFVF(dev, D3DFVF_XYZRHW | D3DFVF_TEX1);
+    IDirect3DDevice9_SetTexture(dev, 0, (IDirect3DBaseTexture9 *)card->tex);
+    if (SUCCEEDED(IDirect3DDevice9_BeginScene(dev))) {
+        IDirect3DDevice9_DrawPrimitiveUP(dev, D3DPT_TRIANGLESTRIP, 2, quad, sizeof(quad[0]));
+        IDirect3DDevice9_EndScene(dev);
+    }
+    IDirect3DDevice9_SetRenderTarget(dev, 0, old_rt);
+    IDirect3DDevice9_SetDepthStencilSurface(dev, old_ds);
+    IDirect3DStateBlock9_Apply(mp_notice_sb);
+    if (old_rt) IDirect3DSurface9_Release(old_rt);
+    if (old_ds) IDirect3DSurface9_Release(old_ds);
+    IDirect3DSurface9_Release(bb);
+}
+
+static void draw_mp_overlay_panels(IDirect3DDevice9 *dev)
+{
+    if (!dev || !mpg.on || ui_backbuffer_w == 0 || ui_backbuffer_h == 0)
+        return;
+
+    /* 1. Event feed (top-left) */
+    if (mpg.overlay.feed_count > 0) {
+        const char *lines[MP_OVL_FEED_MAX];
+        char key[1024];
+        size_t pos = 0;
+        int n = mpg.overlay.feed_count;
+        if (n > MP_OVL_FEED_MAX) n = MP_OVL_FEED_MAX;
+        key[0] = 0;
+        for (int i = 0; i < n; i++) {
+            lines[i] = mpg.overlay.feed[i].text;
+            int w = snprintf(key + pos, sizeof(key) - pos, "%s\n", lines[i]);
+            if (w > 0 && (size_t)w < sizeof(key) - pos) pos += (size_t)w;
+        }
+        mp_draw_text_card(dev, &mp_ovl_feed_card, NULL, lines, n, -1, key,
+                          (float)ui_backbuffer_w * 0.02f, (float)ui_backbuffer_h * 0.12f, 0);
+    }
+
+    /* 2. Roster panel (F9, top-right) */
+    if (mpg.overlay.show_roster && mpg.overlay.roster_count > 0) {
+        char bufs[MP_OVL_ROSTER_MAX][128];
+        const char *lines[MP_OVL_ROSTER_MAX];
+        char key[1024];
+        size_t pos = 0;
+        int n = mpg.overlay.roster_count;
+        if (n > MP_OVL_ROSTER_MAX) n = MP_OVL_ROSTER_MAX;
+        key[0] = 0;
+        for (int i = 0; i < n; i++) {
+            const MpOverlayRosterEntry *e = &mpg.overlay.roster[i];
+            if (e->ping_ms >= 0)
+                snprintf(bufs[i], sizeof(bufs[i]), "#%d  %s  (%d ms)", e->slot + 1, e->name, e->ping_ms);
+            else
+                snprintf(bufs[i], sizeof(bufs[i]), "#%d  %s  (%s)", e->slot + 1, e->name,
+                         e->level[0] ? e->level : "--");
+            lines[i] = bufs[i];
+            int w = snprintf(key + pos, sizeof(key) - pos, "%s\n", lines[i]);
+            if (w > 0 && (size_t)w < sizeof(key) - pos) pos += (size_t)w;
+        }
+        mp_draw_text_card(dev, &mp_ovl_roster_card, "Players (F9)", lines, n, -1, key,
+                          (float)ui_backbuffer_w * 0.98f, (float)ui_backbuffer_h * 0.12f, 1);
+    }
+
+    /* 3. Quick menu panel (F2, left-center) */
+    if (mpg.overlay.show_menu && mpg.overlay.menu_count > 0) {
+        char bufs[MP_OVL_MENU_MAX + 1][96];
+        const char *lines[MP_OVL_MENU_MAX + 1];
+        char key[1024];
+        size_t pos = 0;
+        int n = mpg.overlay.menu_count;
+        if (n > MP_OVL_MENU_MAX) n = MP_OVL_MENU_MAX;
+        key[0] = 0;
+        for (int i = 0; i < n; i++) {
+            if (mpg.overlay.menu[i].action == MP_OVL_ACT_LEAVE && mpg.overlay.leave_confirm && i == mpg.overlay.menu_selected)
+                snprintf(bufs[i], sizeof(bufs[i]), "Confirm Leave Session?");
+            else
+                snprintf(bufs[i], sizeof(bufs[i]), "%s", mpg.overlay.menu[i].label);
+            lines[i] = bufs[i];
+            int w = snprintf(key + pos, sizeof(key) - pos, "%d:%s\n", i == mpg.overlay.menu_selected ? 1 : 0, lines[i]);
+            if (w > 0 && (size_t)w < sizeof(key) - pos) pos += (size_t)w;
+        }
+        snprintf(bufs[n], sizeof(bufs[n]), "Up/Down: Move  Enter: Select  Esc/F2: Close");
+        lines[n] = bufs[n];
+        mp_draw_text_card(dev, &mp_ovl_menu_card, "Multiplayer Menu (F2)", lines, n + 1,
+                          mpg.overlay.menu_selected, key,
+                          (float)ui_backbuffer_w * 0.02f, (float)ui_backbuffer_h * 0.36f, 0);
+    }
 }
 
 /* ---- Optional weapon wheel (#123): drawn while the chosen pad button is held ---- */
@@ -905,6 +1168,8 @@ static LRESULT CALLBACK Hook_WndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp)
         STYLESTRUCT *ss = (STYLESTRUCT *)lp;
         ss->styleNew = placed_window_style | (ss->styleNew & (WS_MINIMIZE | WS_VISIBLE | WS_DISABLED));
     }
+    if (mp_overlay_handle_key(msg, wp, lp))
+        return 0;
     return CallWindowProcA(real_wndproc, w, msg, wp, lp);
 }
 
@@ -1124,6 +1389,7 @@ static HRESULT STDMETHODCALLTYPE Hook_DevicePresent(
     if (!cfg.post_effects_off)
         apply_windowed_gamma(dev);
     draw_mp_notice_overlay(dev);
+    draw_mp_overlay_panels(dev);
     draw_radial_overlay(dev);
     pace_frame();
     HRESULT hr = real_device_present ? real_device_present(dev, src, dst, override_wnd, dirty) : D3DERR_INVALIDCALL;

@@ -376,11 +376,165 @@ static void mp_wake(void)
         SendMessageA(w, WM_ACTIVATEAPP, TRUE, 0);
 }
 
+static void mp_overlay_sync_roster(uint32_t now)
+{
+    int i, count = 0;
+    (void)now;
+    if (!mpg.on) {
+        mpg.overlay.roster_count = 0;
+        return;
+    }
+    if (mpg.net.slot >= 0 && count < MP_OVL_ROSTER_MAX) {
+        MpOverlayRosterEntry *e = &mpg.overlay.roster[count++];
+        e->slot = mpg.net.slot;
+        mp_ovl_copy(e->name, sizeof e->name, mpg.net.cfg.name[0] ? mpg.net.cfg.name : "Player");
+        mp_ovl_copy(e->level, sizeof e->level, mpg.net.cfg.level);
+        e->team = 0;
+        e->score = 0;
+        e->ping_ms = -1;
+        e->alive = 1;
+    }
+    for (i = 0; i < MP_MAX_PLAYERS && count < MP_OVL_ROSTER_MAX; i++) {
+        if (i == mpg.net.slot || !mpg.net.peers[i].used)
+            continue;
+        {
+            MpOverlayRosterEntry *e = &mpg.overlay.roster[count++];
+            e->slot = i;
+            mp_ovl_copy(e->name, sizeof e->name, mpg.net.peers[i].name[0] ? mpg.net.peers[i].name : "Player");
+            mp_ovl_copy(e->level, sizeof e->level, mpg.net.cfg.level);
+            e->team = 0;
+            e->score = 0;
+            e->ping_ms = -1;
+            e->alive = 1;
+        }
+    }
+    mpg.overlay.roster_count = count;
+}
+
+static void mp_quit(void);
+
+static void mp_overlay_run_action(MpOverlayAction act)
+{
+    uint32_t now = GetTickCount();
+    switch (act) {
+    case MP_OVL_ACT_TELEPORT: {
+        MpVec target;
+        int slot = mpg_catchup_target(now, &target);
+        if (slot >= 0 && mpg_move_player(target)) {
+            char msg[MP_OVL_LINE_MAX];
+            snprintf(msg, sizeof msg, "Teleported to %s.",
+                     mpg.net.peers[slot].name[0] ? mpg.net.peers[slot].name : "player");
+            mp_ovl_push_feed(&mpg.overlay, msg, 2, now, MP_OVL_FEED_MS);
+            mpg.overlay.show_menu = 0;
+        } else {
+            mp_ovl_push_feed(&mpg.overlay, "No player available to teleport to.", 3, now, MP_OVL_FEED_MS);
+        }
+        break;
+    }
+    case MP_OVL_ACT_LEAVE:
+        mpg.overlay.show_menu = 0;
+        mpg.overlay.show_roster = 0;
+        mp_quit();
+        break;
+    case MP_OVL_ACT_SAVE_COOP:
+        if (mpg.coop_slot > 0) {
+            mpg_coop_save_now();
+            mp_ovl_push_feed(&mpg.overlay, "Co-op world saved.", 2, now, MP_OVL_FEED_MS);
+        } else {
+            mp_ovl_push_feed(&mpg.overlay, "No co-op save slot selected.", 3, now, MP_OVL_FEED_MS);
+        }
+        break;
+    case MP_OVL_ACT_DIFFICULTY: {
+        int next = mpg.net.cfg.difficulty + 1;
+        if (next < 1 || next > 4)
+            next = 1;
+        mpg.net.cfg.difficulty = next;
+        mp_set_difficulty(next);
+        {
+            static const char *const names[5] = { "", "Easy", "Normal", "Hard", "Mythos" };
+            char msg[MP_OVL_LINE_MAX];
+            snprintf(msg, sizeof msg, "Difficulty set to %s (applies next load).", names[next]);
+            mp_ovl_push_feed(&mpg.overlay, msg, 0, now, MP_OVL_FEED_MS);
+        }
+        break;
+    }
+    case MP_OVL_ACT_FRIENDLY_FIRE:
+        mpg.net.cfg.friendly_fire = !mpg.net.cfg.friendly_fire;
+        mp_ovl_push_feed(&mpg.overlay,
+                         mpg.net.cfg.friendly_fire ? "Friendly fire: ON" : "Friendly fire: OFF",
+                         0, now, MP_OVL_FEED_MS);
+        break;
+    case MP_OVL_ACT_COOP_ENEMIES:
+        mpg.net.cfg.coop_enemies = !mpg.net.cfg.coop_enemies;
+        mp_ovl_push_feed(&mpg.overlay,
+                         mpg.net.cfg.coop_enemies ? "Twice the enemies: ON (next load)" : "Twice the enemies: OFF (next load)",
+                         0, now, MP_OVL_FEED_MS);
+        break;
+    case MP_OVL_ACT_START_ROUND:
+    case MP_OVL_ACT_STOP_ROUND:
+        mp_ovl_push_feed(&mpg.overlay, "Round controls are not yet wired for this mode.", 3, now, MP_OVL_FEED_MS);
+        break;
+    default:
+        break;
+    }
+}
+
+static int mp_overlay_handle_key(UINT msg, WPARAM wp, LPARAM lp)
+{
+    int repeated = (lp & (1 << 30)) != 0;
+    if (!mpg.on)
+        return 0;
+    if (msg == WM_KEYDOWN && !repeated) {
+        if (wp == VK_F9) {
+            mpg.overlay.show_roster = !mpg.overlay.show_roster;
+            return 1;
+        }
+        if (wp == VK_F2) {
+            mpg.overlay.show_menu = !mpg.overlay.show_menu;
+            if (mpg.overlay.show_menu)
+                mp_ovl_build_menu(&mpg.overlay, mpg.net.cfg.role == MP_HOST);
+            else
+                mpg.overlay.leave_confirm = 0;
+            return 1;
+        }
+    }
+    if (!mpg.overlay.show_menu)
+        return 0;
+    if (msg == WM_KEYDOWN) {
+        if (wp == VK_ESCAPE) {
+            mpg.overlay.show_menu = 0;
+            mpg.overlay.leave_confirm = 0;
+            return 1;
+        }
+        if (wp == VK_UP || wp == 'W') {
+            mp_ovl_menu_move(&mpg.overlay, -1);
+            return 1;
+        }
+        if (wp == VK_DOWN || wp == 'S') {
+            mp_ovl_menu_move(&mpg.overlay, 1);
+            return 1;
+        }
+        if ((wp == VK_RETURN || wp == VK_SPACE) && !repeated) {
+            MpOverlayAction act = mp_ovl_menu_confirm(&mpg.overlay);
+            if (act != MP_OVL_ACT_NONE)
+                mp_overlay_run_action(act);
+            return 1;
+        }
+        return 1;
+    }
+    if (msg == WM_KEYUP || msg == WM_CHAR)
+        return 1;
+    return 0;
+}
+
 /* each frame, after the game has shown it */
 static void mp_frame(void)
 {
-    if (mpg.on)
-        mpg_frame(GetTickCount());
+    if (mpg.on) {
+        uint32_t now = GetTickCount();
+        mpg_frame(now);
+        mp_overlay_sync_roster(now);
+    }
 }
 
 /* the game is closing: tell the others (no clean-up of the network: this is the end of the process) */

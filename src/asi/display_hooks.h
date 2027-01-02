@@ -263,9 +263,11 @@ static void patch_ui_layout(void)
          real_gui_draw_text ? "ok" : "skipped");
 }
 
-static void __fastcall Hook_GrainSkip(void *self, void *edx, void *a, void *b, void *c)
+/* Matches 0x465AF0 (docs/fixes/display-and-graphics.md): __thiscall with 5 stack arguments (ret 0x14), returning 0. */
+static int __fastcall Hook_GrainSkip(void *self, void *edx, void *a, void *b, void *c, void *d, void *e)
 {
-    (void)self; (void)edx; (void)a; (void)b; (void)c;
+    (void)self; (void)edx; (void)a; (void)b; (void)c; (void)d; (void)e;
+    return 0;
 }
 
 static void patch_film_grain(void)
@@ -280,7 +282,7 @@ static void patch_film_grain(void)
     if (IsBadReadPtr(target, 6) || target[0] != 0x81 || target[1] != 0xEC || *(DWORD *)(target + 2) != 0x26C)
         return;
     put_call(p + 10, (void *)Hook_GrainSkip, 0);
-    logm("film_grain: disabled");
+    logm("film_grain: disabled (ret 0x14)");
 }
 
 static HRESULT STDMETHODCALLTYPE Hook_SetSamplerState(

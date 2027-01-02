@@ -807,7 +807,7 @@ static void mp_draw_text_card(IDirect3DDevice9 *dev, MpOverlayPanelCache *card,
     };
     IDirect3DStateBlock9_Capture(mp_notice_sb);
     IDirect3DDevice9_GetRenderTarget(dev, 0, &old_rt);
-    IDirect3DDevice9_GetDepthStencilSurface(dev, 0, &old_ds);
+    IDirect3DDevice9_GetDepthStencilSurface(dev, &old_ds);
     IDirect3DDevice9_SetRenderTarget(dev, 0, bb);
     IDirect3DDevice9_SetDepthStencilSurface(dev, NULL);
     IDirect3DDevice9_SetViewport(dev, &vp);

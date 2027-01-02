@@ -263,13 +263,58 @@ static void patch_ui_layout(void)
          real_gui_draw_text ? "ok" : "skipped");
 }
 
-static void __fastcall Hook_GrainSkip(void *self, void *edx, void *a, void *b, void *c)
+static void __fastcall Hook_GrainSkip0(void *self, void *edx)
+{
+    (void)self; (void)edx;
+}
+static void __fastcall Hook_GrainSkip1(void *self, void *edx, void *a)
+{
+    (void)self; (void)edx; (void)a;
+}
+static void __fastcall Hook_GrainSkip2(void *self, void *edx, void *a, void *b)
+{
+    (void)self; (void)edx; (void)a; (void)b;
+}
+static void __fastcall Hook_GrainSkip3(void *self, void *edx, void *a, void *b, void *c)
 {
     (void)self; (void)edx; (void)a; (void)b; (void)c;
+}
+static void __fastcall Hook_GrainSkip4(void *self, void *edx, void *a, void *b, void *c, void *d)
+{
+    (void)self; (void)edx; (void)a; (void)b; (void)c; (void)d;
+}
+
+/* Scans a film-grain callee starting with sub esp, 0x26C for its matching add esp, 0x26C epilogue
+ * and returns the callee stack-cleanup byte count (0, 4, 8, 12, or 16), or -1 if unrecognized. */
+static int grain_detect_ret_bytes(const BYTE *target, size_t max_len)
+{
+    size_t i, j;
+    if (!target || max_len < 16 || IsBadReadPtr(target, 16))
+        return -1;
+    for (i = 6; i + 10 < max_len; i++) {
+        if (IsBadReadPtr(target + i, 16))
+            return -1;
+        /* add esp, 0x26C: 81 C4 6C 02 00 00 */
+        if (target[i] == 0x81 && target[i + 1] == 0xC4 && *(const DWORD *)(target + i + 2) == 0x26Cu) {
+            for (j = i + 6; j < i + 16 && j + 2 < max_len; j++) {
+                if (target[j] == 0xC3)
+                    return 0;
+                if (target[j] == 0xC2 && target[j + 2] == 0x00) {
+                    int n = (int)target[j + 1];
+                    if (n == 0 || n == 4 || n == 8 || n == 12 || n == 16)
+                        return n;
+                    return -1;
+                }
+            }
+        }
+    }
+    return -1;
 }
 
 static void patch_film_grain(void)
 {
+    void *hook = NULL;
+    int ret_bytes;
     if (cfg.film_grain)
         return;
     BYTE *p = find_pattern("\x51\x56\xD9\x6C\x24\x28\x52\x57\x8B\xCB\xE8????\x5F\x5E\x5B\x59\xC2\x0C\x00",
@@ -279,8 +324,19 @@ static void patch_film_grain(void)
     BYTE *target = rel_call_target(p + 10);
     if (IsBadReadPtr(target, 6) || target[0] != 0x81 || target[1] != 0xEC || *(DWORD *)(target + 2) != 0x26C)
         return;
-    put_call(p + 10, (void *)Hook_GrainSkip, 0);
-    logm("film_grain: disabled");
+    ret_bytes = grain_detect_ret_bytes(target, 4096);
+    switch (ret_bytes) {
+    case 0:  hook = (void *)Hook_GrainSkip0; break;
+    case 4:  hook = (void *)Hook_GrainSkip1; break;
+    case 8:  hook = (void *)Hook_GrainSkip2; break;
+    case 12: hook = (void *)Hook_GrainSkip3; break;
+    case 16: hook = (void *)Hook_GrainSkip4; break;
+    default:
+        logm("film_grain: skipped (unrecognized ret cleanup: %d)", ret_bytes);
+        return;
+    }
+    put_call(p + 10, hook, 0);
+    logm("film_grain: disabled (ret 0x%X)", ret_bytes);
 }
 
 static HRESULT STDMETHODCALLTYPE Hook_SetSamplerState(

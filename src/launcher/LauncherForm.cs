@@ -1310,7 +1310,7 @@ namespace CoCHD
             var customCard = new CardPanel
             {
                 Width = Theme.S(700),
-                Height = Theme.S(72),
+                Height = Theme.S(84),
                 Margin = new Padding(0, 0, 0, Theme.S(10)),
             };
             var cIcon = new Label
@@ -1339,15 +1339,15 @@ namespace CoCHD
             };
             cDesc = new Label
             {
-                Text = "Optional override such as 2560x1080 or 3440x1440. Leave blank to use the preset above.",
+                Text = "Optional override (e.g. 2560x1080 or 3440x1440). Leave blank to use the preset above.",
                 UseMnemonic = false,
                 Font = Theme.Caption,
                 ForeColor = Theme.TextSecondary,
                 BackColor = Color.Transparent,
                 Left = Theme.S(54),
                 Top = Theme.S(38),
-                Width = Theme.S(430),
-                Height = Theme.S(22),
+                Width = Theme.S(456),
+                Height = Theme.S(36),
             };
             customBox = new TextBox
             {
